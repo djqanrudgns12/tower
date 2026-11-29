@@ -36,6 +36,8 @@ export interface FieldBridge {
   highContrastMap: boolean;
   /** 주간/어두운 전장 테마 (data-theme='light' 여부). */
   lightTheme: boolean;
+  /** 우측 웨이브 예고 호버/포커스 시 적 이동 경로 미리보기 강조. */
+  pathPreview?: boolean;
   /** 장착 홈에서 끌어 놓는 중. */
   drag: FieldDrag | null;
   onTap(tap: FieldTap): void;
@@ -53,11 +55,12 @@ export class FieldBridgeHandle implements FieldBridge {
   reducedMotion = false;
   highContrastMap = false;
   lightTheme = true;
+  pathPreview = false;
   drag: FieldDrag | null = null;
   onTap: (tap: FieldTap) => void = () => undefined;
   onIcons?: (icons: Record<string, string>) => void;
   onCamera?: (view: FieldView) => void;
   readonly controller: RunController;
   constructor(controller: RunController) { this.controller = controller; }
-  update(next: Partial<Pick<FieldBridge, 'selection' | 'magnify' | 'keyboardSlotId' | 'reducedMotion' | 'highContrastMap' | 'lightTheme' | 'drag' | 'onTap' | 'onIcons' | 'onCamera'>>) { Object.assign(this, next); }
+  update(next: Partial<Pick<FieldBridge, 'selection' | 'magnify' | 'keyboardSlotId' | 'reducedMotion' | 'highContrastMap' | 'lightTheme' | 'pathPreview' | 'drag' | 'onTap' | 'onIcons' | 'onCamera'>>) { Object.assign(this, next); }
 }

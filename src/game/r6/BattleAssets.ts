@@ -17,6 +17,7 @@ const MANIFEST_KEY = 'r6.manifest';
 export const R6_GROUND_KEY = 'r6.ground';
 const R6_GROUND_ALT_KEY = 'r6.ground.alt';
 export const R6_PAD_KEY = 'r6.map.pad';
+const R6_PAD_ALT_KEY = 'r6.map.pad.alt';
 export const R6_GATE_BACK_KEY = 'r6.gate.back';
 export const R6_GATE_FRONT_KEY = 'r6.gate.front';
 export const R6_AURA_KEY = 'r6.map.aura';
@@ -47,6 +48,15 @@ function terrainFile(biome: MapBiome, lightTheme: boolean, high: boolean): strin
 function terrainSpec(biome: MapBiome, lightTheme: boolean, high: boolean): string {
   return `${biome}:${lightTheme ? 'day' : 'dark'}:${high ? '2x' : '1x'}`;
 }
+
+function padFile(lightTheme: boolean, high: boolean): string {
+  if (lightTheme) return high ? 'map/meadow-pads-2x.webp' : 'map/meadow-pads.webp';
+  return high ? 'map/meadow-pads-dark-2x.webp' : 'map/meadow-pads-dark.webp';
+}
+
+function padSpecOf(lightTheme: boolean, high: boolean): string {
+  return `${lightTheme ? 'day' : 'dark'}:${high ? '2x' : '1x'}`;
+}
 const sheetKey = (id: string, high = false) => `r6.sheet.${id}${high ? '.2x' : ''}`;
 const atlasKey = (id: string) => `r6.atlas.${id}`;
 const rigKey = (id: string) => `r6.rig.${id}`;
@@ -68,6 +78,8 @@ export class R6BattleAssets {
   private currentTerrainKey = R6_GROUND_KEY;
   private currentTerrainSpec = '';
   private pendingTerrainSpec = '';
+  private currentPadKey = R6_PAD_KEY;
+  private currentPadSpec = '';
 
   constructor(private readonly scene: Phaser.Scene, private readonly useHighSheets: () => boolean) {
     scene.load.on('loaderror', (file: Phaser.Loader.File) => {
@@ -89,10 +101,12 @@ export class R6BattleAssets {
       const high = this.useHighSheets();
       this.currentTerrainKey = R6_GROUND_KEY;
       this.currentTerrainSpec = terrainSpec(biome, lightTheme, high);
+      this.currentPadKey = R6_PAD_KEY;
+      this.currentPadSpec = padSpecOf(lightTheme, high);
       load.json(R6_MAP_META_KEY, BASE + 'map/map-v2-meta.json');
       load.image(R6_GROUND_KEY, BASE + terrainFile(biome, lightTheme, high));
       const padScale = high ? 2 : 1;
-      load.spritesheet(R6_PAD_KEY, BASE + (high ? 'map/meadow-pads-2x.webp' : 'map/meadow-pads.webp'), {
+      load.spritesheet(R6_PAD_KEY, BASE + padFile(lightTheme, high), {
         frameWidth: r6Pad.size[0]! * padScale, frameHeight: r6Pad.size[1]! * padScale,
       });
       load.image(R6_GATE_BACK_KEY, BASE + 'map/gate-back.webp');
@@ -110,29 +124,53 @@ export class R6BattleAssets {
     load.json(MANIFEST_KEY, BASE + 'manifest-v2.json');
   }
 
-  /** 주간/야간 또는 1x/2x 지형을 비동기 교체하고 이전 지형 텍스처를 내려 VRAM 예산을 12 MiB 이하로 유지한다. */
-  swapMapTheme(grade: number, lightTheme: boolean, onSwapped: (key: string) => void) {
+  /** 주간/야간 또는 1x/2x 지형·설치대를 비동기 교체하고 이전 텍스처를 내려 VRAM 예산을 12 MiB 이하로 유지한다. */
+  swapMapTheme(grade: number, lightTheme: boolean, onSwapped: (groundKey: string, padKey: string) => void) {
     const biome = biomeForGrade(grade);
     const high = this.useHighSheets();
     const spec = terrainSpec(biome, lightTheme, high);
+    const pSpec = padSpecOf(lightTheme, high);
     if (spec === this.currentTerrainSpec || spec === this.pendingTerrainSpec) return;
     const { load, textures } = this.scene;
     const nextKey = this.currentTerrainKey === R6_GROUND_KEY ? R6_GROUND_ALT_KEY : R6_GROUND_KEY;
+    const needPadSwap = pSpec !== this.currentPadSpec;
+    const nextPadKey = needPadSwap
+      ? (this.currentPadKey === R6_PAD_KEY ? R6_PAD_ALT_KEY : R6_PAD_KEY)
+      : this.currentPadKey;
     this.pendingTerrainSpec = spec;
     if (textures.exists(nextKey)) textures.remove(nextKey);
-    load.once(`filecomplete-image-${nextKey}`, () => {
+    if (needPadSwap && textures.exists(nextPadKey)) textures.remove(nextPadKey);
+
+    let pendingCount = needPadSwap ? 2 : 1;
+    const commitIfReady = () => {
+      pendingCount--;
+      if (pendingCount > 0) return;
       if (this.pendingTerrainSpec !== spec) {
         if (textures.exists(nextKey)) textures.remove(nextKey);
+        if (needPadSwap && textures.exists(nextPadKey)) textures.remove(nextPadKey);
         return;
       }
       const prevKey = this.currentTerrainKey;
+      const prevPadKey = this.currentPadKey;
       this.currentTerrainKey = nextKey;
       this.currentTerrainSpec = spec;
+      this.currentPadKey = nextPadKey;
+      this.currentPadSpec = pSpec;
       this.pendingTerrainSpec = '';
-      onSwapped(nextKey);
+      onSwapped(nextKey, nextPadKey);
       if (prevKey !== nextKey && textures.exists(prevKey)) textures.remove(prevKey);
-    });
+      if (needPadSwap && prevPadKey !== nextPadKey && textures.exists(prevPadKey)) textures.remove(prevPadKey);
+    };
+
+    load.once(`filecomplete-image-${nextKey}`, commitIfReady);
     load.image(nextKey, BASE + terrainFile(biome, lightTheme, high));
+    if (needPadSwap) {
+      const padScale = high ? 2 : 1;
+      load.once(`filecomplete-spritesheet-${nextPadKey}`, commitIfReady);
+      load.spritesheet(nextPadKey, BASE + padFile(lightTheme, high), {
+        frameWidth: r6Pad.size[0]! * padScale, frameHeight: r6Pad.size[1]! * padScale,
+      });
+    }
     if (!load.isLoading()) load.start();
   }
 

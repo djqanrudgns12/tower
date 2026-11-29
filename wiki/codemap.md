@@ -28,12 +28,12 @@ generated_by: tools/wiki/gen.mjs
 | `src/content` | 4 | 485 | 학년별 문제은행 지연 로더·의미 검사·철회 목록 적용 |
 | `src/application` | 12 | 1,904 | RunController(유일한 상태 작성자)·세션·로비·NEIS·QA 장면 상태 |
 | `src/persistence` | 5 | 1,256 | IndexedDB 로컬 기록·오답 노트·기기 인증·서버 동기화 큐 |
-| `src/game` | 30 | 6,529 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
-| `src/ui` | 77 | 13,233 | React 19 화면(홈·새 게임·전투 HUD/카드·오답 노트·설명서·결과) 및 오디오 |
+| `src/game` | 30 | 6,617 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
+| `src/ui` | 78 | 13,606 | React 19 화면(홈·새 게임·전투 HUD/카드·오답 노트·설명서·결과) 및 오디오 |
 | `server/src` | 14 | 1,603 | Cloudflare Workers + D1 기기 발급·판 재채점·통합 랭킹·일일 정리 서버 |
 | `tools/content & orchestrate` | 20 | 4,973 | 공개 은행 컴파일러·학년 띠 공유·CR-1000 다중 모델 공동검수 및 commit-lock |
 | `tools/sim, qa & assets` | 14 | 3,542 | 밸런스 봇 시뮬레이터·관문 평가기·성능/장면 QA·WebP 알파 보존 변환기 |
-| `tests/unit & e2e` | 137 | 23,537 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
+| `tests/unit & e2e` | 137 | 23,546 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
 
 ## 3. 영역별 대표 진입 모듈
 
@@ -103,7 +103,7 @@ generated_by: tools/wiki/gen.mjs
 | [src/game/layers/EnemyLayer.ts](../src/game/layers/EnemyLayer.ts) | 552 | `EnemyLayer` | - |
 | [src/game/layers/EffectLayer.ts](../src/game/layers/EffectLayer.ts) | 479 | `EffectLayer` | - |
 | [src/game/art.ts](../src/game/art.ts) | 448 | `PALETTE`, `rand01`, `isTreeCell`, `GroundSkip`, `GROUND_ART` | - |
-| [src/game/layers/GroundLayer.ts](../src/game/layers/GroundLayer.ts) | 394 | `GroundLayer` | - |
+| [src/game/layers/GroundLayer.ts](../src/game/layers/GroundLayer.ts) | 440 | `GroundLayer` | - |
 | [src/game/r6/enemyDisplay.ts](../src/game/r6/enemyDisplay.ts) | 388 | `OutlineStyle`, `r6OutlineStyle`, `r6EnemyStridePx`, `r6WalkTimeScale`, `TurnStepResult` | - |
 | [src/game/layers/TowerLayer.ts](../src/game/layers/TowerLayer.ts) | 369 | `TowerLayer` | - |
 | [src/game/layers/AmbientLayer.ts](../src/game/layers/AmbientLayer.ts) | 336 | `AmbientLayer` | - |
@@ -112,7 +112,7 @@ generated_by: tools/wiki/gen.mjs
 
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
-| [src/ui/game/GameScreen.tsx](../src/ui/game/GameScreen.tsx) | 932 | `GameScreen` | - |
+| [src/ui/game/GameScreen.tsx](../src/ui/game/GameScreen.tsx) | 954 | `GameScreen` | - |
 | [src/ui/screens/home/MiniStageCanvas.tsx](../src/ui/screens/home/MiniStageCanvas.tsx) | 718 | `DemoEnemy`, `DemoProjectile`, `StageDemoSnapshot`, `sampleStageDemo`, `MiniStageCanvas` | - |
 | [src/ui/screens/guide/guideModel.ts](../src/ui/screens/guide/guideModel.ts) | 560 | `GUIDE_CHAPTER_IDS`, `GuideChapterId`, `GuideRowIconId`, `GuideSummaryRow`, `GuideChapterSpec` | - |
 | [src/ui/screens/home/terrainBaker.ts](../src/ui/screens/home/terrainBaker.ts) | 501 | `TonePool`, `SplineSample`, `ArcSample`, `hash2d`, `lowFreqNoise` | - |

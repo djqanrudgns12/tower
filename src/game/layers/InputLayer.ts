@@ -144,14 +144,14 @@ export class InputLayer {
     }
     // 이전 전장은 타워를 고르거나 끄는 동안 빈 자리를 모두 표시한다.
     if (this.c.projected && isPlacing(s.phase, sel, Boolean(drag))) {
-      for (const slot of map.slots) if (!s.towers.some(t => t.slotId === slot.id)) this.strokePad(slot, 0xb8c0c8, 1);
+      for (const slot of map.slots) if (!s.towers.some(t => t.slotId === slot.id)) this.strokePad(slot, 0x2fb5a3, 1.6);
     }
     if (!this.r6 && isPlacing(s.phase, sel, Boolean(drag))) {
       for (const slot of map.slots) if (!s.towers.some(t => t.slotId === slot.id)) g.lineStyle(3, 0xf5ebd4, 0.9).strokeRoundedRect(slot.x * CELL_PX + 5, slot.y * CELL_PX + 5, CELL_PX - 10, CELL_PX - 10, 8);
     }
     const dragCell = drag?.slotId ? map.slots.find(slot => slot.id === drag.slotId) ?? null : null;
     const cell = drag ? dragCell : selectedCell(bridge);
-    if (hovered && hovered.id !== cell?.id) this.strokePad(hovered, bridge.lightTheme ? 0xffffff : 0xb8c0c8, bridge.lightTheme ? 2.2 : 1.5);
+    if (hovered && hovered.id !== cell?.id) this.strokePad(hovered, bridge.lightTheme ? 0xffffff : 0xd8fff9, 2.2);
     if (cell) {
       let range = 0;
       // 끌고 있으면 끄는 종류의 Lv1 사거리를 그린다.

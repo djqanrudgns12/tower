@@ -200,6 +200,11 @@
   font-size: var(--opt-font);
   font-weight: 700;
   line-height: 1.25;
+  box-shadow: 0 3px 0 0 var(--quiz-lip, rgb(15 23 42 / 14%));
+}
+
+.panel .option:active:not(:disabled) {
+  box-shadow: 0 1px 0 0 var(--quiz-lip, rgb(15 23 42 / 14%));
 }
 
 /* 휴대폰: 채점 표식은 오른쪽 여백 위에 겹쳐 그려 글자 폭을 넓힌다(표식이 나와도 글자는 그대로). */
@@ -209,11 +214,12 @@
   flex: none;
   width: 24px;
   text-align: center;
-  border: 1px solid currentColor;
+  border: 1px solid var(--quiz-border);
+  border-radius: 4px;
   background: var(--quiz-card-sunk);
   font-size: var(--fs-caption);
   font-weight: 800;
-  color: var(--ink-2);
+  color: var(--quiz-ink);
 }
 
 .optionText {

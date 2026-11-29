@@ -36,10 +36,10 @@ const STELE_FACE_Y = 0.41;
 const MAX_AURA_PARTICLES = 24;
 
 const BIOME_BACKDROP: Record<'meadow' | 'river' | 'ochre' | 'snow', { day: number; dark: number }> = {
-  meadow: { day: 0x8fb363, dark: 0x18221b },
-  river: { day: 0x5c908b, dark: 0x152226 },
-  ochre: { day: 0xb59565, dark: 0x241d15 },
-  snow: { day: 0xb9cddc, dark: 0x18222c },
+  meadow: { day: 0x769448, dark: 0x162230 },
+  river: { day: 0x457d73, dark: 0x11222d },
+  ochre: { day: 0xa27e43, dark: 0x221b14 },
+  snow: { day: 0xaec6da, dark: 0x141d31 },
 };
 
 /** 16진 sRGB 두 색을 비율 t(0..1)로 보간한다. */
@@ -72,6 +72,9 @@ export class GroundLayer {
   private r6HasOverviewCrop = false;
   private gateBack: Phaser.GameObjects.Image | null = null;
   private gateFront: Phaser.GameObjects.Image | null = null;
+  private pathPreviewGfx: Phaser.GameObjects.Graphics | null = null;
+  private lastPathPreview = false;
+  private mapPathCells: ReadonlyArray<readonly [number, number]> = [];
   private auraPool: Array<{
     sprite: Phaser.GameObjects.Image;
     baseX: number;
@@ -123,7 +126,11 @@ export class GroundLayer {
       const gw = meta ? r6Overview.width : WORLD_W;
       const gh = meta ? r6Overview.height : WORLD_H;
       this.r6Ground = scene.add.image(gx, gy, R6_GROUND_KEY).setOrigin(0).setDisplaySize(gw, gh).setDepth(DEPTH.ground);
-      if (this.c.projected) this.drawR6Directions(map.pathCells);
+      this.mapPathCells = map.pathCells;
+      if (this.c.projected) {
+        this.drawR6Directions(map.pathCells);
+        this.pathPreviewGfx = scene.add.graphics().setDepth(DEPTH.r6Marks + 0.2).setName('r6:path-preview');
+      }
       if (this.c.projected && scene.textures.exists(R6_PAD_KEY)) {
         this.padOutlines = scene.add.graphics().setDepth(DEPTH.r6Marks).setName('r6:pad-outlines');
         const radius = r6Pad.radius * R6_PAD_OUTLINE_RADIUS_RATIO;
@@ -223,8 +230,8 @@ export class GroundLayer {
       const at = (along: number, across: number) => projectField(
         (centerX + dx * along - dy * across) * CELL_PX, (centerY + dy * along + dx * across) * CELL_PX);
       const a = at(-.10, -.10), b = at(.08, 0), c = at(-.10, .10);
-      for (const [weight, color] of [[3, R6_COLORS.carbon], [1.4, R6_COLORS.silver]] as const) {
-        marks.lineStyle(weight, color).beginPath().moveTo(a.x, a.y).lineTo(b.x, b.y).lineTo(c.x, c.y).strokePath();
+      for (const [weight, color, alpha] of [[2.8, R6_COLORS.carbon, 0.42], [1.4, 0xf2f7fc, 0.72]] as const) {
+        marks.lineStyle(weight, color, alpha).beginPath().moveTo(a.x, a.y).lineTo(b.x, b.y).lineTo(c.x, c.y).strokePath();
       }
     }
   }
@@ -336,8 +343,8 @@ export class GroundLayer {
     scene.tweens.add({ targets: mood, fillAlpha: 0, duration: 300, onComplete: () => { mood.setFillStyle(color, 0); scene.tweens.add({ targets: mood, fillAlpha: entry.alpha, duration: 300 }); } });
   }
 
-  /** 주간/야간 지형 텍스처를 교체한다. */
-  setGroundTexture(key: string, grade: number, lightTheme: boolean) {
+  /** 주간/야간 지형 및 설치대 텍스처를 교체한다. */
+  setGroundTexture(key: string, grade: number, lightTheme: boolean, padKey?: string) {
     if (!this.r6Ground) return;
     const gw = this.r6HasOverviewCrop ? r6Overview.width : WORLD_W;
     const gh = this.r6HasOverviewCrop ? r6Overview.height : WORLD_H;
@@ -346,14 +353,53 @@ export class GroundLayer {
       const biome = biomeForGrade(grade);
       this.r6Backdrop.setFillStyle(BIOME_BACKDROP[biome][lightTheme ? 'day' : 'dark'], 1);
     }
+    if (padKey && this.pads.size > 0) {
+      for (const [slotId, pad] of this.pads) {
+        const frame = slotId === this.activePad ? 1 : 0;
+        pad.setTexture(padKey, frame)
+          .setDisplaySize(r6Pad.size[0]!, r6Pad.size[1]!)
+          .setOrigin(r6Pad.pivot[0]! / r6Pad.size[0]!, r6Pad.pivot[1]! / r6Pad.size[1]!);
+      }
+    }
   }
 
-  /** V2 지형 광원 보간·아우라 입자 부유·5웨이브 보스 성문 펄스를 갱신한다. */
+  /** V2 지형 광원 보간·아우라 입자 부유·5웨이브 보스 성문 펄스·이동 경로 미리보기를 갱신한다. */
   syncAtmosphere(timeMs: number, deltaMs: number, phase: string) {
     if (!this.c.projected || !this.r6Ground) return;
     const { bridge } = this.c;
     const lowQuality = bridge.controller.renderQuality.current >= 2;
     const reduced = bridge.reducedMotion;
+    const preview = Boolean(bridge.pathPreview);
+    if (this.pathPreviewGfx && this.mapPathCells.length > 1) {
+      if (preview) {
+        this.lastPathPreview = true;
+        this.pathPreviewGfx.clear();
+        const tSecPreview = timeMs / 1000;
+        const n = this.mapPathCells.length;
+        // 전체 도로를 청록 궤적으로 연결하고, 움직임 허용 시 순환 하이라이트 파동을 비춘다.
+        this.pathPreviewGfx.lineStyle(4, 0x2fb5a3, 0.36).beginPath();
+        for (let i = 0; i < n; i++) {
+          const [cx, cy] = this.mapPathCells[i]!;
+          const p = projectField((cx + 0.5) * CELL_PX, (cy + 0.5) * CELL_PX);
+          if (i === 0) this.pathPreviewGfx.moveTo(p.x, p.y);
+          else this.pathPreviewGfx.lineTo(p.x, p.y);
+        }
+        this.pathPreviewGfx.strokePath();
+        const head = reduced ? -1 : ((tSecPreview * 10) % n);
+        for (let i = 0; i < n; i += 2) {
+          const [cx, cy] = this.mapPathCells[i]!;
+          const p = projectField((cx + 0.5) * CELL_PX, (cy + 0.5) * CELL_PX);
+          const dist = head < 0 ? 99 : Math.min(Math.abs(i - head), n - Math.abs(i - head));
+          const highlight = dist < 4 ? 1 - dist / 4 : 0;
+          const color = highlight > 0.35 ? 0xfbbf24 : 0x7ef2e2;
+          const alpha = 0.45 + highlight * 0.5;
+          this.pathPreviewGfx.fillStyle(color, alpha).fillEllipse(p.x, p.y, 10 + highlight * 4, 6 + highlight * 2);
+        }
+      } else if (this.lastPathPreview) {
+        this.lastPathPreview = false;
+        this.pathPreviewGfx.clear();
+      }
+    }
     if (this.currentTintRgb !== this.targetTintRgb) {
       this.currentTintRgb = reduced || lowQuality
         ? this.targetTintRgb

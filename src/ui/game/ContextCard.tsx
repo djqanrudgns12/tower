@@ -1,9 +1,10 @@
 import { Badge } from '../kit';
 import { LineIcon, type LineIconName } from '../icons/LineIcon';
 import { speciesPortraitUrl } from '../../game/r6/mapPhase';
+import type { R6TowerId } from '../../contracts/balanceV2';
 import type { r6Forecast } from './r6Forecast';
 import { BattleIcon } from './BattleIcon';
-import type { Balance } from '../../contracts/balance';
+import type { Balance, TowerId } from '../../contracts/balance';
 import { FORECAST_WARNING } from '../copy';
 import css from './ContextCard.module.css';
 import { ENEMY_NAME, foeIconUrl, ROLE_TRAIT, TRAIT_ICON, type ForecastWarning, type PreviewFoe, type WavePreview } from './wavePreview';
@@ -76,18 +77,47 @@ const TRAIT_NAMES: Partial<Record<LineIconName, string>> = {
   'traits/flying': '비행', 'traits/split': '분열', 'traits/regen': '재생', 'traits/siege': '공성',
 };
 
-export function R6WaveForecast({ preview, airGap, wave }: { preview: ReturnType<typeof r6Forecast>; airGap: boolean; wave?: number }) {
+const COUNTER_TOWER_SHORT: Record<R6TowerId, string> = {
+  rail: '레일', mortar: '곡사', cryo: '냉각', prism: '프리즘', hangar: '격납고', bastion: '방벽',
+};
+
+export function R6WaveForecast({ preview, airGap, wave, owned, onArm, onPathPreview }: {
+  preview: ReturnType<typeof r6Forecast>;
+  airGap: boolean;
+  wave?: number;
+  owned?: readonly string[];
+  onArm?(type: TowerId): void;
+  onPathPreview?(active: boolean): void;
+}) {
   return (
-    <section className={css.forecast} aria-label="웨이브 미리보기">
+    <section
+      className={css.forecast}
+      aria-label="웨이브 미리보기"
+      onPointerEnter={onPathPreview ? () => onPathPreview(true) : undefined}
+      onPointerLeave={onPathPreview ? () => onPathPreview(false) : undefined}
+      onFocus={onPathPreview ? () => onPathPreview(true) : undefined}
+      onBlur={onPathPreview ? () => onPathPreview(false) : undefined}
+    >
       <h2 className={css.title}>
         {wave ? `${wave}웨이브 예고` : '웨이브 예고'}
         <Badge tone="teal">다음 적 {preview.total}</Badge>
       </h2>
       <ul className={css.species}>
-        {preview.species.map(({ id, count, name }) => (
+        {preview.species.map(({ id, count, name, traits }) => (
           <li key={id} className={css.speciesItem}>
             <img src={speciesPortraitUrl(id)} alt="" className={css.speciesArt} draggable={false} />
-            <span className={css.speciesText}>{name} {count}마리</span>
+            <div className={css.speciesInfo}>
+              <span className={css.speciesText}>{name} {count}마리</span>
+              {traits.length > 0 && (
+                <span className={css.speciesTraits}>
+                  {traits.slice(0, 2).map(t => (
+                    <span key={t} className={css.speciesTrait}>
+                      <LineIcon name={t} size={13} />{TRAIT_NAMES[t]}
+                    </span>
+                  ))}
+                </span>
+              )}
+            </div>
           </li>
         ))}
       </ul>
@@ -95,13 +125,26 @@ export function R6WaveForecast({ preview, airGap, wave }: { preview: ReturnType<
         {preview.boss && <Badge tone="amber">보스</Badge>}
         {preview.traits.map(icon => <Badge key={icon}><LineIcon name={icon} size={14} />{TRAIT_NAMES[icon]}</Badge>)}
       </div>
-      {preview.counters.length > 0 && (
-        <p className={css.counterRow}>
+      {preview.counterTowers.length > 0 && (
+        <div className={css.counterRow}>
           <span className={css.counterLabel}>추천 대응</span>
-          <span className={css.counterList}>{preview.counters.join(' · ')}</span>
-        </p>
+          <div className={css.counterBtns}>
+            {preview.counterTowers.map(tid => {
+              const label = COUNTER_TOWER_SHORT[tid];
+              const canPick = Boolean(onArm && owned?.includes(tid));
+              return canPick ? (
+                <button key={tid} type="button" className={css.counterBtn} onClick={() => onArm?.(tid as TowerId)} aria-label={`${label} 타워 고르기`}>
+                  {label}
+                </button>
+              ) : (
+                <span key={tid} className={css.counterLocked}>{label}</span>
+              );
+            })}
+          </div>
+        </div>
       )}
       {airGap && <p className={css.warn} role="status"><LineIcon name="traits/flying" />날아오는 적이 있어요. 공중 공격 타워를 준비해요.</p>}
+      {onPathPreview && <p className={css.previewHint}>마우스를 올리면 이동 경로 미리보기</p>}
     </section>
   );
 }

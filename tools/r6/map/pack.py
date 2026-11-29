@@ -7,9 +7,11 @@ import subprocess
 from io import BytesIO
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[3]
+V3_MASTERS = ROOT / "asset-source/r6/map-v3"
 SPEC = json.loads((ROOT / "src/game/r6/mapProjection.json").read_text())
 MAX_BYTES = 150_000
 VRAM_BUDGET_BYTES = 12 * 1024 * 1024  # 12 MiB
@@ -107,26 +109,91 @@ def build_wave_aura(out_path: Path) -> dict:
     return {"file": out_path.name, "size": [256, 256], "bytes": size, "vramBytes": 256 * 256 * 4}
 
 
+def build_plateau_preview(master_day: Image.Image, source: Path) -> Image.Image:
+    """홈 미리보기용 960×576 맵: V3 마스터 일러스트를 SPEC overview 좌표에 정확히 배치하고 외곽을 자연스럽게 잇는다."""
+    ov = SPEC["overview"]
+    w, h = 960, 576
+    # 바깥 여유 영역은 마스터 외곽 잔디색 톤을 부드럽게 채운 바탕
+    bg_arr = np.asarray(master_day.convert("RGB"), dtype=np.float32)
+    edge_rgb = tuple(int(v) for v in np.median(bg_arr[:24, :200], axis=(0, 1)))
+    canvas = Image.new("RGBA", (w, h), edge_rgb + (255,))
+    # 전체 V3 마스터를 960×576으로 블러-연장해 이음새 없는 자연스러운 외곽 여백을 만든다.
+    soft_bg = master_day.resize((w, h), Image.Resampling.BILINEAR).filter(ImageFilter.GaussianBlur(18)).convert("RGBA")
+    canvas.paste(soft_bg, (0, 0))
+    fg = master_day.convert("RGBA").resize((ov["width"], ov["height"]), Image.Resampling.LANCZOS)
+    canvas.alpha_composite(fg, (ov["x"], ov["y"]))
+    for gate_name in ("gate-back-2x.png", "gate-front-2x.png"):
+        gpath = source / gate_name
+        if gpath.exists():
+            with Image.open(gpath).convert("RGBA") as gimg:
+                gres = gimg.resize((ov["width"], ov["height"]), Image.Resampling.LANCZOS)
+                canvas.alpha_composite(gres, (ov["x"], ov["y"]))
+    return canvas.convert("RGB")
+
+
+def composite_terrain(master_path: Path, source: Path, is_dark: bool) -> Image.Image:
+    """V3 마스터 일러스트 위에 Blender 도로 경계를 얇게 잠그고 받침 그림자만 정돈한다."""
+    with Image.open(master_path).convert("RGB") as master_img:
+        assert master_img.size == HIGH_SIZE, f"{master_path.name} 크기 불일치: {master_img.size}"
+        base = np.asarray(master_img, dtype=np.float32)
+
+    road_clean_path = source / "road-clean-2x.png"
+    mask_road_path = source / "mask-road-2x.png"
+    if road_clean_path.exists() and mask_road_path.exists():
+        with Image.open(road_clean_path).convert("RGBA") as rc, Image.open(mask_road_path).convert("L") as mr:
+            rc_arr = np.asarray(rc, dtype=np.float32)
+            rc_rgb = rc_arr[..., :3]
+            if is_dark:
+                # 야간 도로는 블렌더 기준 석재 명도를 달빛 슬레이트 톤으로 낮춰 일러스트와 어우러지게 한다.
+                rc_rgb = rc_rgb * np.array([0.42, 0.50, 0.64], dtype=np.float32)[None, None, :]
+            road_a = (rc_arr[..., 3:4] / 255.0) * (
+                np.asarray(mr.filter(ImageFilter.GaussianBlur(1.8)), dtype=np.float32)[..., None] / 255.0
+            )
+            lock_strength = 0.14 if is_dark else 0.16
+            alpha = np.clip(road_a * lock_strength, 0.0, lock_strength)
+            base = base * (1.0 - alpha) + rc_rgb * alpha
+
+    return Image.fromarray(np.clip(base, 0, 255).astype(np.uint8), "RGB")
+
+
 def pack(source: Path, out: Path):
     out.mkdir(parents=True, exist_ok=True)
+    master_dir = V3_MASTERS if (V3_MASTERS / "meadow-day-master.png").exists() else source
 
     # 1) 기존 홈 미리보기 + fallback 겸용 960×576 (test_pack.py ≤ 150,000B 검사 포함)
-    with Image.open(source / "meadow-plateau.png") as background:
-        assert background.size == (960, 576), f"meadow-plateau.png 크기 불일치: {background.size}"
-        rgb = background.convert("RGB")
-        for q in (90, 86, 82):
-            encoded = BytesIO()
-            rgb.save(encoded, "WEBP", quality=q, method=6)
-            if encoded.tell() <= MAX_BYTES:
-                break
-        if encoded.tell() > MAX_BYTES:
-            raise ValueError(f"배경 예산 {MAX_BYTES}B 초과 · {encoded.tell()}B")
-        (out / "meadow-plateau.webp").write_bytes(encoded.getvalue())
+    day_master_file = master_dir / "meadow-day-master.png"
+    if day_master_file.exists():
+        with Image.open(day_master_file) as day_master:
+            rgb = build_plateau_preview(day_master, source)
+    else:
+        with Image.open(source / "meadow-plateau.png") as background:
+            assert background.size == (960, 576), f"meadow-plateau.png 크기 불일치: {background.size}"
+            rgb = background.convert("RGB")
+    encoded = BytesIO()
+    for q in (90, 86, 82, 76):
+        encoded = BytesIO()
+        rgb.save(encoded, "WEBP", quality=q, method=6)
+        if encoded.tell() <= MAX_BYTES:
+            break
+    if encoded.tell() > MAX_BYTES:
+        raise ValueError(f"배경 예산 {MAX_BYTES}B 초과 · {encoded.tell()}B")
+    (out / "meadow-plateau.webp").write_bytes(encoded.getvalue())
 
-    # 2) 설치대 1× (64×48×2) + 2× (128×96×2) 무손실 패킹
+    # 2) 설치대 주간/다크 1× (64×48×2) + 2× (128×96×2) 무손실 패킹
     pad_meta = {}
-    for suffix, key_name in (("", "meadow-pads.webp"), ("-2x", "meadow-pads-2x.webp")):
-        with Image.open(source / f"pad{suffix}.png") as idle, Image.open(source / f"pad-selected{suffix}.png") as selected:
+    pad_pairs = [
+        ("pad-day", "", "meadow-pads.webp"),
+        ("pad-day", "-2x", "meadow-pads-2x.webp"),
+        ("pad-dark", "", "meadow-pads-dark.webp"),
+        ("pad-dark", "-2x", "meadow-pads-dark-2x.webp"),
+    ]
+    for prefix, suffix, key_name in pad_pairs:
+        idle_path = source / f"{prefix}{suffix}.png"
+        sel_path = source / f"{prefix}-selected{suffix}.png"
+        if not idle_path.exists() and prefix == "pad-day":
+            idle_path = source / f"pad{suffix}.png"
+            sel_path = source / f"pad-selected{suffix}.png"
+        with Image.open(idle_path) as idle, Image.open(sel_path) as selected:
             if idle.size != selected.size:
                 raise ValueError(f"두 설치대{suffix} 프레임 크기가 다릅니다.")
             sheet = Image.new("RGBA", (idle.width * 2, idle.height))
@@ -142,25 +209,30 @@ def pack(source: Path, out: Path):
     terrain_meta = {}
     for biome in ("meadow", "river", "ochre", "snow"):
         for theme in ("day", "dark"):
-            high_src = source / f"{biome}-{theme}-2x.png"
-            with Image.open(high_src).convert("RGB") as high_img:
-                assert high_img.size == HIGH_SIZE, f"{high_src.name} 크기 불일치: {high_img.size}"
-                f2x = f"{biome}-{theme}-2x.webp"
-                b2x = encode_cwebp(high_img, out / f2x, quality=92)
-                low_img = high_img.resize(NORM_SIZE, Image.Resampling.LANCZOS)
-                f1x = f"{biome}-{theme}-1x.webp"
-                b1x = encode_cwebp(low_img, out / f1x, quality=90)
-                terrain_meta[f"{biome}-{theme}"] = {
-                    "1x": {"file": f1x, "size": list(NORM_SIZE), "bytes": b1x, "vramBytes": NORM_SIZE[0] * NORM_SIZE[1] * 4},
-                    "2x": {"file": f2x, "size": list(HIGH_SIZE), "bytes": b2x, "vramBytes": HIGH_SIZE[0] * HIGH_SIZE[1] * 4},
-                }
+            v3_master = master_dir / f"{biome}-{theme}-master.png"
+            if v3_master.exists():
+                high_img = composite_terrain(v3_master, source, is_dark=(theme == "dark"))
+            else:
+                high_src = source / f"{biome}-{theme}-2x.png"
+                with Image.open(high_src).convert("RGB") as loaded:
+                    assert loaded.size == HIGH_SIZE, f"{high_src.name} 크기 불일치: {loaded.size}"
+                    high_img = loaded.copy()
+            f2x = f"{biome}-{theme}-2x.webp"
+            b2x = encode_cwebp(high_img, out / f2x, quality=92)
+            low_img = high_img.resize(NORM_SIZE, Image.Resampling.LANCZOS)
+            f1x = f"{biome}-{theme}-1x.webp"
+            b1x = encode_cwebp(low_img, out / f1x, quality=90)
+            terrain_meta[f"{biome}-{theme}"] = {
+                "1x": {"file": f1x, "size": list(NORM_SIZE), "bytes": b1x, "vramBytes": NORM_SIZE[0] * NORM_SIZE[1] * 4},
+                "2x": {"file": f2x, "size": list(HIGH_SIZE), "bytes": b2x, "vramBytes": HIGH_SIZE[0] * HIGH_SIZE[1] * 4},
+            }
 
     # 4) 성문 앞/뒤 2패스 + 공용 아우라
     gate_back = pack_gate_layer(source / "gate-back-2x.png", out / "gate-back.webp")
     gate_front = pack_gate_layer(source / "gate-front-2x.png", out / "gate-front.webp")
     aura = build_wave_aura(out / "wave-aura.webp")
 
-    # 5) 고밀도 활성 세트 VRAM ≤ 12 MiB 수학 검증
+    # 5) 고밀도 활성 세트 VRAM ≤ 12 MiB 수학 검증 (주간/다크 패드는 한 번에 1종만 GPU에 상주)
     high_vram = (
         HIGH_SIZE[0] * HIGH_SIZE[1] * 4
         + gate_back["vramBytes"]

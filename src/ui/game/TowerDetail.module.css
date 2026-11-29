@@ -8,6 +8,12 @@
 
 .detail[data-compact] { gap: var(--s2); }
 
+.detail :global([data-portrait]),
+.head > :first-child {
+  border-radius: var(--chamfer-sm);
+  background: var(--r6-portrait-well, transparent);
+}
+
 .head {
   display: flex;
   align-items: center;

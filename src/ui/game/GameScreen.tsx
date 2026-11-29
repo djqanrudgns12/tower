@@ -67,6 +67,7 @@ interface Props {
   bestWave?: number | null;
   onFont(scale: FontScale): void;
   onSound(on: boolean): void;
+  onToggleTheme?(): void;
   onExit(reason: 'over' | 'abandon'): void;
   /** 첫 연습 판(PRD §12.2). 있으면 안내 문장·건너뛰기·연습 끝 패널을 보인다. */
   practice?: { onFinish(next: 'new' | 'again' | 'home'): void };
@@ -98,6 +99,7 @@ export function GameScreen({
   bestWave = null,
   onFont,
   onSound,
+  onToggleTheme,
   onExit,
   practice,
 }: Props) {
@@ -246,6 +248,7 @@ export function GameScreen({
   const [cursor, setCursor] = useState<string | null>(null);
   const [fieldFocused, setFieldFocused] = useState(false);
   const [lastBuilt, setLastBuilt] = useState<number | null>(null);
+  const [pathPreview, setPathPreview] = useState(false);
   const paused = view.pause.length > 0;
   // 새 타워 고르기 창(징집): 웨이브 사이에 막으로 전장과 문제 카드까지 덮는다. 열리면 떠 있던 메뉴·도구 묶음·진화 창을 먼저 닫는다.
   const recruitChoices = showRecruit(view) ? recruitOffer(view) : null;
@@ -366,11 +369,12 @@ export function GameScreen({
       reducedMotion,
       highContrastMap,
       lightTheme,
+      pathPreview,
       onTap,
       onIcons: setIcons,
       onCamera,
     });
-  }, [bridge, selection, magnify, keyboardSlotId, reducedMotion, highContrastMap, lightTheme, onTap, onCamera]);
+  }, [bridge, selection, magnify, keyboardSlotId, reducedMotion, highContrastMap, lightTheme, pathPreview, onTap, onCamera]);
 
   const blockReason = useCallback((type: TowerId) => {
     if (!trading) return lock ?? '지금은 할 수 없어요';
@@ -576,7 +580,14 @@ export function GameScreen({
       onUpgrade={onUpgrade} onEvolve={onEvolve} onSell={onSell} onUndo={onUndo} />
   ) : null;
   const contextBody: ReactNode = detail ? <>{detail}{tools}</> : (r6Preview
-    ? <R6WaveForecast preview={r6Preview} wave={nextWave} airGap={r6Preview.traits.includes('traits/flying') && !towers.some(canHitAir)} />
+    ? <R6WaveForecast
+      preview={r6Preview}
+      wave={nextWave}
+      airGap={r6Preview.traits.includes('traits/flying') && !towers.some(canHitAir)}
+      owned={towers}
+      onArm={onArm}
+      {...(fitBattle ? { onPathPreview: setPathPreview } : {})}
+    />
     : between && forecast
       ? <WaveForecast balance={b} preview={forecast} urlOf={urlOf} icons={icons} warning={warning} compact={compact || layout.mode === 'S'} />
       : view.phase === 'BATTLE' ? <Remaining count={remaining} /> : null);
@@ -814,6 +825,8 @@ export function GameScreen({
     <Hud view={view} burning={b.burning} relicInfo={b} icons={icons} mode={layout.mode} compactRail={compact}
       goldRef={goldRef} reducedMotion={reducedMotion} bestWave={bestWave}
       r6={r6} remaining={remaining} biomeLabel={themeLabel?.biomeShort} phaseBadge={themeLabel?.chapterBadge}
+      lightTheme={lightTheme} soundOn={soundOn} onSound={onSound}
+      {...(onToggleTheme ? { onToggleTheme } : {})}
       onPause={() => controller.pause('USER')} />
   );
   const mobileContext = !practiceDone && contextBody && (r6 || view.phase !== 'BATTLE') && (
@@ -851,6 +864,15 @@ export function GameScreen({
                 {skip}
                 {practiceDone ? null : contextBody}
               </Card>
+              {r6 && !compact && !practiceDone && themeLabel && (
+                <Card className={css.roadmap} aria-label="웨이브 구간 안내">
+                  <div className={css.roadmapHead}>
+                    <strong>{themeLabel.chapterBadge}</strong>
+                    <span>{Math.ceil(Math.max(1, view.wave) / 5) * 5}웨이브 보스</span>
+                  </div>
+                  {locked && <p className={css.roadmapNext}>{locked}</p>}
+                </Card>
+              )}
             </Card>
             <div className={css.bottom}>{bottom}</div>
           </>

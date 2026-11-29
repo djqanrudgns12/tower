@@ -363,6 +363,24 @@
   background: var(--r6-glass-card);
   border-color: var(--r6-glass-border);
 }
+.roadmap {
+  flex: none;
+  display: grid;
+  gap: 4px;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--r6-glass-card);
+  border-color: var(--r6-glass-border);
+  font-size: var(--fs-caption);
+}
+.roadmapHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.roadmapHead strong { color: var(--text-strong); font-weight: 700; }
+.roadmapHead span { color: var(--accent-amber); font-weight: 700; }
+.roadmapNext { margin: 0; color: var(--accent-teal); font-weight: 600; font-size: var(--fs-caption); }
 .modeR[data-r6] .rail:has(details[open]) .slotDock > details[open] { min-height: 100px; }
 .modeS[data-r6] .contextS { margin: 0; }
 .modeR[data-r6] { --desktop-quiz-height: clamp(142px, 19.5dvh, 158px); }

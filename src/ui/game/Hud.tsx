@@ -27,6 +27,10 @@ interface Props {
   remaining?: number;
   biomeLabel?: string | undefined;
   phaseBadge?: string | undefined;
+  lightTheme?: boolean;
+  soundOn?: boolean;
+  onSound?(on: boolean): void;
+  onToggleTheme?(): void;
   onPause(): void;
 }
 
@@ -45,7 +49,7 @@ export function streakGems(view: Pick<GameView, 'burningSecondsLeft' | 'battleSt
  * - R 압축(낮은 화면): 두 줄 — 성문·일시정지 / 골드·웨이브·점수·불꽃.
  * - S(휴대폰): 한 줄 — 성문·골드·웨이브·불꽃·일시정지(점수는 결과에서 본다).
  */
-export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, reducedMotion = false, bestWave = null, relicInfo, icons = {}, r6 = false, remaining = 0, biomeLabel, phaseBadge, onPause }: Props) {
+export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, reducedMotion = false, bestWave = null, relicInfo, icons = {}, r6 = false, remaining = 0, biomeLabel, phaseBadge, lightTheme = true, soundOn = true, onSound, onToggleTheme, onPause }: Props) {
   const ratio = view.gateMaxHp ? view.gateHp / view.gateMaxHp : 0;
   const waveNo = Math.max(1, view.wave);
   const { burning, lit } = streakGems(view, rule);
@@ -112,7 +116,17 @@ export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, r
       title={burning ? `연속 정답 보너스 · ${speed}` : `연속 정답 · 다 모으면 보너스(${speed})`}
     >
       <span className={css.gems}>
-        {r6 ? <><LineIcon name="hud/streak" size={flameSize} /><strong>{lit}/{rule.streak}</strong></> : Array.from({ length: rule.streak }, (_, i) => (
+        {r6 ? (
+          <>
+            <LineIcon name="hud/streak" size={flameSize} />
+            <span className={css.streakDots} aria-hidden="true">
+              {Array.from({ length: rule.streak }, (_, i) => (
+                <span key={i} className={css.streakDot} data-lit={i < lit || undefined} />
+              ))}
+            </span>
+            <strong>{lit}/{rule.streak}</strong>
+          </>
+        ) : Array.from({ length: rule.streak }, (_, i) => (
           <BattleIcon key={i} name="flame" size={flameSize} className={(i < lit ? css.lit : css.unlit) ?? ''} />
         ))}
       </span>
@@ -138,10 +152,30 @@ export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, r
             {phaseBadge && <span className={css.phaseChip}>{phaseBadge}</span>}
           </span>
         )}
-        {!phone && <span className={css.stat} role="img" aria-label={`남은 적 ${remaining}마리`} title="남은 적"><LineIcon name="hud/enemies" size={18} /><span className={css.metricLabel} aria-hidden="true">남은 적</span>{fmtNumber(remaining)}</span>}
+        {!phone && <span className={css.stat} role="img" aria-label={`남은 적 ${remaining}마리`} title="남은 적"><LineIcon name="hud/enemies" size={18} /><span className={css.metricLabel} aria-hidden="true">남은 적</span><strong>{fmtNumber(remaining)}</strong></span>}
         {flames}
         {!phone && relics}
         {!phone && score}
+        {!phone && onSound && (
+          <IconButton
+            label={soundOn ? '소리 끄기' : '소리 켜기'}
+            icon={<LineIcon name={soundOn ? 'hud/sound-on' : 'hud/sound-off'} />}
+            variant="secondary"
+            still
+            className={css.hudIconBtn}
+            onClick={() => onSound(!soundOn)}
+          />
+        )}
+        {!phone && onToggleTheme && (
+          <IconButton
+            label={lightTheme ? '어두운 화면으로 바꾸기' : '밝은 화면으로 바꾸기'}
+            icon={<LineIcon name={lightTheme ? 'hud/moon' : 'hud/sun'} />}
+            variant="secondary"
+            still
+            className={css.hudIconBtn}
+            onClick={onToggleTheme}
+          />
+        )}
         {pause}
       </Card>
     );

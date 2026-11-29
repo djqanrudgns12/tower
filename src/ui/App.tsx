@@ -214,6 +214,7 @@ export function App() {
             bestWave={screen.bestWave ?? null}
             onFont={(f: FontScale) => update({ fontScale: f })}
             onSound={(on: boolean) => update({ soundOn: on })}
+            onToggleTheme={() => update({ lightTheme: settings.lightTheme === false })}
             onExit={reason => (screen.practice ? finishPractice(screen.controller, 'home') : exitGame(screen.controller, reason, screen.bestWave ?? null))}
             {...(screen.practice ? { practice: { onFinish: (next: 'new' | 'again' | 'home') => finishPractice(screen.controller, next) } } : {})}
           />

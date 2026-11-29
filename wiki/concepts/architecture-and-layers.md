@@ -4,7 +4,7 @@ type: hub
 title: 아키텍처 및 7계층 경계
 status: active
 updated: 2026-11-25
-verified: { commit: e71cac75, date: 2026-11-28 }
+verified: { commit: fbf8630b, date: 2026-11-29 }
 sources:
   - path: eslint.config.js
     sha256: c31e0b81c328afa95f60c55519946283ed1101feb66424f0009d0a19a87cf4aa

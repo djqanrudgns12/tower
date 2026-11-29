@@ -40,22 +40,32 @@ class ProjectedMapAssetsTest(unittest.TestCase):
     def test_two_pad_frames_share_opaque_foot_and_transparent_padding(self):
         w, h = SPEC["padSize"]
         px, py = SPEC["padPivot"]
-        with Image.open(ASSETS / "meadow-pads.webp") as image:
-            self.assertEqual((image.format, image.size, image.mode), ("WEBP", (w * 2, h), "RGBA"))
-            idle, active = (image.crop((i * w, 0, (i + 1) * w, h)) for i in range(2))
-            self.assertEqual(idle.getchannel("A").tobytes(), active.getchannel("A").tobytes())
-            self.assertEqual(idle.getpixel((0, 0))[3], 0)
-            self.assertEqual(idle.getpixel((px, py))[3], 255)
-            self.assertGreater(active.getpixel((px, py))[0], idle.getpixel((px, py))[0])
+        for fname in ("meadow-pads.webp", "meadow-pads-dark.webp"):
+            with self.subTest(pad=fname), Image.open(ASSETS / fname) as image:
+                self.assertEqual((image.format, image.size, image.mode), ("WEBP", (w * 2, h), "RGBA"))
+                idle, active = (image.crop((i * w, 0, (i + 1) * w, h)) for i in range(2))
+                self.assertEqual(idle.getchannel("A").tobytes(), active.getchannel("A").tobytes())
+                self.assertEqual(idle.getpixel((0, 0))[3], 0)
+                self.assertEqual(idle.getpixel((px, py))[3], 255)
+                self.assertGreater(active.getpixel((px, py))[0], idle.getpixel((px, py))[0])
 
     def test_v2_multilayer_biomes_vram_and_gate_split(self):
         meta = json.loads((ASSETS / "map-v2-meta.json").read_text())
         self.assertLessEqual(meta["highVramMiB"] * 1024 * 1024, VRAM_BUDGET_BYTES)
 
-        # 2× 고해상도 설치대 검증
+        # 2× 고해상도 주간·야간 설치대 검증
         w2, h2 = SPEC["padSize"][0] * 2, SPEC["padSize"][1] * 2
-        with Image.open(ASSETS / "meadow-pads-2x.webp") as pads2x:
-            self.assertEqual(pads2x.size, (w2 * 2, h2))
+        for fname in ("meadow-pads-2x.webp", "meadow-pads-dark-2x.webp"):
+            with self.subTest(pad2x=fname), Image.open(ASSETS / fname) as pads2x:
+                self.assertEqual(pads2x.size, (w2 * 2, h2))
+
+        # V3 마스크: 도로와 설치대 0px 불투명 겹침 검증
+        guides = ROOT / "asset-source/r6/map-v3/guides"
+        with Image.open(guides / "mask-road-2x.png") as mr, Image.open(guides / "mask-slots-2x.png") as ms:
+            r_bytes = mr.convert("L").tobytes()
+            s_bytes = ms.convert("L").tobytes()
+            overlap = sum(1 for a, b in zip(r_bytes, s_bytes) if a > 128 and b > 128)
+            self.assertEqual(overlap, 0)
 
         # 4대 학년 바이옴 × 주간/다크 × 1x/2x 검증
         for biome in ("meadow", "river", "ochre", "snow"):

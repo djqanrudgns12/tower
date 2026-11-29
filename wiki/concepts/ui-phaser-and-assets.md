@@ -4,10 +4,10 @@ type: hub
 title: 화면(R04 UI)·전장(Phaser/Spine)·제작 공정
 status: active
 updated: 2026-11-26
-verified: { commit: e71cac75, date: 2026-11-28 }
+verified: { commit: fbf8630b, date: 2026-11-29 }
 sources:
   - path: src/game/bridge.ts
-    sha256: e80c705a43811030f511489b3d34605235192d716ff12a87368dccfe30ef646a
+    sha256: "95c2c963bc0f6c26be93c58d9c2f88a3cd07b55af0235710350bb58ed77821d6"
   - path: src/game/r6/manifest.ts
     sha256: "9c09e539b001571173004021b1bdb90fe4c367179672def27eed3580214fd13d"
   - path: docs/renewal/r6/map-spec.md

@@ -66,6 +66,9 @@
   height: 40px;
   display: grid;
   place-items: center;
+  border-radius: var(--chamfer-sm);
+  background: var(--r6-portrait-well, var(--bg-elevated));
+  border: 1px solid var(--border-hairline);
 }
 
 .pick[data-short] .pickArt { opacity: 0.5; }

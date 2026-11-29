@@ -4,7 +4,7 @@ type: lessons
 title: 운영·워크플로 교훈 원장
 status: active
 updated: 2026-11-16
-verified: { commit: e71cac75, date: 2026-11-28 }
+verified: { commit: fbf8630b, date: 2026-11-29 }
 sources:
   - path: AGENTS.md
     sha256: "6a114bb3e7c1c01e63f75603742e3aa7811719234dc84c2471b0d045fbb26bf4"
