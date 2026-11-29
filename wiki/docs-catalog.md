@@ -10,14 +10,14 @@ generated_by: tools/wiki/gen.mjs
 
 > 이 파일은 `npm run wiki:sync` (`tools/wiki/gen.mjs`)가 코드·계약 JSON·SQL에서 결정적으로 자동 생성합니다. 직접 수정하지 마세요.
 
-- 스캔된 마크다운 총계: **227개 파일** · **2,052,088자** · 추정 **약 1,333,970 토큰**
+- 스캔된 마크다운 총계: **227개 파일** · **2,052,093자** · 추정 **약 1,333,973 토큰**
 - **경고**: `해시 고정(validate-plan)` 문서는 1바이트도 수정·이동하면 안 되며, `링크·참조 검사(validate-plan)` 및 `코드·시험 경로 참조` 문서도 기존 경로를 그대로 유지해야 합니다.
 
 ## 분류별 요약
 
 | 분류 | 파일 수 | 글자 수 | 추정 토큰 |
 | --- | ---: | ---: | ---: |
-| 01. 진입·규약 및 LLM Wiki | 34 | 167,665 | 109,001 |
+| 01. 진입·규약 및 LLM Wiki | 34 | 167,670 | 109,004 |
 | 02. 리뉴얼 현행 기준 (PRD보다 우선) | 89 | 742,137 | 482,433 |
 | 03. 호스팅·배포·운영 기준 | 3 | 36,412 | 23,669 |
 | 04. 문제은행 CR-1000 공동검수 | 6 | 201,954 | 131,272 |
@@ -41,7 +41,7 @@ generated_by: tools/wiki/gen.mjs
 | [wiki/_inbox/2026-11-25-antigravity-ai-생성-그림은-콘셉트파츠-원화까지-양산은-blender-cab085.md](../wiki/_inbox/2026-11-25-antigravity-ai-생성-그림은-콘셉트파츠-원화까지-양산은-blender-cab085.md) | 현행 활성 | Reference / Navigation | - | 1 | 788 |
 | [wiki/_inbox/2026-11-25-antigravity-브라우저-fps저사양-계측은-일반-우선순위접속-0명-조건--8f2258.md](../wiki/_inbox/2026-11-25-antigravity-브라우저-fps저사양-계측은-일반-우선순위접속-0명-조건--8f2258.md) | 현행 활성 | Reference / Navigation | - | 1 | 769 |
 | [wiki/_inbox/2026-11-25-antigravity-이미지-생성-한도429-대비-예약-및-작업-전환-e14595.md](../wiki/_inbox/2026-11-25-antigravity-이미지-생성-한도429-대비-예약-및-작업-전환-e14595.md) | 현행 활성 | Reference / Navigation | - | 1 | 717 |
-| [wiki/codemap.md](../wiki/codemap.md) | 현행 활성 | Reference / Navigation | - | 15 | 14,139 |
+| [wiki/codemap.md](../wiki/codemap.md) | 현행 활성 | Reference / Navigation | - | 15 | 14,144 |
 | [wiki/commands.md](../wiki/commands.md) | 현행 활성 | Reference / Navigation | - | 3 | 6,343 |
 | [wiki/concepts/architecture-and-layers.md](../wiki/concepts/architecture-and-layers.md) | 현행 활성 | Explanation | - | 5 | 4,480 |
 | [wiki/concepts/combat-towers-and-balance.md](../wiki/concepts/combat-towers-and-balance.md) | 현행 활성 | Explanation | - | 6 | 4,447 |

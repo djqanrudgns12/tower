@@ -16,7 +16,8 @@ test('선택한 학년만 적재하고 로딩 중에는 시작을 막으며 학�
 
   await page.getByRole('textbox', { name: '닉네임' }).fill('학년적재시험');
   const gradeSelect = page.getByRole('combobox', { name: '학년', exact: true });
-  await gradeSelect.selectOption('5');
+  await gradeSelect.click();
+  await page.locator('[role="listbox"][aria-label="학년"] [role="option"][data-value="5"]').click();
   await expect(page.getByRole('region', { name: '새 게임 준비' })).toContainText('문제를 불러오는 중이에요.');
   await expect(page.getByRole('button', { name: '새 게임', exact: true })).toHaveAttribute('aria-disabled', 'true');
 
@@ -38,7 +39,8 @@ test('학년 파일 전송 실패를 알리고 다시 불러오면 게임을 시
   await page.addInitScript(() => localStorage.setItem('vocabulary-td.settings', JSON.stringify({ shareRecordsAsked: true })));
   await page.goto('/');
   await page.getByRole('textbox', { name: '닉네임' }).fill('학년재시도');
-  await page.getByRole('combobox', { name: '학년', exact: true }).selectOption('6');
+  await page.getByRole('combobox', { name: '학년', exact: true }).click();
+  await page.locator('[role="listbox"][aria-label="학년"] [role="option"][data-value="6"]').click();
   await expect(page.getByRole('region', { name: '새 게임 준비' })).toContainText('문제를 불러오지 못했어요.');
   await page.getByRole('region', { name: '새 게임 준비' }).getByRole('button', { name: '다시 불러오기' }).click();
   await expect(page.getByRole('button', { name: '새 게임', exact: true })).not.toHaveAttribute('aria-disabled', 'true');

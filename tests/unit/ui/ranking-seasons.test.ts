@@ -11,7 +11,7 @@ it.each(['single_score', 'best_wave', 'local_device'] as const)('%s 홈은 시�
     ...common, tab, onTabChange: noop, defaultGrade: 3, defaultDifficulty: 'Normal', refreshTick: 0,
     boardRef: { current: null }, onOpenDetailModal: noop,
   }));
-  expect(board).toMatch(/<option[^>]*value="all_time"[^>]*selected=""[^>]*>시즌 2<\/option>|<option[^>]*selected=""[^>]*value="all_time"[^>]*>시즌 2<\/option>/);
+  expect(board).toMatch(/role="combobox"[^>]*aria-label="집계 기간"[^>]*data-value="all_time"[^>]*>.*?시즌 2/);
   const detail = renderToStaticMarkup(createElement(RankingModal, {
     ...common, initialTab: tab, initialGrade: 3, initialDifficulty: 'Normal', initialPeriod: 'season1', onClose: noop,
   }));

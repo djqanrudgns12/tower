@@ -92,7 +92,17 @@ export function SteleStudyPanel({ preferredGrade }: Props) {
           className={css.studyRandomBtn}
           onClick={handleRandom}
         >
-          랜덤
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M2.5 5h2.6a2 2 0 0 1 1.6.8l2.6 3.4a2 2 0 0 0 1.6.8h2.6M11.8 8.2 13.8 10l-2 1.8M2.5 11h2.6a2 2 0 0 0 1.6-.8l.7-.9M9.5 6.7l.6-.9a2 2 0 0 1 1.6-.8h1.8M11.8 3.2 13.8 5l-2 1.8"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.65"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <span>랜덤</span>
         </button>
       </div>
 
@@ -121,11 +131,13 @@ export function SteleStudyPanel({ preferredGrade }: Props) {
             {card.meaning}
           </p>
 
-          <p className={css.exampleText} data-content>
-            ‘{card.examplePrefix}
-            {card.exampleHighlight && <strong className={css.exampleHighlight}>{card.exampleHighlight}</strong>}
-            {card.exampleSuffix}’
-          </p>
+          <div className={css.exampleBox}>
+            <p className={css.exampleText} data-content>
+              ‘{card.examplePrefix}
+              {card.exampleHighlight && <strong className={css.exampleHighlight}>{card.exampleHighlight}</strong>}
+              {card.exampleSuffix}’
+            </p>
+          </div>
         </div>
       </div>
     </section>

@@ -18,9 +18,17 @@ import {
 } from '../../../application/lobby';
 import { DIFFICULTY_COPY, fmtNumber } from '../../copy';
 import { R6_HOME_ICONS } from '../r6Map';
+import { HomeSelect, type HomeSelectOption, type HomeSelectTone } from './HomeSelect';
 import { RANKING_EXTRA } from './homeCopy';
 import { R6_PORTRAITS } from './portraitDeck';
 import css from './home.module.css';
+
+const DIFFICULTY_DOT_TONES: Record<DifficultyId, HomeSelectTone> = {
+  Easy: 'emerald',
+  Normal: 'teal',
+  Hard: 'amber',
+  Crazy: 'coral',
+};
 
 export const TAB_LABELS: Record<RankingTabId, string> = {
   single_score: '최고 점수',
@@ -42,7 +50,7 @@ export function formatPrimaryMetric(tab: RankingTabId, value: number): string {
   return `${fmtNumber(value)}점`;
 }
 
-function avatarForNickname(nickname: string): string {
+export function avatarForNickname(nickname: string): string {
   const idx = fnv1a32(nickname || 'player') % R6_PORTRAITS.length;
   return `${import.meta.env.BASE_URL}${R6_PORTRAITS[idx]!.path}`;
 }
@@ -92,8 +100,10 @@ export function RankingBoard({
   const [highlightedMe, setHighlightedMe] = useState(false);
 
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const scrollRegionRef = useRef<HTMLDivElement | null>(null);
   const myRowRef = useRef<HTMLLIElement | null>(null);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [canScroll, setCanScroll] = useState(false);
 
   const sharing = useSyncExternalStore(subscribeRecordSharing, isRecordSharingEnabled, () => false);
   const telemetry = useSyncExternalStore(
@@ -174,6 +184,39 @@ export function RankingBoard({
   const showPodium = tab !== 'local_device' && Boolean(data && data.entries.length >= 3);
   const listEntries: readonly RankingEntry[] = showPodium ? data!.entries.slice(3) : (data?.entries ?? []);
   const myEntryInList = Boolean(data?.entries.some(e => e.isMe));
+  const showSparseInvite = tab !== 'local_device' && Boolean(data && data.entries.length > 0 && data.entries.length < 3);
+
+  useEffect(() => {
+    const el = scrollRegionRef.current;
+    if (!el) {
+      setCanScroll(false);
+      return undefined;
+    }
+    const measure = () => {
+      setCanScroll(el.scrollHeight - el.clientHeight > 8);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [tab, data?.entries.length, showPodium]);
+
+  const gradeOptions: HomeSelectOption<string>[] = gradeList.map(g => ({
+    value: String(g),
+    label: g === 'all' ? '전체 학년' : `${g}학년`,
+  }));
+
+  const difficultyOptions: HomeSelectOption<DifficultyId>[] = DIFFICULTY_IDS.map(d => ({
+    value: d,
+    label: DIFFICULTY_COPY[d].label,
+    dotTone: DIFFICULTY_DOT_TONES[d],
+  }));
+
+  const periodOptions: HomeSelectOption<RankingPeriod>[] = RANKING_PERIOD_OPTIONS.map(p => ({
+    value: p,
+    label: PERIOD_LABELS[p],
+  }));
 
   const localBestScore = tab === 'local_device' && data && data.entries.length > 0
     ? Math.max(...data.entries.map(e => e.primaryValue))
@@ -203,9 +246,7 @@ export function RankingBoard({
       <div className={`${css.ceramicCard} ${css.rankingPanel}`}>
         <div className={css.rankHeader}>
           <div className={css.rankTitleGroup}>
-            <span className={css.icon3dWrap} aria-hidden="true">
-              <img src={R6_HOME_ICONS.trophy} width={22} height={22} alt="" className={`${css.rankTrophyImg} ${css.icon3d}`} />
-            </span>
+            <img src={R6_HOME_ICONS.trophy} width={22} height={22} alt="" aria-hidden="true" className={css.rankTrophyImg} />
             <h2 className={css.sectionTitle}>랭킹</h2>
             <span className={css.rankScopeChip}>{tab === 'local_device' ? '이 기기' : 'TOP 100'}</span>
           </div>
@@ -255,46 +296,35 @@ export function RankingBoard({
           className={css.rankPanelBody}
         >
           <div className={css.rankFilterRow}>
-            <select
-              aria-label="학년 범위"
-              className={css.rankSelect}
+            <HomeSelect
+              ariaLabel="학년 범위"
+              compact
+              className={css.rankFilterSelect}
               value={String(effectiveGrade)}
-              onChange={e => setGrade(e.target.value === 'all' ? 'all' : (Number(e.target.value) as 3 | 4 | 5 | 6))}
-            >
-              {gradeList.map(g => (
-                <option key={String(g)} value={String(g)}>
-                  {g === 'all' ? '전체 학년' : `${g}학년`}
-                </option>
-              ))}
-            </select>
+              options={gradeOptions}
+              onChange={v => setGrade(v === 'all' ? 'all' : (Number(v) as 3 | 4 | 5 | 6))}
+            />
 
             {(tab === 'single_score' || tab === 'best_wave') && (
-              <select
-                aria-label="난이도 범위"
-                className={css.rankSelect}
+              <HomeSelect<DifficultyId>
+                ariaLabel="난이도 범위"
+                compact
+                className={css.rankFilterSelect}
                 value={difficulty}
-                onChange={e => setDifficulty(e.target.value as DifficultyId)}
-              >
-                {DIFFICULTY_IDS.map(d => (
-                  <option key={d} value={d}>
-                    {DIFFICULTY_COPY[d].label}
-                  </option>
-                ))}
-              </select>
+                options={difficultyOptions}
+                onChange={setDifficulty}
+              />
             )}
 
-            <select
-              aria-label="집계 기간"
-              className={css.rankSelect}
+            <HomeSelect<RankingPeriod>
+              ariaLabel="집계 기간"
+              compact
+              align="end"
+              className={css.rankFilterSelect}
               value={period}
-              onChange={e => setPeriod(e.target.value as RankingPeriod)}
-            >
-              {RANKING_PERIOD_OPTIONS.map(p => (
-                <option key={p} value={p}>
-                  {PERIOD_LABELS[p]}
-                </option>
-              ))}
-            </select>
+              options={periodOptions}
+              onChange={setPeriod}
+            />
           </div>
 
           <div className={css.rankBodyBox}>
@@ -312,7 +342,7 @@ export function RankingBoard({
               </div>
             ) : (
               // 안에서 스크롤하므로 키보드로 닿도록 포커스 가능한 이름 있는 영역으로 감싼다(WCAG 2.1.1).
-              <div className={css.rankScroll} tabIndex={0} role="region" aria-label={RANKING_EXTRA.listLabel}>
+              <div ref={scrollRegionRef} className={css.rankScroll} tabIndex={0} role="region" aria-label={RANKING_EXTRA.listLabel}>
                 {tab === 'local_device' && (
                   <div className={css.localKpiGrid}>
                     <div className={css.localKpiBox}>
@@ -402,6 +432,19 @@ export function RankingBoard({
                     </li>
                   ))}
                 </ol>
+                {showSparseInvite && (
+                  <div className={css.sparseInvite}>
+                    {[2, 3].filter(rank => rank > data!.entries.length).map(rank => (
+                      <div key={rank} className={css.sparseSlot}>
+                        <span className={css.sparseBadge}>{rank}</span>
+                        <span className={css.sparseLabel}>{rank}위 도전자를 기다리고 있어요</span>
+                      </div>
+                    ))}
+                    <p className={css.sparseHint}>
+                      지금 새 게임을 완주하면 상위 3위 포디움에 바로 오를 수 있어요.
+                    </p>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -415,12 +458,12 @@ export function RankingBoard({
                     ? `${myEntry.rank}위 · ${formatPrimaryMetric(tab, myEntry.primaryValue)}`
                     : data ? '기록 없음' : '불러오는 중'}
                 </span>
-                {tab !== 'local_device' && myEntryInList && !showPodium && (
+                {canScroll && tab !== 'local_device' && myEntryInList && !showPodium && (
                   <button type="button" className={css.jumpBtn} onClick={handleJumpToMe}>
                     내 위치
                   </button>
                 )}
-                {tab !== 'local_device' && myEntryInList && showPodium && myEntry && myEntry.rank > 3 && (
+                {canScroll && tab !== 'local_device' && myEntryInList && showPodium && myEntry && myEntry.rank > 3 && (
                   <button type="button" className={css.jumpBtn} onClick={handleJumpToMe}>
                     내 위치
                   </button>

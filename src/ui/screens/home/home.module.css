@@ -1,18 +1,19 @@
-/* v3 데이라이트 세라믹 홈 · 랭킹 · 교실 QR 스타일
-   규칙: gradient·backdrop-filter·Left Accent Border(막대기) 0건, 최소 글자 13px, 최소 터치 44px */
+/* v4 정교화 세라믹 홈 · 커스텀 드롭다운 · 랭킹 · 전 구간 반응형 스타일
+   불변 제약: gradient·backdrop-filter·Left Accent Border(막대기) 0건, 최소 글자 13px, 최소 터치 44px */
 
 .lobbyRoot {
   --ring: var(--focus-ring);
   position: relative;
   width: 100%;
   min-height: 100dvh;
-  background: var(--bg-canvas);
+  background: var(--home-canvas);
   color: var(--text-strong);
   font-family: var(--font-body);
   overflow-x: clip;
   word-break: keep-all;
   display: flex;
   flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .foreground {
@@ -29,35 +30,25 @@
   outline-offset: 2px;
 }
 
-/* 3D 세라믹 아이콘: 라이트 모드에서는 순백 배경을 곱하기 블렌드로 녹이고, 다크 모드에서는 흰 미니 칩에 담는다. */
-.icon3dWrap {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-:root:not([data-theme='dark']) .icon3d {
-  mix-blend-mode: multiply;
-}
-
-:root[data-theme='dark'] .icon3dWrap,
-:root[data-theme='dark'] .crestWrap {
-  background: #FFFFFF;
-  border-radius: 8px;
-  padding: 2px;
-}
-
-/* ── 1. 초슬림 원라인 상단 헤더 ── */
+/* ── 1. 스티키 정렬 상단 헤더 (와이드 1280px 축 0px 정렬 + 모바일 2단) ── */
 .headerBar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
   width: 100%;
-  background: var(--bg-panel);
-  border-bottom: 1px solid var(--border-hairline);
+  background: var(--home-header-bg);
+  border-bottom: 1px solid var(--home-card-border);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+
+.headerInner {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
   padding: 8px 20px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
 }
 
 .brandGroup {
@@ -79,8 +70,7 @@
 .crestImg {
   width: 36px;
   height: 36px;
-  object-fit: cover;
-  border-radius: 8px;
+  object-fit: contain;
   display: block;
 }
 
@@ -108,7 +98,7 @@
   border-radius: 999px;
   background: var(--accent-teal-soft);
   border: 1px solid var(--teal-border);
-  color: var(--accent-teal);
+  color: var(--home-tab-active-ink);
   font-size: 13px;
   font-weight: 800;
   line-height: 1.25;
@@ -116,6 +106,7 @@
 }
 
 .headerActions {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -138,12 +129,12 @@
   justify-content: center;
   gap: 6px;
   white-space: nowrap;
-  transition: background-color 120ms, color 120ms;
+  transition: background-color 120ms, color 120ms, border-color 120ms;
 }
 
 @media (hover: hover) {
   .navGhostBtn:hover {
-    background: var(--track-bg);
+    background: var(--home-hover-bg);
     color: var(--text-strong);
   }
 }
@@ -151,9 +142,15 @@
 .navIconImg {
   width: 22px;
   height: 22px;
-  object-fit: cover;
-  border-radius: 5px;
+  object-fit: contain;
   display: block;
+  flex-shrink: 0;
+}
+
+.navLabelWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .navLabel {
@@ -174,12 +171,52 @@
   font-variant-numeric: tabular-nums;
 }
 
+.headerDivider {
+  width: 1px;
+  height: 20px;
+  background: var(--home-card-border);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+.themeToggleBtn {
+  min-height: var(--touch);
+  min-width: var(--touch);
+  width: var(--touch);
+  height: var(--touch);
+  padding: 0;
+  border: 1px solid var(--home-control-border);
+  border-radius: 12px;
+  background: var(--home-elevated-bg);
+  color: var(--text-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 120ms, border-color 120ms, transform 120ms;
+}
+
+@media (hover: hover) {
+  .themeToggleBtn:hover {
+    background: var(--home-hover-bg);
+    border-color: var(--home-control-border-hover);
+  }
+}
+
+.themeToggleBtn:active {
+  transform: scale(0.96);
+}
+
+.themeToggleSvg {
+  display: block;
+}
+
 /* ── 2. 메인 2열 그리드 (좌 62% · 우 38%) ── */
 .homeGrid {
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 18px 20px 22px;
+  padding: 18px 20px 24px;
   display: grid;
   grid-template-columns: minmax(0, 1.32fr) minmax(380px, 1fr);
   gap: 18px;
@@ -194,15 +231,19 @@
 }
 
 .ceramicCard {
-  background: var(--bg-card);
-  border: 1px solid var(--border-hairline);
-  border-radius: 20px;
-  box-shadow: var(--surface-shadow);
+  background: var(--home-card-bg);
+  border: 1px solid var(--home-card-border);
+  border-radius: 22px;
+  box-shadow: var(--home-surface-shadow);
 }
 
 /* ── 2A. 플레이 허브 (Swappable Stage Slot + 원스톱 시작) ── */
 .launchCard {
-  padding: 14px;
+  position: relative;
+  z-index: 3;
+  container-type: inline-size;
+  container-name: launch-card;
+  padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -211,9 +252,9 @@
 .stageViewport {
   position: relative;
   width: 100%;
-  height: 258px;
-  border-radius: 14px;
-  border: 1px solid var(--border-hairline);
+  height: 256px;
+  border-radius: 12px;
+  border: 1px solid var(--home-card-border);
   background: #CBE5C8;
   overflow: hidden;
   flex-shrink: 0;
@@ -244,6 +285,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding: 0 2px 2px;
 }
 
 .launchHead {
@@ -264,24 +306,54 @@
 }
 
 .readoutCaption {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--home-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
+.readoutDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--tone-teal);
+  flex-shrink: 0;
+}
+
+.readoutDot[data-tone='emerald'] { background: var(--tone-emerald); }
+.readoutDot[data-tone='teal'] { background: var(--tone-teal); }
+.readoutDot[data-tone='amber'] { background: var(--tone-amber); }
+.readoutDot[data-tone='coral'] { background: var(--tone-coral); }
+
 .controlRow {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
   gap: 8px;
   align-items: center;
 }
 
-.nickGroup {
+/* 닉네임 + 랜덤 추천 복합 필드 */
+.nickCompound {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  align-items: stretch;
   min-width: 0;
+  min-height: var(--touch);
+  border: 1px solid var(--home-control-border);
+  border-radius: 12px;
+  background: var(--home-elevated-bg);
+  transition: border-color 120ms, box-shadow 120ms;
+}
+
+.nickCompound:focus-within {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 2px rgb(47 181 163 / 18%);
+}
+
+.nickCompound[data-invalid='true'] {
+  border-color: var(--status-danger);
 }
 
 .nickInputField {
@@ -289,37 +361,45 @@
   min-width: 0;
   min-height: var(--touch);
   padding: 0 12px;
-  border: 1px solid var(--control-border);
-  border-radius: 12px;
-  background: var(--bg-elevated);
+  border: 0;
+  border-radius: 11px 0 0 11px;
+  background: transparent;
   color: var(--text-strong);
   font-size: 15px;
   font-weight: 700;
 }
 
+.nickInputField:focus-visible {
+  outline: none;
+}
+
 .nickInputField::placeholder {
-  color: var(--text-muted);
+  color: var(--home-text-muted);
   font-weight: 500;
 }
 
-.nickInputField[aria-invalid='true'] {
-  border-color: var(--status-danger);
+.compoundDivider {
+  width: 1px;
+  align-self: stretch;
+  margin: 7px 0;
+  background: var(--home-card-border);
+  flex-shrink: 0;
 }
 
 .diceBtn {
   min-height: var(--touch);
   min-width: var(--touch);
-  padding: 0 11px;
-  border: 1px solid var(--control-border);
-  border-radius: 12px;
-  background: var(--bg-elevated);
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0 11px 11px 0;
+  background: transparent;
   color: var(--text-strong);
   font-size: 13px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   white-space: nowrap;
   flex-shrink: 0;
   transition: background-color 120ms;
@@ -327,35 +407,192 @@
 
 @media (hover: hover) {
   .diceBtn:hover:not(:disabled) {
-    background: var(--track-bg);
+    background: var(--home-hover-bg);
   }
 }
 
 .diceIcon {
   width: 20px;
   height: 20px;
-  object-fit: cover;
-  border-radius: 5px;
+  object-fit: contain;
   display: block;
 }
 
 .selectGroup {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 
-.controlSelect {
+/* ── 커스텀 세라믹 드롭다운 (HomeSelect) ── */
+.selectWrap {
+  position: relative;
+  min-width: 0;
+}
+
+.selectTrigger {
   width: 100%;
   min-width: 0;
   min-height: var(--touch);
-  padding: 0 10px;
-  border: 1px solid var(--control-border);
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--home-control-border);
   border-radius: 12px;
-  background: var(--bg-elevated);
+  background: var(--home-elevated-bg);
   color: var(--text-strong);
   font-size: 14px;
   font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  transition: background-color 120ms, border-color 120ms;
+}
+
+.selectWrap[data-compact='true'] .selectTrigger {
+  padding: 0 8px 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+@media (hover: hover) {
+  .selectTrigger:hover:not(:disabled) {
+    background: var(--home-hover-bg);
+    border-color: var(--home-control-border-hover);
+  }
+}
+
+.selectWrap[data-open='true'] .selectTrigger {
+  border-color: var(--focus-ring);
+}
+
+.selectValueWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.selectLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selectChevron {
+  flex-shrink: 0;
+  color: var(--home-text-muted);
+  transition: transform 150ms var(--ease-out);
+}
+
+.selectWrap[data-open='true'] .selectChevron {
+  transform: rotate(180deg);
+  color: var(--home-tab-active-ink);
+}
+
+.selectDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--tone-slate);
+  flex-shrink: 0;
+}
+
+.selectDot[data-tone='emerald'] { background: var(--tone-emerald); }
+.selectDot[data-tone='teal'] { background: var(--tone-teal); }
+.selectDot[data-tone='amber'] { background: var(--tone-amber); }
+.selectDot[data-tone='coral'] { background: var(--tone-coral); }
+.selectDot[data-tone='slate'] { background: var(--tone-slate); }
+
+.selectMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 32px));
+  max-height: 260px;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--home-control-border);
+  background: var(--home-popover-bg);
+  box-shadow: var(--home-popover-shadow);
+  display: grid;
+  gap: 2px;
+}
+
+.selectMenu[data-align='end'] {
+  left: auto;
+  right: 0;
+}
+
+.selectOption {
+  min-height: var(--touch);
+  padding: 6px 10px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  color: var(--text-strong);
+  transition: background-color 100ms;
+}
+
+.selectOption[data-active='true'] {
+  background: var(--home-hover-bg);
+}
+
+.selectOption[aria-selected='true'] {
+  background: var(--accent-teal-soft);
+  color: var(--home-tab-active-ink);
+}
+
+.selectOption[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.selectOptMain {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.selectOptText {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.selectOptLabel {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.selectOptSublabel {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--home-text-muted);
+  white-space: nowrap;
+}
+
+.selectCheck {
+  flex-shrink: 0;
+  color: var(--home-tab-active-ink);
+}
+
+@container launch-card (max-width: 610px) {
+  .controlRow {
+    grid-template-columns: 1fr;
+  }
 }
 
 .statusRow {
@@ -376,15 +613,15 @@
 .inlineMuted {
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--home-text-muted);
 }
 
 .inlineRetryBtn {
   min-height: var(--touch);
   padding: 0 12px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--home-control-border);
   border-radius: 10px;
-  background: var(--bg-card);
+  background: var(--home-card-bg);
   color: var(--text-strong);
   font-size: 13px;
   font-weight: 700;
@@ -392,8 +629,8 @@
 
 .bannerNotice {
   padding: 8px 12px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--control-border);
+  background: var(--home-elevated-bg);
+  border: 1px solid var(--home-control-border);
   border-radius: 10px;
   font-size: 14px;
   font-weight: 700;
@@ -451,31 +688,34 @@
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
-  border: 1px solid var(--control-border);
+  border: 1px solid var(--home-control-border);
   border-radius: 12px;
-  background: var(--bg-elevated);
-  color: var(--text-body);
+  background: var(--home-elevated-bg);
+  color: var(--text-strong);
   font-size: 14px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   white-space: nowrap;
-  transition: background-color 120ms, color 120ms;
+  transition: background-color 120ms, border-color 120ms;
 }
 
 @media (hover: hover) {
   .ctaSecondary:hover:not(:disabled) {
-    background: var(--track-bg);
-    color: var(--text-strong);
+    background: var(--home-hover-bg);
+    border-color: var(--home-control-border-hover);
   }
 }
 
 /* ── 2B. 에디토리얼 오늘의 낱말 카드 (AI Slop 막대기 0건) ── */
 .studyCard {
-  padding: 14px 16px;
+  position: relative;
+  z-index: 1;
+  padding: 12px 16px 14px;
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .studyHeader {
@@ -483,6 +723,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: var(--touch);
 }
 
 .studyTitleWrap {
@@ -502,27 +743,30 @@
 .studyMeta {
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--home-text-muted);
 }
 
 .studyRandomBtn {
   min-height: var(--touch);
   min-width: var(--touch);
   padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--accent-teal);
-  font-size: 14px;
+  border: 1px solid var(--home-control-border);
+  border-radius: 12px;
+  background: var(--home-elevated-bg);
+  color: var(--home-tab-active-ink);
+  font-size: 13px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 5px;
+  transition: background-color 120ms, border-color 120ms;
 }
 
 @media (hover: hover) {
   .studyRandomBtn:hover {
     background: var(--accent-teal-soft);
+    border-color: var(--teal-border);
   }
 }
 
@@ -537,8 +781,8 @@
 .steleGardenFrame {
   width: 88px;
   height: 88px;
-  border-radius: 14px;
-  border: 1px solid var(--control-border);
+  border-radius: 12px;
+  border: 1px solid var(--home-card-border);
   background: var(--r04-slate);
   overflow: hidden;
   flex-shrink: 0;
@@ -555,7 +799,7 @@
 .wordStudyContent {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -580,8 +824,9 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: 6px;
-  background: var(--track-bg);
-  color: var(--text-muted);
+  background: var(--home-track-bg);
+  border: 1px solid var(--home-card-border);
+  color: var(--home-text-muted);
   font-size: 13px;
   font-weight: 700;
   line-height: 1.2;
@@ -594,15 +839,22 @@
   color: var(--text-body);
 }
 
+.exampleBox {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--home-quote-bg);
+  border: 1px solid var(--home-card-border);
+}
+
 .exampleText {
   font-size: calc(13px + var(--read-step));
   font-weight: 500;
   line-height: 1.38;
-  color: var(--text-muted);
+  color: var(--home-text-muted);
 }
 
 .exampleHighlight {
-  color: var(--accent-teal);
+  color: var(--home-tab-active-ink);
   font-weight: 800;
 }
 
@@ -619,11 +871,11 @@
   inset: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 
 .rankHeader {
-  padding: 14px 16px 8px;
+  padding: 12px 16px 8px;
+  border-radius: 21px 21px 0 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -640,8 +892,7 @@
 .rankTrophyImg {
   width: 22px;
   height: 22px;
-  object-fit: cover;
-  border-radius: 5px;
+  object-fit: contain;
   display: block;
 }
 
@@ -658,8 +909,9 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--track-bg);
-  color: var(--text-muted);
+  background: var(--home-track-bg);
+  border: 1px solid var(--home-card-border);
+  color: var(--home-text-muted);
   font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -668,11 +920,11 @@
 .rankTextLink {
   min-height: var(--touch);
   min-width: var(--touch);
-  padding: 0 8px;
+  padding: 0 10px;
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: var(--accent-teal);
+  color: var(--home-tab-active-ink);
   font-size: 13px;
   font-weight: 800;
   display: inline-flex;
@@ -689,7 +941,8 @@
   margin: 0 14px 8px;
   padding: 4px;
   border-radius: 12px;
-  background: var(--track-bg);
+  background: var(--home-track-bg);
+  border: 1px solid var(--home-card-border);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
@@ -699,20 +952,27 @@
 .rankTabBtn {
   min-height: var(--touch);
   padding: 0 6px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 9px;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--home-text-muted);
   font-size: 13px;
   font-weight: 800;
   white-space: nowrap;
-  transition: background-color 120ms, color 120ms;
+  transition: background-color 120ms, color 120ms, border-color 120ms;
+}
+
+@media (hover: hover) {
+  .rankTabBtn:hover:not([aria-selected='true']) {
+    color: var(--text-strong);
+  }
 }
 
 .rankTabBtn[aria-selected='true'] {
-  background: var(--bg-card);
-  color: var(--accent-teal);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
+  background: var(--home-tab-active-bg);
+  border-color: var(--home-tab-active-border);
+  color: var(--home-tab-active-ink);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 12%);
 }
 
 .rankPanelBody {
@@ -723,25 +983,19 @@
 }
 
 .rankFilterRow {
+  position: relative;
+  z-index: 4;
   padding: 0 14px 10px;
-  border-bottom: 1px solid var(--border-hairline);
+  border-bottom: 1px solid var(--home-card-border);
   display: flex;
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
 }
 
-.rankSelect {
+.rankFilterSelect {
   flex: 1;
   min-width: 0;
-  min-height: var(--touch);
-  padding: 0 8px;
-  border: 1px solid var(--control-border);
-  border-radius: 10px;
-  background: var(--bg-elevated);
-  color: var(--text-strong);
-  font-size: 13px;
-  font-weight: 700;
 }
 
 .rankBodyBox {
@@ -756,8 +1010,24 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 10px 14px;
   scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: var(--home-control-border) transparent;
+}
+
+.rankScroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.rankScroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.rankScroll::-webkit-scrollbar-thumb {
+  background: var(--home-control-border);
+  border-radius: 999px;
 }
 
 /* 포디움 (상위 3위) */
@@ -768,7 +1038,7 @@
   align-items: end;
   padding-bottom: 10px;
   margin-bottom: 8px;
-  border-bottom: 1px solid var(--border-hairline);
+  border-bottom: 1px solid var(--home-card-border);
 }
 
 .podiumCard {
@@ -778,8 +1048,8 @@
   text-align: center;
   padding: 8px 6px;
   border-radius: 14px;
-  border: 1px solid var(--control-border);
-  background: var(--bg-elevated);
+  border: 1px solid var(--home-control-border);
+  background: var(--home-elevated-bg);
   gap: 3px;
   min-width: 0;
 }
@@ -807,7 +1077,7 @@
   border-radius: 999px;
   object-fit: cover;
   display: block;
-  border: 2px solid var(--control-border);
+  border: 2px solid var(--home-control-border);
   background: var(--r04-slate);
 }
 
@@ -894,9 +1164,9 @@
 }
 
 .localKpiBox {
-  border: 1px solid var(--border-hairline);
+  border: 1px solid var(--home-card-border);
   border-radius: 12px;
-  background: var(--bg-elevated);
+  background: var(--home-elevated-bg);
   padding: 8px 6px;
   text-align: center;
   display: grid;
@@ -911,7 +1181,7 @@
 .localKpiLabel {
   font-size: 13px;
   font-weight: 700;
-  color: var(--text-muted);
+  color: var(--home-text-muted);
 }
 
 .localKpiVal {
@@ -942,6 +1212,12 @@
   transition: background-color 140ms, border-color 140ms;
 }
 
+@media (hover: hover) {
+  .rankRow:not([data-me='true'], [data-highlighted='true']):hover {
+    background: var(--home-hover-bg);
+  }
+}
+
 .rankRow[data-me='true'] {
   background: var(--accent-teal-soft);
   border-color: var(--teal-border);
@@ -956,12 +1232,16 @@
   font-size: 13px;
   font-weight: 800;
   text-align: center;
-  color: var(--text-muted);
+  color: var(--home-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
+.rankNum[data-rank='1'] {
+  color: var(--accent-amber);
+}
+
 .rankRow[data-me='true'] .rankNum {
-  color: var(--accent-teal);
+  color: var(--home-tab-active-ink);
 }
 
 .rowAvatar {
@@ -1010,7 +1290,7 @@
 .rankSub {
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--home-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1024,6 +1304,51 @@
   white-space: nowrap;
 }
 
+/* 1~2명 희소 상태 빈 자리 초대 영역 */
+.sparseInvite {
+  margin-top: 8px;
+  display: grid;
+  gap: 6px;
+}
+
+.sparseSlot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--home-control-border);
+  background: var(--home-track-bg);
+}
+
+.sparseBadge {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--home-control-border);
+  color: var(--home-text-muted);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.sparseLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--home-text-muted);
+}
+
+.sparseHint {
+  padding: 4px 2px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--home-text-muted);
+  text-align: center;
+}
+
 .emptyShowcase {
   margin: auto;
   padding: 24px 16px;
@@ -1031,7 +1356,7 @@
   justify-items: center;
   gap: 6px;
   text-align: center;
-  color: var(--text-muted);
+  color: var(--home-text-muted);
   font-size: 14px;
 }
 
@@ -1044,6 +1369,7 @@
   padding: 10px 14px;
   background: var(--accent-teal-soft);
   border-top: 1px solid var(--teal-border);
+  border-radius: 0 0 21px 21px;
   display: grid;
   gap: 4px;
   flex-shrink: 0;
@@ -1072,12 +1398,12 @@
 .myRankValue {
   font-size: 14px;
   font-weight: 800;
-  color: var(--text-muted);
+  color: var(--home-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .myRankValue[data-has-entry='true'] {
-  color: var(--accent-teal);
+  color: var(--home-tab-active-ink);
 }
 
 .jumpBtn {
@@ -1086,15 +1412,15 @@
   padding: 0 10px;
   border: 1px solid var(--teal-border);
   border-radius: 10px;
-  background: var(--bg-card);
-  color: var(--accent-teal);
+  background: var(--home-card-bg);
+  color: var(--home-tab-active-ink);
   font-size: 13px;
   font-weight: 800;
 }
 
 @media (hover: hover) {
   .jumpBtn:hover {
-    background: var(--bg-elevated);
+    background: var(--home-hover-bg);
   }
 }
 
@@ -1104,7 +1430,7 @@
   gap: 6px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--home-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1239,14 +1565,11 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .rankListModal {
   min-height: 0;
-}
-
-.rankListModal .rankRow {
-  grid-template-columns: 28px minmax(0, 1fr) auto;
 }
 
 .myRankDockModal {
@@ -1256,7 +1579,14 @@
   border: 1px solid var(--teal-border);
 }
 
-/* ── 5. 크롬북 저높이 뷰포트 (1366×650 무스크롤 1화면 완결) ── */
+/* ── 5. 크롬북 & 울트라와이드 반응형 ── */
+@media (min-width: 1440px) and (min-height: 980px) {
+  .homeGrid {
+    padding-top: clamp(24px, 4.5vh, 52px);
+    padding-bottom: 32px;
+  }
+}
+
 @media (min-height: 751px) and (max-height: 875px) and (min-width: 960px) {
   .homeGrid {
     padding: 12px 18px 14px;
@@ -1268,7 +1598,7 @@
 }
 
 @media (max-height: 750px) and (min-width: 960px) {
-  .headerBar {
+  .headerInner {
     padding: 6px 18px;
   }
   .homeGrid {
@@ -1331,26 +1661,75 @@
 @media (max-width: 959px) {
   .homeGrid {
     grid-template-columns: 1fr;
-    padding: 12px 14px 18px;
+    max-width: 720px;
+    padding: 14px 16px 20px;
+  }
+  .stageViewport {
+    height: auto;
+    aspect-ratio: 16 / 8.5;
   }
   .rankingColLock {
     position: static;
   }
   .rankingPanel {
     position: static;
-    max-height: 560px;
+    max-height: 540px;
+    overflow: hidden;
+    isolation: isolate;
   }
 }
 
 @media (max-width: 680px) {
-  .headerBar {
+  .headerInner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 6px 8px;
     padding: 8px 12px;
   }
-  .navLabel {
+  .headerDivider {
     display: none;
   }
+  .themeToggleBtn {
+    justify-self: end;
+  }
+  .headerActions {
+    margin-left: 0;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
   .navGhostBtn {
-    padding: 0 8px;
+    flex-direction: column;
+    padding: 4px 2px;
+    gap: 3px;
+    min-height: 46px;
+    font-size: 13px;
+    border-radius: 10px;
+    background: var(--home-elevated-bg);
+    border-color: var(--home-card-border);
+  }
+  .navLabelWrap {
+    gap: 3px;
+  }
+  .navCount {
+    position: absolute;
+    top: 3px;
+    right: 6px;
+  }
+  .homeGrid {
+    padding: 10px 12px 18px;
+    gap: 12px;
+  }
+  .launchCard {
+    padding: 10px;
+    gap: 10px;
+    border-radius: 18px;
+  }
+  .stageViewport {
+    border-radius: 10px;
   }
   .controlRow {
     grid-template-columns: 1fr;
@@ -1367,10 +1746,6 @@
   .brandTitle {
     font-size: 16px;
   }
-  .stageViewport {
-    height: auto;
-    aspect-ratio: 16 / 9;
-  }
   .wordStudyBody {
     grid-template-columns: 72px minmax(0, 1fr);
     gap: 10px;
@@ -1382,12 +1757,21 @@
   }
 }
 
-@media (max-width: 360px) {
-  .nickGroup {
+@media (max-width: 359px) {
+  .navLabel {
+    display: none;
+  }
+  .nickCompound {
     flex-wrap: wrap;
+  }
+  .compoundDivider {
+    width: 100%;
+    height: 1px;
+    margin: 0;
   }
   .diceBtn {
     width: 100%;
+    border-radius: 0 0 11px 11px;
   }
   .podiumGrid {
     gap: 4px;

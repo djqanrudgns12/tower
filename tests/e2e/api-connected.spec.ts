@@ -61,8 +61,10 @@ test.describe('새 서버 연결 모드', () => {
       await page.addInitScript(() => localStorage.setItem('vocabulary-td.settings', JSON.stringify({ shareRecords: true, soundOn: false })));
       await page.goto('/');
       await page.getByRole('textbox', { name: '닉네임' }).fill(`서버검수${grade}`);
-      await page.getByRole('combobox', { name: '학년', exact: true }).selectOption(String(grade));
-      await page.getByRole('combobox', { name: '난이도', exact: true }).selectOption('Normal');
+      await page.getByRole('combobox', { name: '학년', exact: true }).click();
+      await page.locator(`[role="listbox"][aria-label="학년"] [role="option"][data-value="${grade}"]`).click();
+      await page.getByRole('combobox', { name: '난이도', exact: true }).click();
+      await page.locator('[role="listbox"][aria-label="난이도"] [role="option"][data-value="Normal"]').click();
       const start = page.getByRole('button', { name: '새 게임', exact: true });
       await expect(start).not.toHaveAttribute('aria-disabled', 'true');
       const started = page.waitForResponse(r => r.url() === `${apiBase}/v1/runs/start` && r.request().method() === 'POST');

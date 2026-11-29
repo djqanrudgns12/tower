@@ -149,70 +149,102 @@ export function HomeScreen({
     <div className={css.lobbyRoot}>
       <div className={css.foreground} inert={activeModal !== null}>
         <header className={css.headerBar}>
-          <div className={css.brandGroup}>
-            <div className={css.crestWrap} aria-hidden="true">
-              <img src={R6_HOME_CREST} width={38} height={38} alt="" className={`${css.crestImg} ${css.icon3d}`} />
+          <div className={css.headerInner}>
+            <div className={css.brandGroup}>
+              <div className={css.crestWrap} aria-hidden="true">
+                <img src={R6_HOME_CREST} width={38} height={38} alt="" className={css.crestImg} />
+              </div>
+              <div className={css.brandText}>
+                <h1 className={css.brandTitle}>어휘력 타워 디펜스</h1>
+                <span className={css.seasonTag}>시즌 2</span>
+              </div>
             </div>
-            <div className={css.brandText}>
-              <h1 className={css.brandTitle}>어휘력 타워 디펜스</h1>
-              <span className={css.seasonTag}>시즌 2</span>
-            </div>
-          </div>
 
-          <nav className={css.headerActions} aria-label="상단 도구">
-            {onOpenNote && (
+            <nav className={css.headerActions} aria-label="상단 도구">
+              {onOpenNote && (
+                <button
+                  id="noteBtn"
+                  type="button"
+                  className={css.navGhostBtn}
+                  aria-label={noteCount > 0 ? `오답 노트 ${noteCount}개` : '오답 노트'}
+                  onClick={onOpenNote}
+                >
+                  <img src={R6_HOME_ICONS.note} width={22} height={22} alt="" aria-hidden="true" className={css.navIconImg} />
+                  <span className={css.navLabelWrap}>
+                    <span className={css.navLabel}>오답 노트</span>
+                    {noteCount > 0 && (
+                      <span className={css.navCount} aria-hidden="true">
+                        {noteCount > 99 ? '99+' : noteCount}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              )}
               <button
-                id="noteBtn"
+                id="guideBtn"
                 type="button"
                 className={css.navGhostBtn}
-                aria-label={noteCount > 0 ? `오답 노트 ${noteCount}개` : '오답 노트'}
-                onClick={onOpenNote}
+                onClick={() => setActiveModal('guide')}
               >
-                <span className={css.icon3dWrap} aria-hidden="true">
-                  <img src={R6_HOME_ICONS.note} width={22} height={22} alt="" className={`${css.navIconImg} ${css.icon3d}`} />
-                </span>
-                <span className={css.navLabel}>오답 노트</span>
-                {noteCount > 0 && (
-                  <span className={css.navCount} aria-hidden="true">
-                    {noteCount > 99 ? '99+' : noteCount}
-                  </span>
-                )}
+                <img src={R6_HOME_ICONS.guide} width={22} height={22} alt="" aria-hidden="true" className={css.navIconImg} />
+                <span className={css.navLabel}>사용 설명서</span>
               </button>
-            )}
+              <button
+                id="openQrModalBtn"
+                type="button"
+                className={css.navGhostBtn}
+                onClick={() => setActiveModal('qr')}
+              >
+                <img src={R6_HOME_ICONS.qr} width={22} height={22} alt="" aria-hidden="true" className={css.navIconImg} />
+                <span className={css.navLabel}>교실 QR</span>
+              </button>
+              <button
+                id="settingsBtn"
+                type="button"
+                className={css.navGhostBtn}
+                onClick={() => setActiveModal('settings')}
+              >
+                <img src={R6_HOME_ICONS.settings} width={22} height={22} alt="" aria-hidden="true" className={css.navIconImg} />
+                <span className={css.navLabel}>설정</span>
+              </button>
+            </nav>
+
+            <span className={css.headerDivider} aria-hidden="true" />
+
             <button
-              id="guideBtn"
+              id="themeToggleBtn"
               type="button"
-              className={css.navGhostBtn}
-              onClick={() => setActiveModal('guide')}
+              className={css.themeToggleBtn}
+              aria-label={settings.lightTheme ? '어두운 화면으로 전환' : '밝은 화면으로 전환'}
+              aria-pressed={!settings.lightTheme}
+              title={settings.lightTheme ? '어두운 화면으로 전환' : '밝은 화면으로 전환'}
+              onClick={() => onSettings({ lightTheme: !settings.lightTheme })}
             >
-              <span className={css.icon3dWrap} aria-hidden="true">
-                <img src={R6_HOME_ICONS.guide} width={22} height={22} alt="" className={`${css.navIconImg} ${css.icon3d}`} />
-              </span>
-              <span className={css.navLabel}>사용 설명서</span>
+              {settings.lightTheme ? (
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" className={css.themeToggleSvg}>
+                  <path
+                    d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              ) : (
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" className={css.themeToggleSvg}>
+                  <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" strokeWidth="1.9" />
+                  <path
+                    d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              )}
             </button>
-            <button
-              id="openQrModalBtn"
-              type="button"
-              className={css.navGhostBtn}
-              onClick={() => setActiveModal('qr')}
-            >
-              <span className={css.icon3dWrap} aria-hidden="true">
-                <img src={R6_HOME_ICONS.qr} width={22} height={22} alt="" className={`${css.navIconImg} ${css.icon3d}`} />
-              </span>
-              <span className={css.navLabel}>교실 QR</span>
-            </button>
-            <button
-              id="settingsBtn"
-              type="button"
-              className={css.navGhostBtn}
-              onClick={() => setActiveModal('settings')}
-            >
-              <span className={css.icon3dWrap} aria-hidden="true">
-                <img src={R6_HOME_ICONS.settings} width={22} height={22} alt="" className={`${css.navIconImg} ${css.icon3d}`} />
-              </span>
-              <span className={css.navLabel}>설정</span>
-            </button>
-          </nav>
+          </div>
         </header>
 
         <main className={css.homeGrid}>

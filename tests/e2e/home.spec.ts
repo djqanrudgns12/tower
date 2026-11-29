@@ -1,6 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from './tower-browser';
 
+async function selectHomeOption(scope: Page | Locator, name: string, value: string) {
+  const trigger = scope.getByRole('combobox', { name, exact: true });
+  await trigger.click();
+  await scope.locator(`[role="listbox"][aria-label="${name}"] [role="option"][data-value="${value}"]`).click();
+}
+
 /** 서로 다른 닉네임 count개의 3학년·보통 기록을 이 기기 IndexedDB에 심는다(로컬 랭킹은 닉네임마다 한 줄이라 줄 수 = 닉네임 수). */
 async function seedRecords(page: Page, count: number, season: 1 | 2 = 2) {
   await page.evaluate(async ({ count, season }) => {
@@ -83,7 +89,17 @@ test.describe('v3 홈 화면 통합 검증', () => {
 
     // 닉네임·학년·난이도 선택 후 '새 게임' 클릭 한 번으로 즉시 전투 화면에 진입한다.
     await nickInput.fill('참나무기사');
-    await page.getByRole('combobox', { name: '난이도', exact: true }).selectOption('Hard');
+    const diffTrigger = page.getByRole('combobox', { name: '난이도', exact: true });
+    await selectHomeOption(page, '난이도', 'Hard');
+    await expect(diffTrigger).toHaveAttribute('data-value', 'Hard');
+    // 키보드 탐색 검증: 열기 → 아래 → Enter 선택 → 닫힘
+    await diffTrigger.press('ArrowDown');
+    await expect(diffTrigger).toHaveAttribute('aria-expanded', 'true');
+    await diffTrigger.press('ArrowUp');
+    await diffTrigger.press('Enter');
+    await expect(diffTrigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(diffTrigger).toHaveAttribute('data-value', 'Normal');
+    await selectHomeOption(page, '난이도', 'Hard');
     await expect(page.getByRole('region', { name: '새 게임 준비' })).toContainText('성문');
     await page.getByRole('button', { name: '새 게임' }).click();
     await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible();
@@ -161,10 +177,15 @@ test.describe('v3 홈 화면 통합 검증', () => {
     await expect(firstOption.locator('[aria-hidden="true"]')).toHaveCount(0);
   });
 
-  test('100명 세로 스크롤 · 좌우 높이 일치 · 내 위치 점프 · 시즌 전환', async ({ page }) => {
+  test('1명 희소 안내 · 100명 세로 스크롤 · 좌우 높이 일치 · 내 위치 점프 · 시즌 전환', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.addInitScript(() => localStorage.setItem('vocabulary-td.settings', JSON.stringify({ shareRecords: false, lastNickname: '하하호호' })));
     await page.goto('/');
+
+    // 기록 1명 희소 상태에서는 '내 위치' 버튼이 숨고 빈 순위 초대 슬롯이 보인다.
+    const soloBoard = page.getByRole('complementary', { name: '랭킹', exact: true });
+    await expect(soloBoard.getByRole('button', { name: '내 위치' })).toHaveCount(0);
+
     await seedRecords(page, 2, 1);
     await seedRecords(page, 100, 2);
     await page.reload();
@@ -172,7 +193,7 @@ test.describe('v3 홈 화면 통합 검증', () => {
     const board = page.getByRole('complementary', { name: '랭킹', exact: true });
     const leftCol = page.locator('main > div').first();
 
-    // 좌측 열과 우측 랭킹 패널 높이 1px 이내 일치 확인
+    // 좌측 열과 우측 랭킹 패널 높이 1.5px 이내 일치 확인
     const leftBox = (await leftCol.boundingBox())!;
     const boardBox = (await board.boundingBox())!;
     expect(Math.abs(leftBox.height - boardBox.height), '좌우 컬럼 높이 일치').toBeLessThanOrEqual(1.5);
@@ -191,12 +212,12 @@ test.describe('v3 홈 화면 통합 검증', () => {
     await expect.poll(() => scrollTop(boardList)).toBeGreaterThan(50);
 
     // 시즌 1 전환 확인
-    await board.getByRole('combobox', { name: '집계 기간' }).selectOption('season1');
+    await selectHomeOption(board, '집계 기간', 'season1');
     await expect(boardList.getByRole('listitem')).toHaveCount(2);
     await expect(boardList).toContainText('시즌1도전자001');
   });
 
-  test('시각 · 접근성 · 스타일 감사: 전 뷰포트 가로 넘침 0px, 크롬북 무스크롤, axe 위반 0건, §12.8 위반 0건', async ({ page }) => {
+  test('시각 · 접근성 · 스타일 감사: 전 뷰포트 가로 넘침 0px, 울트라와이드 축 정렬, 크롬북 무스크롤, axe 위반 0건, §12.8 위반 0건', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     await seedRecords(page, 20, 2);
@@ -210,7 +231,19 @@ test.describe('v3 홈 화면 통합 검증', () => {
 
     const homeAxe = await new AxeBuilder({ page }).analyze();
     expect(homeAxe.violations.flatMap(v => v.nodes.map(node => `${v.id}: ${node.target.join(' ')}`))).toEqual([]);
-    await page.screenshot({ path: 'test-results/shots/r6-01-home-desktop.png' });
+    await page.screenshot({ path: 'test-results/shots/v4-desktop-light.png' });
+
+    // 커스텀 난이도 드롭다운 열린 상태 캡처 + Esc 닫기
+    await page.getByRole('combobox', { name: '난이도', exact: true }).click();
+    await page.screenshot({ path: 'test-results/shots/v4-dropdown-open.png' });
+    await page.keyboard.press('Escape');
+
+    // 1920×1080 울트라와이드 헤더 좌우 정렬 일치 확인
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const headerInnerBox = (await page.locator('header > div').first().boundingBox())!;
+    const gridBox = (await page.locator('main').boundingBox())!;
+    expect(Math.abs(headerInnerBox.x - gridBox.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs((headerInnerBox.x + headerInnerBox.width) - (gridBox.x + gridBox.width))).toBeLessThanOrEqual(1);
 
     // PRD §12.8 스타일 검사: linear/radial gradient 0건, backdrop-filter 0건
     const styleViolations = await page.evaluate(() => {
@@ -234,45 +267,61 @@ test.describe('v3 홈 화면 통합 검증', () => {
     const newBtnBox = await page.getByRole('button', { name: '새 게임' }).boundingBox();
     expect(newBtnBox).not.toBeNull();
     expect(newBtnBox!.y + newBtnBox!.height).toBeLessThanOrEqual(650);
-    await page.screenshot({ path: 'test-results/shots/r6-01-home-chromebook.png' });
+    await page.screenshot({ path: 'test-results/shots/v4-chromebook.png' });
+
+    // 태블릿 세로 (768×1024)
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.screenshot({ path: 'test-results/shots/v4-tablet.png' });
 
     for (const [w, h] of [
+      [1920, 1080],
       [1440, 900],
       [1366, 650],
       [1024, 768],
+      [768, 1024],
       [390, 844],
       [320, 568],
     ] as const) {
       await page.setViewportSize({ width: w, height: h });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow, `${w}x${h} overflow`).toBeLessThanOrEqual(0);
-      if (w === 390) await page.screenshot({ path: 'test-results/shots/r6-01-home-mobile.png', fullPage: true });
+      if (w === 390) {
+        const board = page.getByRole('complementary', { name: '랭킹', exact: true });
+        await expect(board.getByLabel('상위 3위')).toBeVisible();
+        await page.screenshot({ path: 'test-results/shots/v4-mobile-light.png', fullPage: true });
+      }
     }
   });
 });
 
-test('밝은 화면(기본) ↔ 어두운 화면 전환이 즉시 반영되고 유지된다', async ({ page }) => {
+test('밝은 화면(기본) ↔ 어두운 화면 원클릭 헤더 전환 및 설정 연동이 유지된다', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
+  await seedRecords(page, 12, 2);
+  await page.reload();
+
   const root = page.locator('html');
   await expect(root).toHaveAttribute('data-theme', 'light');
-  const canvasColor = () => root.evaluate(el => getComputedStyle(el).getPropertyValue('--bg-canvas').trim());
-  const lightCanvas = await canvasColor();
 
+  // 헤더 원클릭 토글로 다크모드 즉시 전환
+  const headerToggle = page.locator('#themeToggleBtn');
+  await expect(headerToggle).toHaveAttribute('aria-pressed', 'false');
+  await headerToggle.click();
+  await expect(headerToggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+  expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
+  await page.screenshot({ path: 'test-results/shots/v4-desktop-dark.png' });
+
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.screenshot({ path: 'test-results/shots/v4-ultrawide-dark.png' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // 설정 모달 스위치와도 동기화 확인 뒤 다시 다크 유지 검증
   await page.getByRole('button', { name: '설정' }).click();
   const dialog = page.getByRole('dialog', { name: '환경설정' });
   await dialog.getByRole('tab', { name: '화면·조작' }).click();
-  const theme = dialog.getByRole('switch', { name: '밝은 화면' });
-  await expect(theme).toBeChecked();
-
-  await theme.click();
-  await expect(theme).not.toBeChecked();
-  await expect(root).toHaveAttribute('data-theme', 'dark');
-  expect(await canvasColor()).not.toBe(lightCanvas);
-  expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
-
+  await expect(dialog.getByRole('switch', { name: '밝은 화면' })).not.toBeChecked();
   await dialog.getByRole('button', { name: '닫기' }).click();
-  await page.screenshot({ path: 'test-results/shots/r6-01-home-dark-desktop.png' });
 
   await page.reload();
   await expect(root).toHaveAttribute('data-theme', 'dark');

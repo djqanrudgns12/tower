@@ -44,17 +44,40 @@
   --focus-ring: var(--accent-teal);
   --overlay: rgb(14 18 22 / 72%);
 
-  /* 홈 v3 표면·입체 음영 토큰 (다크 모드) */
-  --surface-shadow: 0 2px 6px rgb(0 0 0 / 36%);
+  /* 홈 v4 표면·입체 음영 토큰 (다크 모드 — Midnight Ceramic Slate) */
+  --surface-shadow: 0 4px 16px rgb(0 0 0 / 34%), inset 0 1px 0 rgb(255 255 255 / 5%);
   --amber-lip: #9A5B00;
-  --teal-border: #1E494D;
-  --accent-teal-soft: #132C2F;
-  --control-border: #314052;
-  --track-bg: #24303E;
+  --teal-border: #205B62;
+  --accent-teal-soft: #112B2F;
+  --control-border: #334459;
+  --track-bg: #10161F;
   --cta-amber: #E69F24;
   --cta-amber-hover: #F5B038;
   --cta-amber-lip: #9A5B00;
   --cta-amber-ink: #12161B;
+
+  --home-canvas: #0B0F14;
+  --home-header-bg: #111720;
+  --home-card-bg: #17202B;
+  --home-card-border: #273445;
+  --home-elevated-bg: #1E2938;
+  --home-track-bg: #10161F;
+  --home-tab-active-bg: #253345;
+  --home-tab-active-border: rgb(226 232 240 / 12%);
+  --home-tab-active-ink: #4DD4C2;
+  --home-hover-bg: #222F40;
+  --home-control-border: #334459;
+  --home-control-border-hover: #4A607A;
+  --home-popover-bg: #1B2635;
+  --home-popover-shadow: 0 16px 36px rgb(0 0 0 / 56%), 0 2px 6px rgb(0 0 0 / 32%);
+  --home-quote-bg: #121A24;
+  --home-text-muted: #9FAAB8;
+
+  --tone-emerald: #34D399;
+  --tone-teal: #2DD4BF;
+  --tone-amber: #FBBF24;
+  --tone-coral: #FB7185;
+  --tone-slate: #94A3B8;
 
   /* V2 전술 반투명 유리 표면 토큰 (야간) */
   --r6-glass-panel: rgb(18 22 27 / 86%);
@@ -146,16 +169,39 @@
   --focus-ring: #0D9488;
   --overlay: rgb(15 23 42 / 56%);
 
-  --surface-shadow: 0 1px 2px rgb(15 23 42 / 3%), 0 12px 32px -12px rgb(15 23 42 / 8%);
+  --surface-shadow: 0 1px 2px rgb(15 23 42 / 4%), 0 12px 30px -14px rgb(15 23 42 / 10%);
   --amber-lip: #C27803;
   --teal-border: #99F6E4;
   --accent-teal-soft: #F0FDFA;
   --control-border: #CBD5E1;
-  --track-bg: #EEF2F7;
+  --track-bg: #ECF1F7;
   --cta-amber: #F59E0B;
   --cta-amber-hover: #FBBF24;
   --cta-amber-lip: #C27803;
   --cta-amber-ink: #111827;
+
+  --home-canvas: #F3F6FA;
+  --home-header-bg: #FFFFFF;
+  --home-card-bg: #FFFFFF;
+  --home-card-border: #DCE4EE;
+  --home-elevated-bg: #F8FAFC;
+  --home-track-bg: #ECF1F7;
+  --home-tab-active-bg: #FFFFFF;
+  --home-tab-active-border: rgb(15 23 42 / 7%);
+  --home-tab-active-ink: #0E6E62;
+  --home-hover-bg: #F1F5F9;
+  --home-control-border: #CBD5E1;
+  --home-control-border-hover: #94A3B8;
+  --home-popover-bg: #FFFFFF;
+  --home-popover-shadow: 0 14px 32px -6px rgb(15 23 42 / 14%), 0 2px 6px rgb(15 23 42 / 6%);
+  --home-quote-bg: #F6F8FB;
+  --home-text-muted: #59677B;
+
+  --tone-emerald: #10B981;
+  --tone-teal: #0D9488;
+  --tone-amber: #D97706;
+  --tone-coral: #E11D48;
+  --tone-slate: #64748B;
 
   /* V2 전술 반투명 유리 표면 토큰 (주간 햇살 고원 기본) */
   --r6-glass-panel: rgb(255 255 255 / 90%);

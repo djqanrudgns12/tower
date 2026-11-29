@@ -10,7 +10,7 @@ import { fetchRanking } from '../../../application/lobby';
 import { DIFFICULTY_COPY } from '../../copy';
 import { Card, Modal, ModalTabPanel, ModalTabs, ModalTabShell, Segmented, type ModalTabOption, type SegmentOption } from '../../kit';
 import { RANKING_EXTRA } from './homeCopy';
-import { formatPrimaryMetric, PERIOD_LABELS, RANKING_PERIOD_OPTIONS, TAB_LABELS } from './RankingBoard';
+import { avatarForNickname, formatPrimaryMetric, PERIOD_LABELS, RANKING_PERIOD_OPTIONS, TAB_LABELS } from './RankingBoard';
 import css from './home.module.css';
 
 const periodOptions: SegmentOption<RankingPeriod>[] = RANKING_PERIOD_OPTIONS.map(period => ({ value: period, label: PERIOD_LABELS[period] }));
@@ -130,8 +130,19 @@ export function RankingModal({
                     <span className={css.rankNum} data-rank={entry.rank <= 3 ? entry.rank : undefined}>
                       {entry.rank}
                     </span>
+                    <img
+                      src={avatarForNickname(entry.nickname)}
+                      width={26}
+                      height={26}
+                      alt=""
+                      aria-hidden="true"
+                      className={css.rowAvatar}
+                    />
                     <div className={css.rankInfo}>
-                      <span className={css.rankNick}>{entry.nickname}</span>
+                      <span className={css.rankNickWrap}>
+                        <span className={css.rankNick}>{entry.nickname}</span>
+                        {entry.isMe && <span className={css.meTag}>나</span>}
+                      </span>
                       <span className={css.rankSub}>{entry.secondaryLabel}</span>
                     </div>
                     <strong className={css.rankScore}>{formatPrimaryMetric(tab, entry.primaryValue)}</strong>

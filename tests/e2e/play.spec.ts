@@ -492,18 +492,21 @@ test('학년 단추는 공동검수를 통과한 공개 은행만 시작할 수 
   await page.getByRole('textbox', { name: '닉네임' }).fill('어휘수호대');
 
   const gradeSelect = page.getByRole('combobox', { name: '학년', exact: true });
+  await gradeSelect.click();
+  const gradeList = page.locator('[role="listbox"][aria-label="학년"]');
   for (const g of [3, 4, 5, 6]) {
-    const opt = gradeSelect.locator(`option[value="${g}"]`);
+    const opt = gradeList.locator(`[role="option"][data-value="${g}"]`);
     if (!published.has(g)) {
-      await expect(opt).toBeDisabled();
+      await expect(opt).toHaveAttribute('aria-disabled', 'true');
     } else {
-      await expect(opt).toBeEnabled();
+      await expect(opt).not.toHaveAttribute('aria-disabled', 'true');
     }
   }
 
   const top = Math.max(...published.keys());
-  await gradeSelect.selectOption(String(top));
-  await page.getByRole('combobox', { name: '난이도', exact: true }).selectOption('Crazy');
+  await gradeList.locator(`[role="option"][data-value="${top}"]`).click();
+  await page.getByRole('combobox', { name: '난이도', exact: true }).click();
+  await page.locator('[role="listbox"][aria-label="난이도"] [role="option"][data-value="Crazy"]').click();
 
   const newGameA11y = await new AxeBuilder({ page }).analyze();
   expect(newGameA11y.violations.map(v => `${v.id}: ${v.nodes.length}`)).toEqual([]);

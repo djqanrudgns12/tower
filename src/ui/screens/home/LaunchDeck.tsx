@@ -5,13 +5,20 @@ import { getR6Battle, type LocalBalanceVersion } from '../../../application/bala
 import { recommendNickname } from '../../../application/lobby';
 import { useGradeContent } from '../../useGradeContent';
 import { DIFFICULTY_COPY, cleanNickname } from '../../copy';
-import { LineIcon } from '../../icons/LineIcon';
 import { difficultyReadout } from '../guide/difficultyReadout';
 import { R6_HOME_HERO, R6_HOME_ICONS, R6_MAP_NAME, showMapDiagram } from '../r6Map';
+import { HomeSelect, type HomeSelectOption, type HomeSelectTone } from './HomeSelect';
 import css from './home.module.css';
 
 const GRADES = [3, 4, 5, 6] as const;
 type Grade = (typeof GRADES)[number];
+
+const DIFFICULTY_DOT_TONES: Record<DifficultyId, HomeSelectTone> = {
+  Easy: 'emerald',
+  Normal: 'teal',
+  Hard: 'amber',
+  Crazy: 'coral',
+};
 
 interface Props {
   balanceVersion: LocalBalanceVersion;
@@ -53,7 +60,23 @@ export function LaunchDeck({
 
   const { status, retry } = useGradeContent(grade);
   const r6 = balanceVersion === '2.0.0' ? getR6Battle() : null;
-  const readoutLine = difficultyReadout(difficulty, r6?.balance).line;
+  const readout = difficultyReadout(difficulty, r6?.balance);
+
+  const gradeOptions: HomeSelectOption<`${Grade}`>[] = GRADES.map(g => ({
+    value: `${g}`,
+    label: isGradeAvailable(g) ? `${g}학년` : `${g}학년 (준비 중)`,
+    disabled: !isGradeAvailable(g),
+  }));
+
+  const difficultyOptions: HomeSelectOption<DifficultyId>[] = DIFFICULTY_IDS.map(d => {
+    const info = difficultyReadout(d, r6?.balance);
+    return {
+      value: d,
+      label: DIFFICULTY_COPY[d].label,
+      sublabel: `${info.parts[0]} · ${info.parts[1]}`,
+      dotTone: DIFFICULTY_DOT_TONES[d],
+    };
+  });
 
   useEffect(() => {
     commitRef.current = onCommitNickname;
@@ -145,11 +168,14 @@ export function LaunchDeck({
       <div className={css.launchBody}>
         <div className={css.launchHead}>
           <h2 className={css.heroTitle}>낱말을 풀고, 타워로 성문을 지켜요</h2>
-          <p className={css.readoutCaption}>{readoutLine}</p>
+          <p className={css.readoutCaption} aria-label="선택한 난이도 조건">
+            <span className={css.readoutDot} data-tone={DIFFICULTY_DOT_TONES[difficulty]} aria-hidden="true" />
+            <span>{readout.parts[0]} · {readout.parts[1]} · {readout.parts[2]}</span>
+          </p>
         </div>
 
         <div className={css.controlRow}>
-          <div className={css.nickGroup}>
+          <div className={css.nickCompound} data-invalid={showError || undefined} data-valid={!isEmpty && check.error === null ? 'true' : undefined}>
             <input
               ref={inputRef}
               id="landingNickInput"
@@ -187,48 +213,36 @@ export function LaunchDeck({
                 }
               }}
             />
+            <span className={css.compoundDivider} aria-hidden="true" />
             <button
               type="button"
               className={css.diceBtn}
               onClick={handleRecommend}
             >
-              <span className={css.icon3dWrap} aria-hidden="true">
-                <img src={R6_HOME_ICONS.dice} width={20} height={20} alt="" className={`${css.diceIcon} ${css.icon3d}`} />
-              </span>
+              <img src={R6_HOME_ICONS.dice} width={20} height={20} alt="" aria-hidden="true" className={css.diceIcon} />
               <span>랜덤 추천</span>
             </button>
           </div>
 
           <div className={css.selectGroup}>
-            <select
+            <HomeSelect<`${Grade}`>
               id="landingGradeSelect"
-              aria-label="학년"
-              className={css.controlSelect}
-              value={grade}
+              ariaLabel="학년"
+              value={`${grade}`}
+              options={gradeOptions}
               disabled={starting}
-              onChange={e => onGradeChange(Number(e.target.value) as Grade)}
-            >
-              {GRADES.map(g => (
-                <option key={g} value={g} disabled={!isGradeAvailable(g)}>
-                  {isGradeAvailable(g) ? `${g}학년` : `${g}학년 (준비 중)`}
-                </option>
-              ))}
-            </select>
+              onChange={next => onGradeChange(Number(next) as Grade)}
+            />
 
-            <select
+            <HomeSelect<DifficultyId>
               id="landingDiffSelect"
-              aria-label="난이도"
-              className={css.controlSelect}
+              ariaLabel="난이도"
               value={difficulty}
+              options={difficultyOptions}
               disabled={starting}
-              onChange={e => onDifficultyChange(e.target.value as DifficultyId)}
-            >
-              {DIFFICULTY_IDS.map(d => (
-                <option key={d} value={d}>
-                  {DIFFICULTY_COPY[d].label}
-                </option>
-              ))}
-            </select>
+              align="end"
+              onChange={next => onDifficultyChange(next)}
+            />
           </div>
         </div>
 
@@ -266,7 +280,9 @@ export function LaunchDeck({
             aria-busy={starting || undefined}
             onClick={handleNewGameClick}
           >
-            <LineIcon name="hud/play" size={18} />
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4.2 2.9a.7.7 0 0 1 1.06-.6l8.2 4.9a.7.7 0 0 1 0 1.2l-8.2 4.9a.7.7 0 0 1-1.06-.6V2.9Z" fill="currentColor" />
+            </svg>
             <span>{starting ? '준비 중…' : '새 게임'}</span>
           </button>
           {onPractice && (
@@ -276,6 +292,10 @@ export function LaunchDeck({
               className={css.ctaSecondary}
               onClick={onPractice}
             >
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                <circle cx="8" cy="8" r="2.1" fill="currentColor" />
+              </svg>
               <span>{practiceLabel}</span>
             </button>
           )}

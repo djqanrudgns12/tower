@@ -6,7 +6,7 @@ const entryUrl = `/?${new URLSearchParams({ grade: '4', school: schoolName, sc: 
 
 test('옛 학교 입장 주소로 접속해도 학년만 반영되고 학교 입력·필터 UI는 표시되지 않는다', async ({ page }) => {
   await page.goto(entryUrl);
-  await expect(page.getByRole('combobox', { name: '학년', exact: true })).toHaveValue('4');
+  await expect(page.getByRole('combobox', { name: '학년', exact: true })).toHaveAttribute('data-value', '4');
   await expect(page.getByRole('textbox', { name: '학교 이름' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '학교 검색' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '우리 학교' })).toHaveCount(0);
