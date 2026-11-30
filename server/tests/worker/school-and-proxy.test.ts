@@ -190,7 +190,7 @@ describe('학교별 랭킹 필터 및 standings 재구축 정합성', () => {
       const result = await t.direct('/v1/leaderboard?' + query, { token: device.token, now: Date.now(), cache });
       expect(result.status).toBe(200);
       expect(result.body.myEntry).toMatchObject({
-        primaryValue: points, secondaryLabel: `완주 ${ids.length}판`, runIds: ids,
+        primaryValue: points, secondaryLabel: `기록 ${ids.length}판`, runIds: ids,
       });
     }
     await check({ p_school_code: '7010100' }, 143, [a1, a2]);

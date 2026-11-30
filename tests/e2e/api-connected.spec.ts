@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from './tower-browser';
 import type { RunAnswer, RunRecord, QuestionHistory } from '../../src/persistence/db';
+import { projectField, r6Overview } from '../../src/game/r6/mapProjection';
 import maps from '../../docs/contracts/maps.candidate.v0.4.json' with { type: 'json' };
 
 /**
@@ -14,8 +15,7 @@ const apiBase = process.env.E2E_API_BASE;
 test.describe('새 서버 연결 모드', () => {
   test.skip(!apiBase, 'E2E_API_BASE(로컬 wrangler dev 주소)가 있을 때만 돈다');
 
-  test('공개 기록을 켜면 기기 발급 → 홈 방문 → 랭킹을 새 서버로 보내고 홈 지표가 서버 값으로 바뀐다', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('vocabulary-td.settings', JSON.stringify({ shareRecords: true })));
+  test('별도 동의 설정 없이도 기기 발급 → 홈 방문 → 랭킹을 새 서버로 보내고 홈 지표가 서버 값으로 바뀐다', async ({ page }) => {
     const calls: string[] = [];
     page.on('response', response => {
       if (!response.url().startsWith(apiBase!) || response.request().method() === 'OPTIONS') return;
@@ -25,11 +25,10 @@ test.describe('새 서버 연결 모드', () => {
     await expect.poll(() => calls, { timeout: 20_000 }).toEqual(expect.arrayContaining([
       'POST /v1/device 200', 'POST /v1/lobby-visit 200', 'GET /v1/leaderboard 200',
     ]));
-    const telemetry = page.getByRole('region', { name: '접속 현황' });
-    // 서버에 붙으면 누적 접속이 "연결 대기" 대신 숫자로, 접속 수가 "오프라인" 대신 최근 5분 방문 기기 수로 나온다.
-    await expect(telemetry).not.toContainText('연결 대기');
-    await expect(telemetry).not.toContainText('오프라인');
-    await expect(telemetry).toContainText(/\d+명/);
+    const summary = page.getByLabel('내 순위 요약');
+    // 서버에 붙으면 liveMetaLine에 최근 5분 방문 기기 수와 오늘 플레이 판 수가 표시된다.
+    await expect(summary).not.toContainText('오프라인');
+    await expect(summary).toContainText(/실시간 \d+명 · 오늘 \d+판/);
     const device = await page.evaluate(base => localStorage.getItem(`vocabulary-td.device:${base}`), apiBase!);
     expect(JSON.parse(device ?? 'null')).toMatchObject({ deviceId: expect.any(String), token: expect.stringMatching(/^v1\./) });
 
@@ -92,18 +91,29 @@ test.describe('새 서버 연결 모드', () => {
         await answerVisible();
       }
       await expect(page.getByRole('button', { name: '전투 시작' })).toBeVisible();
-      const map = maps.maps.find(m => m.grade === grade)!;
+      const isR6 = await page.locator('main[data-r6]').count() > 0;
+      const map = isR6 ? maps.maps.find(m => m.id === 'garden_u')! : maps.maps.find(m => m.grade === grade)!;
       // 길에 오래 닿는 중앙 자리 세 곳에 실제 조작으로 설치한다. 게임 상태·시계·서버 응답을 주입하지 않는다.
       const slots = map.slots.filter(s => s.y >= 2 && s.y <= 6).sort((a, b) => {
         const coverage = (slot: { x: number; y: number }) => map.pathCells.filter(c => Math.hypot(c[0]! - slot.x, c[1]! - slot.y) <= 2.5).length;
         return coverage(b) - coverage(a);
       }).slice(0, 3);
       for (const [index, slot] of slots.entries()) {
-        const archer = page.getByRole('listbox', { name: '타워 칸' }).getByRole('option', { name: /궁수탑/ });
-        if (await archer.getAttribute('aria-selected') !== 'true') await archer.click();
+        const starterTower = page.getByRole('listbox', { name: '타워 칸' }).getByRole('option', { name: /레일 포탑|궁수탑/ });
+        if (await starterTower.getAttribute('aria-selected') !== 'true') await starterTower.click();
         const box = (await page.locator('canvas').boundingBox())!;
-        const cell = box.width / map.gridWidth;
-        await page.mouse.click(box.x + (slot.x + 0.5) * cell, box.y + (slot.y + 0.5) * cell);
+        if (isR6) {
+          const p = projectField((slot.x + 0.5) * 64, (slot.y + 0.5) * 64);
+          const fit = Math.min(box.width / r6Overview.width, box.height / r6Overview.height);
+          const viewW = box.width / fit;
+          const viewH = box.height / fit;
+          const viewX = r6Overview.x + r6Overview.width / 2 - viewW / 2;
+          const viewY = r6Overview.y + r6Overview.height / 2 - viewH / 2;
+          await page.mouse.click(box.x + (p.x - viewX) * fit, box.y + (p.y - viewY) * fit);
+        } else {
+          const cell = box.width / map.gridWidth;
+          await page.mouse.click(box.x + (slot.x + 0.5) * cell, box.y + (slot.y + 0.5) * cell);
+        }
         await expect(page.getByRole('application', { name: new RegExp(`타워 ${index + 1}개`) })).toBeVisible();
       }
       await page.getByRole('button', { name: '전투 시작' }).click();
@@ -167,4 +177,73 @@ test.describe('새 서버 연결 모드', () => {
       }) });
     });
   }
+
+  test('0웨이브 1문항 정답 후 중단은 서버 랭킹·내 기록에 반영되고, 0문항 즉시 중단은 폐기된다', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(() => localStorage.setItem('vocabulary-td.settings', JSON.stringify({ soundOn: false })));
+    const bank = JSON.parse(readFileSync(new URL('../../src/content/questions/grade3.json', import.meta.url), 'utf8')) as {
+      questions: { id: string; revision: number; stem: string; correctOptionId: string; options: { id: string; text: string }[] }[];
+    };
+    const answerByOptions = new Map<string, Set<string>>();
+    for (const q of bank.questions) {
+      const key = q.options.map(o => o.text).sort().join('|');
+      const answers = answerByOptions.get(key) ?? new Set<string>();
+      answers.add(q.options.find(o => o.id === q.correctOptionId)!.text);
+      answerByOptions.set(key, answers);
+    }
+
+    await page.goto('/');
+    await page.getByRole('textbox', { name: '닉네임' }).fill('중단검증');
+    await page.getByRole('combobox', { name: '학년', exact: true }).click();
+    await page.locator('[role="listbox"][aria-label="학년"] [role="option"][data-value="3"]').click();
+    const startBtn = page.getByRole('button', { name: '새 게임', exact: true });
+    await expect(startBtn).not.toHaveAttribute('aria-disabled', 'true');
+
+    // 1) 0문항 즉시 중단 → submit 요청이 나가지 않아야 한다.
+    const submitUrls: string[] = [];
+    page.on('request', req => {
+      if (req.url() === `${apiBase}/v1/runs/submit` && req.method() === 'POST') submitUrls.push(req.url());
+    });
+    const start0 = page.waitForResponse(r => r.url() === `${apiBase}/v1/runs/start`);
+    await startBtn.click();
+    expect((await start0).status()).toBe(200);
+    await page.getByRole('button', { name: '일시정지' }).first().click();
+    await page.getByRole('dialog').getByRole('button', { name: '이번 판 끝내기' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: '끝내기', exact: true }).click();
+    await expect(page.getByText('1문항 이상 풀고 점수를 얻으면 서버 랭킹에 올라가요.')).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(400);
+    expect(submitUrls).toHaveLength(0);
+    await page.getByRole('button', { name: '홈', exact: true }).click();
+
+    // 2) 0웨이브 1문항 정답 후 중단 → 서버 랭킹 및 내 기록에 반영된다.
+    const start1 = page.waitForResponse(r => r.url() === `${apiBase}/v1/runs/start`);
+    await page.getByRole('button', { name: '새 게임', exact: true }).click();
+    expect((await start1).status()).toBe(200);
+    const panel = page.getByRole('region', { name: '어휘 문제' });
+    const texts = await panel.locator('[data-option-text]').allTextContents();
+    const key = texts.sort().join('|');
+    const answers = [...(answerByOptions.get(key) ?? [])];
+    const choice = panel.getByRole('button').filter({
+      has: page.locator('[data-option-text]', { hasText: new RegExp(`^${answers[0]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }),
+    });
+    await choice.click();
+    await expect(choice).toHaveAttribute('data-state', 'correct');
+
+    await page.getByRole('button', { name: '일시정지' }).first().click();
+    await page.getByRole('dialog').getByRole('button', { name: '이번 판 끝내기' }).click();
+    const submitted = page.waitForResponse(r => r.url() === `${apiBase}/v1/runs/submit` && r.request().method() === 'POST', { timeout: 20_000 });
+    await page.getByRole('dialog').getByRole('button', { name: '끝내기', exact: true }).click();
+    const res = await submitted;
+    expect(res.status()).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, status: 'recorded', verificationLevel: 'question_regraded_combat_bounded' });
+    expect(res.request().postDataJSON()).toMatchObject({ p_completed_wave: 0, p_correct: 1, p_end_reason: 'QUIT' });
+    await expect(page.getByText('서버 랭킹에 반영됐어요')).toBeVisible({ timeout: 15_000 });
+
+    await page.getByRole('button', { name: '홈', exact: true }).click();
+    const board = page.getByRole('complementary', { name: '랭킹', exact: true });
+    await expect(board).toContainText('중단검증');
+    await board.getByRole('tab', { name: '내 기록' }).click();
+    await expect(board).toContainText('중단');
+  });
 });

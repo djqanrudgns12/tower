@@ -272,16 +272,17 @@ describe('오답 노트 지우기·컨트롤러 담기', () => {
     expect(store.data.has('vocabulary-td.settings')).toBe(true);
   });
 
-  async function finished(opts: { recordOnFinish: boolean; end: 'quit' | 'leave'; store: ReturnType<typeof fakeStorage> }) {
+  async function finished(opts: { recordOnFinish: boolean; end: 'quit' | 'leave'; store: ReturnType<typeof fakeStorage>; solveFirst?: boolean }) {
     vi.stubGlobal('localStorage', opts.store);
     const ctx = contextFor(3, 'Normal');
-    const s = createRun(ctx, runInput(ctx, `ctl-${opts.end}`));
+    const s = createRun(ctx, { ...runInput(ctx, `ctl-${opts.end}`), contentMode: 'published' });
+    if (opts.solveFirst) answerCurrent(ctx, s, 'correct');
     const wrongQuestion = ctx.questions.get(s.quiz.current!.questionId)!;
     const controller = new RunController(ctx, s, { recordOnFinish: opts.recordOnFinish });
     controller.dispatch({ type: 'answer', encounterId: s.quiz.current!.id, choice: wrongChoice(ctx, s) });
     expect(controller.getView().reviewDelta).toBeNull();
     if (opts.end === 'quit') controller.dispatch({ type: 'quit' });
-    // 끝내지 않고 화면을 떠난 판(창 닫기·처음 화면으로)은 버려진다(이어하기 없음).
+    // 끝내지 않고 화면을 떠난 판(창 닫기·처음 화면으로)은 0점판이면 버려진다(이어하기 없음).
     if (opts.end === 'leave') controller.dispose();
     await new Promise(r => setTimeout(r, 20));
     return { controller, wrongQuestion, s };
@@ -289,7 +290,7 @@ describe('오답 노트 지우기·컨트롤러 담기', () => {
 
   it('이번 판 끝내기(quit)는 틀린 낱말을 담고 결과로 새로 담은 수를 넘긴다', async () => {
     const store = fakeStorage();
-    const { controller, wrongQuestion, s } = await finished({ recordOnFinish: true, end: 'quit', store });
+    const { controller, wrongQuestion, s } = await finished({ recordOnFinish: true, end: 'quit', store, solveFirst: true });
     await vi.waitFor(() => expect(controller.getView().reviewDelta).toEqual({ added: 1, graduated: 0 }));
     expect(Object.keys(loadReviewNote(store).items)).toEqual([reviewNoteItemKey(s.config.bankId, wrongQuestion.target.senseKey)]);
     expect(await listRecords()).toHaveLength(1);

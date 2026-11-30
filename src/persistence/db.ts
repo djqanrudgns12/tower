@@ -40,6 +40,7 @@ export interface PendingRunSync {
   playerId: string;
   attempts: number;
   queuedAt: string;
+  startConfirmed?: boolean;
   retryAt?: number;
   retryDelayMs?: number;
 }
@@ -171,6 +172,7 @@ export async function listQuestionHistory(): Promise<QuestionHistory[]> {
 export async function clearLocalHistory(): Promise<void> {
   // 오답 노트는 IndexedDB가 아니라 localStorage에 있어 같은 트랜잭션에 묶을 수 없다. 먼저 지워 IndexedDB 실패와 무관하게 비운다.
   clearReviewNote();
+  try { localStorage.removeItem('vocabulary-td.pendingAbandonRuns'); } catch { /* 저장소 차단 무시 */ }
   const database = await db();
   const tx = database.transaction(['records', 'syncQueue', 'questionHistory'], 'readwrite', { durability: 'strict' });
   await tx.objectStore('records').clear();
@@ -179,15 +181,32 @@ export async function clearLocalHistory(): Promise<void> {
   await tx.done;
 }
 
-/** 완료 판의 큐 등록은 기록 정리와 겹쳐도 삭제된 판을 다시 등록하지 않는다. */
-export async function enqueueRunSync(record: RunRecord, playerId: string, requireLocalRecord = false): Promise<boolean> {
+/** 완료·유효 중단 판의 큐 등록은 기록 정리와 겹쳐도 삭제된 판을 다시 등록하지 않는다. */
+export async function enqueueRunSync(
+  record: RunRecord,
+  playerId: string,
+  requireLocalRecord = false,
+  startConfirmed = false,
+): Promise<boolean> {
   const database = await db();
   const tx = database.transaction(requireLocalRecord ? ['records', 'syncQueue'] : ['syncQueue'], 'readwrite', { durability: 'strict' });
   try {
     const canQueue = !requireLocalRecord || (await tx.objectStore('records').getKey(record.runId)) !== undefined;
     const queue = tx.objectStore('syncQueue');
-    if (canQueue && !(await queue.get(record.runId))) {
-      await queue.put({ runId: record.runId, record, playerId, attempts: 0, queuedAt: new Date().toISOString() });
+    if (canQueue) {
+      const existing = await queue.get(record.runId);
+      if (!existing) {
+        await queue.put({
+          runId: record.runId,
+          record,
+          playerId,
+          attempts: 0,
+          queuedAt: new Date().toISOString(),
+          ...(startConfirmed ? { startConfirmed: true } : {}),
+        });
+      } else if (startConfirmed && !existing.startConfirmed) {
+        await queue.put({ ...existing, startConfirmed: true });
+      }
     }
     await tx.done;
     return canQueue;
@@ -203,6 +222,11 @@ export async function listPendingRunSyncs(): Promise<PendingRunSync[]> {
   return (await database.getAll('syncQueue')).sort((a, b) => a.queuedAt.localeCompare(b.queuedAt) || a.runId.localeCompare(b.runId));
 }
 
+export async function countPendingRunSyncs(): Promise<number> {
+  const database = await db();
+  return database.count('syncQueue');
+}
+
 export async function getPendingRunSync(runId: string): Promise<PendingRunSync | undefined> {
   const database = await db();
   return database.get('syncQueue', runId);
@@ -211,6 +235,16 @@ export async function getPendingRunSync(runId: string): Promise<PendingRunSync |
 export async function removePendingRunSync(runId: string): Promise<void> {
   const database = await db();
   await database.delete('syncQueue', runId);
+}
+
+export async function incrementPendingRunAttempts(runId: string): Promise<void> {
+  const database = await db();
+  const tx = database.transaction('syncQueue', 'readwrite');
+  const item = await tx.store.get(runId);
+  if (item) {
+    await tx.store.put({ ...item, attempts: (item.attempts ?? 0) + 1 });
+  }
+  await tx.done;
 }
 
 /** 일시 장애는 포기 횟수를 늘리지 않고 다음 접속 시 재시도한다. */

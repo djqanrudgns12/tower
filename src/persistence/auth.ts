@@ -1,20 +1,20 @@
-import { isRecordSharingEnabled } from './settings';
-
-/** 기록·랭킹 서버(server/, Cloudflare Workers) 주소. VITE_API_BASE 하나로 정한다. */
+/** 기록·랭킹 서버(server/, Cloudflare Workers) 주소. VITE_API_BASE 또는 운영 기본 도메인을 쓴다. */
 export interface ApiEnv { base: string }
 interface DeviceSession { deviceId: string; token: string }
 
+const DEFAULT_PROD_API_BASE = 'https://voca-api.ssamuniverse.com';
 const DEVICE_KEY = 'vocabulary-td.device';
 /** Supabase 시절 익명 세션 저장값. 새 서버는 읽지 않으므로 지운다. */
 const LEGACY_SESSION_PREFIX = 'vocabulary-td.anonymousSession:';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TOKEN = /^v1\.[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}$/;
+const REISSUE_COOLDOWN_MS = 30_000;
 
 let pending: Promise<string | null> | null = null;
 // 저장 공간 부족 등으로 토큰을 저장하지 못해도 현재 화면의 소유자는 유지한다.
 const volatileSessions = new Map<string, DeviceSession>();
-// 서버가 토큰을 거부(401)해 새로 받은 뒤에도 또 거부하면, 같은 화면에서는 더 받지 않는다(신원이 계속 바뀌지 않게).
-const rejectedAfterReissue = new Set<string>();
+// 서버가 토큰을 거부(401)해 새로 받은 뒤에도 또 거부하면 30초 쿨다운 뒤 다시 시도할 수 있게 한다.
+const rejectedAfterReissue = new Map<string, number>();
 const reissued = new Set<string>();
 
 const storageKey = (env: ApiEnv) => `${DEVICE_KEY}:${env.base}`;
@@ -80,32 +80,43 @@ export function setPublicRecordNotice(notice: PublicRecordNotice | null): void {
  */
 export function rejectAccessToken(env: ApiEnv): void {
   forgetSession(env);
-  if (reissued.has(env.base)) rejectedAfterReissue.add(env.base);
+  if (reissued.has(env.base)) rejectedAfterReissue.set(env.base, Date.now() + REISSUE_COOLDOWN_MS);
   reissued.add(env.base);
-  setPublicRecordNotice({ kind: 'auth_expired', message: '공개 기록 연결이 만료됐어요. 이 기기 기록은 그대로 있어요.' });
+  setPublicRecordNotice({ kind: 'auth_expired', message: '공개 기록 연결이 만료됐어요. 다시 연결을 시도하고 있어요.' });
 }
 
 export function readApiEnv(): ApiEnv | null {
-  if (!isRecordSharingEnabled()) return null;
-  const base = import.meta.env.VITE_API_BASE?.trim();
-  return base ? { base: base.replace(/\/+$/, '') } : null;
+  const raw = import.meta.env.VITE_API_BASE;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return trimmed ? { base: trimmed.replace(/\/+$/, '') } : null;
+  }
+  if (import.meta.env.PROD) return { base: DEFAULT_PROD_API_BASE };
+  return null;
+}
+
+/** pagehide keepalive 등 동기 경로에서 저장된 액세스 토큰만 즉시 읽는다. */
+export function readStoredAccessTokenSync(env: ApiEnv): string | null {
+  return readSession(env)?.token ?? null;
 }
 
 /** 기기 토큰. 처음 한 번만 POST /v1/device로 받고 저장해 다시 쓴다. 기기 ID는 랭킹 신원이 아니라 서버가 해시로만 쓴다. */
 export async function getAccessToken(env: ApiEnv): Promise<string | null> {
-  if (!isRecordSharingEnabled()) return null;
   if (pending) return pending;
   pending = (async () => {
     const saved = readSession(env);
     if (saved) return saved.token;
-    if (rejectedAfterReissue.has(env.base)) return null;
+    const retryAt = rejectedAfterReissue.get(env.base);
+    if (retryAt !== undefined) {
+      if (Date.now() < retryAt) return null;
+      rejectedAfterReissue.delete(env.base);
+    }
     clearLegacySessions();
     try {
-      if (!isRecordSharingEnabled()) return null;
       const response = await fetch(`${env.base}/v1/device`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(8000),
       });
-      // 429·5xx·캡티브 포털 HTML·연결 실패는 다음 기회에 다시 받는다. 그동안 게임은 이 기기 기록으로 돈다.
+      // 429·5xx·캡티브 포털 HTML·연결 실패는 다음 기회에 다시 받는다.
       if (!response.ok) return null;
       if (response.headers?.get?.('Content-Type')?.toLowerCase().includes('text/html')) return null;
       const raw: unknown = await response.json();
@@ -113,7 +124,7 @@ export async function getAccessToken(env: ApiEnv): Promise<string | null> {
       const session = { deviceId: raw.deviceId, token: raw.token };
       if (publicRecordNotice?.kind === 'auth_expired') setPublicRecordNotice(null);
       saveSession(env, session);
-      return isRecordSharingEnabled() ? session.token : null;
+      return session.token;
     } catch { return null; }
   })();
   try { return await pending; } finally { pending = null; }

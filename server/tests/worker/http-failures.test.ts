@@ -66,10 +66,10 @@ describe('429와 Retry-After', () => {
     expect(retry).toBeGreaterThanOrEqual(secondsUntilKstMidnight(after));
   });
 
-  it('최근 60초에 시작이 3번이면 분 경계가 바뀌어도 429(record_run_start의 60초 창)', async () => {
+  it('최근 60초에 시작이 6번이면 분 경계가 바뀌어도 429(record_run_start의 60초 창)', async () => {
     await exec(t.db, 'DELETE FROM rate_limits');
     const now = Date.now();
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 6; i++) {
       await exec(t.db, 'INSERT INTO run_start_dedup (run_id, player_hash, kst_date, started_at) VALUES (?1, ?2, ?3, ?4)', crypto.randomUUID(), hash, '2026-01-01', now - 10_000);
     }
     const r = await t.call('/v1/runs/start', { token: device.token, body: { p_run_id: crypto.randomUUID() } });
@@ -131,6 +131,8 @@ describe('422 입력 오류', () => {
       p_completed_wave: 1, p_correct: 0, p_wrong: 0, p_skipped: 0, p_ended_at: new Date().toISOString(), p_ended_at_wave: 1, p_active_ticks: 0,
     };
     expect((await submit({ ...plausible, p_completed_wave: 0 })).body.error).toBe('PLAUSIBILITY_REJECTED');
+    expect((await submit({ ...plausible, p_completed_wave: 0, p_correct: 1, p_pt: 0 })).body.error).toBe('PLAUSIBILITY_REJECTED');
+    expect((await submit({ ...plausible, p_completed_wave: 0, p_correct: 0, p_pt: 10 })).body.error).toBe('PLAUSIBILITY_REJECTED');
     expect((await submit({ ...plausible, p_ended_at_wave: 3 })).body.error).toBe('PLAUSIBILITY_REJECTED');
     expect((await submit({ ...plausible, p_completed_wave: 40000 })).body.error).toBe('PLAUSIBILITY_REJECTED');
     await exec(t.db, 'DELETE FROM rate_limits');
@@ -139,6 +141,14 @@ describe('422 입력 오류', () => {
     expect([version.status, version.body.error]).toEqual([422, 'VERSION_REJECTED']);
     const difficulty = await submit({ ...plausible, p_difficulty: 'Ultra', p_bank_version: 'test-bank', p_balance_version: '2.0.0', p_map_id: 'garden_u' });
     expect(difficulty.body.error).toBe('VERSION_REJECTED');
+  });
+
+  it('내 기록 조회(/v1/my-runs) 조건이 틀리면 INVALID_QUERY', async () => {
+    await exec(t.db, 'DELETE FROM rate_limits');
+    for (const query of ['p_grade=7', 'p_period=monthly', 'p_limit=101', 'p_offset=-1']) {
+      const r = await t.call(`/v1/my-runs?${query}`, { token: device.token });
+      expect([r.status, r.body.error], query).toEqual([422, 'INVALID_QUERY']);
+    }
   });
 });
 

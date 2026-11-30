@@ -102,6 +102,14 @@ describe('R6 결과 요약과 복습 편의(WP-C2-03)', () => {
     }));
     expect(html).toContain('전장 성취 요약');
     expect(html).toContain('곡사 포대');
-    expect(html).toContain('순위표 공유가 꺼져 있어 이 기기에만 기록됐어요.');
+    expect(html).toContain('기록 저장됨');
+
+    const syncedHtml = renderToStaticMarkup(createElement(ResultScreen, {
+      state: { ...baseState, config: { ...baseState.config, balanceVersion: '2.0.0' } },
+      controller: { getSaveStatus: () => 'synced' as const, subscribe: () => () => undefined, retrySave: vi.fn() },
+      onAgain: vi.fn(),
+      onHome: vi.fn(),
+    }));
+    expect(syncedHtml).toContain('서버 랭킹에 반영됐어요');
   });
 });

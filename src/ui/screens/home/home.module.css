@@ -944,20 +944,22 @@
   background: var(--home-track-bg);
   border: 1px solid var(--home-card-border);
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   flex-shrink: 0;
 }
 
 .rankTabBtn {
   min-height: var(--touch);
-  padding: 0 6px;
+  min-width: var(--touch);
+  padding: 0 3px;
   border: 1px solid transparent;
   border-radius: 9px;
   background: transparent;
   color: var(--home-text-muted);
   font-size: 13px;
   font-weight: 800;
+  letter-spacing: -0.02em;
   white-space: nowrap;
   transition: background-color 120ms, color 120ms, border-color 120ms;
 }
@@ -1364,6 +1366,37 @@
   color: var(--text-strong);
 }
 
+.rankNoticeBanner {
+  margin: 8px 14px 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--accent-amber-dim);
+  border: 1px solid var(--cta-amber);
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.retryBtn {
+  margin-top: 4px;
+  min-height: var(--touch);
+  min-width: var(--touch);
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--teal-border);
+  background: var(--accent-teal-soft);
+  color: var(--home-tab-active-ink);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+@media (hover: hover) {
+  .retryBtn:hover {
+    background: var(--home-hover-bg);
+  }
+}
+
 /* 하단 고정 소프트 틸 내 순위 도크 */
 .myRankDock {
   padding: 10px 14px;
@@ -1758,6 +1791,9 @@
 }
 
 @media (max-width: 359px) {
+  .rankTabRail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .navLabel {
     display: none;
   }

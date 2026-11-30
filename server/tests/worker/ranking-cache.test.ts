@@ -96,4 +96,28 @@ describe('적중 때 D1 행 수(같은 처리기, 메모리 캐시)', () => {
     const r = await t.call('/__ranking-cache/v3/season2/single_score/all/3/Normal');
     expect(r.status).toBe(404);
   });
+
+  it('p_fresh=1은 최근 15초 내 제출한 기기에만 캐시를 우회하고 미제출 기기는 캐시 적중을 유지한다', async () => {
+    const cache = memoryCache();
+    let now = Date.now();
+    const observer = await t.newDevice();
+    await t.direct(`/v1/leaderboard?${SINGLE}`, { token: observer.token, now, cache });
+    await exec(t.db, "UPDATE standings SET nickname = '캐시우회확인' WHERE kind = 'single_score' AND player_hash = ?1", await hashOf(alice));
+
+    // 최근 제출 이력이 없는 observer가 p_fresh=1을 보내도 기존 캐시를 그대로 읽는다.
+    const observerFresh = await t.direct(`/v1/leaderboard?${SINGLE}&p_fresh=1`, { token: observer.token, now: now + 1000, cache });
+    expect((observerFresh.body.entries as Array<{ nickname: string }>)[0]!.nickname).toBe('솔방울');
+
+    // 최근 15초 내 제출을 수행한 carol이 p_fresh=1을 보내면 최신 standings를 읽어 캐시를 갱신한다.
+    const carol = await t.newDevice();
+    const carolRun = crypto.randomUUID();
+    await t.direct('/v1/runs/start', { token: carol.token, now, body: { p_run_id: carolRun } });
+    now += 2 * MINUTE;
+    await t.direct('/v1/runs/submit', { token: carol.token, now, cache, body: submitBody(carolRun, { p_pt: 55, p_nickname: '새로고침별' }) });
+    // 캐시에 옛 목록을 강제로 심어 두고, 제출 직후 p_fresh=1이 이를 덮어쓰는지 확인한다.
+    await cache.put(new Request('http://localhost/__ranking-cache/v3/season2/single_score/all/3/Normal'), new Response(JSON.stringify([])));
+    const carolFresh = await t.direct(`/v1/leaderboard?${SINGLE}&p_fresh=1`, { token: carol.token, now: now + 1000, cache });
+    expect((carolFresh.body.entries as Array<{ nickname: string }>).some(e => e.nickname === '새로고침별')).toBe(true);
+    await exec(t.db, "UPDATE standings SET nickname = '솔방울' WHERE kind = 'single_score' AND player_hash = ?1", await hashOf(alice));
+  });
 });

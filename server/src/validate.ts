@@ -36,6 +36,8 @@ export function parseTimestamp(value: unknown): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
+const ALLOWED_END_REASONS = new Set(['DEFEAT', 'QUIT', 'CONTENT_COMPLETE', 'ABANDON', 'COMPLETED']);
+
 export interface SubmitClaim {
   runId: string;
   grade: number;
@@ -48,6 +50,7 @@ export interface SubmitClaim {
   endedAtMs: number;
   endedAtWave: number;
   activeTicks: number;
+  endReason: string;
   balanceVersion: string | null;
   bankVersion: string | null;
   mapId: string | null;
@@ -56,7 +59,7 @@ export interface SubmitClaim {
   schoolName: string;
 }
 
-/** Postgres PLAUSIBILITY_REJECTED 조건(빈 값·범위·웨이브 관계). 통과하지 못하면 null. */
+/** Postgres PLAUSIBILITY_REJECTED 조건(빈 값·범위·웨이브 관계). 0웨이브는 1문항 이상 풀고 양수 점수일 때만 허용한다. */
 export function parseSubmitClaim(body: Record<string, unknown>): SubmitClaim | null {
   const runId = parseRunId(body.p_run_id);
   const grade = intIn(body.p_grade, SMALLINT);
@@ -71,10 +74,17 @@ export function parseSubmitClaim(body: Record<string, unknown>): SubmitClaim | n
   const activeTicks = intIn(body.p_active_ticks, { min: -MAX_ACTIVE_TICKS, max: MAX_ACTIVE_TICKS });
   if (runId === null || grade === null || difficulty === null || pt === null || completedWave === null || correct === null
     || wrong === null || skipped === null || endedAtMs === null || endedAtWave === null || activeTicks === null) return null;
-  if (completedWave < 1 || endedAtWave < completedWave || endedAtWave > completedWave + 1
+  if (completedWave < 0 || endedAtWave < Math.max(1, completedWave) || endedAtWave > completedWave + 1
     || correct < 0 || wrong < 0 || skipped < 0 || activeTicks < 0) return null;
+  if (completedWave === 0 && (correct + wrong + skipped < 1 || pt <= 0)) return null;
+  const rawEndReason = body.p_end_reason;
+  let endReason = completedWave >= 1 ? 'COMPLETED' : 'QUIT';
+  if (rawEndReason !== undefined && rawEndReason !== null) {
+    if (typeof rawEndReason !== 'string' || !ALLOWED_END_REASONS.has(rawEndReason)) return null;
+    endReason = rawEndReason;
+  }
   return {
-    runId, grade, difficulty, pt, completedWave, correct, wrong, skipped, endedAtMs, endedAtWave, activeTicks,
+    runId, grade, difficulty, pt, completedWave, correct, wrong, skipped, endedAtMs, endedAtWave, activeTicks, endReason,
     balanceVersion: asText(body.p_balance_version),
     bankVersion: asText(body.p_bank_version),
     mapId: asText(body.p_map_id),
@@ -140,6 +150,16 @@ export interface RankingParams {
   period: 'weekly' | 'season1' | 'season2' | 'all_time';
   limit: number;
   offset: number;
+  fresh: boolean;
+  schoolCode?: string;
+  schoolName?: string;
+}
+
+export interface MyRunsParams {
+  grade: number;
+  period: 'weekly' | 'season1' | 'season2' | 'all_time';
+  limit: number;
+  offset: number;
   schoolCode?: string;
   schoolName?: string;
 }
@@ -176,6 +196,35 @@ export function parseRankingParams(params: URLSearchParams): RankingParams | nul
     grade,
     difficulty,
     period: period as RankingParams['period'],
+    limit,
+    offset,
+    fresh: params.get('p_fresh') === '1',
+    ...(schoolCode ? { schoolCode } : {}),
+    ...(schoolName ? { schoolName } : {}),
+  };
+}
+
+/** GET /v1/my-runs 파라미터 파싱 및 검증. */
+export function parseMyRunsParams(params: URLSearchParams): MyRunsParams | null {
+  const gradeText = params.get('p_grade') ?? '0';
+  const period = params.get('p_period') ?? 'all_time';
+  const limit = queryInt(params, 'p_limit', 100);
+  const offset = queryInt(params, 'p_offset', 0);
+  if (limit === null || offset === null) return null;
+  const grade = /^\d$/.test(gradeText) ? Number(gradeText) : NaN;
+  if (!GRADES.includes(grade) || !PERIODS.includes(period) || limit < 1 || limit > 100 || offset < 0 || offset > 1000) return null;
+
+  const rawSchoolCode = params.get('p_school_code');
+  const schoolCode = rawSchoolCode ? cleanPublicSchoolCode(rawSchoolCode) : '';
+  if (rawSchoolCode && !schoolCode) return null;
+
+  const rawSchoolName = params.get('p_school_name');
+  const schoolName = rawSchoolName ? cleanPublicSchoolName(rawSchoolName) : '';
+  if (rawSchoolName && !schoolName) return null;
+
+  return {
+    grade,
+    period: period as MyRunsParams['period'],
     limit,
     offset,
     ...(schoolCode ? { schoolCode } : {}),

@@ -67,7 +67,9 @@ export async function startNewRun(
     previousQuestionIds,
     reviewSenses: reviewSensesForRun(loadReviewNote(), bank.bankId, source.questions),
   }, source);
-  void reportRunStarted(state.config.runId, input.playerId).catch(() => undefined);
+  // 시작 티켓을 먼저 요청해 완주·중단 제출 시 START_REQUIRED 누락을 막는다(최대 1.2초 대기, 이후 백그라운드 재시도).
+  await reportRunStarted(state.config.runId, input.playerId, { maxWaitMs: 1200 }).catch(() => undefined);
+  signal?.throwIfAborted();
   // 컨트롤러의 공개 상태 타입은 기존 타워 ID를 쓴다. 판정에는 위에서 선택한 밸런스 계약을 전달한다.
   return { ok: true, controller: new RunController(ctx, state as RunState, { recordOnFinish: true }) };
 }

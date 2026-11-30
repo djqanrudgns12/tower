@@ -11,10 +11,12 @@ import {
 import { isGradeAvailable } from '../../../content';
 import {
   fetchRanking,
+  flushPendingRunSyncs,
   fnv1a32,
-  isRecordSharingEnabled,
+  getPublicRecordNotice,
   lobbyTelemetryStore,
-  subscribeRecordSharing,
+  subscribePublicRecordNotice,
+  subscribeRankingSync,
 } from '../../../application/lobby';
 import { DIFFICULTY_COPY, fmtNumber } from '../../copy';
 import { R6_HOME_ICONS } from '../r6Map';
@@ -96,6 +98,7 @@ export function RankingBoard({
   const [grade, setGrade] = useState<3 | 4 | 5 | 6 | 'all'>(defaultGrade);
   const [difficulty, setDifficulty] = useState<DifficultyId>(defaultDifficulty);
   const [period, setPeriod] = useState<RankingPeriod>('all_time');
+  const [syncTick, setSyncTick] = useState(0);
   const [result, setResult] = useState<{ tab: HomeRankingTabId; period: RankingPeriod; data: RankingResponse } | null>(null);
   const [highlightedMe, setHighlightedMe] = useState(false);
 
@@ -105,14 +108,15 @@ export function RankingBoard({
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [canScroll, setCanScroll] = useState(false);
 
-  const sharing = useSyncExternalStore(subscribeRecordSharing, isRecordSharingEnabled, () => false);
+  const notice = useSyncExternalStore(subscribePublicRecordNotice, getPublicRecordNotice, () => null);
   const telemetry = useSyncExternalStore(
     lobbyTelemetryStore.subscribe,
     lobbyTelemetryStore.getSnapshot,
     lobbyTelemetryStore.getSnapshot,
   );
 
-  useEffect(() => lobbyTelemetryStore.start(playerId), [playerId, sharing]);
+  useEffect(() => lobbyTelemetryStore.start(playerId), [playerId]);
+  useEffect(() => subscribeRankingSync(() => setSyncTick(t => t + 1)), []);
   useEffect(() => {
     if (refreshTick > 0) void lobbyTelemetryStore.refreshCounts(playerId);
   }, [playerId, refreshTick]);
@@ -133,7 +137,7 @@ export function RankingBoard({
     if (highlightTimerRef.current !== null) clearTimeout(highlightTimerRef.current);
   }, []);
 
-  const showAllGrade = tab === 'local_device';
+  const showAllGrade = tab === 'local_device' || tab === 'honor_points';
   const effectiveGrade: 3 | 4 | 5 | 6 | 'all' =
     !showAllGrade && grade === 'all' ? defaultGrade : grade;
 
@@ -163,7 +167,7 @@ export function RankingBoard({
     return () => {
       active = false;
     };
-  }, [tab, effectiveGrade, difficulty, period, playerId, currentNickname, refreshTick]);
+  }, [tab, effectiveGrade, difficulty, period, playerId, currentNickname, refreshTick, syncTick]);
 
   const moveTabRoving = (e: KeyboardEvent, idx: number) => {
     let nextIdx = -1;
@@ -239,7 +243,12 @@ export function RankingBoard({
     highlightTimerRef.current = setTimeout(() => setHighlightedMe(false), 1100);
   };
 
-  const showLiveMeta = sharing && telemetry.status === 'live' && telemetry.onlineNow !== null;
+  const handleRetryRanking = () => {
+    void flushPendingRunSyncs({ force: true }).finally(() => setSyncTick(t => t + 1));
+  };
+
+  const showLiveMeta = telemetry.status === 'live' && telemetry.onlineNow !== null;
+  const scopeLabel = tab === 'local_device' ? '내 기록' : data?.source === 'remote_error' ? '연결 필요' : 'TOP 100';
 
   return (
     <aside ref={boardRef} className={css.rankingColLock} aria-label="랭킹">
@@ -248,7 +257,7 @@ export function RankingBoard({
           <div className={css.rankTitleGroup}>
             <img src={R6_HOME_ICONS.trophy} width={22} height={22} alt="" aria-hidden="true" className={css.rankTrophyImg} />
             <h2 className={css.sectionTitle}>랭킹</h2>
-            <span className={css.rankScopeChip}>{tab === 'local_device' ? '이 기기' : 'TOP 100'}</span>
+            <span className={css.rankScopeChip}>{scopeLabel}</span>
           </div>
           <button
             id="openRankingModalBtn"
@@ -328,6 +337,11 @@ export function RankingBoard({
           </div>
 
           <div className={css.rankBodyBox}>
+            {notice && (
+              <p role="status" className={css.rankNoticeBanner}>
+                {notice.message}
+              </p>
+            )}
             {bankMissing ? (
               <div className={css.emptyShowcase}>
                 <strong>{effectiveGrade}학년 문제은행 준비 중</strong>
@@ -335,6 +349,14 @@ export function RankingBoard({
               </div>
             ) : !data ? (
               <div className={css.emptyShowcase} role="status">기록을 불러오는 중이에요.</div>
+            ) : data.source === 'remote_error' ? (
+              <div className={css.emptyShowcase}>
+                <strong>{data.error ?? '서버 랭킹을 불러오지 못했어요.'}</strong>
+                <p>네트워크 연결을 확인한 뒤 다시 시도해 주세요.</p>
+                <button type="button" className={css.retryBtn} onClick={handleRetryRanking}>
+                  다시 시도
+                </button>
+              </div>
             ) : data.entries.length === 0 ? (
               <div className={css.emptyShowcase}>
                 <strong>{tab === 'local_device' ? '아직 기록이 없어요' : '아직 이 부문 기록이 없어요'}</strong>
@@ -455,7 +477,9 @@ export function RankingBoard({
               <div className={css.myRankRight}>
                 <span className={css.myRankValue} data-has-entry={myEntry ? 'true' : undefined}>
                   {myEntry
-                    ? `${myEntry.rank}위 · ${formatPrimaryMetric(tab, myEntry.primaryValue)}`
+                    ? tab === 'local_device'
+                      ? `최고 ${formatPrimaryMetric(tab, myEntry.primaryValue)}`
+                      : `${myEntry.rank}위 · ${formatPrimaryMetric(tab, myEntry.primaryValue)}`
                     : data ? '기록 없음' : '불러오는 중'}
                 </span>
                 {canScroll && tab !== 'local_device' && myEntryInList && !showPodium && (

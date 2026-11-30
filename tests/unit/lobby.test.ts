@@ -4,7 +4,7 @@ import { DEFAULTS, gradeContent } from '../../src/content';
 import * as content from '../../src/content';
 import publishedGrade3 from '../../src/content/questions/grade3.json';
 import { bankFileSchema } from '../../src/contracts/questions';
-import { computeHonorPoints, kstDateKey, kstIsoWeekKey } from '../../src/contracts/lobby';
+import { computeHonorPoints, isRankableRun, kstDateKey, kstIsoWeekKey, matchesRegradedRun, regradeRunAnswers } from '../../src/contracts/lobby';
 import {
   loadAllStudyCards,
   pickRandomInitialStudyIndex,
@@ -21,8 +21,13 @@ import {
   resetDbConnection,
   type RunRecord,
 } from '../../src/persistence/db';
-import { buildLocalRanking } from '../../src/persistence/lobbyClient';
-import { normalizeSettings, type Settings } from '../../src/persistence/settings';
+import {
+  buildLocalRanking,
+  drainAbandonedRunStash,
+  fetchRanking,
+  stashAbandonedRunSync,
+} from '../../src/persistence/lobbyClient';
+import { isRecordSharingEnabled, normalizeSettings, type Settings } from '../../src/persistence/settings';
 import { SoundDirector } from '../../src/ui/audio/sound';
 import { cleanNickname } from '../../src/ui/copy';
 
@@ -250,14 +255,97 @@ describe('랜딩 로비 · 설정 v2 · 비석 학습 · 세분화 랭킹 단위
     expect(afterRetract.some(c => c.questionId === target.questionId)).toBe(false);
   });
 
-  it('원정 명예점(computeHonorPoints)은 0웨이브 조기 종료를 0점 처리하고 난이도 정수 가중치를 정확히 적용한다', () => {
-    expect(computeHonorPoints({ pt: 900, difficulty: 'Crazy', completedWave: 0, correct: 5 })).toBe(0);
+  it('원정 명예점(computeHonorPoints)은 0웨이브 양수 점수 중단 판까지 반영하고 0점 판은 0점 처리한다', () => {
+    expect(computeHonorPoints({ pt: 900, difficulty: 'Crazy', completedWave: 0, correct: 5 })).toBe(1360);
+    expect(computeHonorPoints({ pt: 0, difficulty: 'Crazy', completedWave: 0, correct: 5 })).toBe(0);
+    expect(computeHonorPoints({ pt: -10, difficulty: 'Normal', completedWave: 0, correct: 1 })).toBe(0);
     // 음수 점수여도 1웨이브 이상 생존했으면 웨이브·정답 기본 명예점은 적립된다.
     expect(computeHonorPoints({ pt: -120, difficulty: 'Normal', completedWave: 2, correct: 3 })).toBe(2 * 15 + 3 * 2);
     // Crazy(150%): trunc(1000 * 150 / 100) + 10*15 + 20*2 = 1500 + 150 + 40 = 1690
     expect(computeHonorPoints({ pt: 1000, difficulty: 'Crazy', completedWave: 10, correct: 20 })).toBe(1690);
     // 판당 상한 5000
     expect(computeHonorPoints({ pt: 99999, difficulty: 'Crazy', completedWave: 50, correct: 100 })).toBe(5000);
+  });
+
+  it('isRankableRun과 0웨이브 재채점 계약이 0점·0문항 판을 폐기하고 유효 중단 판만 허용한다', () => {
+    expect(isRankableRun({ contentMode: 'published', completedWave: 0, pt: 15, correct: 1, wrong: 0, skipped: 0 })).toBe(true);
+    expect(isRankableRun({ contentMode: 'published', completedWave: 0, pt: 0, correct: 1, wrong: 0, skipped: 0 })).toBe(false);
+    expect(isRankableRun({ contentMode: 'published', completedWave: 0, pt: 10, correct: 0, wrong: 0, skipped: 0 })).toBe(false);
+    expect(isRankableRun({ contentMode: 'development', completedWave: 2, pt: 100, correct: 5, wrong: 0, skipped: 0 })).toBe(false);
+
+    const rules = { correctPt: 15, wrongPt: -8, waveKillPtCap: 30, bossPt: 20, bossEvery: 5, firstPrep: 5, laterPrep: 2 };
+    const keys = new Map([['q1@1', 'a']]);
+    const prepOnly = regradeRunAnswers(
+      [{ encounterId: 1, questionId: 'q1', revision: 1, choice: 'a', phase: 'prep', wave: 1 }],
+      keys, rules, 0, 1,
+    );
+    expect(prepOnly).not.toBeNull();
+    expect(matchesRegradedRun({ pt: 15, correct: 1, wrong: 0, skipped: 0, endedWave: 1, completedWave: 0, activeTicks: 15 }, prepOnly, rules)).toBe(true);
+    expect(matchesRegradedRun({ pt: 16, correct: 1, wrong: 0, skipped: 0, endedWave: 1, completedWave: 0, activeTicks: 15 }, prepOnly, rules)).toBe(false);
+    expect(regradeRunAnswers([], keys, rules, 0, 1)).toBeNull();
+  });
+
+  it('항상 서버 연동(Always-On)이 활성화되며, 원격 랭킹은 서버 isMe를 보존하고 장애 시 remote_error를 반환한다', async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
+      key: (i: number) => [...store.keys()][i] ?? null,
+      get length() { return store.size; },
+    });
+    const migrated = normalizeSettings(
+      {
+        fontScale: 'base', reducedMotion: false, lastDifficulty: 'Normal', lastNickname: '',
+        playerId: 'p-1', practiceSeen: false, soundOn: true, lastGrade: 3,
+        bgmVolume: 0.2, sfxVolume: 0.4, motionMode: 'full', highContrastMap: false,
+        showKeyHints: true, lastSchoolName: '', lastSchoolCode: '', shareRecords: false,
+      },
+      { shareRecords: false },
+    );
+    expect(migrated.shareRecords).toBe(true);
+    expect(isRecordSharingEnabled()).toBe(true);
+
+    const api = 'https://api.example';
+    const device = '459d7cbc-0b34-4e94-82a5-26fe45038796';
+    localStorage.setItem(`vocabulary-td.device:${api}`, JSON.stringify({ deviceId: device, token: `v1.${device}.${'A'.repeat(43)}` }));
+    vi.stubEnv('VITE_API_BASE', api);
+
+    const serverEntry = {
+      rank: 1,
+      playerIdHash: '0123456789abcdef',
+      isMe: true,
+      runIds: ['99999999-9999-4999-8999-999999999999'],
+      nickname: '원격우등생',
+      grade: 3 as const,
+      difficulty: 'Normal' as const,
+      primaryValue: 999,
+      secondaryLabel: '3웨이브',
+      achievedAtIso: '2026-11-30T00:00:00.000Z',
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ entries: [serverEntry], totalCount: 1, myEntry: serverEntry }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })));
+    const ok = await fetchRanking({ tab: 'single_score', grade: 3, difficulty: 'Normal', period: 'all_time', limit: 8, offset: 0 }, 'p-1', '원격우등생');
+    expect(ok.source).toBe('remote');
+    expect(ok.myEntry?.isMe).toBe(true);
+    expect(ok.entries[0]?.isMe).toBe(true);
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('down', { status: 503 })));
+    const err = await fetchRanking({ tab: 'single_score', grade: 3, difficulty: 'Normal', period: 'all_time', limit: 8, offset: 0 }, 'p-1', '원격우등생');
+    expect(err.source).toBe('remote_error');
+    expect(err.entries).toEqual([]);
+
+    // 이탈 백업(stashAbandonedRunSync)이 다음 복구 시 IndexedDB 기록·전송 큐로 이관된다.
+    const abandoned = sampleRecord({ runId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', completedWave: 0, endedAtWave: 1, pt: 15, correct: 1, wrong: 0, skipped: 0, endReason: 'ABANDON' });
+    stashAbandonedRunSync(abandoned, 'p-1');
+    await drainAbandonedRunStash();
+    expect((await listRecords()).map(r => r.runId)).toContain(abandoned.runId);
+    expect((await listPendingRunSyncs()).map(q => q.runId)).toContain(abandoned.runId);
+
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 
   it('세분화 로컬 랭킹(buildLocalRanking)은 학년·난이도 리그를 분리하고 누적 명예점·동기화 큐를 정확히 관리한다', async () => {

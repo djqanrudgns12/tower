@@ -1,8 +1,7 @@
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import type { RunController, RunSaveStatus } from '../../application/RunController';
-import { isRecordSharingEnabled, subscribeRecordSharing } from '../../application/lobby';
 import { reviewQuestions } from '../../content';
-import { computeHonorPoints } from '../../contracts/lobby';
+import { computeHonorPoints, isRankableRun } from '../../contracts/lobby';
 import type { RunState } from '../../domain/types';
 import { DIFFICULTY_COPY, fmtNumber, RESULT_COPY as T, resultHeadline } from '../copy';
 import { LineIcon } from '../icons/LineIcon';
@@ -16,7 +15,7 @@ export interface ResultReviewDelta { added: number; graduated: number }
 
 interface Props {
   state: RunState;
-  controller: Pick<RunController, 'getSaveStatus' | 'subscribe' | 'retrySave'>;
+  controller: Pick<RunController, 'getSaveStatus' | 'subscribe' | 'retrySave'> & Partial<Pick<RunController, 'getSaveRejectMessage'>>;
   /** 이 판이 노트에 담은 값. null이면 노트 줄을 보이지 않는다. */
   reviewDelta?: ResultReviewDelta | null;
   /** 이 판 전까지 이 기기의 같은 학년·난이도 최고 기록(지킨 웨이브). 없으면 null. 첫 줄의 '새 최고 기록'·'아까워요'를 가른다. */
@@ -31,19 +30,23 @@ interface ReviewItem { id: number; lemma: string; answer: string; stem: string; 
 
 const SAVE_STATUS_COPY: Record<Exclude<RunSaveStatus, 'untracked'>, string> = {
   saving: '기록을 저장하는 중이에요.',
+  synced: '서버 랭킹에 반영됐어요',
   saved: '기록 저장됨',
   failed: '기록을 저장하지 못했어요.',
-  pending: '랭킹 전송 대기 중',
+  pending: '서버 전송 대기 중',
+  rejected: '랭킹 반영 불가',
 };
 
-function ResultSaveStatus({ controller, sharing }: Pick<Props, 'controller'> & { sharing: boolean }) {
+function ResultSaveStatus({ controller }: Pick<Props, 'controller'>) {
   const saveStatus = useSyncExternalStore(controller.subscribe, controller.getSaveStatus, controller.getSaveStatus);
-  const status = saveStatus === 'pending' && !sharing ? 'saved' : saveStatus;
-  if (status === 'untracked') return null;
+  const rejectMessage = controller.getSaveRejectMessage?.() ?? null;
+  if (saveStatus === 'untracked') return null;
   return (
     <div className={css.saveStatus}>
-      <p role="status">{SAVE_STATUS_COPY[status]}</p>
-      {status === 'failed' && <Button onClick={() => void controller.retrySave()}>다시 시도</Button>}
+      <p role="status">{SAVE_STATUS_COPY[saveStatus]}</p>
+      {saveStatus === 'failed' && <Button onClick={() => void controller.retrySave()}>다시 시도</Button>}
+      {saveStatus === 'pending' && <Button onClick={() => void controller.retrySave()}>지금 보내기</Button>}
+      {saveStatus === 'rejected' && rejectMessage && <span className={css.shareHint}>{rejectMessage}</span>}
     </div>
   );
 }
@@ -79,8 +82,15 @@ function useCountUp(target: number, still: boolean, ms = 420): number {
  * 복습 재풀이는 보상이 없으므로(PRD §2.2) 여기서는 낱말 카드를 눌러 해설만 펼쳐 보인다.
  */
 export function ResultScreen({ state, controller, reviewDelta = null, previousBest = null, onOpenNote, onAgain, onHome }: Props) {
-  const sharing = useSyncExternalStore(subscribeRecordSharing, isRecordSharingEnabled, isRecordSharingEnabled);
   const questions = reviewQuestions(state.config.grade);
+  const rankable = isRankableRun({
+    contentMode: state.config.contentMode,
+    completedWave: state.completedWave,
+    pt: state.pt,
+    correct: state.stats.correct,
+    wrong: state.stats.wrong,
+    skipped: state.stats.skipped,
+  });
   const answers = state.quiz.history;
   const total = answers.length;
   // 틀리거나 '모르겠어요'로 넘긴 문항을 한 번씩만. 철회된 문항은 해설을 다시 보여 주지 않는다(PRD §9.5).
@@ -126,7 +136,7 @@ export function ResultScreen({ state, controller, reviewDelta = null, previousBe
             <Window as="section" className={css.summary} aria-labelledby="resultWave">
               <div className={css.resultHead}>
                 <p className={css.meta}>{state.config.nickname} · {state.config.grade}학년 · {DIFFICULTY_COPY[state.config.difficulty].label}</p>
-                <ResultSaveStatus controller={controller} sharing={sharing} />
+                <ResultSaveStatus controller={controller} />
               </div>
               <Rule />
               {/* 화면 읽기에는 처음부터 끝 값을 읽히고, 눈에 보이는 숫자만 올라간다. 움직임 줄이기면 올라가지 않고 투명도로만 나타난다. */}
@@ -156,8 +166,8 @@ export function ResultScreen({ state, controller, reviewDelta = null, previousBe
               </div>
 
               <p className={css.ranking}>{T.ranking} <strong>{honorPt > 0 ? `+${fmtNumber(honorPt)}` : '0'}</strong></p>
-              {!sharing && state.completedWave >= 1 && (
-                <p className={css.shareHint}>순위표 공유가 꺼져 있어 이 기기에만 기록됐어요. 설정에서 켜면 다음 판부터 올라가요.</p>
+              {state.config.contentMode === 'published' && !rankable && (
+                <p className={css.shareHint}>1문항 이상 풀고 점수를 얻으면 서버 랭킹에 올라가요.</p>
               )}
               {onOpenNote && noteParts.length > 0 && (
                 <div className={css.note}>

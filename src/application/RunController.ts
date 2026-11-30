@@ -1,10 +1,18 @@
 import type { GameContext } from '../domain/context';
 import type { DomainEvent } from '../domain/events';
+import { isRankableRun } from '../contracts/lobby';
 import { NumericLimitError } from '../domain/num';
 import { advanceTick, applyCommand, type Command, type CommandResult } from '../domain/run';
 import type { PauseReason, RunState } from '../domain/types';
-import { addRecord, type RunRecord } from '../persistence/db';
-import { cancelRunStartRetry, queueAndFlushCompletedRun } from '../persistence/lobbyClient';
+import { addRecord, getPendingRunSync, type RunRecord } from '../persistence/db';
+import {
+  cancelRunStartRetry,
+  flushPendingRunSyncs,
+  getRejectionMessage,
+  queueAndFlushCompletedRun,
+  sendAbandonedRunKeepalive,
+  stashAbandonedRunSync,
+} from '../persistence/lobbyClient';
 import { recordFinishedRun, type ReviewDelta } from '../persistence/reviewNote';
 import { buildRunRecord } from './runRecord';
 import { RenderQuality } from './renderQuality';
@@ -17,11 +25,11 @@ const PERFORMANCE_PAUSE_MS = 250;
 export const USER_CLEARABLE: PauseReason[] = ['USER', 'HIDDEN', 'PERFORMANCE', 'CONTEXT_LOST'];
 
 export interface RunControllerOptions {
-  /** 끝난 판을 개인 기록·오답 노트·공개 제출 큐에 남길지. 연습·맵 미리보기 판은 false. */
+  /** 끝난 판·유효 중단 판을 개인 기록·오답 노트·서버 랭킹 큐에 남길지. 연습·맵 미리보기 판은 false. */
   recordOnFinish: boolean;
 }
 
-export type RunSaveStatus = 'untracked' | 'saving' | 'saved' | 'failed' | 'pending';
+export type RunSaveStatus = 'untracked' | 'saving' | 'synced' | 'saved' | 'pending' | 'rejected' | 'failed';
 
 /**
  * 도메인 상태의 유일한 작성자(PRD §14). 고정 30Hz 틱, 명령 순번, 종료 기록, 화면·렌더러 알림을 맡는다.
@@ -43,6 +51,8 @@ export class RunController {
   private reviewDelta: ReviewDelta | null = null;
   private completedRecord: { record: RunRecord; localSaved: boolean } | null = null;
   private saveStatus: RunSaveStatus = 'untracked';
+  private saveRejectMessage: string | null = null;
+  private abandonedRecorded = false;
   private noticeSeq = 1;
   private hitches: number[] = [];
   readonly renderQuality = new RenderQuality();
@@ -72,8 +82,24 @@ export class RunController {
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   getView = () => this.view;
   getSaveStatus = () => this.saveStatus;
+  getSaveRejectMessage = () => this.saveRejectMessage;
   retrySave = async () => {
-    if (this.saveStatus === 'failed') await this.persistCompletedRecord();
+    if (this.saveStatus === 'failed') {
+      await this.persistCompletedRecord();
+      return;
+    }
+    if (this.saveStatus === 'pending') {
+      this.setSaveStatus('saving');
+      await flushPendingRunSyncs({ force: true, priorityRunId: this.s.config.runId });
+      const msg = getRejectionMessage(this.s.config.runId);
+      if (msg) {
+        this.saveRejectMessage = msg;
+        this.setSaveStatus('rejected');
+      } else {
+        const still = await getPendingRunSync(this.s.config.runId).catch(() => undefined);
+        this.setSaveStatus(still ? 'pending' : 'synced');
+      }
+    }
   };
   onEvents(listener: (events: DomainEvent[]) => void) { this.eventListeners.add(listener); return () => { this.eventListeners.delete(listener); }; }
 
@@ -85,6 +111,7 @@ export class RunController {
     this.renderQuality.resetSample();
     this.raf = requestAnimationFrame(this.frame);
     document.addEventListener('visibilitychange', this.onVisibility);
+    if (typeof window !== 'undefined') window.addEventListener('pagehide', this.onPageHide);
   }
 
   stop() {
@@ -92,13 +119,26 @@ export class RunController {
     this.running = false;
     cancelAnimationFrame(this.raf);
     document.removeEventListener('visibilitychange', this.onVisibility);
+    if (typeof window !== 'undefined') window.removeEventListener('pagehide', this.onPageHide);
   }
 
-  /** 화면을 떠날 때. 끝나지 않은 판은 기록 없이 버려진다(이어하기 없음). */
+  /** 화면을 떠날 때. 유효한 중단 플레이(1문항+ 양수 점수 또는 1웨이브+)는 서버·로컬에 반영하고 0점 판은 폐기한다. */
   dispose() {
     this.stop();
     if (this.s.phase !== 'GAME_OVER') {
-      cancelRunStartRetry(this.s.config.runId);
+      if (this.recordOnFinish && !this.abandonedRecorded) {
+        const rec = { ...buildRunRecord(this.s), endReason: this.s.endReason ?? 'ABANDON' };
+        if (isRankableRun(rec)) {
+          this.abandonedRecorded = true;
+          const playerId = this.s.config.playerId;
+          stashAbandonedRunSync(rec, playerId);
+          void addRecord(rec).then(() => queueAndFlushCompletedRun(rec, playerId)).catch(() => undefined);
+        } else {
+          cancelRunStartRetry(this.s.config.runId);
+        }
+      } else {
+        cancelRunStartRetry(this.s.config.runId);
+      }
     }
     this.listeners.clear();
     this.eventListeners.clear();
@@ -271,16 +311,24 @@ export class RunController {
     }, tone === 'info' ? 1800 : 1200);
   }
 
-  /** 끝난 판(끝내기·패배): 오답 노트 → 개인 기록 → 공개 제출 큐 순서로 남긴다. 연습·미리보기 판은 남기지 않는다. */
+  /** 끝난 판(끝내기·패배): 0점·개발 판은 폐기하고, 유효 판만 오답 노트 → 개인 기록 → 서버 랭킹 큐 순서로 남긴다. */
   private finish() {
     this.stop();
-    cancelRunStartRetry(this.s.config.runId);
-    if (!this.recordOnFinish) return;
+    if (!this.recordOnFinish) {
+      cancelRunStartRetry(this.s.config.runId);
+      return;
+    }
     const s = this.s;
-    // 틀린 낱말을 오답 노트에 담는다(prd-r4 §6.1). 끝내지 않고 창을 닫은 판은 여기를 거치지 않아 담지 않는다.
-    // 동기 localStorage 쓰기라 기록 저장보다 먼저 해도 화면 전환을 막지 않고, 저장소가 막혀도 던지지 않는다.
     this.reviewDelta = recordFinishedRun(s.quiz.history, s.config.bankId, this.ctx.questions);
-    this.completedRecord = { record: buildRunRecord(s), localSaved: false };
+    const record = buildRunRecord(s);
+    if (!isRankableRun(record)) {
+      cancelRunStartRetry(s.config.runId);
+      this.saveStatus = 'untracked';
+      this.publish([]);
+      return;
+    }
+    cancelRunStartRetry(s.config.runId);
+    this.completedRecord = { record, localSaved: false };
     this.publish([]);
     void this.persistCompletedRecord();
   }
@@ -301,14 +349,27 @@ export class RunController {
         completed.localSaved = true;
       }
       this.setSaveStatus('saved');
-      const queue = await queueAndFlushCompletedRun(completed.record, this.s.config.playerId);
-      if (queue === 'pending') this.setSaveStatus('pending');
-      if (queue === 'deleted') this.setSaveStatus('untracked');
+      const outcome = await queueAndFlushCompletedRun(completed.record, this.s.config.playerId);
+      if (outcome === 'synced') this.setSaveStatus('synced');
+      else if (outcome === 'pending') this.setSaveStatus('pending');
+      else if (outcome === 'rejected') {
+        this.saveRejectMessage = getRejectionMessage(completed.record.runId);
+        this.setSaveStatus('rejected');
+      } else if (outcome === 'deleted') this.setSaveStatus('untracked');
       this.completedRecord = null;
     } catch {
       this.setSaveStatus('failed');
     }
   }
+
+  private onPageHide = () => {
+    if (this.s.phase === 'GAME_OVER' || !this.recordOnFinish || this.abandonedRecorded) return;
+    const rec = { ...buildRunRecord(this.s), endReason: this.s.endReason ?? 'ABANDON' };
+    if (!isRankableRun(rec)) return;
+    this.abandonedRecorded = true;
+    stashAbandonedRunSync(rec, this.s.config.playerId);
+    sendAbandonedRunKeepalive(rec);
+  };
 
   private onVisibility = () => {
     if (document.visibilityState === 'hidden' && this.s.phase !== 'GAME_OVER') {

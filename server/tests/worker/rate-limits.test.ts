@@ -47,8 +47,7 @@ describe('늦게 도착한 요청이 속도 제한을 풀지 않는다', () => {
     expect((await devSubmit(device, T0)).status).toBe(200);
     const [bucket] = await rows(t.db, "SELECT minute_key, minute_calls FROM rate_limits WHERE subject = ?1 AND action = 'submit'", hash);
     expect(bucket).toEqual({ minute_key: utcMinuteKey(T1), minute_calls: 4 });
-    expect((await devSubmit(device, T1)).status).toBe(200);
-    expect((await devSubmit(device, T1)).status).toBe(200);
+    for (let i = 4; i < DEVICE_RATE_LIMITS.submit.minute; i++) expect((await devSubmit(device, T1)).status).toBe(200);
     expect((await devSubmit(device, T1)).status).toBe(429);
   });
 

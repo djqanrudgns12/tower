@@ -21,9 +21,11 @@ import {
   fetchInitialTelemetry,
   fetchRanking,
   flushPendingRunSyncs,
+  getPendingSyncCount,
+  subscribeRankingSync,
 } from '../persistence/lobbyClient';
 
-export { computeHonorPoints, fetchRanking, kstDateKey, kstIsoWeekKey };
+export { computeHonorPoints, fetchRanking, flushPendingRunSyncs, getPendingSyncCount, kstDateKey, kstIsoWeekKey, subscribeRankingSync };
 export type { RankingQuery, RankingResponse, SteleCardItem, TelemetrySnapshot };
 
 /** FNV-1a 32비트 결정론 해시(부동소수점·Math.random 미사용). */
@@ -653,13 +655,18 @@ export function createLobbyTelemetryStore(): LobbyTelemetryStore {
     start(playerId: string) {
       let active = true;
       let lastRefreshAt = Date.now();
-      void flushPendingRunSyncs();
+      void flushPendingRunSyncs({ force: true });
       void refreshCounts(playerId);
 
+      const offSync = subscribeRankingSync(() => {
+        if (!active) return;
+        lastRefreshAt = Date.now();
+        void refreshCounts(playerId);
+      });
       const onOnline = () => {
         if (!active) return;
         lastRefreshAt = Date.now();
-        void flushPendingRunSyncs();
+        void flushPendingRunSyncs({ force: true });
         void refreshCounts(playerId);
       };
       const onVisibility = () => {
@@ -677,6 +684,7 @@ export function createLobbyTelemetryStore(): LobbyTelemetryStore {
       return () => {
         active = false;
         refreshSequence++;
+        offSync();
         window.removeEventListener('online', onOnline);
         if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
       };

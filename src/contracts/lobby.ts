@@ -15,7 +15,7 @@ export interface TelemetrySnapshot {
 export const RANKING_TAB_IDS = ['single_score', 'honor_points', 'best_wave', 'local_device'] as const;
 export type RankingTabId = (typeof RANKING_TAB_IDS)[number];
 
-export const HOME_RANKING_TAB_IDS = ['single_score', 'best_wave', 'local_device'] as const;
+export const HOME_RANKING_TAB_IDS = ['single_score', 'best_wave', 'honor_points', 'local_device'] as const;
 export type HomeRankingTabId = (typeof HOME_RANKING_TAB_IDS)[number];
 
 export const RANKING_PERIODS = ['weekly', 'season1', 'all_time'] as const;
@@ -56,11 +56,35 @@ export const rankingSliceResponseSchema = z.object({
 });
 
 export interface RankingResponse {
-  source: 'remote' | 'local_fallback';
+  source: 'remote' | 'remote_error' | 'local_fallback';
   entries: readonly RankingEntry[];
   totalCount: number;
   myEntry: RankingEntry | null;
+  error?: string;
 }
+
+export const myRunItemSchema = z.object({
+  runId: z.string().min(1),
+  nickname: z.string().min(1).max(4096),
+  grade: z.union([z.literal(3), z.literal(4), z.literal(5), z.literal(6)]),
+  difficulty: z.enum(DIFFICULTY_IDS),
+  pt: z.number().int(),
+  honorPt: z.number().int().min(0),
+  completedWave: z.number().int().min(0),
+  correct: z.number().int().min(0),
+  wrong: z.number().int().min(0),
+  skipped: z.number().int().min(0),
+  endReason: z.string().min(1),
+  balanceVersion: z.string().min(1),
+  achievedAtIso: z.string(),
+  schoolName: z.string().max(120).optional(),
+});
+
+export type MyRunItem = z.infer<typeof myRunItemSchema>;
+
+export const myRunsResponseSchema = z.object({
+  runs: z.array(myRunItemSchema),
+});
 
 export const lobbyVisitResponseSchema = z.object({
   todayPlays: z.number().int().min(0),
@@ -91,8 +115,26 @@ const HONOR_MULTIPLIER_PERCENT: Record<DifficultyId, number> = {
 };
 
 /**
- * 원정 명예점 정수 산식(랜딩 PRD §2.6).
- * 1웨이브 이상 지킨 정규 판만 인정하며, 부동소수점 없이 정수 나눗셈만 쓴다.
+ * 서버 랭킹 반영 가능 판 여부.
+ * 정규 공개 판(`published`)에서 1웨이브 이상 클리어했거나, 0웨이브라도 1문항 이상 풀고 양수 점수를 얻었으면 인정한다.
+ * 0문항·0점 조기 이탈 판과 개발 모드는 폐기한다.
+ */
+export function isRankableRun(input: {
+  contentMode: string;
+  completedWave: number;
+  pt: number;
+  correct: number;
+  wrong: number;
+  skipped: number;
+}): boolean {
+  if (input.contentMode !== 'published') return false;
+  if (input.completedWave >= 1) return true;
+  return input.completedWave === 0 && input.correct + input.wrong + input.skipped >= 1 && input.pt > 0;
+}
+
+/**
+ * 원정 명예점 정수 산식(랜딩 PRD §2.6 + 중단 판 보강).
+ * 1웨이브 이상 지킨 판 또는 1문항 이상 풀고 양수 점수를 얻은 0웨이브 판을 인정하며, 부동소수점 없이 정수 나눗셈만 쓴다.
  */
 export function computeHonorPoints(input: {
   pt: number;
@@ -100,11 +142,15 @@ export function computeHonorPoints(input: {
   completedWave: number;
   correct: number;
 }): number {
-  if (input.completedWave < 1) return 0;
+  if (input.completedWave < 0) return 0;
   const mult = HONOR_MULTIPLIER_PERCENT[input.difficulty as DifficultyId] ?? 100;
   const positivePt = Math.max(0, Math.trunc(input.pt));
-  const waveBonus = Math.trunc(input.completedWave) * 15;
   const correctBonus = Math.max(0, Math.trunc(input.correct)) * 2;
+  if (input.completedWave === 0) {
+    if (positivePt <= 0) return 0;
+    return Math.min(5000, Math.max(0, Math.trunc((positivePt * mult) / 100) + correctBonus));
+  }
+  const waveBonus = Math.trunc(input.completedWave) * 15;
   const raw = Math.trunc((positivePt * mult) / 100) + waveBonus + correctBonus;
   return Math.min(5000, Math.max(0, raw));
 }
@@ -168,8 +214,9 @@ export interface AnswerRules { correctPt: number; wrongPt: number; firstPrep: nu
 
 /** SQL regrade_run_answers와 같은 공개 계약. 키는 서버의 승인 테이블에서 제공한다. */
 export function regradeRunAnswers(answers: readonly SubmittedAnswer[], keys: ReadonlyMap<string,string>, rules: AnswerRules, completedWave: number, endedWave: number) {
-  if (!Number.isSafeInteger(completedWave) || completedWave < 1 || !Number.isSafeInteger(endedWave) || endedWave < completedWave || endedWave > completedWave+1 || answers.length > 1600) return null;
-  let correct=0, wrong=0, skipped=0, questionPt=0, lastId=0, lastWave=0, lastPhase='prep';
+  if (!Number.isSafeInteger(completedWave) || completedWave < 0 || !Number.isSafeInteger(endedWave) || endedWave < Math.max(1, completedWave) || endedWave > completedWave + 1 || answers.length > 1600) return null;
+  if (completedWave === 0 && answers.length === 0) return null;
+  let correct=0, wrong=0, skipped=0, questionPt=0, lastId=0, lastWave=0, lastPhase='prep', hasBattleAnswer=false;
   const prep = new Map<number,number>();
   for (const a of answers) {
     if (!Number.isSafeInteger(a.encounterId) || !Number.isSafeInteger(a.wave) || !Number.isSafeInteger(a.revision) || a.revision < 1 || a.encounterId<=lastId || a.wave<Math.max(lastWave,1) || a.wave>endedWave || !['prep','battle'].includes(a.phase) || !['a','b','c','d','skipped'].includes(a.choice) || (a.wave===lastWave && lastPhase==='battle' && a.phase==='prep')) return null;
@@ -177,18 +224,27 @@ export function regradeRunAnswers(answers: readonly SubmittedAnswer[], keys: Rea
     const key=keys.get(`${a.questionId}@${a.revision}`);
     if (!key) return null;
     if (a.phase==='prep') { const count=(prep.get(a.wave)??0)+1; prep.set(a.wave,count); if (count>(a.wave===1?rules.firstPrep:rules.laterPrep)) return null; }
+    else hasBattleAnswer = true;
     if (a.choice==='skipped') skipped++;
     else if (a.choice===key) { correct++; questionPt+=rules.correctPt; }
     else { wrong++; questionPt+=rules.wrongPt; }
     lastId=a.encounterId; lastWave=a.wave; lastPhase=a.phase;
   }
   for (let w=1;w<=completedWave;w++) if (prep.get(w)!==(w===1?rules.firstPrep:rules.laterPrep)) return null;
-  return {correct,wrong,skipped,questionPt};
+  const wave1PrepComplete = (prep.get(1) ?? 0) === rules.firstPrep;
+  return {correct,wrong,skipped,questionPt,hasBattleAnswer,wave1PrepComplete};
 }
 
-export function matchesRegradedRun(claim: { pt: number; correct: number; wrong: number; skipped: number; endedWave: number; activeTicks?: number }, score: ReturnType<typeof regradeRunAnswers>, rules: AnswerRules): boolean {
-  if (!score || !Object.values(claim).every(Number.isSafeInteger) || claim.endedWave<1) return false;
+export function matchesRegradedRun(claim: { pt: number; correct: number; wrong: number; skipped: number; endedWave: number; completedWave?: number; activeTicks?: number }, score: ReturnType<typeof regradeRunAnswers>, rules: AnswerRules): boolean {
+  if (!score || !Object.values(claim).every(v => v === undefined || Number.isSafeInteger(v)) || claim.endedWave<1) return false;
   if (claim.activeTicks !== undefined && (claim.activeTicks<0 || claim.correct+claim.wrong+claim.skipped>Math.floor(claim.activeTicks/30)+1)) return false;
   const killPt=claim.pt-score.questionPt;
+  if (claim.completedWave === 0) {
+    if (claim.pt <= 0) return false;
+    if (!score.wave1PrepComplete) {
+      return claim.correct===score.correct && claim.wrong===score.wrong && claim.skipped===score.skipped && killPt===0;
+    }
+    return claim.correct===score.correct && claim.wrong===score.wrong && claim.skipped===score.skipped && killPt>=0 && killPt<=rules.waveKillPtCap;
+  }
   return claim.correct===score.correct && claim.wrong===score.wrong && claim.skipped===score.skipped && killPt>=0 && killPt<=claim.endedWave*rules.waveKillPtCap+Math.floor(claim.endedWave/rules.bossEvery)*rules.bossPt;
 }

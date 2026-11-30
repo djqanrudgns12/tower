@@ -1,10 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import {
   getPublicRecordNotice,
-  isRecordSharingEnabled,
   lobbyTelemetryStore,
   subscribePublicRecordNotice,
-  subscribeRecordSharing,
 } from '../../../application/lobby';
 import { fmtNumber } from '../../copy';
 import css from './home.module.css';
@@ -16,25 +14,22 @@ interface Props {
 
 export function TelemetryStrip({ playerId, refreshTick }: Props) {
   const notice = useSyncExternalStore(subscribePublicRecordNotice, getPublicRecordNotice);
-  const sharing = useSyncExternalStore(subscribeRecordSharing, isRecordSharingEnabled);
   const snap = useSyncExternalStore(lobbyTelemetryStore.subscribe, lobbyTelemetryStore.getSnapshot);
 
-  useEffect(() => lobbyTelemetryStore.start(playerId), [playerId, sharing]);
+  useEffect(() => lobbyTelemetryStore.start(playerId), [playerId]);
   useEffect(() => {
     if (refreshTick > 0) void lobbyTelemetryStore.refreshCounts(playerId);
   }, [playerId, refreshTick]);
 
   const offline = snap.status === 'offline' || snap.status === 'disabled';
   const loading = snap.status === 'loading';
-  const liveActive = sharing && !offline && !loading;
+  const liveActive = !offline && !loading;
 
-  const onlineText = !sharing
-    ? '공개 기록 꺼짐'
-    : loading
-      ? '—'
-      : snap.onlineNow !== null
-        ? `${fmtNumber(snap.onlineNow)}명`
-        : '오프라인';
+  const onlineText = loading
+    ? '—'
+    : snap.onlineNow !== null
+      ? `${fmtNumber(snap.onlineNow)}명`
+      : '오프라인';
 
   const todayText = loading
     ? '—'
@@ -56,7 +51,7 @@ export function TelemetryStrip({ playerId, refreshTick }: Props) {
 
   return (
     <div className={css.telemetryStrip} role="region" aria-label="접속 현황">
-      {sharing && notice && (
+      {notice && (
         <p role="status" className={css.telemetryNotice}>
           {notice.message}
         </p>

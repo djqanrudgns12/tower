@@ -1,13 +1,14 @@
 -- 랭킹 집계표(standings)를 completed_runs에서 다시 만든다.
 -- 평소에는 쓸 일이 없다(트리거가 기록마다 고친다). 관리자가 completed_runs를 손으로 지우거나 고쳤을 때만 실행한다.
 --   npx wrangler d1 execute DB --config server/wrangler.toml --file server/sql/rebuild-standings.sql (--local 또는 --remote)
--- 규칙은 server/migrations/0003_school_honor.sql의 completed_runs_standings 트리거와 같다.
+-- 규칙은 server/migrations/0005_include_abandoned_runs.sql의 completed_runs_standings 트리거와 같다.
 DELETE FROM standings;
 
 WITH expanded AS (
   SELECT CASE w.weekly WHEN 0 THEN 'all' ELSE 'week:' || r.week_key END AS period, r.*
     FROM completed_runs r CROSS JOIN (SELECT 0 AS weekly UNION ALL SELECT 1) w
-   WHERE r.verification_level = 'question_regraded_combat_bounded' AND r.completed_wave >= 1
+   WHERE r.verification_level = 'question_regraded_combat_bounded'
+     AND (r.completed_wave >= 1 OR (r.completed_wave = 0 AND (r.correct + r.wrong + r.skipped) >= 1 AND r.pt > 0))
 ), candidates AS (
   SELECT k.kind, e.period, e.grade, e.difficulty, e.bank_version, e.balance_version, e.map_id, e.player_hash, e.nickname,
          CASE k.kind WHEN 'single_score' THEN e.pt ELSE e.completed_wave END AS val,

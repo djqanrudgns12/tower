@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { flushPendingRunSyncs, getPendingSyncCount, subscribeRankingSync } from '../../application/lobby';
 import {
   BGM_STEPS,
   clearLocalHistory,
@@ -88,10 +89,14 @@ function SwitchRow({ label, checked, hint, contentHint = false, onChange }: { la
  * 탭을 전환해도 창 바깥 크기가 흔들리지 않고, 모든 조작 트랙이 오른쪽 고정 축에 정렬된다.
  */
 export function SettingsModal({ settings, inRun = false, onUpdate, onHistoryCleared, onClose }: Props) {
+  void inRun;
   const [tab, setTab] = useState<SettingsTabId>('sound');
   const [historyError, setHistoryError] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearedNotice, setClearedNotice] = useState(false);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+  const [syncNotice, setSyncNotice] = useState('');
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [previewSound] = useState(() => new SoundDirector(DEFAULTS.audio, 5));
   const [fontChoices] = useState(fontOptions);
@@ -110,9 +115,41 @@ export function SettingsModal({ settings, inRun = false, onUpdate, onHistoryClea
     return () => window.removeEventListener('vocabulary-td.storageBlocked', notify);
   }, []);
 
+  useEffect(() => {
+    if (tab !== 'records') return undefined;
+    let active = true;
+    const refreshPending = () => {
+      void getPendingSyncCount().then(count => {
+        if (active) setPendingSyncCount(count);
+      });
+    };
+    refreshPending();
+    const off = subscribeRankingSync(refreshPending);
+    return () => {
+      active = false;
+      off();
+    };
+  }, [tab]);
+
   const handleTabChange = (next: SettingsTabId) => {
     setTab(next);
     setConfirmClear(false);
+    setSyncNotice('');
+  };
+
+  const syncNow = async () => {
+    if (syncing) return;
+    setSyncing(true);
+    setSyncNotice('');
+    try {
+      await flushPendingRunSyncs({ force: true });
+      const left = await getPendingSyncCount();
+      setPendingSyncCount(left);
+      setSyncNotice(left === 0 ? '모든 기록이 서버와 동기화됐어요.' : `아직 ${left}건이 연결을 기다리고 있어요.`);
+      onHistoryCleared();
+    } finally {
+      setSyncing(false);
+    }
   };
 
   const clearHistory = async () => {
@@ -241,15 +278,21 @@ export function SettingsModal({ settings, inRun = false, onUpdate, onHistoryClea
 
           {tab === 'records' && (
             <div className={css.recordsPane}>
-              <div className={css.rows}>
-                <SwitchRow
-                  label={T.share}
-                  checked={settings.shareRecords === true}
-                  hint={`${T.shareHint} ${inRun ? '지금 진행 중인 판을 포함해 ' : ''}진행 중인 판은 시작할 때 설정을 따르며, 바꾼 설정은 다음 판부터 적용돼요.`}
-                  contentHint
-                  onChange={shareRecords => onUpdate({ shareRecords })}
-                />
-              </div>
+              <Card sunk pad="sm" className={css.cautionBox}>
+                <div className={css.cautionHead}>
+                  <span className={css.cautionTitle}>
+                    <span className={css.name}>{T.share}</span>
+                  </span>
+                  <Button disabled={syncing} onClick={() => void syncNow()}>
+                    {syncing ? '동기화 중…' : '지금 동기화'}
+                  </Button>
+                </div>
+                <p className={css.hint} data-content>
+                  {T.shareHint}{' '}
+                  {pendingSyncCount > 0 ? `전송 대기 중인 기록 ${pendingSyncCount}건` : '모든 기록이 서버와 동기화됐어요.'}
+                </p>
+                {syncNotice && <p className={css.status} role="status">{syncNotice}</p>}
+              </Card>
 
               <Card sunk pad="sm" className={css.cautionBox}>
                 <div className={css.cautionHead}>

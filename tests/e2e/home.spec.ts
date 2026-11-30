@@ -118,7 +118,7 @@ test.describe('v3 홈 화면 통합 검증', () => {
     await expect(page.getByRole('button', { name: /오답 노트 \d+개/ })).toHaveCount(0);
   });
 
-  test('오늘의 낱말 · 3탭 랭킹(최고 점수·최고 웨이브·내 기록) · 설정 연동', async ({ page }) => {
+  test('오늘의 낱말 · 4탭 랭킹(최고 점수·최고 웨이브·랭킹 점수·내 기록) · 설정 연동', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     await page.evaluate(() => {
@@ -150,14 +150,16 @@ test.describe('v3 홈 화면 통합 검증', () => {
     }
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // 랭킹 3탭 및 1줄 select 필터 검증
+    // 랭킹 4탭 및 1줄 select 필터 검증
     const rankBoard = page.getByRole('complementary', { name: '랭킹', exact: true });
     const tabs = rankBoard.getByRole('tab');
-    await expect(tabs).toHaveCount(3);
-    await expect(tabs).toHaveText(['최고 점수', '최고 웨이브', '내 기록']);
+    await expect(tabs).toHaveCount(4);
+    await expect(tabs).toHaveText(['최고 점수', '최고 웨이브', '랭킹 점수', '내 기록']);
 
     await rankBoard.getByRole('tab', { name: '최고 웨이브' }).click();
     await expect(rankBoard.getByRole('combobox', { name: '난이도 범위' })).toBeVisible();
+    await rankBoard.getByRole('tab', { name: '랭킹 점수' }).click();
+    await expect(rankBoard.getByRole('combobox', { name: '난이도 범위' })).toHaveCount(0);
     await rankBoard.getByRole('tab', { name: '내 기록' }).click();
     await expect(rankBoard.getByRole('combobox', { name: '난이도 범위' })).toHaveCount(0);
 
@@ -193,13 +195,13 @@ test.describe('v3 홈 화면 통합 검증', () => {
     const board = page.getByRole('complementary', { name: '랭킹', exact: true });
     const leftCol = page.locator('main > div').first();
 
-    // 좌측 열과 우측 랭킹 패널 높이 1.5px 이내 일치 확인
-    const leftBox = (await leftCol.boundingBox())!;
-    const boardBox = (await board.boundingBox())!;
-    expect(Math.abs(leftBox.height - boardBox.height), '좌우 컬럼 높이 일치').toBeLessThanOrEqual(1.5);
-
-    // Top 3 포디움 + 4~100위(97명) 세로 스크롤 확인
+    // 비동기 오늘의 낱말·Top 3 포디움 로딩이 끝난 뒤 좌측 열과 우측 랭킹 패널 높이 1.5px 이내 일치 확인
+    await expect(page.getByRole('region', { name: '오늘의 낱말' }).getByRole('button', { name: '랜덤' })).toBeVisible();
     await expect(board.getByLabel('상위 3위')).toBeVisible();
+    const [leftBox, boardBox] = await Promise.all([leftCol.boundingBox(), board.boundingBox()]);
+    expect(Math.abs(leftBox!.height - boardBox!.height), '좌우 컬럼 높이 일치').toBeLessThanOrEqual(1.5);
+
+    // 4~100위(97명) 세로 스크롤 확인
     const boardList = board.getByRole('region', { name: '랭킹 목록' });
     await expect(boardList.getByRole('listitem')).toHaveCount(97);
 

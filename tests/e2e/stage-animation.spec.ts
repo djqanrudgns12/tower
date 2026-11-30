@@ -87,19 +87,22 @@ test('설정 라디오는 방향키로 선택하고 하나의 Tab 진입점을 �
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vocabulary-td.settings')!).fontScale)).toBe('base');
 });
 
-test('설정 switch(공개 기록 나누기)는 Space로 켜고 끄며 값이 이 기기에 남는다', async ({ page }) => {
+test('설정 기록 관리 탭은 서버 랭킹 연동을 표시하고, switch(단축키 번호 배지)는 Space로 켜고 끈다', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: '설정', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '환경설정' });
   await dialog.getByRole('tab', { name: '기록 관리' }).click();
-  const share = dialog.getByRole('switch', { name: '공개 기록 나누기' });
-  const shared = () => page.evaluate(() => JSON.parse(localStorage.getItem('vocabulary-td.settings') ?? '{}').shareRecords);
-  // 기본은 꺼짐: 공개 기록은 학생이 직접 켠다.
-  await expect(share).toHaveAttribute('aria-checked', 'false');
-  await share.focus(); await page.keyboard.press('Space');
-  await expect(share).toHaveAttribute('aria-checked', 'true'); await expect(share).toBeFocused();
-  await expect.poll(shared).toBe(true);
+  await expect(dialog.getByRole('switch', { name: '공개 기록 나누기' })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: '지금 동기화' })).toBeVisible();
+
+  await dialog.getByRole('tab', { name: '화면·조작' }).click();
+  const hints = dialog.getByRole('switch', { name: '단축키 번호 배지 표시' });
+  const savedHints = () => page.evaluate(() => JSON.parse(localStorage.getItem('vocabulary-td.settings') ?? '{}').showKeyHints);
+  await expect(hints).toHaveAttribute('aria-checked', 'true');
+  await hints.focus(); await page.keyboard.press('Space');
+  await expect(hints).toHaveAttribute('aria-checked', 'false'); await expect(hints).toBeFocused();
+  await expect.poll(savedHints).toBe(false);
   await page.keyboard.press('Enter');
-  await expect(share).toHaveAttribute('aria-checked', 'false');
-  await expect.poll(shared).toBe(false);
+  await expect(hints).toHaveAttribute('aria-checked', 'true');
+  await expect.poll(savedHints).toBe(true);
 });

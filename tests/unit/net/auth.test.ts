@@ -79,7 +79,7 @@ describe('기기 토큰(POST /v1/device)', () => {
     expect(await getAccessToken(env)).toBe(token(DEVICE));
     rejectAccessToken(env);
     expect(getPublicRecordNotice()?.kind).toBe('auth_expired');
-    expect(getPublicRecordNotice()?.message).toContain('이 기기 기록');
+    expect(getPublicRecordNotice()?.message).toContain('만료');
     expect(await getAccessToken(env)).toBe(token(OTHER, 'B'));
     expect(getPublicRecordNotice()).toBeNull();
     rejectAccessToken(env);
@@ -87,11 +87,11 @@ describe('기기 토큰(POST /v1/device)', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('공개 기록을 끄면 발급 요청을 보내지 않는다', async () => {
+  it('레거시 shareRecords:false 설정이 남아 있어도 Always-On 정책으로 기기 토큰을 발급한다', async () => {
     localStorage.setItem('vocabulary-td.settings', JSON.stringify({ shareRecords: false }));
     const fetchSpy = vi.fn(async () => issued());
     vi.stubGlobal('fetch', fetchSpy);
-    expect(await getAccessToken({ base: 'https://off.example' })).toBeNull();
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(await getAccessToken({ base: 'https://always-on.example' })).toBe(token(DEVICE));
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 });

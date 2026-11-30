@@ -92,8 +92,8 @@ describe('공개 동의·저장 회귀', () => {
     expect(loadSettings().reducedMotion).toBe(true);
   });
 
-  it('공개 동의가 없으면 기기 발급·로비·시작·제출·랭킹에서 fetch를 쓰지 않는다', async () => {
-    vi.stubEnv('VITE_API_BASE', API);
+  it('VITE_API_BASE가 비어 있으면 fetch를 쓰지 않고 offline 상태를 반환하며, 서버 주소가 있으면 shareRecords:false여도 Always-On으로 호출한다', async () => {
+    vi.stubEnv('VITE_API_BASE', '');
     const fetchSpy = vi.fn(async () => new Response('{}', { status: 200 }));
     vi.stubGlobal('fetch', fetchSpy);
     await enqueueRunSync(record('pending'), 'local');
@@ -102,7 +102,13 @@ describe('공개 동의·저장 회귀', () => {
     await fetchRanking({ tab: 'single_score', grade: 3, difficulty: 'Normal', period: 'all_time', limit: 8, offset: 0 }, 'local', '솔방울');
     await flushPendingRunSyncs();
     expect(fetchSpy).toHaveBeenCalledTimes(0);
-    expect(telemetry).toMatchObject({ status: 'disabled', onlineNow: null });
+    expect(telemetry).toMatchObject({ status: 'offline', onlineNow: null });
+
+    vi.stubEnv('VITE_API_BASE', API);
+    localStorage.setItem('vocabulary-td.settings', JSON.stringify({ shareRecords: false }));
+    localStorage.setItem(`vocabulary-td.device:${API}`, JSON.stringify({ deviceId: '459d7cbc-0b34-4e94-82a5-26fe45038796', token: DEVICE_TOKEN }));
+    await reportRunStarted('run-always-on', 'local');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
   it('현재 별명의 기록이 없어도 다른 별명의 최고 기록을 내 기록으로 대체하지 않는다', async () => {
@@ -138,17 +144,15 @@ describe('일시 장애 동기화 보존', () => {
     expect(init?.headers).toMatchObject({Authorization:`Bearer ${DEVICE_TOKEN}`});
     expect(JSON.parse(init?.body as string)).not.toHaveProperty('p_player_id');
   });
-  it('공개 내 기록은 별명 대신 이 기기의 runId와 인증 소유권을 함께 확인한다', async () => {
-    await addRecord(record('owned-run'));
-    const entry={rank:1,playerIdHash:'opaque',isMe:true,nickname:'솔방울',grade:3,difficulty:'Normal',primaryValue:67,secondaryLabel:'1웨이브',achievedAtIso:'2026-10-30T01:00:00Z',runIds:['other-device-run']};
-    const fetchSpy=vi.fn(async()=>new Response(JSON.stringify({entries:[entry],totalCount:1,myEntry:entry})));
-    vi.stubGlobal('fetch',fetchSpy);
-    const query={tab:'single_score',grade:3,difficulty:'Normal',period:'all_time',limit:8,offset:0} as const;
-    const other=await fetchRanking(query,'local','솔방울');
-    expect(other.myEntry).toBeNull(); expect(other.entries[0]?.isMe).toBe(false);
-    entry.runIds=['owned-run']; entry.nickname='예전별명';
-    const own=await fetchRanking(query,'local','새별명');
-    expect(own.myEntry?.nickname).toBe('예전별명'); expect(own.entries[0]?.isMe).toBe(true);
+  it('공개 랭킹의 내 기록(isMe·myEntry)은 로컬 runId 교차 제한 없이 서버 인증 응답을 신뢰한다', async () => {
+    const entry = { rank: 1, playerIdHash: 'opaque', isMe: true, nickname: '솔방울', grade: 3, difficulty: 'Normal', primaryValue: 67, secondaryLabel: '1웨이브', achievedAtIso: '2026-10-30T01:00:00Z' };
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ entries: [entry], totalCount: 1, myEntry: entry })));
+    vi.stubGlobal('fetch', fetchSpy);
+    const query = { tab: 'single_score', grade: 3, difficulty: 'Normal', period: 'all_time', limit: 8, offset: 0 } as const;
+    const result = await fetchRanking(query, 'local', '새별명');
+    expect(result.source).toBe('remote');
+    expect(result.myEntry?.nickname).toBe('솔방울');
+    expect(result.entries[0]?.isMe).toBe(true);
   });
   it('429 Retry-After가 기본 백오프보다 길면 서버가 지정한 시간을 기다린다', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 429, headers: { 'Retry-After': '7200' } })));
@@ -165,7 +169,7 @@ describe('일시 장애 동기화 보존', () => {
     await flushPendingRunSyncs();
     expect(await listPendingRunSyncs()).toHaveLength(0);
     expect(getPublicRecordNotice()).toMatchObject({ kind: 'submission_rejected', runId: 'rejected' });
-    expect(getPublicRecordNotice()?.message).toContain('시작할 때 연결되지 않아');
+    expect(getPublicRecordNotice()?.message).toContain('시작 기록이 확인되지 않아');
     expect((await listRecords()).map(r => r.runId)).toEqual(['rejected']);
   });
   it('HTTP 422 검증 거부의 사유도 기기 기록 보존 안내에 연결한다', async () => {
@@ -174,7 +178,7 @@ describe('일시 장애 동기화 보존', () => {
     await addRecord(record('http-rejected')); await enqueueRunSync(record('http-rejected'), 'local');
     await flushPendingRunSyncs();
     expect(await listPendingRunSyncs()).toHaveLength(0);
-    expect(getPublicRecordNotice()?.message).toContain('시작할 때 연결되지 않아');
+    expect(getPublicRecordNotice()?.message).toContain('시작 기록이 확인되지 않아');
     expect((await listRecords()).map(r => r.runId)).toEqual(['http-rejected']);
   });
   it('전송 중 로컬 기록을 정리하면 아직 보내지 않은 큐 항목을 제출하지 않는다', async () => {

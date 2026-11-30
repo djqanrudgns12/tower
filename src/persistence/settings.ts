@@ -72,8 +72,8 @@ function normalizeFontScale(value: unknown): FontScale {
 
 const defaults = (): Settings => ({
   fontScale: 'base',
-  shareRecords: false,
-  shareRecordsAsked: false,
+  shareRecords: true,
+  shareRecordsAsked: true,
   reducedMotion: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
   lastDifficulty: 'Normal',
   lastNickname: '',
@@ -105,10 +105,9 @@ export function normalizeSettings(base: Settings, raw: Partial<Settings>): Setti
   const reducedMotion = motionMode === 'minimal';
   const motionCustomized =
     typeof raw.motionCustomized === 'boolean' ? raw.motionCustomized : Boolean(base.motionCustomized);
-  const shareRecords = typeof raw.shareRecords === 'boolean' ? raw.shareRecords : (base.shareRecords ?? false);
-  const shareRecordsAsked = shareRecords
-    ? true
-    : (typeof raw.shareRecordsAsked === 'boolean' ? raw.shareRecordsAsked : Boolean(base.shareRecordsAsked));
+  // 모든 정규 판은 항상 서버 랭킹에 연동한다(이전 로컬 전용 저장본도 자동 전환).
+  const shareRecords = true;
+  const shareRecordsAsked = true;
   return {
     shareRecords,
     shareRecordsAsked,
@@ -179,13 +178,7 @@ export function saveSettings(settings: Settings): void {
   if (typeof window !== 'undefined') queueMicrotask(() => window.dispatchEvent(new Event(SETTINGS_CHANGED_EVENT)));
 }
 
-/** 저장소 접근 실패 시 현재 탭 메모리에 저장된 동의를 확인한다. 인증·RPC·Presence의 공통 입구다. */
+/** 모든 기기가 항상 서버 랭킹과 연동된다(기존 호출부 호환을 위해 export 유지). */
 export function isRecordSharingEnabled(): boolean {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw !== null) return (JSON.parse(raw) as Partial<Settings>).shareRecords === true;
-    return readFallback()?.shareRecords === true;
-  } catch {
-    return readFallback()?.shareRecords === true;
-  }
+  return true;
 }

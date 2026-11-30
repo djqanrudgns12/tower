@@ -14,7 +14,7 @@ const NOW = Date.parse('2026-11-04T03:00:00Z');
 
 interface Run {
   run_id: string; player_hash: string; nickname: string; grade: number; difficulty: string; pt: number; honor_pt: number;
-  completed_wave: number; correct: number; bank_version: string; balance_version: string; map_id: string;
+  completed_wave: number; correct: number; wrong: number; skipped: number; bank_version: string; balance_version: string; map_id: string;
   week_key: string; received_at: number; verification_level: string;
 }
 
@@ -33,7 +33,8 @@ const devices: { device: Device; hash: string }[] = [];
 
 function oracle(runs: Run[], active: Set<string>, q: { tab: string; grade: number; difficulty: string; period: string; limit: number; offset: number }, me: string) {
   const currentWeek = kstIsoWeekKey(new Date(NOW));
-  const eligible = runs.filter(r => r.verification_level === VERIFIED && r.completed_wave >= 1
+  const eligible = runs.filter(r => r.verification_level === VERIFIED
+    && (r.completed_wave >= 1 || (r.completed_wave === 0 && r.correct + r.wrong + r.skipped >= 1 && r.pt > 0))
     && r.balance_version === (q.period === 'season1' ? '1.0.0' : '2.0.0')
     && active.has(`${r.bank_version}|${r.grade}|${r.balance_version}|${r.map_id}`)
     && (q.grade === 0 || r.grade === q.grade) && (q.tab === 'honor_points' || r.difficulty === q.difficulty)
@@ -62,7 +63,7 @@ function oracle(runs: Run[], active: Set<string>, q: { tab: string; grade: numbe
   }
   items.sort((a, b) => b.val - a.val || (q.tab === 'honor_points' ? a.secondary - b.secondary : b.secondary - a.secondary)
     || b.correct - a.correct || a.achieved - b.achieved || (a.hash < b.hash ? -1 : a.hash > b.hash ? 1 : 0));
-  const label = (s: number) => (q.tab === 'honor_points' ? `완주 ${s}판` : q.tab === 'best_wave' ? `${s}점` : `${s}웨이브`);
+  const label = (s: number) => (q.tab === 'honor_points' ? `기록 ${s}판` : q.tab === 'best_wave' ? `${s}점` : `${s}웨이브`);
   const entry = (item: Item, index: number) => ({
     rank: index + 1, playerIdHash: item.hash.slice(0, 16), isMe: item.hash === me, runIds: item.hash === me ? item.runIds : [],
     nickname: item.nickname, grade: item.grade, difficulty: item.difficulty, primaryValue: item.val, secondaryLabel: label(item.secondary),

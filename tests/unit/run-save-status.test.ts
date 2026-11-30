@@ -7,12 +7,14 @@ import { clearLocalHistory, listPendingRunSyncs, listQuestionHistory, listRecord
 import { ResultScreen } from '../../src/ui/screens/ResultScreen';
 import { correctChoice, newRun } from './helpers';
 
-function finishRun() {
+function finishRun(opts: { completedWave?: number; answer?: boolean } = {}) {
   const { ctx, s } = newRun();
   s.config.contentMode = 'published';
-  s.completedWave = 1;
+  s.completedWave = opts.completedWave ?? 1;
   const controller = new RunController(ctx, s, { recordOnFinish: true });
-  expect(controller.dispatch({ type: 'answer', encounterId: s.quiz.current!.id, choice: correctChoice(ctx, s) }).ok).toBe(true);
+  if (opts.answer !== false) {
+    expect(controller.dispatch({ type: 'answer', encounterId: s.quiz.current!.id, choice: correctChoice(ctx, s) }).ok).toBe(true);
+  }
   expect(controller.dispatch({ type: 'quit' }).ok).toBe(true);
   expect(controller.state.phase).toBe('GAME_OVER');
   controller.dispose();
@@ -37,13 +39,12 @@ function resultMarkup(controller: RunController) {
 }
 
 describe('완주 기록 저장 상태', () => {
-  let consent: boolean;
   beforeEach(async () => {
-    consent = true;
+    const store = new Map<string, string>();
     vi.stubGlobal('localStorage', {
-      getItem: (key: string) => key === 'vocabulary-td.settings' ? JSON.stringify({ shareRecords: consent }) : null,
-      setItem: vi.fn(),
-      removeItem: vi.fn(),
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => { store.set(key, value); },
+      removeItem: (key: string) => { store.delete(key); },
     });
     vi.stubEnv('VITE_API_BASE', '');
     await clearLocalHistory();
@@ -74,15 +75,15 @@ describe('완주 기록 저장 상태', () => {
     expect(await listPendingRunSyncs()).toEqual([]);
   });
 
-  it('개인 기록과 공개 큐가 모두 저장되고 오프라인이면 랭킹 전송 대기 상태를 보여 준다', async () => {
+  it('개인 기록과 공개 큐가 모두 저장되고 오프라인이면 서버 전송 대기 상태를 보여 준다', async () => {
     const controller = finishRun();
     await vi.waitFor(() => expect(controller.getSaveStatus()).toBe('pending'));
     const [record] = await listRecords();
     expect(record?.runId).toBe(controller.state.config.runId);
     expect((await listPendingRunSyncs()).map(item => item.record)).toEqual([record]);
-    expect(resultMarkup(controller)).toContain('랭킹 전송 대기 중');
-    consent = false;
-    expect(resultMarkup(controller)).toContain('기록 저장됨');
+    const html = resultMarkup(controller);
+    expect(html).toContain('서버 전송 대기 중');
+    expect(html).toContain('지금 보내기</button>');
   });
 
   it('개인 기록 저장 재시도는 같은 판을 다시 쓰고 큐까지 등록한다', async () => {
@@ -117,15 +118,53 @@ describe('완주 기록 저장 상태', () => {
     expect((await listPendingRunSyncs()).map(item => item.record)).toEqual([record]);
   });
 
-  it('공개 동의가 꺼져 있으면 개인 기록만 저장한다', async () => {
-    consent = false;
-    const controller = finishRun();
-    await vi.waitFor(() => expect(controller.getSaveStatus()).toBe('saved'));
-    expect((await listRecords()).map(record => record.runId)).toEqual([controller.state.config.runId]);
+  it('0문항 0웨이브 빈 판은 폐기하고, 0웨이브 1문항+ 양수 점수 중단 판은 서버 큐에 적재한다', async () => {
+    const emptyController = finishRun({ completedWave: 0, answer: false });
+    expect(emptyController.getSaveStatus()).toBe('untracked');
+    expect(await listRecords()).toEqual([]);
     expect(await listPendingRunSyncs()).toEqual([]);
-    const html = resultMarkup(controller);
-    expect(html).toContain('기록 저장됨');
-    expect(html).not.toContain('랭킹 전송 대기 중');
+
+    const partial = finishRun({ completedWave: 0, answer: true });
+    await vi.waitFor(() => expect(partial.getSaveStatus()).toBe('pending'));
+    expect((await listRecords()).map(r => r.runId)).toEqual([partial.state.config.runId]);
+    expect((await listPendingRunSyncs()).map(q => q.runId)).toEqual([partial.state.config.runId]);
+  });
+
+  it('판이 GAME_OVER 전에 dispose로 이탈돼도 1문항 이상 풀고 양수 점수면 기록·전송 큐에 남긴다', async () => {
+    const { ctx, s } = newRun();
+    s.config.contentMode = 'published';
+    const controller = new RunController(ctx, s, { recordOnFinish: true });
+    expect(controller.dispatch({ type: 'answer', encounterId: s.quiz.current!.id, choice: correctChoice(ctx, s) }).ok).toBe(true);
+    controller.dispose();
+    await vi.waitFor(async () => expect((await listPendingRunSyncs()).map(q => q.runId)).toContain(s.config.runId));
+    expect((await listRecords()).map(r => r.runId)).toContain(s.config.runId);
+  });
+
+  it('서버 전송이 성공하면 synced, 영구 거절되면 rejected 상태를 보여 준다', async () => {
+    const api = 'https://api.example';
+    const device = '459d7cbc-0b34-4e94-82a5-26fe45038796';
+    localStorage.setItem(`vocabulary-td.device:${api}`, JSON.stringify({ deviceId: device, token: `v1.${device}.${'A'.repeat(43)}` }));
+    vi.stubEnv('VITE_API_BASE', api);
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true, counted: true }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })));
+    const synced = finishRun();
+    await vi.waitFor(() => expect(synced.getSaveStatus()).toBe('synced'));
+    expect(resultMarkup(synced)).toContain('서버 랭킹에 반영됐어요');
+
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (String(url).endsWith('/v1/runs/submit')) {
+        return new Response(JSON.stringify({ error: 'NICKNAME_REJECTED' }), { status: 422, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ counted: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+    const rejected = finishRun();
+    await vi.waitFor(() => expect(rejected.getSaveStatus()).toBe('rejected'));
+    const html = resultMarkup(rejected);
+    expect(html).toContain('랭킹 반영 불가');
+    expect(html).toContain('닉네임 규칙');
   });
 
   it('기록을 삭제한 뒤 등록 재시도를 눌러도 삭제한 기록과 큐가 다시 생기지 않는다', async () => {

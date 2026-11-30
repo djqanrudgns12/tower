@@ -1,6 +1,6 @@
 import { deriveKeys, ipHash, isUsableSalt, playerHash, verifyDeviceToken } from './crypto';
 import { d1Database, type D1DatabaseLike, type SqlStats } from './db';
-import { getLeaderboard, healthCheck, issueDevice, recordLobbyVisit, recordRunStart, searchSchools, submitCompletedRun, type Context } from './handlers';
+import { getLeaderboard, getMyRuns, healthCheck, issueDevice, recordLobbyVisit, recordRunStart, searchSchools, submitCompletedRun, type Context } from './handlers';
 import { bearerToken, errorResponse, HttpError, parseAllowedOrigins, preflight, withCors } from './http';
 import { cacheSeconds, RankingCache, type CacheLike } from './ranking-cache';
 import { cleanupStatements } from './store';
@@ -36,6 +36,7 @@ const ROUTES: Record<string, Route> = {
   '/v1/runs/start': { method: 'POST', auth: true, handler: recordRunStart },
   '/v1/runs/submit': { method: 'POST', auth: true, handler: submitCompletedRun },
   '/v1/leaderboard': { method: 'GET', auth: true, handler: getLeaderboard },
+  '/v1/my-runs': { method: 'GET', auth: true, handler: getMyRuns },
 };
 
 async function route(request: Request, env: Env, deps: Deps): Promise<Response> {

@@ -400,7 +400,7 @@ test('홈 랭킹 탭: 방향키·Home·End가 선택과 포커스를 함께 옮�
   const tablist = board.getByRole('tablist', { name: '순위 분류' });
   const tabs = tablist.getByRole('tab');
   const count = await tabs.count();
-  expect(count).toBe(3);
+  expect(count).toBe(4);
 
   await expect(tablist.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
   await tabs.first().focus();
@@ -435,7 +435,7 @@ test('전체 랭킹 창 탭: 방향키·Home·End가 선택과 포커스를 함�
   const tablist = dialog.getByRole('tablist', { name: '랭킹 분류' });
   const tabs = tablist.getByRole('tab');
   const count = await tabs.count();
-  expect(count).toBe(3);
+  expect(count).toBe(4);
 
   await expect(tablist.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
   await page.keyboard.press('Tab');

@@ -11,7 +11,6 @@ import { RankingModal } from './home/RankingModal';
 import { SteleStudyPanel } from './home/SteleStudyPanel';
 import css from './home/home.module.css';
 import { NewGameScreen } from './NewGameScreen';
-import { RecordConsentModal } from './RecordConsentModal';
 import { SettingsModal } from './SettingsModal';
 import { R6_HOME_CREST, R6_HOME_ICONS } from './r6Map';
 
@@ -21,7 +20,6 @@ type Grade = 3 | 4 | 5 | 6;
 
 type ModalState =
   | null
-  | 'consent'
   | 'new'
   | 'settings'
   | 'guide'
@@ -80,7 +78,6 @@ export function HomeScreen({
   const nickInputRef = useRef<HTMLInputElement>(null);
   const rankingBoardRef = useRef<HTMLElement>(null);
   const startPendingRef = useRef<AbortController | null>(null);
-  const consentPendingNickRef = useRef<string | null>(null);
 
   const selectedGrade: Grade = isGradeAvailable(settings.lastGrade) ? settings.lastGrade : 3;
   const selectedDifficulty: DifficultyId = (DIFFICULTY_IDS as readonly string[]).includes(settings.lastDifficulty)
@@ -137,11 +134,6 @@ export function HomeScreen({
     onSettings({ lastNickname: confirmedNickname });
     onClearMessage();
     setStartError(null);
-    if (!settings.shareRecordsAsked && !settings.shareRecords) {
-      consentPendingNickRef.current = confirmedNickname;
-      setActiveModal('consent');
-      return;
-    }
     void executeStart(confirmedNickname);
   };
 
@@ -291,24 +283,6 @@ export function HomeScreen({
           />
         </main>
       </div>
-
-      {activeModal === 'consent' && (
-        <RecordConsentModal
-          onDecide={shareRecords => {
-            onSettings({ shareRecords, shareRecordsAsked: true });
-            setActiveModal(null);
-            const pendingNick = consentPendingNickRef.current;
-            consentPendingNickRef.current = null;
-            if (pendingNick) {
-              void executeStart(pendingNick);
-            }
-          }}
-          onClose={() => {
-            consentPendingNickRef.current = null;
-            setActiveModal(null);
-          }}
-        />
-      )}
 
       {activeModal === 'new' && (
         <NewGameScreen

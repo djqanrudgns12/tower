@@ -5,6 +5,8 @@ vi.mock('../../../src/persistence/lobbyClient', () => ({
   fetchInitialTelemetry: vi.fn(),
   fetchRanking: vi.fn(),
   flushPendingRunSyncs: vi.fn(async () => undefined),
+  getPendingSyncCount: vi.fn(async () => 0),
+  subscribeRankingSync: vi.fn(() => () => undefined),
 }));
 
 import { createLobbyTelemetryStore } from '../../../src/application/lobby';
@@ -41,9 +43,9 @@ describe('로비 통계 응답 순서', () => {
     expect(store.getSnapshot()).toMatchObject(local);
   });
 
-  it('공유 해제 뒤 로컬 통계를 표시했다면 이전 연결의 원격 수치를 무시한다', async () => {
+  it('이전 성공 응답이 늦게 와도 offline 응답 뒤로 상태를 되돌리지 않는다', async () => {
     const earlier = deferredCounts();
-    vi.mocked(fetchInitialTelemetry).mockReturnValueOnce(earlier.promise).mockResolvedValueOnce({ ...local, status: 'disabled' });
+    vi.mocked(fetchInitialTelemetry).mockReturnValueOnce(earlier.promise).mockResolvedValueOnce(local);
     const store = createLobbyTelemetryStore();
     const stop = store.start('local');
     stop();
@@ -51,7 +53,7 @@ describe('로비 통계 응답 순서', () => {
     await store.refreshCounts('local');
     earlier.resolve(live);
     await earlier.promise;
-    expect(store.getSnapshot()).toMatchObject({ ...local, status: 'disabled' });
+    expect(store.getSnapshot()).toMatchObject(local);
   });
 
   it('홈 방문 응답의 최근 5분 방문 기기 수를 접속 수로 쓰고, 실패하면 비운다', async () => {
@@ -63,12 +65,12 @@ describe('로비 통계 응답 순서', () => {
     expect(store.getSnapshot().onlineNow).toBeNull();
   });
 
-  it('공개 기록을 끈 상태에서는 접속 수를 보이지 않는다', async () => {
+  it('레거시 shareRecords:false 설정이 있어도 Always-On으로 원격 통계를 반영한다', async () => {
     sharing = false;
     vi.mocked(fetchInitialTelemetry).mockResolvedValueOnce(live);
     const store = createLobbyTelemetryStore();
     await store.refreshCounts('local');
-    expect(store.getSnapshot()).toMatchObject({ status: 'disabled', onlineNow: null });
+    expect(store.getSnapshot()).toMatchObject({ status: 'live', onlineNow: 7 });
   });
 
   it('로비 연결을 종료한 뒤 도착한 통계로 구독자에게 알리지 않는다', async () => {

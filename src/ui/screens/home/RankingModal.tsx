@@ -6,9 +6,9 @@ import {
   type RankingPeriod,
   type RankingResponse,
 } from '../../../contracts/lobby';
-import { fetchRanking } from '../../../application/lobby';
+import { fetchRanking, flushPendingRunSyncs, subscribeRankingSync } from '../../../application/lobby';
 import { DIFFICULTY_COPY } from '../../copy';
-import { Card, Modal, ModalTabPanel, ModalTabs, ModalTabShell, Segmented, type ModalTabOption, type SegmentOption } from '../../kit';
+import { Button, Card, Modal, ModalTabPanel, ModalTabs, ModalTabShell, Segmented, type ModalTabOption, type SegmentOption } from '../../kit';
 import { RANKING_EXTRA } from './homeCopy';
 import { avatarForNickname, formatPrimaryMetric, PERIOD_LABELS, RANKING_PERIOD_OPTIONS, TAB_LABELS } from './RankingBoard';
 import css from './home.module.css';
@@ -38,10 +38,14 @@ export function RankingModal({
   const [grade, setGrade] = useState<3 | 4 | 5 | 6 | 'all'>(initialGrade);
   const [difficulty, setDifficulty] = useState<DifficultyId>(initialDifficulty);
   const [period, setPeriod] = useState<RankingPeriod>(initialPeriod);
+  const [syncTick, setSyncTick] = useState(0);
   const [result, setResult] = useState<{ tab: HomeRankingTabId; period: RankingPeriod; data: RankingResponse } | null>(null);
 
+  const showAllGrade = tab === 'local_device' || tab === 'honor_points';
   const effectiveGrade: 3 | 4 | 5 | 6 | 'all' =
-    (tab === 'single_score' || tab === 'best_wave') && grade === 'all' ? 3 : grade;
+    !showAllGrade && grade === 'all' ? 3 : grade;
+
+  useEffect(() => subscribeRankingSync(() => setSyncTick(t => t + 1)), []);
 
   useEffect(() => {
     let active = true;
@@ -60,7 +64,7 @@ export function RankingModal({
       if (active) setResult({ tab, period, data: res });
     });
     return () => { active = false; };
-  }, [tab, effectiveGrade, difficulty, period, playerId, currentNickname]);
+  }, [tab, effectiveGrade, difficulty, period, playerId, currentNickname, syncTick]);
 
   const tabOptions: ModalTabOption<HomeRankingTabId>[] = HOME_RANKING_TAB_IDS.map(id => ({
     value: id,
@@ -68,14 +72,14 @@ export function RankingModal({
     id: `rank-modal-tab-${id}`,
   }));
   const gradeOptions: SegmentOption<string>[] = [
-    ...(tab === 'local_device'
+    ...(showAllGrade
       ? [{ value: 'all', label: '전체', ariaLabel: '전체 학년' }]
       : []),
     ...([3, 4, 5, 6] as const).map(g => ({ value: String(g), label: `${g}학년` })),
   ];
   const difficultyOptions: SegmentOption<DifficultyId>[] = DIFFICULTY_IDS.map(d => ({ value: d, label: DIFFICULTY_COPY[d].label }));
   const data = result?.tab === tab && result.period === period ? result.data : null;
-  const offline = result?.tab === tab && result.data.source === 'local_fallback';
+  const remoteError = data?.source === 'remote_error';
 
   return (
     <Modal titleId="rankingModalTitle" title="전체 랭킹 (상위 100위)" size="md" fixed initialFocus="close" onClose={onClose}>
@@ -112,12 +116,19 @@ export function RankingModal({
               value={period}
               onChange={setPeriod}
             />
-            {tab !== 'local_device' && offline && <span className={css.filterMeta}>오프라인 · 이 기기 기록</span>}
+            {tab === 'honor_points' && <span className={css.filterMeta}>{RANKING_EXTRA.honorShort}</span>}
             {tab === 'local_device' && <span className={css.filterMeta}>{RANKING_EXTRA.localShort}</span>}
           </div>
 
           {!data ? (
             <Card sunk className={css.modalEmptyRank}><span role="status">기록을 불러오는 중이에요.</span></Card>
+          ) : remoteError ? (
+            <Card sunk className={css.modalEmptyRank}>
+              <strong>{data.error ?? '서버 랭킹을 불러오지 못했어요.'}</strong>
+              <Button onClick={() => void flushPendingRunSyncs({ force: true }).finally(() => setSyncTick(t => t + 1))}>
+                다시 시도
+              </Button>
+            </Card>
           ) : data.entries.length === 0 ? (
             <Card sunk className={css.modalEmptyRank}>
               <strong>{tab === 'local_device' ? '아직 기록이 없어요.' : '표시할 순위 기록이 아직 없어요.'}</strong>
@@ -157,7 +168,9 @@ export function RankingModal({
               <div className={css.myRankTop}>
                 <span className={css.myRankLabel}>내 순위 · {data.myEntry.nickname}</span>
                 <span className={css.myRankValue} data-has-entry="true">
-                  {data.myEntry.rank}위 · {formatPrimaryMetric(tab, data.myEntry.primaryValue)}
+                  {tab === 'local_device'
+                    ? `최고 ${formatPrimaryMetric(tab, data.myEntry.primaryValue)}`
+                    : `${data.myEntry.rank}위 · ${formatPrimaryMetric(tab, data.myEntry.primaryValue)}`}
                 </span>
               </div>
             </div>

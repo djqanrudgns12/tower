@@ -88,7 +88,7 @@ describe('제출 → 랭킹', () => {
     expect(wave.body.myEntry).toMatchObject({ primaryValue: 1, secondaryLabel: '67점', runIds: [runId] });
 
     const honor = await ranking(alice, 'p_tab=honor_points&p_grade=0&p_difficulty=Easy&p_period=weekly');
-    expect(honor.body.myEntry).toMatchObject({ primaryValue: 67 + 15 + 6, secondaryLabel: '완주 1판', grade: 3, difficulty: 'Normal', runIds: [runId] });
+    expect(honor.body.myEntry).toMatchObject({ primaryValue: 67 + 15 + 6, secondaryLabel: '기록 1판', grade: 3, difficulty: 'Normal', runIds: [runId] });
 
     // 다른 난이도·학년 리그에는 나오지 않는다.
     expect((await ranking(alice, 'p_tab=single_score&p_grade=3&p_difficulty=Hard&p_period=all_time')).body).toEqual({ entries: [], totalCount: 0, myEntry: null });
@@ -101,7 +101,7 @@ describe('제출 → 랭킹', () => {
     expect(single.body.myEntry).toMatchObject({ primaryValue: 67, nickname: '솔방울' });
     expect((single.body.myEntry as { runIds: string[] }).runIds).not.toContain(weaker);
     const honor = await ranking(alice, 'p_tab=honor_points&p_grade=3&p_difficulty=Normal&p_period=all_time');
-    expect(honor.body.myEntry).toMatchObject({ primaryValue: 88 + (50 + 15 + 6), secondaryLabel: '완주 2판', nickname: '도토리' });
+    expect(honor.body.myEntry).toMatchObject({ primaryValue: 88 + (50 + 15 + 6), secondaryLabel: '기록 2판', nickname: '도토리' });
     expect((honor.body.myEntry as { runIds: string[] }).runIds).toHaveLength(2);
   });
 
@@ -134,5 +134,54 @@ describe('제출 → 랭킹', () => {
     expect((await ranking(alice, q)).body).toEqual({ entries: [], totalCount: 0, myEntry: null });
     await exec(t.db, "UPDATE approved_run_conditions SET active = 1 WHERE bank_version = 'test-bank'");
     expect((await ranking(alice, q)).body.totalCount).toBe(3);
+  });
+
+  it('0웨이브여도 1문항 이상 풀고 양수 점수를 얻은 중단 판은 랭킹과 내 기록(/v1/my-runs)에 반영된다', async () => {
+    const dave = await t.newDevice();
+    const runId = crypto.randomUUID();
+    expect((await t.call('/v1/runs/start', { token: dave.token, body: { p_run_id: runId } })).status).toBe(200);
+    const submitted = await t.call('/v1/runs/submit', {
+      token: dave.token,
+      body: {
+        p_run_id: runId,
+        p_nickname: '중단수호자',
+        p_grade: 3,
+        p_difficulty: 'Normal',
+        p_pt: 15,
+        p_completed_wave: 0,
+        p_correct: 1,
+        p_wrong: 0,
+        p_skipped: 0,
+        p_content_mode: 'published',
+        p_balance_version: '2.0.0',
+        p_bank_version: 'test-bank',
+        p_map_id: 'garden_u',
+        p_ended_at: new Date().toISOString(),
+        p_ended_at_wave: 1,
+        p_end_reason: 'QUIT',
+        p_answers: [{ encounterId: 1, questionId: 'q-a', revision: 1, choice: 'a', phase: 'prep', wave: 1 }],
+        p_active_ticks: 15,
+      },
+    });
+    expect(submitted.status, JSON.stringify(submitted.body)).toBe(200);
+    expect(submitted.body).toEqual({ ok: true, status: 'recorded', verificationLevel: 'question_regraded_combat_bounded' });
+
+    const single = await ranking(dave, 'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=all_time');
+    expect(single.body.myEntry).toMatchObject({ nickname: '중단수호자', primaryValue: 15, secondaryLabel: '0웨이브', runIds: [runId] });
+
+    const honor = await ranking(dave, 'p_tab=honor_points&p_grade=3&p_difficulty=Normal&p_period=all_time');
+    expect(honor.body.myEntry).toMatchObject({ primaryValue: 17, secondaryLabel: '기록 1판', runIds: [runId] });
+
+    const myRuns = await t.call('/v1/my-runs?p_grade=3&p_period=all_time', { token: dave.token });
+    expect(myRuns.status).toBe(200);
+    expect(myRuns.body.runs).toHaveLength(1);
+    expect((myRuns.body.runs as Array<Record<string, unknown>>)[0]).toMatchObject({
+      runId,
+      nickname: '중단수호자',
+      pt: 15,
+      honorPt: 17,
+      completedWave: 0,
+      endReason: 'QUIT',
+    });
   });
 });

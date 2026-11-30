@@ -8,12 +8,17 @@ const answers: SubmittedAnswer[] = Array.from({ length: 5 }, (_,i) => ({ encount
 describe('공개 재채점 계약', () => {
   it('최초 선택을 다시 채점하며 클라이언트 정답 합계와 문항·처치 점수 변조를 거부한다', () => {
     const score = regradeRunAnswers(answers, keys, rules, 1, 1);
-    expect(score).toEqual({ correct: 3, wrong: 1, skipped: 1, questionPt: 37 });
-    expect(matchesRegradedRun({ pt: 67, correct: 3, wrong: 1, skipped: 1, endedWave: 1 }, score, rules)).toBe(true);
-    expect(matchesRegradedRun({ pt: 67, correct: 4, wrong: 0, skipped: 1, endedWave: 1 }, score, rules)).toBe(false);
-    expect(matchesRegradedRun({ pt: 68, correct: 3, wrong: 1, skipped: 1, endedWave: 1 }, score, rules)).toBe(false);
-    expect(matchesRegradedRun({ pt: 67, correct: 3, wrong: 1, skipped: 1, endedWave: 1, activeTicks: 90 }, score, rules)).toBe(false);
-    expect(matchesRegradedRun({ pt: 36, correct: 3, wrong: 1, skipped: 1, endedWave: 1 }, score, rules)).toBe(false);
+    expect(score).toEqual({ correct: 3, wrong: 1, skipped: 1, questionPt: 37, hasBattleAnswer: false, wave1PrepComplete: true });
+    expect(matchesRegradedRun({ pt: 67, correct: 3, wrong: 1, skipped: 1, endedWave: 1, completedWave: 1 }, score, rules)).toBe(true);
+    expect(matchesRegradedRun({ pt: 67, correct: 4, wrong: 0, skipped: 1, endedWave: 1, completedWave: 1 }, score, rules)).toBe(false);
+    expect(matchesRegradedRun({ pt: 68, correct: 3, wrong: 1, skipped: 1, endedWave: 1, completedWave: 1 }, score, rules)).toBe(false);
+    expect(matchesRegradedRun({ pt: 67, correct: 3, wrong: 1, skipped: 1, endedWave: 1, activeTicks: 90, completedWave: 1 }, score, rules)).toBe(false);
+    expect(matchesRegradedRun({ pt: 36, correct: 3, wrong: 1, skipped: 1, endedWave: 1, completedWave: 1 }, score, rules)).toBe(false);
+
+    const zeroWaveScore = regradeRunAnswers(answers.slice(0, 1), keys, rules, 0, 1);
+    expect(zeroWaveScore).toEqual({ correct: 1, wrong: 0, skipped: 0, questionPt: 15, hasBattleAnswer: false, wave1PrepComplete: false });
+    expect(matchesRegradedRun({ pt: 15, correct: 1, wrong: 0, skipped: 0, endedWave: 1, completedWave: 0 }, zeroWaveScore, rules)).toBe(true);
+    expect(matchesRegradedRun({ pt: 16, correct: 1, wrong: 0, skipped: 0, endedWave: 1, completedWave: 0 }, zeroWaveScore, rules)).toBe(false);
   });
   it('중복 응답·잘못된 revision·단계·웨이브·미완 준비를 거부한다', () => {
     expect(regradeRunAnswers([...answers, {...answers[0]!,encounterId:6,wave:2,phase:'battle'}], keys, rules, 1, 2)).toBeNull();

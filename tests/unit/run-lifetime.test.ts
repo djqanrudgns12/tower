@@ -109,15 +109,24 @@ describe('판 수명(이어하기 없음)', () => {
     expect(vi.mocked(queueAndFlushCompletedRun).mock.calls[0]).toEqual([records[0], input.playerId]);
   });
 
-  it('끝내지 않고 떠난 판(창 닫기·처음 화면으로)은 기록 없이 사라지고, 판은 몇 개든 서로 막지 않고 연다', async () => {
+  it('1문항 이상 풀고 떠난 판은 ABANDON으로 기록되고, 0점 떠난 판은 폐기되며 판은 서로 막지 않고 연다', async () => {
     const left = controllerOf(await startNewRun(input));
     const other = controllerOf(await startNewRun(input));
     expect(other.state.config.runId).not.toBe(left.state.config.runId);
     answer(left);
     left.dispose();
+    await vi.waitFor(() => expect(addRecord).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(queueAndFlushCompletedRun).toHaveBeenCalledTimes(1));
+    const records = await listRecords();
+    expect(records).toHaveLength(1);
+    expect(records[0]?.runId).toBe(left.state.config.runId);
+    expect(records[0]?.endReason).toBe('ABANDON');
+
+    // 0문항·0점 상태로 떠난 판은 기록하지 않고 폐기한다.
+    other.dispose();
     await new Promise(r => setTimeout(r, 20));
-    expect(addRecord).not.toHaveBeenCalled();
-    expect(await listRecords()).toEqual([]);
+    expect(addRecord).toHaveBeenCalledTimes(1);
+    expect(queueAndFlushCompletedRun).toHaveBeenCalledTimes(1);
   });
 
   it('전투 시작 때 문항이 소진되어도 종료 이벤트로 완료 기록을 한 번 남긴다', async () => {

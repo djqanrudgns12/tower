@@ -71,7 +71,7 @@ describe('새 서버 연결(VITE_API_BASE)', () => {
     expect(init.body).toBeUndefined();
   });
 
-  it('랭킹 요청이 429면 요청한 시즌의 이 기기 기록을 반환한다', async () => {
+  it('서버 랭킹 요청이 429면 가짜 로컬 순위 대신 remote_error를 반환하고, 내 기록 탭은 요청한 시즌의 로컬 기록으로 폴백한다', async () => {
     const oldRecord: RunRecord = {
       runId: 'season-one', nickname: '솔방울', grade: 3, difficulty: 'Normal', mapId: 'garden_u',
       pt: 1000, completedWave: 8, endedAtWave: 9, correct: 20, wrong: 2, skipped: 1,
@@ -85,10 +85,15 @@ describe('새 서버 연결(VITE_API_BASE)', () => {
       return new Response('{"error":"RATE_LIMITED"}', { status: 429, headers: { 'Retry-After': '30' } });
     });
     vi.stubGlobal('fetch', fetchSpy);
-    const result = await fetchRanking({ tab: 'single_score', grade: 3, difficulty: 'Normal', period: 'season1', limit: 8, offset: 0 }, 'local', '솔방울');
-    expect(result.source).toBe('local_fallback');
-    expect(result.entries.map(entry => entry.primaryValue)).toEqual([1000]);
+    const serverResult = await fetchRanking({ tab: 'single_score', grade: 3, difficulty: 'Normal', period: 'season1', limit: 8, offset: 0 }, 'local', '솔방울');
+    expect(serverResult.source).toBe('remote_error');
+    expect(serverResult.entries).toEqual([]);
+    expect(serverResult.error).toBeTruthy();
     expect(new URL(fetchSpy.mock.calls[0]![0]).searchParams.get('p_period')).toBe('season1');
+
+    const myRunsResult = await fetchRanking({ tab: 'local_device', grade: 3, difficulty: 'Normal', period: 'season1', limit: 8, offset: 0 }, 'local', '솔방울');
+    expect(myRunsResult.source).toBe('local_fallback');
+    expect(myRunsResult.entries.map(entry => entry.primaryValue)).toEqual([1000]);
   });
 
   it('토큰을 거부(401)당하면 저장한 토큰을 버리고 다음 요청에서 기기를 새로 받는다', async () => {

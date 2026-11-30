@@ -12,12 +12,13 @@ export interface RateLimit {
   day: number;
 }
 
-/** 기기별 (분당, 하루) 한도. Postgres allow_lobby_rpc 호출과 같은 값이다. */
+/** 기기별 (분당, 하루) 한도. 빠른 재시작·중단 재전송을 막지 않게 start·submit 분당 한도를 6·10으로 둔다. */
 export const DEVICE_RATE_LIMITS = {
   visit: { minute: 60, day: 2000 },
-  start: { minute: 3, day: 200 },
-  submit: { minute: 6, day: 100 },
+  start: { minute: 6, day: 200 },
+  submit: { minute: 10, day: 150 },
   ranking: { minute: 120, day: 10000 },
+  myRuns: { minute: 60, day: 5000 },
 } as const satisfies Record<string, RateLimit>;
 export type RateAction = keyof typeof DEVICE_RATE_LIMITS;
 
@@ -27,6 +28,7 @@ export type RateAction = keyof typeof DEVICE_RATE_LIMITS;
  *   start·submit 4,000/일: 3,000판 + 중간에 그만둔 판·재전송 여유. 분당 300: 300명이 한꺼번에 시작.
  *   visit 10,000/일: 판마다 홈 2~3번(9,000). 분당 600.
  *   ranking 20,000/일: 판마다 랭킹 2~5번(최대 15,000). 분당 1,200.
+ *   myRuns 10,000/일: 내 기록 탭 조회. 분당 600.
  *   device 2,000/일: 학생 1,000명 × 저장소를 지우는 공용 기기에서 하루 두 번 새로 받기. 분당 120: 네 반이 한꺼번에.
  */
 export const IP_RATE_LIMITS = {
@@ -34,6 +36,7 @@ export const IP_RATE_LIMITS = {
   start: { minute: 300, day: 4000 },
   submit: { minute: 300, day: 4000 },
   ranking: { minute: 1200, day: 20000 },
+  myRuns: { minute: 600, day: 10000 },
   device: { minute: 300, day: 4000 },
   schools: { minute: 120, day: 3000 },
 } as const satisfies Record<RateAction | 'device' | 'schools', RateLimit>;
@@ -99,7 +102,7 @@ export function startStatements(runId: string, hash: string, nowMs: number): Sql
     sql(
       `INSERT INTO run_start_dedup (run_id, player_hash, kst_date, started_at)
        SELECT ?1, ?2, ?3, ?4
-        WHERE (SELECT count(*) FROM run_start_dedup WHERE player_hash = ?2 AND started_at > ?5) < 3
+        WHERE (SELECT count(*) FROM run_start_dedup WHERE player_hash = ?2 AND started_at > ?5) < 6
           AND NOT EXISTS (SELECT 1 FROM run_start_dedup WHERE run_id = ?1 AND player_hash <> ?2)
        ON CONFLICT (run_id) DO NOTHING
        RETURNING run_id`,
@@ -153,6 +156,7 @@ export interface CompletedRunRow {
   correct: number;
   wrong: number;
   skipped: number;
+  endReason: string;
   balanceVersion: string;
   seasonId: string;
   bankVersion: string;
@@ -167,16 +171,16 @@ export interface CompletedRunRow {
   schoolName: string;
 }
 
-/** 완주 기록을 넣는다. 랭킹 집계표는 트리거(completed_runs_standings)가 같은 트랜잭션에서 고친다. */
+/** 완주·유효 중단 기록을 넣는다. 랭킹 집계표는 트리거(completed_runs_standings)가 같은 트랜잭션에서 고친다. */
 export function insertCompletedRunStatement(r: CompletedRunRow): SqlStatement {
   return sql(
     `INSERT INTO completed_runs (run_id, player_hash, public_tag, nickname, grade, difficulty, pt, honor_pt, completed_wave,
        correct, wrong, skipped, content_mode, balance_version, bank_version, map_id, season_id, week_key, kst_date,
-       local_ended_at, ended_at, received_at, verification_level, payload_hash, school_code, school_name)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'published', ?13, ?14, ?15, ?25, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)`,
+       local_ended_at, ended_at, received_at, verification_level, payload_hash, school_code, school_name, end_reason)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'published', ?13, ?14, ?15, ?25, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?26)`,
     r.runId, r.hash, r.hash.slice(0, 16), r.nickname, r.grade, r.difficulty, r.pt, r.honorPt, r.completedWave,
     r.correct, r.wrong, r.skipped, r.balanceVersion, r.bankVersion, r.mapId, r.weekKey, r.kstDate,
-    r.localEndedAt, r.endedAt, r.receivedAt, VERIFIED_LEVEL, r.payloadHash, r.schoolCode, r.schoolName, r.seasonId,
+    r.localEndedAt, r.endedAt, r.receivedAt, VERIFIED_LEVEL, r.payloadHash, r.schoolCode, r.schoolName, r.seasonId, r.endReason,
   );
 }
 
@@ -222,13 +226,56 @@ export function myHonorRunIdsStatement(me: string, scope: LeaderboardScope, week
   const school = schoolFilter(scope, '?4');
   return sql(
     `SELECT run_id FROM completed_runs r
-      WHERE player_hash = ?1 AND verification_level = '${VERIFIED_LEVEL}' AND completed_wave >= 1
+      WHERE player_hash = ?1 AND verification_level = '${VERIFIED_LEVEL}'
+        AND (completed_wave >= 1 OR (completed_wave = 0 AND (correct + wrong + skipped) >= 1 AND pt > 0))
         ${gradeClause(scope.grade)} AND (?2 IS NULL OR week_key = ?2) AND balance_version = (SELECT balance_version FROM ranking_seasons WHERE season_id = ?3)
         AND EXISTS (SELECT 1 FROM approved_run_conditions c
           WHERE c.bank_version=r.bank_version AND c.grade=r.grade AND c.balance_version=r.balance_version AND c.map_id=r.map_id AND c.active=1)
         ${school.clause}
       ORDER BY received_at, run_id`,
     me, weekKey, scope.season, ...school.params,
+  );
+}
+
+/** p_fresh=1 우회 요청 시 최근 제출한 본인 기록이 있는지 인덱스 한 번으로 확인한다. */
+export function hasRecentSubmitStatement(me: string, sinceMs: number): SqlStatement {
+  return sql('SELECT 1 AS hit FROM completed_runs WHERE player_hash = ?1 AND received_at >= ?2 LIMIT 1', me, sinceMs);
+}
+
+/** GET /v1/my-runs: 기기 토큰 소유자의 서버 기록을 최신 순으로 돌려준다. */
+export function myRunsStatement(
+  me: string,
+  opts: {
+    season: string;
+    grade: number;
+    weekKey: string | null;
+    limit: number;
+    offset: number;
+    schoolCode?: string | undefined;
+    schoolName?: string | undefined;
+  },
+): SqlStatement {
+  const school = opts.schoolCode
+    ? { clause: 'AND r.school_code = ?6', params: [opts.schoolCode] }
+    : opts.schoolName
+      ? { clause: 'AND r.school_name = ?6', params: [opts.schoolName] }
+      : { clause: '', params: [] };
+  return sql(
+    `SELECT r.run_id, r.nickname, r.grade, r.difficulty, r.pt, r.honor_pt, r.completed_wave,
+            r.correct, r.wrong, r.skipped, r.end_reason, r.balance_version, r.received_at, r.school_name
+       FROM completed_runs r
+      WHERE r.player_hash = ?1
+        AND r.verification_level = '${VERIFIED_LEVEL}'
+        AND (r.completed_wave >= 1 OR (r.completed_wave = 0 AND (r.correct + r.wrong + r.skipped) >= 1 AND r.pt > 0))
+        ${opts.grade === 0 ? '' : `AND r.grade = ${Math.trunc(opts.grade)}`}
+        AND (?2 IS NULL OR r.week_key = ?2)
+        AND r.balance_version = (SELECT balance_version FROM ranking_seasons WHERE season_id = ?3)
+        AND EXISTS (SELECT 1 FROM approved_run_conditions c
+          WHERE c.bank_version=r.bank_version AND c.grade=r.grade AND c.balance_version=r.balance_version AND c.map_id=r.map_id AND c.active=1)
+        ${school.clause}
+      ORDER BY r.received_at DESC, r.run_id DESC
+      LIMIT ?4 OFFSET ?5`,
+    me, opts.weekKey, opts.season, opts.limit, opts.offset, ...school.params,
   );
 }
 

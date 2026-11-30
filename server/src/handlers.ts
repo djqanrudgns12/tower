@@ -11,12 +11,12 @@ import { minimumDurationMs, parseVerificationRules } from './rules';
 import { rankStandings, type RankedPlayer, type StandingRow } from './ranking';
 import type { CacheLike, RankingCache } from './ranking-cache';
 import {
-  existingRunStatement, insertCompletedRunStatement, leaderboardRowsStatement, myHonorRunIdsStatement,
+  existingRunStatement, hasRecentSubmitStatement, insertCompletedRunStatement, leaderboardRowsStatement, myHonorRunIdsStatement, myRunsStatement,
   DEVICE_RATE_LIMITS, IP_RATE_LIMITS, rateLimitState, rateLimitStatement, startStatements, submitLookupStatements, VERIFIED_LEVEL,
   visitStatements, type LeaderboardScope, type RateAction, type RateLimit,
 } from './store';
 import { DAY_MS, isoSeconds, kstDateKey, kstIsoWeekKey, secondsUntilKstMidnight, secondsUntilNextMinute } from './time';
-import { canonicalJson, parseAnswers, parseRankingParams, parseRunId, parseSubmitClaim, questionIdsOf } from './validate';
+import { canonicalJson, parseAnswers, parseMyRunsParams, parseRankingParams, parseRunId, parseSubmitClaim, questionIdsOf } from './validate';
 
 export interface Context {
   request: Request;
@@ -232,7 +232,7 @@ export async function recordRunStart(ctx: Context, hash: string): Promise<Respon
     throw new HttpError(422, 'INVALID_RUN_ID');
   }
   const [recent = [], owner = [], inserted = []] = await limited(ctx, hash, 'start', startStatements(runId, hash, ctx.now));
-  if (Number(recent[0]?.recent ?? 0) >= 3) throw await rateLimitedError(ctx, buckets(ctx, hash, 'start'));
+  if (Number(recent[0]?.recent ?? 0) >= 6) throw await rateLimitedError(ctx, buckets(ctx, hash, 'start'));
   if (Number(owner[0]?.owner_conflict ?? 0) === 1) throw new HttpError(403, 'OWNER_REJECTED');
   return json({ counted: inserted.length > 0 });
 }
@@ -280,7 +280,7 @@ export async function submitCompletedRun(ctx: Context, hash: string): Promise<Re
   if (typeof startedAt !== 'number') throw new HttpError(422, 'START_REQUIRED');
   const elapsedMs = ctx.now - startedAt;
   const minMs = minimumDurationMs(rules, claim.completedWave);
-  if (elapsedMs < minMs || Math.trunc((claim.activeTicks * 1000) / 30) < minMs || claim.activeTicks > Math.ceil((elapsedMs * 30) / 1000) + 300) {
+  if (elapsedMs < minMs || Math.trunc((claim.activeTicks * 1000) / 30) < minMs || claim.activeTicks > Math.ceil((elapsedMs * 30) / 1000) + 900) {
     throw new HttpError(422, 'DURATION_REJECTED');
   }
   if (Array.isArray(claim.answers) && claim.answers.length > Math.trunc(claim.activeTicks / 30) + 1) throw new HttpError(422, 'ANSWER_MISMATCH');
@@ -291,7 +291,10 @@ export async function submitCompletedRun(ctx: Context, hash: string): Promise<Re
   if (!score || score.correct !== claim.correct || score.wrong !== claim.wrong || score.skipped !== claim.skipped) {
     throw new HttpError(422, 'ANSWER_MISMATCH');
   }
-  const scoreClaim = { pt: claim.pt, correct: claim.correct, wrong: claim.wrong, skipped: claim.skipped, endedWave: claim.endedAtWave };
+  const scoreClaim = {
+    pt: claim.pt, correct: claim.correct, wrong: claim.wrong, skipped: claim.skipped,
+    endedWave: claim.endedAtWave, completedWave: claim.completedWave,
+  };
   if (!matchesRegradedRun(scoreClaim, score, rules)) throw new HttpError(422, 'PT_MISMATCH');
 
   // 주간 계산용 종료 시각은 최근 7일 안으로 묶고, 기기가 보낸 원본은 local_ended_at에 따로 둔다.
@@ -300,6 +303,7 @@ export async function submitCompletedRun(ctx: Context, hash: string): Promise<Re
     runId: claim.runId, hash, nickname, grade: claim.grade, difficulty: claim.difficulty, pt: claim.pt,
     honorPt: computeHonorPoints({ pt: claim.pt, difficulty: claim.difficulty, completedWave: claim.completedWave, correct: claim.correct }),
     completedWave: claim.completedWave, correct: claim.correct, wrong: claim.wrong, skipped: claim.skipped,
+    endReason: claim.endReason,
     seasonId, balanceVersion: claim.balanceVersion, bankVersion: claim.bankVersion, mapId: claim.mapId,
     weekKey: kstIsoWeekKey(new Date(endedAt)), kstDate: kstDateKey(new Date(endedAt)),
     localEndedAt: claim.endedAtMs, endedAt, receivedAt: ctx.now, payloadHash,
@@ -328,7 +332,7 @@ export async function submitCompletedRun(ctx: Context, hash: string): Promise<Re
 }
 
 function secondaryLabel(tab: LeaderboardScope['tab'], secondary: number): string {
-  if (tab === 'honor_points') return `완주 ${secondary}판`;
+  if (tab === 'honor_points') return `기록 ${secondary}판`;
   if (tab === 'best_wave') return `${secondary}점`;
   return `${secondary}웨이브`;
 }
@@ -349,8 +353,13 @@ export async function getLeaderboard(ctx: Context, hash: string): Promise<Respon
     difficulty: params.difficulty,
     ...(params.schoolCode ? { schoolCode: params.schoolCode } : params.schoolName ? { schoolName: params.schoolName } : {}),
   };
+  let bypassCache = false;
+  if (params.fresh && ctx.rankingCache) {
+    const [recent = []] = await ctx.db.batch([hasRecentSubmitStatement(hash, ctx.now - 15_000)]);
+    bypassCache = recent.length > 0;
+  }
   // 캐시 적중이면 속도 제한 칸을 쓰지 않는다: 적중은 D1 행을 쓰지 않으므로 아낄 것이 없고, 칸을 세면 그것만으로 쓰기 2행이 든다.
-  let ranked = await ctx.rankingCache?.get(scope) ?? null;
+  let ranked = bypassCache ? null : (await ctx.rankingCache?.get(scope) ?? null);
   let myRunRows: SqlRow[] = [];
   if (ranked) {
     if (params.tab === 'honor_points' && ranked.some(p => p.hash === hash)) {
@@ -386,5 +395,44 @@ export async function getLeaderboard(ctx: Context, hash: string): Promise<Respon
     entries: ranked.slice(params.offset, params.offset + params.limit).map(toEntry),
     totalCount: ranked.length,
     myEntry: mine ? toEntry(mine) : null,
+  });
+}
+
+/** GET /v1/my-runs: 인증된 기기의 서버 저장 판 목록을 반환한다. */
+export async function getMyRuns(ctx: Context, hash: string): Promise<Response> {
+  const params = parseMyRunsParams(ctx.url.searchParams);
+  if (params === null) {
+    await limited(ctx, hash, 'myRuns');
+    throw new HttpError(422, 'INVALID_QUERY');
+  }
+  const weekKey = params.period === 'weekly' ? kstIsoWeekKey(new Date(ctx.now)) : null;
+  const season = params.period === 'season1' ? 'season1' : 'season2';
+  const [rows = []] = await limited(ctx, hash, 'myRuns', [
+    myRunsStatement(hash, {
+      season,
+      grade: params.grade,
+      weekKey,
+      limit: params.limit,
+      offset: params.offset,
+      ...(params.schoolCode ? { schoolCode: params.schoolCode } : params.schoolName ? { schoolName: params.schoolName } : {}),
+    }),
+  ]);
+  return json({
+    runs: rows.map(r => ({
+      runId: String(r.run_id),
+      nickname: String(r.nickname),
+      grade: Number(r.grade),
+      difficulty: String(r.difficulty),
+      pt: Number(r.pt),
+      honorPt: Number(r.honor_pt),
+      completedWave: Number(r.completed_wave),
+      correct: Number(r.correct),
+      wrong: Number(r.wrong),
+      skipped: Number(r.skipped),
+      endReason: String(r.end_reason ?? 'COMPLETED'),
+      balanceVersion: String(r.balance_version),
+      achievedAtIso: new Date(Number(r.received_at)).toISOString(),
+      ...(r.school_name ? { schoolName: String(r.school_name) } : {}),
+    })),
   });
 }
