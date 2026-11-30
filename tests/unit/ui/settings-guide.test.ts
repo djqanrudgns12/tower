@@ -2,7 +2,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getR6Battle } from '../../../src/application/balanceSession';
-import { DEFAULTS } from '../../../src/content';
 import { loadSettings, normalizeSettings } from '../../../src/persistence/settings';
 import { SoundDirector } from '../../../src/ui/audio/sound';
 import { GuideScreen } from '../../../src/ui/screens/GuideScreen';
@@ -46,19 +45,25 @@ describe('R6 도감과 설정 고도화(WP-C2-04)', () => {
     expect(base.colorblindPalette).toBe(false);
     expect(normalizeSettings(base, { colorblindPalette: true }).colorblindPalette).toBe(true);
 
-    const html = renderToStaticMarkup(createElement(SettingsModal, {
-      settings: base,
+    const spy = vi.spyOn(SoundDirector.prototype, 'setSceneContext');
+    const html5 = renderToStaticMarkup(createElement(SettingsModal, {
+      settings: { ...base, lastGrade: 5 },
       inRun: true,
       onUpdate: vi.fn(),
       onHistoryCleared: vi.fn(),
       onClose: vi.fn(),
     }));
-    expect(html).toContain('배경음 듣기');
-    expect(html).toContain('M키');
-
-    const spy = vi.spyOn(SoundDirector.prototype, 'setSceneContext');
-    const dir = new SoundDirector(DEFAULTS.audio, 5);
-    dir.setSceneContext({ biome: 'ochre' });
+    expect(html5).toContain('배경음 듣기');
+    expect(html5).toContain('M키');
     expect(spy).toHaveBeenCalledWith({ biome: 'ochre' });
+
+    spy.mockClear();
+    renderToStaticMarkup(createElement(SettingsModal, {
+      settings: { ...base, lastGrade: 6 },
+      onUpdate: vi.fn(),
+      onHistoryCleared: vi.fn(),
+      onClose: vi.fn(),
+    }));
+    expect(spy).toHaveBeenCalledWith({ biome: 'snow' });
   });
 });

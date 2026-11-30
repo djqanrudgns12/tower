@@ -335,11 +335,11 @@ test('기본 설명서에서 R6 지도, 타워 6종과 무기 단계, 적 5종�
   await dialog.getByRole('tab', { name: '3. 타워 놓기와 진화' }).click();
   const towers = dialog.getByRole('radiogroup', { name: '타워 종류' });
   await expect(towers.getByRole('radio')).toHaveText(['레일 포탑', '곡사 포대', '냉각 중계탑', '프리즘 탑', '드론 격납고', '방벽 기지']);
-  await expect(dialog).toContainText('최대 Lv20');
+  await expect(dialog).toContainText('최대 20단계');
   const weapons = dialog.getByRole('list', { name: '무기 단계' });
   await expect(weapons).toBeInViewport({ ratio: 1 });
   await expect(weapons.getByRole('listitem')).toHaveText([
-    /Lv1 · I.*단포신/, /Lv6 · II.*쌍포신/, /Lv12 · III.*삼연장/, /Lv18 · IV.*가속 고리/,
+    /1단계 · 무기 1.*단포신/, /6단계 · 무기 2.*쌍포신/, /12단계 · 무기 3.*삼연장/, /18단계 · 무기 4.*가속 고리/,
   ]);
   await page.screenshot({ path: 'test-results/shots/r6-10-guide-desktop.png' });
   await towers.getByRole('radio', { name: '곡사 포대' }).click();

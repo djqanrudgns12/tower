@@ -79,7 +79,19 @@
 
 ## §4. 완료 기준 및 정량 검증 관문 (`Go / No-Go`)
 
-- `src/game/**`·`src/ui/**`에서 `resolveRunGrade` 폴백 1곳을 제외하고 `\.map\.grade\b` 직접 참조 `0건`
+- `src/game/**`·`src/ui/**`에서 `resolveRunGrade` 폴백 1곳을 제외하고 `map.grade` 직접 참조 `0건` (TypeScript AST `PropertyAccessExpression` 가드 통과)
 - 3·4·5·6학년 정규 R6 세션(`localBalanceSession('2.0.0', grade, ...)`)에서 HUD 라벨·지형 WebP·외곽 배경·환경 입자·BGM 바이옴이 모두 해당 학년과 100% 일치
-- 5학년 실브라우저 E2E: 홈 미리보기(`ochre-day-1x.webp`) → 전투 HUD(`"5학년 · 황토"`)·지형(`ochre-day-*`) → 다크 스왑(`ochre-dark-*`) → 결과 화면(`"5학년"`, `"아침 햇살"`) 일관 통과
-- `npm run verify`, `npm run build`, `npm run wiki:check`, 대상 Playwright E2E `0오류`
+- 5학년 실브라우저 E2E: 홈 미리보기(`ochre-day-1x.webp`) → 전투 HUD(`"5학년 · 황토"`)·지형(`ochre-day-*`) → 다크 스왑(`ochre-dark-*`) → 태블릿(`900×700`) HUD 유지 → 결과 화면(`"5학년"`, `"아침 햇살"`) → `"다시 하기"` 모달 일관 통과 + 4학년(`river`)·6학년(`snow`) 교차 확인
+- `npm run verify`, `npm run test:server`, `npm run build`, `npm run wiki:check`, 대상 Playwright E2E `0오류`
+
+---
+
+## §5. 심층 검수 및 장애 시뮬레이션 보강 (`2026-11-30`)
+
+초기 구현(`3aca42d9`) 이후 잠재 경합·입력 경계·테스트 누락을 재점검해 다음 5건을 추가 보강하였다.
+
+1. **`swapMapTheme` 비동기 경합 2종 및 비활성 씬 방어 (`src/game/r6/BattleAssets.ts`)**: `terrainSwapSeq` 세대 번호와 `cancelPendingTerrainSwap`을 도입해 `Day → Dark → Day` 왕복 토글 시 지연 도착한 텍스처의 역덮어쓰기와 연속 스왑(`1x → 2x`) 시 이전 정리 함수의 텍스처 오삭제, 파괴된 씬 콜백 호출을 차단했다.
+2. **비정상 학년 입력 방어 (`src/game/r6/mapPhase.ts`, `src/ui/screens/r6Map.ts`)**: `resolveRunGrade`와 `r6BiomePreview`가 `0`·`NaN`·범위 밖 숫자 입력 시에도 유효 학년(`3 | 4 | 5 | 6`)으로 정규화하고, `showMapDiagram`이 `dataset.fallbackFrom`으로 실패 원본을 추적해 학년 전환 뒤에도 폴백이 정상 작동하도록 개선했다.
+3. **홈 미리보기 로딩 배경 및 설정 초기 음향 동기화 (`LaunchDeck.tsx`, `home.module.css`, `SettingsModal.tsx`)**: `.stageViewport` 배경색을 바이옴·밝기에 맞춰 로딩 중 초원 초록 번쩍임을 제거하고, `SettingsModal` `SoundDirector` 초기화 시점에도 즉시 학년 바이옴을 주입했다.
+4. **TypeScript AST 정적 가드 및 실제 컴포넌트 테스트 (`r6-grade-biome-ssot.test.ts`, `settings-guide.test.ts`)**: 정규식 가드를 AST `PropertyAccessExpression` 검사로 격상해 `map.grade`/`ctx.map.grade`/`this.map.grade`를 모두 탐지하고, `SettingsModal` 실렌더 스파이·`swapMapTheme` 경합 3시나리오를 단위 시험으로 고정했다.
+5. **전 학년·태블릿 E2E 및 도감 표기 정합성 (`r6-grade-biome.spec.ts`, `guide.spec.ts`)**: 3~6학년 홈 전환, 4·5·6학년 전장 진입, `900×700` 태블릿 HUD 유지, 결과 화면 → `다시 하기` 모달, 그리고 `guide.spec.ts`의 한국어 표기(`20단계`·`무기 1~4`)를 동기화했다.

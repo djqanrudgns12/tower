@@ -101,7 +101,11 @@ export function SettingsModal({ settings, inRun = false, onUpdate, onHistoryClea
   const [syncing, setSyncing] = useState(false);
   const [syncNotice, setSyncNotice] = useState('');
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [previewSound] = useState(() => new SoundDirector(DEFAULTS.audio, 5));
+  const [previewSound] = useState(() => {
+    const dir = new SoundDirector(DEFAULTS.audio, 5);
+    dir.setSceneContext({ biome: biomeFromMapId(undefined, settings.lastGrade) });
+    return dir;
+  });
   const [fontChoices] = useState(fontOptions);
   const [motionChoices] = useState(() => motionOptions(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'minimal' : 'full'));
 

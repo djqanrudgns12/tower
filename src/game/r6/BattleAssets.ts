@@ -78,6 +78,8 @@ export class R6BattleAssets {
   private currentTerrainKey = R6_GROUND_KEY;
   private currentTerrainSpec = '';
   private pendingTerrainSpec = '';
+  private terrainSwapSeq = 0;
+  private cancelPendingTerrainSwap: (() => void) | null = null;
   private currentPadKey = R6_PAD_KEY;
   private currentPadSpec = '';
 
@@ -130,7 +132,20 @@ export class R6BattleAssets {
     const high = this.useHighSheets();
     const spec = terrainSpec(biome, lightTheme, high);
     const pSpec = padSpecOf(lightTheme, high);
-    if (spec === this.currentTerrainSpec || spec === this.pendingTerrainSpec) return;
+    if (spec === this.pendingTerrainSpec) return;
+    if (spec === this.currentTerrainSpec) {
+      if (this.cancelPendingTerrainSwap) {
+        this.cancelPendingTerrainSwap();
+        this.cancelPendingTerrainSwap = null;
+        this.pendingTerrainSpec = '';
+        this.terrainSwapSeq++;
+      }
+      return;
+    }
+    this.cancelPendingTerrainSwap?.();
+    this.cancelPendingTerrainSwap = null;
+
+    const seq = ++this.terrainSwapSeq;
     const { load, textures } = this.scene;
     const nextKey = this.currentTerrainKey === R6_GROUND_KEY ? R6_GROUND_ALT_KEY : R6_GROUND_KEY;
     const needPadSwap = pSpec !== this.currentPadSpec;
@@ -148,22 +163,32 @@ export class R6BattleAssets {
       load.off?.('loaderror', onFileError);
       load.off?.(terrainEvent, commitIfReady);
       if (needPadSwap) load.off?.(padEvent, commitIfReady);
-      if (nextKey !== this.currentTerrainKey && textures.exists(nextKey)) textures.remove(nextKey);
-      if (needPadSwap && nextPadKey !== this.currentPadKey && textures.exists(nextPadKey)) textures.remove(nextPadKey);
+      if (seq === this.terrainSwapSeq) {
+        if (nextKey !== this.currentTerrainKey && textures.exists(nextKey)) textures.remove(nextKey);
+        if (needPadSwap && nextPadKey !== this.currentPadKey && textures.exists(nextPadKey)) textures.remove(nextPadKey);
+      }
     };
     const onFileError = (file: Phaser.Loader.File) => {
       if (file.key !== nextKey && (!needPadSwap || file.key !== nextPadKey)) return;
-      if (this.pendingTerrainSpec === spec) this.pendingTerrainSpec = '';
+      if (seq === this.terrainSwapSeq) {
+        this.pendingTerrainSpec = '';
+        this.cancelPendingTerrainSwap = null;
+      }
       cleanupPending();
     };
     const commitIfReady = () => {
       pendingCount--;
       if (pendingCount > 0) return;
       load.off?.('loaderror', onFileError);
-      if (this.pendingTerrainSpec !== spec) {
+      if (seq !== this.terrainSwapSeq || this.pendingTerrainSpec !== spec || this.scene.sys?.isActive?.() === false) {
+        if (seq === this.terrainSwapSeq) {
+          this.pendingTerrainSpec = '';
+          this.cancelPendingTerrainSwap = null;
+        }
         cleanupPending();
         return;
       }
+      this.cancelPendingTerrainSwap = null;
       const prevKey = this.currentTerrainKey;
       const prevPadKey = this.currentPadKey;
       this.currentTerrainKey = nextKey;
@@ -176,6 +201,7 @@ export class R6BattleAssets {
       if (needPadSwap && prevPadKey !== nextPadKey && textures.exists(prevPadKey)) textures.remove(prevPadKey);
     };
 
+    this.cancelPendingTerrainSwap = () => { cleanupPending(); };
     load.on('loaderror', onFileError);
     load.once(terrainEvent, commitIfReady);
     load.image(nextKey, BASE + terrainFile(biome, lightTheme, high));

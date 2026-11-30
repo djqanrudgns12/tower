@@ -260,6 +260,14 @@
   flex-shrink: 0;
 }
 
+.stageViewport[data-biome='river'] { background: #B8DDD6; }
+.stageViewport[data-biome='ochre'] { background: #DFCCA8; }
+.stageViewport[data-biome='snow'] { background: #D1DFEB; }
+.stageViewport[data-tone='dark'][data-biome='meadow'] { background: #18221B; }
+.stageViewport[data-tone='dark'][data-biome='river'] { background: #152226; }
+.stageViewport[data-tone='dark'][data-biome='ochre'] { background: #241D15; }
+.stageViewport[data-tone='dark'][data-biome='snow'] { background: #18222C; }
+
 .stageImage {
   width: 100%;
   height: 100%;

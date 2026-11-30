@@ -155,7 +155,7 @@ export function LaunchDeck({
 
   return (
     <section className={`${css.ceramicCard} ${css.launchCard}`} aria-label="새 게임 준비">
-      <div className={css.stageViewport} data-biome={preview.biome}>
+      <div className={css.stageViewport} data-biome={preview.biome} data-tone={lightTheme ? 'day' : 'dark'}>
         <img
           src={preview.src}
           onError={showMapDiagram}

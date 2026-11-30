@@ -35,14 +35,24 @@ export interface RunGradeSource {
   readonly state?: { readonly config?: { readonly grade?: number } };
 }
 
+function validGrade(value: unknown): value is 3 | 4 | 5 | 6 {
+  return value === 3 || value === 4 || value === 5 || value === 6;
+}
+
 /**
  * 전투 표시·지형·배경음·환경 입자에 쓰는 단일 학년 기준(SSOT).
  * R6(v2.0.0)은 전 학년이 공용 경로 좌표(`garden_u`, `map.grade === 3`)를 공유하므로
  * `ctx.map.grade` 대신 실제 판 설정 학년(`state.config.grade`)을 최우선으로 읽는다.
  * (`?previewMap`도 `state.config.grade = map.grade`로 채워지며, 부분 mock은 `questionGrade` → `map.grade`로 폴백한다.)
  */
-export function resolveRunGrade(source: RunGradeSource): number {
-  return source.state?.config?.grade ?? source.ctx.questionGrade ?? source.ctx.map.grade;
+export function resolveRunGrade(source: RunGradeSource): 3 | 4 | 5 | 6 {
+  const g = source.state?.config?.grade;
+  if (validGrade(g)) return g;
+  const qg = source.ctx.questionGrade;
+  if (validGrade(qg)) return qg;
+  const mg = source.ctx.map.grade;
+  if (validGrade(mg)) return mg;
+  return 3;
 }
 
 const SRGB_TO_LINEAR = (channel8: number) => {

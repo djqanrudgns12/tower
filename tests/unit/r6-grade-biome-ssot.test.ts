@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type Phaser from 'phaser';
+import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 import { localBalanceSession } from '../../src/application/balanceSession';
 import { loadGradeContent } from '../../src/content';
@@ -9,7 +10,7 @@ import { biomeForGrade, mapThemeLabel, resolveRunGrade } from '../../src/game/r6
 import { R6BattleAssets } from '../../src/game/r6/BattleAssets';
 import { r6BiomeAmbientKind } from '../../src/game/r6/vfxTiming';
 import { biomeFromMapId } from '../../src/ui/audio/scales';
-import { r6BiomePreview } from '../../src/ui/screens/r6Map';
+import { R6_MAP_DIAGRAM, R6_MAP_PREVIEW, r6BiomePreview, showMapDiagram } from '../../src/ui/screens/r6Map';
 
 const PROJECT = path.resolve(__dirname, '../..');
 
@@ -20,6 +21,60 @@ function collectTsFiles(dir: string, out: string[] = []): string[] {
     else if (/\.tsx?$/.test(name) && !name.endsWith('.d.ts')) out.push(p);
   }
   return out;
+}
+
+function createMockSwapScene(opts?: { useHigh?: () => boolean; active?: () => boolean }) {
+  const loaded: Array<{ key: string; path: string }> = [];
+  const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+  const on = (event: string, fn: (...args: unknown[]) => void) => {
+    let set = listeners.get(event);
+    if (!set) {
+      set = new Set();
+      listeners.set(event, set);
+    }
+    set.add(fn);
+  };
+  const once = (event: string, fn: (...args: unknown[]) => void) => {
+    const wrapped = (...args: unknown[]) => {
+      off(event, wrapped);
+      fn(...args);
+    };
+    on(event, wrapped);
+  };
+  const off = (event: string, fn: (...args: unknown[]) => void) => {
+    listeners.get(event)?.delete(fn);
+  };
+  const emit = (event: string, ...args: unknown[]) => {
+    for (const fn of [...(listeners.get(event) ?? [])]) fn(...args);
+  };
+
+  const textures = new Set<string>(['r6.ground', 'r6.map.pad']);
+  const scene = {
+    sys: { isActive: opts?.active ?? (() => true) },
+    load: {
+      on,
+      once,
+      off,
+      isLoading: () => true,
+      start: vi.fn(),
+      json: vi.fn(),
+      spritesheet: vi.fn((key: string, imgPath: string) => {
+        textures.add(key);
+        loaded.push({ key, path: imgPath });
+      }),
+      image: (key: string, imgPath: string) => {
+        textures.add(key);
+        loaded.push({ key, path: imgPath });
+      },
+    },
+    textures: {
+      exists: (key: string) => textures.has(key),
+      remove: (key: string) => { textures.delete(key); },
+    },
+  } as unknown as Phaser.Scene;
+
+  const assets = new R6BattleAssets(scene, opts?.useHigh ?? (() => false));
+  return { assets, loaded, textures, emit };
 }
 
 describe('R6 학년-바이옴 단일 진실 공급원(SSOT)', () => {
@@ -56,22 +111,29 @@ describe('R6 학년-바이옴 단일 진실 공급원(SSOT)', () => {
     }
   });
 
-  it('resolveRunGrade는 state.config.grade → ctx.questionGrade → ctx.map.grade 순으로 폴백한다', () => {
-    // ?previewMap: 문제는 3학년, 표시·지형은 5학년
+  it('resolveRunGrade는 state.config.grade → ctx.questionGrade → ctx.map.grade 순으로 폴백하고 비정상 값을 방어한다', () => {
     expect(resolveRunGrade({
       ctx: { map: { grade: 5 }, questionGrade: 3 },
       state: { config: { grade: 5 } },
     })).toBe(5);
 
-    // 부분 mock: state가 없으면 questionGrade 사용
     expect(resolveRunGrade({
       ctx: { map: { grade: 3 }, questionGrade: 4 },
     })).toBe(4);
 
-    // 최소 mock: map.grade만 있는 경우
     expect(resolveRunGrade({
       ctx: { map: { grade: 6 } },
     })).toBe(6);
+
+    // 손상된/범위 밖 학년 값 방어
+    expect(resolveRunGrade({
+      ctx: { map: { grade: 3 }, questionGrade: 5 },
+      state: { config: { grade: 0 } },
+    })).toBe(5);
+    expect(resolveRunGrade({
+      ctx: { map: { grade: 99 }, questionGrade: Number.NaN },
+      state: { config: { grade: 7 } },
+    })).toBe(3);
   });
 
   it('4대 바이옴 × 주/야간 × 1x/2x 지형 WebP 자산 16종이 디스크에 모두 존재한다', () => {
@@ -86,60 +148,16 @@ describe('R6 학년-바이옴 단일 진실 공급원(SSOT)', () => {
   });
 
   it('R6BattleAssets는 전달받은 학년의 지형 이미지를 프리로드·스왑하고 loaderror 시 교착 없이 재시도할 수 있다', () => {
-    const loaded: Array<{ key: string; path: string }> = [];
-    const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
-    const on = (event: string, fn: (...args: unknown[]) => void) => {
-      let set = listeners.get(event);
-      if (!set) {
-        set = new Set();
-        listeners.set(event, set);
-      }
-      set.add(fn);
-    };
-    const once = (event: string, fn: (...args: unknown[]) => void) => {
-      const wrapped = (...args: unknown[]) => {
-        off(event, wrapped);
-        fn(...args);
-      };
-      on(event, wrapped);
-    };
-    const off = (event: string, fn: (...args: unknown[]) => void) => {
-      listeners.get(event)?.delete(fn);
-    };
-    const emit = (event: string, ...args: unknown[]) => {
-      for (const fn of [...(listeners.get(event) ?? [])]) fn(...args);
-    };
-
-    const textures = new Set<string>();
-    const scene = {
-      load: {
-        on,
-        once,
-        off,
-        isLoading: () => true,
-        start: vi.fn(),
-        json: vi.fn(),
-        spritesheet: vi.fn(),
-        image: (key: string, imgPath: string) => { loaded.push({ key, path: imgPath }); },
-      },
-      textures: {
-        exists: (key: string) => textures.has(key),
-        remove: (key: string) => { textures.delete(key); },
-      },
-    } as unknown as Phaser.Scene;
-
-    const assets = new R6BattleAssets(scene, () => false);
+    const { assets, loaded, emit } = createMockSwapScene();
     assets.preload('garden_u', ['rail'], 5, true);
     expect(loaded).toContainEqual({ key: 'r6.ground', path: 'assets/r6/map/ochre-day-1x.webp' });
 
-    // 다크 스왑 첫 시도에서 loaderror가 발생하면 pending 잠금이 풀려 재시도가 가능해야 한다.
     const onSwapped = vi.fn();
     assets.swapMapTheme(5, false, onSwapped);
     expect(loaded.filter(x => x.path === 'assets/r6/map/ochre-dark-1x.webp')).toHaveLength(1);
     emit('loaderror', { key: 'r6.ground.alt' });
     expect(onSwapped).not.toHaveBeenCalled();
 
-    // 재시도 시 정상 등록 및 완료 콜백 호출 (어두운 화면 전환 시 패드 스프라이트시트도 함께 스왑된다)
     assets.swapMapTheme(5, false, onSwapped);
     expect(loaded.filter(x => x.path === 'assets/r6/map/ochre-dark-1x.webp')).toHaveLength(2);
     emit('filecomplete-image-r6.ground.alt');
@@ -147,31 +165,82 @@ describe('R6 학년-바이옴 단일 진실 공급원(SSOT)', () => {
     expect(onSwapped).toHaveBeenCalledTimes(1);
   });
 
-  it('r6BiomePreview는 3~6학년 및 주/야간 설정에 따라 정확한 바이옴 이름과 이미지를 반환한다', () => {
+  it('R6BattleAssets.swapMapTheme은 왕복 토글·연속 1x→2x 전환·비활성 씬에서 지연 완료를 무시하고 텍스처를 안전하게 보존한다', () => {
+    // Case A: Day → Dark → Day 왕복 토글 시 지연된 Dark 완료가 현재 Day를 덮어쓰지 않아야 한다.
+    const caseA = createMockSwapScene();
+    caseA.assets.preload('garden_u', ['rail'], 5, true);
+    const onSwappedA = vi.fn();
+    caseA.assets.swapMapTheme(5, false, onSwappedA);
+    caseA.assets.swapMapTheme(5, true, onSwappedA);
+    caseA.emit('filecomplete-image-r6.ground.alt');
+    caseA.emit('filecomplete-spritesheet-r6.map.pad.alt');
+    expect(onSwappedA).not.toHaveBeenCalled();
+    expect(caseA.textures.has('r6.ground')).toBe(true);
+
+    // Case B: Dark 1x 로딩 중 Dark 2x 연속 스왑 시 2x 완료만 1회 호출되고 새 텍스처가 삭제되지 않아야 한다.
+    let high = false;
+    const caseB = createMockSwapScene({ useHigh: () => high });
+    caseB.assets.preload('garden_u', ['rail'], 5, true);
+    const onSwappedB = vi.fn();
+    caseB.assets.swapMapTheme(5, false, onSwappedB);
+    high = true;
+    caseB.assets.swapMapTheme(5, false, onSwappedB);
+    caseB.emit('filecomplete-image-r6.ground.alt');
+    caseB.emit('filecomplete-spritesheet-r6.map.pad.alt');
+    expect(onSwappedB).toHaveBeenCalledTimes(1);
+    expect(caseB.textures.has('r6.ground.alt')).toBe(true);
+    expect(caseB.textures.has('r6.ground')).toBe(false);
+
+    // Case C: 씬이 비활성화된 뒤 도착한 완료 콜백은 실행하지 않는다.
+    let active = true;
+    const caseC = createMockSwapScene({ active: () => active });
+    caseC.assets.preload('garden_u', ['rail'], 5, true);
+    const onSwappedC = vi.fn();
+    caseC.assets.swapMapTheme(5, false, onSwappedC);
+    active = false;
+    caseC.emit('filecomplete-image-r6.ground.alt');
+    caseC.emit('filecomplete-spritesheet-r6.map.pad.alt');
+    expect(onSwappedC).not.toHaveBeenCalled();
+  });
+
+  it('r6BiomePreview와 showMapDiagram은 학년·테마 정규화와 다중 폴백/무한루프 방어를 지킨다', () => {
     expect(r6BiomePreview(3, true, 'home')).toMatchObject({
+      grade: 3,
       biome: 'meadow',
       name: '햇살 초원 고원',
       short: '3학년 · 초원',
       src: '/assets/r6/home/hero-meadow-daylight.webp',
     });
     expect(r6BiomePreview(5, true, 'home')).toMatchObject({
+      grade: 5,
       biome: 'ochre',
       name: '황토 단층 분지',
       short: '5학년 · 황토',
       src: '/assets/r6/map/ochre-day-1x.webp',
     });
     expect(r6BiomePreview(5, false, 'modal')).toMatchObject({
+      grade: 5,
       biome: 'ochre',
       src: '/assets/r6/map/ochre-dark-1x.webp',
     });
-    expect(r6BiomePreview(6, true, 'modal')).toMatchObject({
-      biome: 'snow',
-      name: '설원 수정 성채',
-      src: '/assets/r6/map/snow-day-1x.webp',
-    });
+    expect(r6BiomePreview(99, true, 'modal').grade).toBe(3);
+
+    const img = {
+      src: '/assets/r6/map/ochre-day-1x.webp',
+      dataset: {} as Record<string, string>,
+      getAttribute: (name: string) => (name === 'src' ? img.src : null),
+    };
+    showMapDiagram({ currentTarget: img } as unknown as Parameters<typeof showMapDiagram>[0]);
+    expect(img.src).toBe(R6_MAP_PREVIEW);
+    showMapDiagram({ currentTarget: img } as unknown as Parameters<typeof showMapDiagram>[0]);
+    expect(img.src).toBe(R6_MAP_DIAGRAM);
+    // 학년이 바뀌어 새 src가 들어오면 다시 1회 폴백이 가능해야 한다.
+    img.src = '/assets/r6/map/snow-day-1x.webp';
+    showMapDiagram({ currentTarget: img } as unknown as Parameters<typeof showMapDiagram>[0]);
+    expect(img.src).toBe(R6_MAP_PREVIEW);
   });
 
-  it('정적 가드: src/game 및 src/ui 코드에서 resolveRunGrade 폴백 외에 ctx.map.grade / map.grade를 직접 읽지 않는다', () => {
+  it('AST 정적 가드: src/game 및 src/ui에서 resolveRunGrade 폴백 외에 map.grade 접근이 0건이다', () => {
     const targets = [
       ...collectTsFiles(path.join(PROJECT, 'src/game')),
       ...collectTsFiles(path.join(PROJECT, 'src/ui')),
@@ -182,12 +251,22 @@ describe('R6 학년-바이옴 단일 진실 공급원(SSOT)', () => {
     for (const file of targets) {
       const rel = path.relative(PROJECT, file);
       if (allowedRel.has(rel)) continue;
-      const lines = readFileSync(file, 'utf8').split('\n');
-      lines.forEach((line, idx) => {
-        if (/\.map\.grade\b/.test(line)) {
-          violations.push(`${rel}:${idx + 1}: ${line.trim()}`);
+      const code = readFileSync(file, 'utf8');
+      const sf = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+      const visit = (node: ts.Node) => {
+        if (ts.isPropertyAccessExpression(node) && node.name.text === 'grade') {
+          const owner = node.expression;
+          const isMapProp =
+            (ts.isIdentifier(owner) && owner.text === 'map') ||
+            (ts.isPropertyAccessExpression(owner) && owner.name.text === 'map');
+          if (isMapProp) {
+            const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+            violations.push(`${rel}:${line}: ${node.getText(sf)}`);
+          }
         }
-      });
+        ts.forEachChild(node, visit);
+      };
+      visit(sf);
     }
     expect(violations).toEqual([]);
   });
