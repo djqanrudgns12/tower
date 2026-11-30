@@ -131,4 +131,4 @@ generated_by: tools/wiki/gen.mjs
 | --- | --- | --- |
 | `daily_visitor_hashes_counted` | `AFTER INSERT ON daily_visitor_hashes` | [server/migrations/0001_init.sql#L33](../server/migrations/0001_init.sql#L33) |
 | `run_start_dedup_counted` | `AFTER INSERT ON run_start_dedup` | [server/migrations/0001_init.sql#L56](../server/migrations/0001_init.sql#L56) |
-| `completed_runs_standings` | `AFTER INSERT ON completed_runs` | [server/migrations/0005_include_abandoned_runs.sql#L24](../server/migrations/0005_include_abandoned_runs.sql#L24) |
+| `completed_runs_standings` | `AFTER INSERT ON completed_runs` | [server/migrations/0006_exclude_abandoned_runs.sql#L23](../server/migrations/0006_exclude_abandoned_runs.sql#L23) |
