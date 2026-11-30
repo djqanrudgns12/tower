@@ -15,7 +15,7 @@ import {
   R6_PAD_KEY,
   type R6BattleAssets,
 } from '../r6/BattleAssets';
-import { biomeForGrade, mapPhase } from '../r6/mapPhase';
+import { biomeForGrade, mapPhase, resolveRunGrade } from '../r6/mapPhase';
 import { projectField, R6_MAP_SQUASH, r6Overview, r6Pad } from '../r6/mapProjection';
 import { R6_COLORS } from '../r6/manifest';
 import {
@@ -115,7 +115,7 @@ export class GroundLayer {
     if (scene.textures.exists(R6_GROUND_KEY)) {
       const meta = this.assets?.mapMeta;
       this.r6HasOverviewCrop = Boolean(meta);
-      const biome = biomeForGrade(map.grade);
+      const biome = biomeForGrade(resolveRunGrade(bridge.controller));
       const bgHex = BIOME_BACKDROP[biome][bridge.lightTheme ? 'day' : 'dark'];
       if (this.c.projected) {
         this.r6Backdrop = scene.add.rectangle(0, 0, WORLD_W, WORLD_H, bgHex, 1)
@@ -314,7 +314,7 @@ export class GroundLayer {
     const { scene, bridge } = this.c;
     if (this.c.projected && this.r6Ground) {
       const wave = Math.max(1, bridge.controller.state.wave);
-      const grade = bridge.controller.ctx.map.grade;
+      const grade = resolveRunGrade(bridge.controller);
       if (wave === this.phaseWave && !immediate) return;
       this.phaseWave = wave;
       const spec = mapPhase(wave, grade);

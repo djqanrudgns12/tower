@@ -1,5 +1,6 @@
 import type { SyntheticEvent } from 'react';
 import { getR6Battle } from '../../application/balanceSession';
+import { biomeForGrade, mapThemeLabel, type MapBiome } from '../../game/r6/mapPhase';
 
 export const R6_MAP_NAME = getR6Battle().theme.maps.garden_u.name;
 export const R6_MAP_PREVIEW = `${import.meta.env.BASE_URL}assets/r6/map/meadow-plateau.webp`;
@@ -15,9 +16,39 @@ export const R6_HOME_ICONS = {
   dice: `${import.meta.env.BASE_URL}assets/r6/home/icons/dice.webp`,
 } as const;
 
+export interface R6BiomePreview {
+  readonly biome: MapBiome;
+  readonly name: string;
+  readonly short: string;
+  readonly src: string;
+  readonly fallbackSrc: string;
+}
+
+/** 선택한 학년·화면 밝기에 맞는 R6 전장 바이옴 미리보기 이미지와 한국어 이름을 반환한다. */
+export function r6BiomePreview(grade: number, lightTheme = true, slot: 'home' | 'modal' = 'modal'): R6BiomePreview {
+  const biome = biomeForGrade(grade);
+  const label = mapThemeLabel(1, grade);
+  const tone = lightTheme ? 'day' : 'dark';
+  const terrain = `${import.meta.env.BASE_URL}assets/r6/map/${biome}-${tone}-1x.webp`;
+  const src = biome === 'meadow' && lightTheme
+    ? (slot === 'home' ? R6_HOME_HERO : R6_MAP_PREVIEW)
+    : terrain;
+  return {
+    biome,
+    name: label.biomeName,
+    short: label.biomeShort,
+    src,
+    fallbackSrc: biome === 'meadow' ? R6_MAP_PREVIEW : terrain,
+  };
+}
+
 export function showMapDiagram(event: SyntheticEvent<HTMLImageElement>) {
   const image = event.currentTarget;
   const src = image.getAttribute('src');
   if (src === R6_HOME_HERO) image.src = R6_MAP_PREVIEW;
   else if (src === R6_MAP_PREVIEW) image.src = R6_MAP_DIAGRAM;
+  else if (!image.dataset.fallbackApplied) {
+    image.dataset.fallbackApplied = '1';
+    image.src = R6_MAP_PREVIEW;
+  }
 }

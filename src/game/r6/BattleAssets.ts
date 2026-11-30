@@ -142,12 +142,26 @@ export class R6BattleAssets {
     if (needPadSwap && textures.exists(nextPadKey)) textures.remove(nextPadKey);
 
     let pendingCount = needPadSwap ? 2 : 1;
+    const terrainEvent = `filecomplete-image-${nextKey}`;
+    const padEvent = `filecomplete-spritesheet-${nextPadKey}`;
+    const cleanupPending = () => {
+      load.off?.('loaderror', onFileError);
+      load.off?.(terrainEvent, commitIfReady);
+      if (needPadSwap) load.off?.(padEvent, commitIfReady);
+      if (nextKey !== this.currentTerrainKey && textures.exists(nextKey)) textures.remove(nextKey);
+      if (needPadSwap && nextPadKey !== this.currentPadKey && textures.exists(nextPadKey)) textures.remove(nextPadKey);
+    };
+    const onFileError = (file: Phaser.Loader.File) => {
+      if (file.key !== nextKey && (!needPadSwap || file.key !== nextPadKey)) return;
+      if (this.pendingTerrainSpec === spec) this.pendingTerrainSpec = '';
+      cleanupPending();
+    };
     const commitIfReady = () => {
       pendingCount--;
       if (pendingCount > 0) return;
+      load.off?.('loaderror', onFileError);
       if (this.pendingTerrainSpec !== spec) {
-        if (textures.exists(nextKey)) textures.remove(nextKey);
-        if (needPadSwap && textures.exists(nextPadKey)) textures.remove(nextPadKey);
+        cleanupPending();
         return;
       }
       const prevKey = this.currentTerrainKey;
@@ -162,11 +176,12 @@ export class R6BattleAssets {
       if (needPadSwap && prevPadKey !== nextPadKey && textures.exists(prevPadKey)) textures.remove(prevPadKey);
     };
 
-    load.once(`filecomplete-image-${nextKey}`, commitIfReady);
+    load.on('loaderror', onFileError);
+    load.once(terrainEvent, commitIfReady);
     load.image(nextKey, BASE + terrainFile(biome, lightTheme, high));
     if (needPadSwap) {
       const padScale = high ? 2 : 1;
-      load.once(`filecomplete-spritesheet-${nextPadKey}`, commitIfReady);
+      load.once(padEvent, commitIfReady);
       load.spritesheet(nextPadKey, BASE + padFile(lightTheme, high), {
         frameWidth: r6Pad.size[0]! * padScale, frameHeight: r6Pad.size[1]! * padScale,
       });

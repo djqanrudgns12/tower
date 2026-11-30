@@ -10,7 +10,7 @@ import { remainingEnemies, type Notice } from '../../application/view';
 import { relicBalance } from '../../domain/relics';
 import { buildCost } from '../../domain/towers';
 import { FieldBridgeHandle, type FieldDrag, type FieldSelection, type FieldTap, type FieldView } from '../../game/bridge';
-import { mapThemeLabel } from '../../game/r6/mapPhase';
+import { biomeForGrade, mapThemeLabel, resolveRunGrade } from '../../game/r6/mapPhase';
 import { r6Overview } from '../../game/r6/mapProjection';
 import { PhaserBattlefield } from '../../game/PhaserBattlefield';
 import type { FontScale } from '../../application/session';
@@ -108,6 +108,7 @@ export function GameScreen({
   const relicKey = view.relics.join('|');
   const b = useMemo(() => relicBalance(controller.ctx.balance, relicKey ? relicKey.split('|') : []), [controller.ctx.balance, relicKey]);
   const map = controller.ctx.map;
+  const runGrade = resolveRunGrade(controller);
   const r6Runtime = controller.ctx.balance.r6;
   const r6 = r6Runtime !== undefined;
   const manifest = useBattlePortraits(r6, view.owned);
@@ -186,13 +187,13 @@ export function GameScreen({
     : view.phase === 'BATTLE' ? 'BATTLE' : 'BUILD';
   useEffect(() => {
     sound.setSceneContext({
-      biome: biomeFromMapId(map.id, map.grade),
+      biome: biomeFromMapId(map.id, runGrade),
       phase: audioPhase,
       isBossWave: view.milestoneWave,
       isBurning: view.burningSecondsLeft > 0,
     });
     sound.setQuality(controller.renderQuality.current);
-  }, [sound, map.id, map.grade, audioPhase, view.milestoneWave, view.burningSecondsLeft, controller]);
+  }, [sound, map.id, runGrade, audioPhase, view.milestoneWave, view.burningSecondsLeft, controller]);
   const fanfarePlayedRef = useRef(false);
   useEffect(() => {
     if (view.phase !== 'GAME_OVER' || fanfarePlayedRef.current) return;
@@ -820,11 +821,11 @@ export function GameScreen({
       } as CSSProperties)
     : { padding: layout.pad };
 
-  const themeLabel = r6 ? mapThemeLabel(Math.max(1, view.wave), map.grade) : null;
+  const themeLabel = r6 ? mapThemeLabel(Math.max(1, view.wave), runGrade) : null;
   const hud = (
     <Hud view={view} burning={b.burning} relicInfo={b} icons={icons} mode={layout.mode} compactRail={compact}
       goldRef={goldRef} reducedMotion={reducedMotion} bestWave={bestWave}
-      r6={r6} remaining={remaining} biomeLabel={themeLabel?.biomeShort} phaseBadge={themeLabel?.chapterBadge}
+      r6={r6} remaining={remaining} biomeLabel={themeLabel?.biomeShort} biomeTitle={themeLabel?.biomeName} phaseBadge={themeLabel?.chapterBadge}
       lightTheme={lightTheme} soundOn={soundOn} onSound={onSound}
       {...(onToggleTheme ? { onToggleTheme } : {})}
       onPause={() => controller.pause('USER')} />
@@ -842,11 +843,13 @@ export function GameScreen({
         className={`r04-panel-colors ${css.screen} ${sideDock ? css.modeR : css.modeS}`}
         style={mainStyle}
         data-r6={r6 || undefined}
+        data-grade={runGrade}
+        data-biome={r6 ? biomeForGrade(runGrade) : undefined}
         data-fit-battle={fitBattle || undefined}
         data-short-landscape={shortLandscape || undefined}
         inert={paused || evolveOpen || recruitOpen}
       >
-        <h1 className="sr-only">어휘력 타워 디펜스 · {Math.max(1, view.wave)}웨이브</h1>
+        <h1 className="sr-only">어휘력 타워 디펜스 · {runGrade}학년 · {Math.max(1, view.wave)}웨이브</h1>
         {sideDock ? (
           <>
             {r6 && <div className={css.hudRow}>{hud}</div>}

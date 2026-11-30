@@ -1,6 +1,7 @@
 import type { RunState, RunStats } from '../../domain/types';
 import { isR6Tower } from '../../domain/r6Towers';
 import r6ThemeJson from '../../content/theme/r6.ko.json';
+import r6MapThemes from '../../content/theme/r6MapThemes.json';
 
 /** 결과 창 '이번 판 기록'(R5 R1)과 만점 칭찬(R2)이 쓰는 숫자. 퍼센트·숙련도는 만들지 않는다(PRD §20.5). */
 export interface RunLog {
@@ -27,28 +28,16 @@ export interface R6RunSummary {
   topTower: { type: string; name: string; attacks: number } | null;
 }
 
-/** 5웨이브 × 10단계(1~50웨이브) 한국어 챕터 명칭. 금지어(‘초원’ 등)를 쓰지 않는다. */
-const R6_CHAPTER_NAMES = [
-  '아침 햇살',
-  '바람 언덕',
-  '구름 능선',
-  '저녁 노을',
-  '황혼 성채',
-  '별빛 고원',
-  '새벽 안개',
-  '여명 능선',
-  '황금 마루',
-  '태양 왕관',
-] as const;
-
+/** 5웨이브 × 10단계(1~50웨이브) 한국어 챕터 명칭. 전투 HUD·로드맵과 동일한 r6MapThemes.json 단일 원천을 쓴다. */
 export function r6WaveChapter(completedWave: number): R6WaveChapter {
   const wave = Math.max(1, Math.min(50, Math.floor(completedWave || 1)));
   const zeroBased = Math.floor((wave - 1) / 5);
   const start = zeroBased * 5 + 1;
+  const chapter = r6MapThemes.chapters[zeroBased] ?? r6MapThemes.chapters[0]!;
   return {
     index: zeroBased + 1,
     rangeLabel: `${start}~${start + 4}웨이브`,
-    name: R6_CHAPTER_NAMES[zeroBased] ?? R6_CHAPTER_NAMES[0],
+    name: chapter.title,
   };
 }
 

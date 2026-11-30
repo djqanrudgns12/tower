@@ -12,6 +12,7 @@ import {
   type VolumeStepSfx,
 } from '../../application/session';
 import { DEFAULTS } from '../../content';
+import { biomeFromMapId } from '../audio/scales';
 import { SoundDirector } from '../audio/sound';
 import { SETTINGS_COPY as T } from '../copy';
 import { Button, Card, Modal, ModalTabPanel, ModalTabs, ModalTabShell, Segmented, Toggle, type ModalTabOption, type SegmentOption } from '../kit';
@@ -107,7 +108,8 @@ export function SettingsModal({ settings, inRun = false, onUpdate, onHistoryClea
   useEffect(() => {
     previewSound.setEnabled(settings.soundOn);
     previewSound.setVolumes(settings.bgmVolume, settings.sfxVolume);
-  }, [previewSound, settings.soundOn, settings.bgmVolume, settings.sfxVolume]);
+    previewSound.setSceneContext({ biome: biomeFromMapId(undefined, settings.lastGrade) });
+  }, [previewSound, settings.soundOn, settings.bgmVolume, settings.sfxVolume, settings.lastGrade]);
 
   useEffect(() => () => previewSound.dispose(), [previewSound]);
 

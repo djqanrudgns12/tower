@@ -26,6 +26,7 @@ interface Props {
   r6?: boolean;
   remaining?: number;
   biomeLabel?: string | undefined;
+  biomeTitle?: string | undefined;
   phaseBadge?: string | undefined;
   lightTheme?: boolean;
   soundOn?: boolean;
@@ -49,7 +50,7 @@ export function streakGems(view: Pick<GameView, 'burningSecondsLeft' | 'battleSt
  * - R 압축(낮은 화면): 두 줄 — 성문·일시정지 / 골드·웨이브·점수·불꽃.
  * - S(휴대폰): 한 줄 — 성문·골드·웨이브·불꽃·일시정지(점수는 결과에서 본다).
  */
-export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, reducedMotion = false, bestWave = null, relicInfo, icons = {}, r6 = false, remaining = 0, biomeLabel, phaseBadge, lightTheme = true, soundOn = true, onSound, onToggleTheme, onPause }: Props) {
+export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, reducedMotion = false, bestWave = null, relicInfo, icons = {}, r6 = false, remaining = 0, biomeLabel, biomeTitle, phaseBadge, lightTheme = true, soundOn = true, onSound, onToggleTheme, onPause }: Props) {
   const ratio = view.gateMaxHp ? view.gateHp / view.gateMaxHp : 0;
   const waveNo = Math.max(1, view.wave);
   const { burning, lit } = streakGems(view, rule);
@@ -148,7 +149,7 @@ export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, r
         {wave}
         {!phone && (biomeLabel || phaseBadge) && (
           <span className={css.themeBadges} aria-label={`${biomeLabel ?? ''} ${phaseBadge ?? ''}`.trim()}>
-            {biomeLabel && <span className={css.biomeChip}>{biomeLabel}</span>}
+            {biomeLabel && <span className={css.biomeChip} data-biome-chip title={biomeTitle ?? biomeLabel}>{biomeLabel}</span>}
             {phaseBadge && <span className={css.phaseChip}>{phaseBadge}</span>}
           </span>
         )}

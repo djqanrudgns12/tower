@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { bestWaveFor, loadSettings, normalizeSettings, startNewRun } from '../../../src/application/session';
 import { buildRunRecord } from '../../../src/application/runRecord';
 import { loadGradeContent } from '../../../src/content';
+import { mapThemeLabel, resolveRunGrade } from '../../../src/game/r6/mapPhase';
 import { db } from '../../../src/persistence/db';
 
 describe('R6 새 게임', () => {
@@ -17,6 +18,8 @@ describe('R6 새 게임', () => {
       });
       expect(controller.state.owned).toEqual(['rail', 'mortar', 'cryo']);
       expect(controller.ctx.balance.r6?.rules.levels.max).toBe(20);
+      expect(resolveRunGrade(controller)).toBe(4);
+      expect(mapThemeLabel(1, resolveRunGrade(controller)).biomeShort).toBe('4학년 · 수로');
       const record = buildRunRecord(controller.state);
       const database = await db();
       await database.put('records', { ...record, completedWave: 6 });

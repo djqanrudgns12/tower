@@ -6,7 +6,7 @@ import { recommendNickname } from '../../../application/lobby';
 import { useGradeContent } from '../../useGradeContent';
 import { DIFFICULTY_COPY, cleanNickname } from '../../copy';
 import { difficultyReadout } from '../guide/difficultyReadout';
-import { R6_HOME_HERO, R6_HOME_ICONS, R6_MAP_NAME, showMapDiagram } from '../r6Map';
+import { R6_HOME_ICONS, r6BiomePreview, showMapDiagram } from '../r6Map';
 import { HomeSelect, type HomeSelectOption, type HomeSelectTone } from './HomeSelect';
 import css from './home.module.css';
 
@@ -25,6 +25,7 @@ interface Props {
   savedNickname: string;
   grade: Grade;
   difficulty: DifficultyId;
+  lightTheme?: boolean;
   starting: boolean;
   message: string | null;
   /** 처음 온 학생에게는 ‘처음이라면 연습부터’, 해 본 학생에게는 ‘연습하기’. */
@@ -42,6 +43,7 @@ export function LaunchDeck({
   savedNickname,
   grade,
   difficulty,
+  lightTheme = true,
   starting,
   message,
   practiceLabel = '연습하기',
@@ -61,6 +63,7 @@ export function LaunchDeck({
   const { status, retry } = useGradeContent(grade);
   const r6 = balanceVersion === '2.0.0' ? getR6Battle() : null;
   const readout = difficultyReadout(difficulty, r6?.balance);
+  const preview = r6BiomePreview(grade, lightTheme, 'home');
 
   const gradeOptions: HomeSelectOption<`${Grade}`>[] = GRADES.map(g => ({
     value: `${g}`,
@@ -152,17 +155,17 @@ export function LaunchDeck({
 
   return (
     <section className={`${css.ceramicCard} ${css.launchCard}`} aria-label="새 게임 준비">
-      <div className={css.stageViewport}>
+      <div className={css.stageViewport} data-biome={preview.biome}>
         <img
-          src={R6_HOME_HERO}
+          src={preview.src}
           onError={showMapDiagram}
           width={960}
           height={540}
-          alt={`${R6_MAP_NAME} 전장 미리보기`}
+          alt={`${preview.name} 전장 미리보기`}
           className={css.stageImage}
           draggable={false}
         />
-        <span className={css.stageTag}>{R6_MAP_NAME}</span>
+        <span className={css.stageTag}>{`${grade}학년 · ${preview.name}`}</span>
       </div>
 
       <div className={css.launchBody}>

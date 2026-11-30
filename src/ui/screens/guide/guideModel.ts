@@ -157,14 +157,14 @@ export function buildGuideChapters(balance: Balance = BALANCE): readonly GuideCh
       id: 4,
       title: '시작과 끝내기',
       sentence: '학년·난이도를 고르고, 끝나면 기록돼요',
-      headline: r6 ? '학년은 낱말을, 난이도는 성문 체력과 문제 범위를 정해요' : '학년은 낱말과 지도를, 난이도는 성문 체력과 문제 범위를 정해요',
+      headline: '학년은 낱말과 지도를, 난이도는 성문 체력과 문제 범위를 정해요',
       illustrationUrl: 'assets/guide/guide.ch4.expedition_command.webp',
       illustrationAlt: '돌 표지석과 4단계 난이도 방패, 나무 방향·숫자 키와 정지 등불 그림',
       rows: [
         {
           badge: '시작',
           title: '학년과 난이도',
-          body: `학년(3~6학년)은 교과 낱말${r6 ? '을' : '과 지도를'} 정해요.${advancedFrom ? ` ${advancedFrom.label}부터는 속담·관용구·방언도 나와요.` : ''}`,
+          body: `학년(3~6학년)은 교과 낱말과 지도를 정해요.${advancedFrom ? ` ${advancedFrom.label}부터는 속담·관용구·방언도 나와요.` : ''}`,
           icon: 'gate',
         },
         {

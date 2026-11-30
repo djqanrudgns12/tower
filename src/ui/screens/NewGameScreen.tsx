@@ -10,7 +10,7 @@ import { LineIcon } from '../icons/LineIcon';
 import { difficultyReadout } from './guide/difficultyReadout';
 import { NEWGAME_COPY as N, nickProblemOf } from './home/homeCopy';
 import css from './home/lobby.module.css';
-import { R6_MAP_NAME, R6_MAP_PREVIEW, showMapDiagram } from './r6Map';
+import { r6BiomePreview, showMapDiagram } from './r6Map';
 
 const GRADES = [3, 4, 5, 6] as const;
 type Grade = (typeof GRADES)[number];
@@ -43,7 +43,8 @@ export function NewGameScreen({ balanceVersion, settings, onBack, onEditNickname
   const problemId = useId();
   const r6 = balanceVersion === '2.0.0' ? getR6Battle() : null;
   const map = r6?.map ?? MAPS.find(m => m.grade === grade)!;
-  const mapName = r6 ? R6_MAP_NAME : (MAP_NAMES[map.id] ?? map.id);
+  const preview = r6 ? r6BiomePreview(grade, settings.lightTheme !== false, 'modal') : null;
+  const mapName = preview ? preview.name : (MAP_NAMES[map.id] ?? map.id);
   const { nickname, problem } = nickProblemOf(settings.lastNickname);
 
   const start = async () => {
@@ -108,7 +109,7 @@ export function NewGameScreen({ balanceVersion, settings, onBack, onEditNickname
 
           <figure className={css.mapFigure}>
             <img
-              src={r6 ? R6_MAP_PREVIEW : `${import.meta.env.BASE_URL}assets/maps/${map.id}.thumb.webp`}
+              src={preview ? preview.src : `${import.meta.env.BASE_URL}assets/maps/${map.id}.thumb.webp`}
               onError={r6 ? showMapDiagram : undefined}
               width={204}
               height={122}
@@ -116,7 +117,7 @@ export function NewGameScreen({ balanceVersion, settings, onBack, onEditNickname
               draggable={false}
               className={css.mapThumb}
             />
-            <figcaption className={css.mapName}>{mapName}</figcaption>
+            <figcaption className={css.mapName}>{preview ? `${grade}학년 · ${preview.name}` : mapName}</figcaption>
           </figure>
         </div>
 

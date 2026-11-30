@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import r6MapThemes from '../../../src/content/theme/r6MapThemes.json';
 import type { RunState } from '../../../src/domain/types';
 import { ResultScreen } from '../../../src/ui/screens/ResultScreen';
 import { countUpAt, r6WaveChapter, runLog, summarizeR6Run } from '../../../src/ui/screens/resultModel';
@@ -56,13 +57,16 @@ describe('웨이브 숫자 올라가기(R5 R2)', () => {
 });
 
 describe('R6 결과 요약과 복습 편의(WP-C2-03)', () => {
-  it('r6WaveChapter는 0~55 범위 웨이브를 10구간 한국어 명칭으로 매핑하고 금지어를 포함하지 않는다', () => {
+  it('r6WaveChapter는 0~55 범위 웨이브를 r6MapThemes 10구간 한국어 명칭으로 일관 매핑한다', () => {
     expect(r6WaveChapter(0)).toEqual({ index: 1, rangeLabel: '1~5웨이브', name: '아침 햇살' });
     expect(r6WaveChapter(5).index).toBe(1);
     expect(r6WaveChapter(6).index).toBe(2);
-    expect(r6WaveChapter(20)).toEqual({ index: 4, rangeLabel: '16~20웨이브', name: '저녁 노을' });
+    expect(r6WaveChapter(20)).toEqual({ index: 4, rangeLabel: '16~20웨이브', name: '푸른 달밤' });
     expect(r6WaveChapter(50)).toEqual({ index: 10, rangeLabel: '46~50웨이브', name: '태양 왕관' });
     expect(r6WaveChapter(65).index).toBe(10);
+    r6MapThemes.chapters.forEach((chapter, idx) => {
+      expect(r6WaveChapter(idx * 5 + 1).name).toBe(chapter.title);
+    });
   });
 
   it('summarizeR6Run은 1.0.0에서는 null이고 R6에서는 챕터·보스·최고 연속·주력 타워를 퍼센트 없이 요약한다', () => {
@@ -88,7 +92,7 @@ describe('R6 결과 요약과 복습 편의(WP-C2-03)', () => {
 
     expect(summarizeR6Run(baseState)).toBeNull();
     const r6 = summarizeR6Run({ ...baseState, config: { ...baseState.config, balanceVersion: '2.1.0' } })!;
-    expect(r6.chapter.name).toBe('구름 능선');
+    expect(r6.chapter.name).toBe('황금 노을');
     expect(r6.bossKills).toBe(2);
     expect(r6.maxStreak).toBe(2);
     expect(r6.topTower).toEqual({ type: 'mortar', name: '곡사 포대', attacks: 24 });

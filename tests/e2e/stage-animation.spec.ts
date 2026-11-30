@@ -17,13 +17,13 @@ test.describe('홈 전장 미리보기 및 움직임 줄이기 설정 검증', (
     });
     await page.reload();
 
-    // R6 홈 전장 미리보기는 초원 고원 WebP 정적 이미지(<img>)로 표시된다.
-    const preview = page.getByRole('img', { name: '초원 고원 전장 미리보기' });
+    // R6 홈 전장 미리보기는 저장된 학년(5학년)에 맞는 황토 단층 분지 WebP 이미지로 표시된다.
+    const preview = page.getByRole('img', { name: '황토 단층 분지 전장 미리보기' });
     await expect(preview).toBeVisible();
     await expect.poll(() => preview.evaluate(el => {
       const img = el as HTMLImageElement;
-      return img.complete && img.naturalWidth > 0;
-    })).toBe(true);
+      return img.complete && img.naturalWidth > 0 ? new URL(img.currentSrc).pathname : '';
+    })).toBe('/assets/r6/map/ochre-day-1x.webp');
 
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'minimal');
     expect(await page.evaluate(() => {

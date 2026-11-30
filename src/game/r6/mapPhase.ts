@@ -30,6 +30,21 @@ export function biomeForGrade(grade: number): MapBiome {
   return 'meadow';
 }
 
+export interface RunGradeSource {
+  readonly ctx: { readonly map: { readonly grade: number }; readonly questionGrade?: number };
+  readonly state?: { readonly config?: { readonly grade?: number } };
+}
+
+/**
+ * 전투 표시·지형·배경음·환경 입자에 쓰는 단일 학년 기준(SSOT).
+ * R6(v2.0.0)은 전 학년이 공용 경로 좌표(`garden_u`, `map.grade === 3`)를 공유하므로
+ * `ctx.map.grade` 대신 실제 판 설정 학년(`state.config.grade`)을 최우선으로 읽는다.
+ * (`?previewMap`도 `state.config.grade = map.grade`로 채워지며, 부분 mock은 `questionGrade` → `map.grade`로 폴백한다.)
+ */
+export function resolveRunGrade(source: RunGradeSource): number {
+  return source.state?.config?.grade ?? source.ctx.questionGrade ?? source.ctx.map.grade;
+}
+
 const SRGB_TO_LINEAR = (channel8: number) => {
   const s = channel8 / 255;
   return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;

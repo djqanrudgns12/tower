@@ -18,6 +18,7 @@ import { DEPTH, fieldPosition, type LayerContext } from './layers/shared';
 import { TowerLayer } from './layers/TowerLayer';
 import { battlefieldDensity } from './quality';
 import { R6BattleAssets, R6_GROUND_KEY } from './r6/BattleAssets';
+import { resolveRunGrade } from './r6/mapPhase';
 import { isR6Battlefield } from './r6/manifest';
 import { projectField, r6Overview, R6_MAP_SCALE } from './r6/mapProjection';
 
@@ -56,7 +57,7 @@ export class BattleScene extends Phaser.Scene {
     const mapId = ctx.map.id;
     if (isR6Battlefield(ctx)) {
       this.r6Assets = new R6BattleAssets(this, () => this.bridge.controller.renderQuality.current === 0 && window.devicePixelRatio > 4 / 3);
-      this.r6Assets.preload(mapId, this.bridge.controller.state.owned, ctx.map.grade, this.bridge.lightTheme);
+      this.r6Assets.preload(mapId, this.bridge.controller.state.owned, resolveRunGrade(this.bridge.controller), this.bridge.lightTheme);
       return;
     }
     this.load.json('asset-manifest', 'assets/manifest.json');
@@ -222,7 +223,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.scale.zoom !== 1 / battlefieldDensity(controller.renderQuality.current)) this.resizeToHost();
     if (this.layerContext.projected && this.r6Assets && this.bridge.lightTheme !== this.lastLightTheme) {
       this.lastLightTheme = this.bridge.lightTheme;
-      const grade = controller.ctx.map.grade;
+      const grade = resolveRunGrade(controller);
       this.r6Assets.swapMapTheme(grade, this.lastLightTheme, (key, padKey) =>
         this.ground.setGroundTexture(key, grade, this.lastLightTheme, padKey));
     }

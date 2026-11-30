@@ -373,4 +373,35 @@ describe('WP-C2-05 R6 외곽 바이옴 입자(50웨이브 틴트 무충돌)', ()
     layer.update(16, true);
     expect(createdImages.every(i => !i.visible)).toBe(true);
   });
+
+  it('R6 5학년 판은 공용 지형(garden_u)을 써도 황토(ochre) 외곽 입자 틴트를 사용한다', () => {
+    const tints: number[] = [];
+    const proxy = <T extends object>(target: T): T => new Proxy(target, { get: (t, p) => (p in t ? (t as Record<string | symbol, unknown>)[p] : () => proxy(t)) });
+    const scene = {
+      textures: {
+        exists: (k: string) => k === 'ambient.r6.mote',
+        createCanvas: () => null,
+        get: () => ({ getSourceImage: () => ({ width: 16, height: 16 }) }),
+      },
+      add: {
+        image: () => {
+          const item = {
+            visible: true,
+            setTint: (tint: number) => { tints.push(tint); return proxy(item); },
+            setVisible: (v: boolean) => { item.visible = v; return proxy(item); },
+          };
+          return proxy(item);
+        },
+        graphics: () => proxy({}),
+        rectangle: () => proxy({}),
+      },
+    };
+    const bridge = {
+      controller: { ctx: { map: garden, questionGrade: 5 }, state: { wave: 1, pause: [], config: { grade: 5 } } },
+      reducedMotion: false,
+    };
+    new AmbientLayer({ scene, bridge, projected: true } as never);
+    expect(tints.length).toBeGreaterThan(0);
+    expect(new Set(tints)).toEqual(new Set([0xfde68a]));
+  });
 });

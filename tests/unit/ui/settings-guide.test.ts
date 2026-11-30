@@ -2,7 +2,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getR6Battle } from '../../../src/application/balanceSession';
+import { DEFAULTS } from '../../../src/content';
 import { loadSettings, normalizeSettings } from '../../../src/persistence/settings';
+import { SoundDirector } from '../../../src/ui/audio/sound';
 import { GuideScreen } from '../../../src/ui/screens/GuideScreen';
 import { R6SpeciesStage, R6TowerStage } from '../../../src/ui/screens/guide/R6GuideStages';
 import { SettingsModal } from '../../../src/ui/screens/SettingsModal';
@@ -53,5 +55,10 @@ describe('R6 도감과 설정 고도화(WP-C2-04)', () => {
     }));
     expect(html).toContain('배경음 듣기');
     expect(html).toContain('M키');
+
+    const spy = vi.spyOn(SoundDirector.prototype, 'setSceneContext');
+    const dir = new SoundDirector(DEFAULTS.audio, 5);
+    dir.setSceneContext({ biome: 'ochre' });
+    expect(spy).toHaveBeenCalledWith({ biome: 'ochre' });
   });
 });

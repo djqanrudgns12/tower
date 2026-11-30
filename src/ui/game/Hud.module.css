@@ -347,7 +347,8 @@
   .tactical .metricLabel { display: none; }
   .tactical .gate { flex-basis: 144px; }
 }
-@media (max-width: 960px) { .themeBadges { display: none; } }
+@media (max-width: 1020px) { .phaseChip { display: none; } }
+@media (max-width: 780px) { .themeBadges { display: none; } }
 @media (max-width: 720px) { .hudIconBtn { display: none; } }
 @media (max-width: 560px) {
   .tactical { gap: var(--sp-1); padding-inline: var(--sp-2); justify-content: space-between; }

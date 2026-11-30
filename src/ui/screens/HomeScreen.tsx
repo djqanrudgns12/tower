@@ -247,6 +247,7 @@ export function HomeScreen({
               savedNickname={settings.lastNickname}
               grade={selectedGrade}
               difficulty={selectedDifficulty}
+              lightTheme={settings.lightTheme !== false}
               starting={starting}
               message={startError ?? message}
               practiceLabel={settings.practiceSeen ? '연습하기' : '처음이라면 연습부터'}

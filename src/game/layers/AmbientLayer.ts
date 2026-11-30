@@ -5,6 +5,7 @@ import {
   type AmbientSettings, type Bounds, type CloudSpec, type Drifter, type DriftKind, type Tint, type Wanderer, type WaterSpot,
 } from '../ambient';
 import { CELL_PX, WORLD_H, WORLD_W } from '../assets';
+import { resolveRunGrade } from '../r6/mapPhase';
 import { r6BiomeAmbientKind, type R6BiomeAmbient } from '../r6/vfxTiming';
 import { layoutFor } from '../layouts';
 import { DEPTH, type LayerContext } from './shared';
@@ -77,7 +78,7 @@ export class AmbientLayer {
       this.water = [];
       this.ripples = scene.add.graphics().setDepth(DEPTH.mood + 0.2).setVisible(false);
       this.tint = scene.add.rectangle(0, 0, WORLD_W, WORLD_H, 0xffffff, 0).setOrigin(0).setDepth(DEPTH.projectiles - 1).setVisible(false);
-      this.initR6Motes(map.id, map.grade);
+      this.initR6Motes(map.id, resolveRunGrade(bridge.controller));
       this.apply(0, bridge.reducedMotion || (bridge.controller.renderQuality?.current ?? 0) >= 1);
       return;
     }
