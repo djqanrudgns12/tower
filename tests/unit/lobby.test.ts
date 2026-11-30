@@ -6,8 +6,11 @@ import publishedGrade3 from '../../src/content/questions/grade3.json';
 import { bankFileSchema } from '../../src/contracts/questions';
 import { computeHonorPoints, isRankableRun, kstDateKey, kstIsoWeekKey, matchesRegradedRun, regradeRunAnswers } from '../../src/contracts/lobby';
 import {
+  getOwnGradeStudyCards,
   loadAllStudyCards,
   pickRandomInitialStudyIndex,
+  pickRandomStudyCard,
+  pickRandomStudyGrade,
   pickRandomStudyIndex,
   recommendNickname,
   selectDailySteleCards,
@@ -253,6 +256,55 @@ describe('랜딩 로비 · 설정 v2 · 비석 학습 · 세분화 랭킹 단위
       }],
     });
     expect(afterRetract.some(c => c.questionId === target.questionId)).toBe(false);
+  });
+
+  it('pickRandomStudyGrade는 전학년(3~6학년)을 연속 중복 없이 고르게 순환하고 단일·빈 배열에서도 안전하다', () => {
+    const grades = [3, 4, 5, 6] as const;
+    expect(pickRandomStudyGrade([], 3, [])).toBeNull();
+    expect(pickRandomStudyGrade([3], 3, [])).toEqual({ grade: 3, remaining: [] });
+
+    let current: number | null = 3;
+    let remaining: number[] = [];
+    const seen: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      const picked = pickRandomStudyGrade(grades, current, remaining);
+      expect(picked).not.toBeNull();
+      expect(picked!.grade).not.toBe(current);
+      seen.push(picked!.grade);
+      current = picked!.grade;
+      remaining = picked!.remaining;
+    }
+
+    expect(new Set(seen)).toEqual(new Set([3, 4, 5, 6]));
+    // 첫 3회 리필 블록(3 제외 4·5·6)과 다음 3회 리필 블록(직전 학년 제외 나머지 3개)이 중복 없이 순환된다.
+    expect(new Set(seen.slice(0, 3))).toEqual(new Set([4, 5, 6]));
+    expect(new Set(seen.slice(3, 6))).toEqual(new Set(grades.filter(g => g !== seen[2])));
+  });
+
+  it('getOwnGradeStudyCards와 pickRandomStudyCard는 원학년 문항만 추출하고 철회 문항과 직전 표제어를 배제한다', () => {
+    usePublicBanks();
+    const g3Cards = getOwnGradeStudyCards(3);
+    expect(g3Cards.length).toBeGreaterThan(20);
+    expect(g3Cards.every(c => c.gradeLabel === '3학년')).toBe(true);
+    expect(getOwnGradeStudyCards(4)).toEqual([]);
+
+    const current = g3Cards[0]!;
+    const visited = new Set<string>([current.questionId]);
+    const next = pickRandomStudyCard(g3Cards, current, visited);
+    expect(next).not.toBeNull();
+    expect(next!.questionId).not.toBe(current.questionId);
+    expect(next!.lemma).not.toBe(current.lemma);
+
+    const retracted = getOwnGradeStudyCards(3, {
+      listVersion: '1',
+      entries: [{
+        questionId: current.questionId,
+        revision: 1,
+        reason: '원학년 철회 검증',
+        retractedAt: '2026-11-30T00:00:00Z',
+      }],
+    });
+    expect(retracted.some(c => c.questionId === current.questionId)).toBe(false);
   });
 
   it('원정 명예점(computeHonorPoints)은 0웨이브 양수 점수 중단 판까지 반영하고 0점 판은 0점 처리한다', () => {

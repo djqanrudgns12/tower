@@ -138,9 +138,36 @@ test.describe('v3 홈 화면 통합 검증', () => {
       .toBe(true);
 
     const firstLemma = await stele.locator('strong').first().innerText();
-    await stele.getByRole('button', { name: '랜덤' }).click();
-    const randomLemma = await stele.locator('strong').first().innerText();
-    expect(randomLemma).not.toBe(firstLemma);
+    const randomBtn = stele.getByRole('button', { name: '랜덤' });
+    await randomBtn.click();
+    await expect(randomBtn).not.toHaveAttribute('aria-busy', 'true');
+    await expect(stele.locator('strong').first()).not.toHaveText(firstLemma);
+
+    // 3학년이 선택된 상태에서도 랜덤 클릭 시 3학년 외 다른 학년 낱말이 순환 노출된다.
+    const seenGrades3 = new Set<string>();
+    for (let i = 0; i < 4; i++) {
+      await randomBtn.click();
+      await expect(randomBtn).not.toHaveAttribute('aria-busy', 'true');
+      const meta = await stele.innerText();
+      const match = /([3-6])학년/.exec(meta);
+      if (match?.[1]) seenGrades3.add(match[1]);
+    }
+    expect(seenGrades3.size).toBeGreaterThanOrEqual(2);
+    expect([...seenGrades3].some(g => g !== '3')).toBe(true);
+
+    // 드롭다운에서 5학년으로 바꿔도 오늘의 낱말 랜덤은 전학년(5학년 외 학년 포함)을 계속 노출한다.
+    await selectHomeOption(page, '학년', '5');
+    const seenGrades5 = new Set<string>();
+    for (let i = 0; i < 4; i++) {
+      await randomBtn.click();
+      await expect(randomBtn).not.toHaveAttribute('aria-busy', 'true');
+      const meta = await stele.innerText();
+      const match = /([3-6])학년/.exec(meta);
+      if (match?.[1]) seenGrades5.add(match[1]);
+    }
+    expect(seenGrades5.size).toBeGreaterThanOrEqual(2);
+    expect([...seenGrades5].some(g => g !== '5')).toBe(true);
+    await selectHomeOption(page, '학년', '3');
 
     for (const [vw, vh] of [[1440, 900], [1366, 650], [390, 844]] as const) {
       await page.setViewportSize({ width: vw, height: vh });

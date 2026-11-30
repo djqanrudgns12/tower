@@ -7,7 +7,7 @@ export function subscribeRecordSharing(listener: () => void): () => void {
   return () => { window.removeEventListener(SETTINGS_CHANGED_EVENT, listener); window.removeEventListener('storage', listener); };
 }
 import { gradeContent, loadGradeContent, PUBLISHED_GRADES, RETRACTIONS, toRuntime } from '../content';
-import type { RetractionList } from '../contracts/questions';
+import type { BankFile, RetractionList } from '../contracts/questions';
 import {
   computeHonorPoints,
   kstDateKey,
@@ -439,6 +439,139 @@ export function pickRandomStudyIndex(
         : differentLevel.length > 0
           ? differentLevel
           : allOthers;
+
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return pool[(buf[0]! >>> 0) % pool.length]!;
+}
+
+const ownGradeStudyCache = new WeakMap<BankFile, WeakMap<RetractionList, readonly SteleCardItem[]>>();
+
+/**
+ * 이미 적재된 특정 학년 공개 은행에서 원학년 문항만 추출해 오늘의 낱말 카드 목록을 만든다.
+ * 은행·철회 목록 조합별로 WeakMap에 캐시하여 랜덤 전환 시 재계산 비용을 없앤다.
+ */
+export function getOwnGradeStudyCards(
+  grade: number,
+  retractions: RetractionList = RETRACTIONS,
+): readonly SteleCardItem[] {
+  if (!Number.isInteger(grade) || grade < 3 || grade > 6) return [];
+  const bank = gradeContent(grade).bank;
+  if (!bank || bank.status !== 'published') return [];
+
+  let byRetraction = ownGradeStudyCache.get(bank);
+  if (!byRetraction) {
+    byRetraction = new WeakMap();
+    ownGradeStudyCache.set(bank, byRetraction);
+  }
+  const hit = byRetraction.get(retractions);
+  if (hit) return hit;
+
+  const active = toRuntime(bank, retractions).filter(q => q.grade === bank.grade);
+  active.sort((a, b) => {
+    const pa = QUESTION_TYPE_PRIORITY[a.type] ?? 9;
+    const pb = QUESTION_TYPE_PRIORITY[b.type] ?? 9;
+    if (pa !== pb) return pa - pb;
+    return a.id.localeCompare(b.id);
+  });
+
+  const gradeLabel = `${bank.grade}학년`;
+  const seenSenses = new Set<string>();
+  const cards: SteleCardItem[] = [];
+  for (const q of active) {
+    const senseId = `${q.grade}:${q.target.lemma}:${q.target.senseKey}`;
+    if (seenSenses.has(senseId)) continue;
+    const card = toSteleCardItem(q, gradeLabel);
+    if (!card) continue;
+    seenSenses.add(senseId);
+    cards.push(card);
+  }
+
+  byRetraction.set(retractions, cards);
+  return cards;
+}
+
+/** 현재까지 브라우저에 적재 완료된 공개 학년들의 오늘의 낱말 카드를 모두 모은다(오프라인 폴백용). */
+export function getLoadedStudyCards(
+  retractions: RetractionList = RETRACTIONS,
+): readonly SteleCardItem[] {
+  return PUBLISHED_GRADES.flatMap(g => getOwnGradeStudyCards(g, retractions));
+}
+
+/**
+ * 블록 순환 방식 학년 선택기:
+ * 남은 후보 학년에서 무작위로 하나를 고르고, 후보가 비면 직전 학년을 제외해 리필한다.
+ * 4개 학년이 공개되어 있을 때 연속 4회마다 전학년을 고르게 한 번씩 노출하며 직전 학년 연속 중복을 피한다.
+ */
+export function pickRandomStudyGrade(
+  grades: readonly number[],
+  currentGrade: number | null,
+  remaining: readonly number[],
+  randomUint32?: () => number,
+): { grade: number; remaining: number[] } | null {
+  if (grades.length === 0) return null;
+  const gradeSet = new Set(grades);
+  let pool = remaining.filter(g => gradeSet.has(g));
+  if (pool.length === 0) {
+    const refilled = grades.length > 1 && currentGrade !== null
+      ? grades.filter(g => g !== currentGrade)
+      : [...grades];
+    pool = refilled.length > 0 ? refilled : [...grades];
+  }
+  const rand = randomUint32
+    ? randomUint32() >>> 0
+    : (() => {
+        const buf = new Uint32Array(1);
+        crypto.getRandomValues(buf);
+        return buf[0]! >>> 0;
+      })();
+  const picked = pool[rand % pool.length]!;
+  return {
+    grade: picked,
+    remaining: pool.filter(g => g !== picked),
+  };
+}
+
+/**
+ * 카드 풀에서 직전 낱말(ID·표제어)과 겹치지 않으며 미방문·다른 수준을 우선하여 무작위 카드를 고른다.
+ */
+export function pickRandomStudyCard(
+  cards: readonly SteleCardItem[],
+  currentCard: SteleCardItem | null,
+  visitedIds: ReadonlySet<string> = new Set(),
+): SteleCardItem | null {
+  if (cards.length === 0) return null;
+  if (cards.length === 1) return cards[0]!;
+
+  const currentKey = currentCard ? `${currentCard.gradeLabel}:${currentCard.levelLabel}` : null;
+  const allOthers: SteleCardItem[] = [];
+  const unvisited: SteleCardItem[] = [];
+  const unvisitedDifferentLevel: SteleCardItem[] = [];
+  const differentLevel: SteleCardItem[] = [];
+
+  for (const card of cards) {
+    if (currentCard && (card.questionId === currentCard.questionId || card.lemma === currentCard.lemma)) {
+      continue;
+    }
+    allOthers.push(card);
+    const isDiff = currentKey !== null && `${card.gradeLabel}:${card.levelLabel}` !== currentKey;
+    if (isDiff) differentLevel.push(card);
+    if (!visitedIds.has(card.questionId)) {
+      unvisited.push(card);
+      if (isDiff) unvisitedDifferentLevel.push(card);
+    }
+  }
+
+  const pool =
+    unvisitedDifferentLevel.length > 0
+      ? unvisitedDifferentLevel
+      : unvisited.length > 0
+        ? unvisited
+        : differentLevel.length > 0
+          ? differentLevel
+          : allOthers.length > 0
+            ? allOthers
+            : cards;
 
   const buf = new Uint32Array(1);
   crypto.getRandomValues(buf);

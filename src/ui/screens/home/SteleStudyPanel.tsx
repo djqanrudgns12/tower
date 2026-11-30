@@ -1,9 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  fnv1a32,
+  getLoadedStudyCards,
+  getOwnGradeStudyCards,
   kstDateKey,
-  pickRandomStudyIndex,
-  selectDailySteleCards,
+  pickRandomStudyCard,
+  pickRandomStudyGrade,
+  type SteleCardItem,
 } from '../../../application/lobby';
+import { gradeContent, loadGradeContent, PUBLISHED_GRADES } from '../../../content';
 import { useGradeContent } from '../../useGradeContent';
 import css from './home.module.css';
 import {
@@ -20,16 +25,32 @@ interface Props {
 
 export function SteleStudyPanel({ preferredGrade }: Props) {
   const date = kstDateKey();
-  const { status, retry } = useGradeContent(preferredGrade);
-  const cards = useMemo(
-    () => (status === 'ready' ? selectDailySteleCards(preferredGrade, new Date(`${date}T00:00:00+09:00`)) : []),
-    [preferredGrade, date, status],
-  );
-  const key = `${date}:${preferredGrade}`;
-  const [selection, setSelection] = useState({ key, index: 0, visited: [0] });
-  const [artDeck, setArtDeck] = useState(() => createPortraitDeckState());
+  // 초기 화면에서는 첫 학년 1개만 적재(W6 지연 적재)하고, 랜덤 전환 시 전학년을 순환한다.
+  const [seedGrade] = useState(preferredGrade);
+  const { status, retry } = useGradeContent(seedGrade);
+  const initialCard = useMemo(() => {
+    if (status !== 'ready') return null;
+    const cards = getOwnGradeStudyCards(seedGrade);
+    if (cards.length === 0) return null;
+    const idx = fnv1a32(`${date}:stele:${seedGrade}`) % cards.length;
+    return cards[idx]!;
+  }, [seedGrade, date, status]);
 
-  const index = selection.key === key ? selection.index : 0;
+  const [pickedCard, setPickedCard] = useState<SteleCardItem | null>(null);
+  const [loadingRandom, setLoadingRandom] = useState(false);
+  const [artDeck, setArtDeck] = useState(() => createPortraitDeckState());
+  const remainingGradesRef = useRef<number[]>([]);
+  const visitedIdsRef = useRef<Set<string>>(new Set());
+  const requestSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const currentArt = artDeck.deck[artDeck.cursor]!;
   const nextArt = artDeck.deck[artDeck.cursor + 1];
 
@@ -41,7 +62,9 @@ export function SteleStudyPanel({ preferredGrade }: Props) {
     preload.src = `${import.meta.env.BASE_URL}${nextArt.path}`;
   }, [nextArt]);
 
-  if (cards.length === 0) {
+  const card = pickedCard ?? initialCard;
+
+  if (!card) {
     return (
       <section className={`${css.ceramicCard} ${css.studyCard}`} aria-label="오늘의 낱말">
         <div className={css.studyHeader}>
@@ -63,19 +86,51 @@ export function SteleStudyPanel({ preferredGrade }: Props) {
     );
   }
 
-  const safeIndex = index % cards.length;
-  const card = cards[safeIndex]!;
-
   const handleRandom = () => {
-    const visited = new Set(selection.key === key ? selection.visited : [safeIndex]);
-    if (visited.size >= cards.length) {
-      visited.clear();
-      visited.add(safeIndex);
+    visitedIdsRef.current.add(card.questionId);
+    const parsedGrade = Number.parseInt(card.gradeLabel, 10);
+    const currentGrade = Number.isFinite(parsedGrade) ? parsedGrade : null;
+    const next = pickRandomStudyGrade(PUBLISHED_GRADES, currentGrade, remainingGradesRef.current);
+    if (!next) return;
+
+    remainingGradesRef.current = next.remaining;
+    const seq = ++requestSeqRef.current;
+
+    const commitFromCards = (pool: readonly SteleCardItem[]): boolean => {
+      if (pool.length === 0) return false;
+      if (pool.every(c => visitedIdsRef.current.has(c.questionId))) {
+        for (const c of pool) visitedIdsRef.current.delete(c.questionId);
+        visitedIdsRef.current.add(card.questionId);
+      }
+      const chosen = pickRandomStudyCard(pool, card, visitedIdsRef.current);
+      if (!chosen) return false;
+      visitedIdsRef.current.add(chosen.questionId);
+      setPickedCard(chosen);
+      setArtDeck(prev => advancePortraitDeck(prev));
+      setLoadingRandom(false);
+      return true;
+    };
+
+    if (gradeContent(next.grade).bank?.status === 'published') {
+      if (!commitFromCards(getOwnGradeStudyCards(next.grade))) {
+        if (!commitFromCards(getLoadedStudyCards())) setLoadingRandom(false);
+      }
+      return;
     }
-    const next = pickRandomStudyIndex(cards, safeIndex, visited);
-    visited.add(next);
-    setSelection({ key, index: next, visited: [...visited] });
-    setArtDeck(prev => advancePortraitDeck(prev));
+
+    setLoadingRandom(true);
+    void loadGradeContent(next.grade).then(
+      () => {
+        if (!mountedRef.current || requestSeqRef.current !== seq) return;
+        if (!commitFromCards(getOwnGradeStudyCards(next.grade))) {
+          if (!commitFromCards(getLoadedStudyCards())) setLoadingRandom(false);
+        }
+      },
+      () => {
+        if (!mountedRef.current || requestSeqRef.current !== seq) return;
+        if (!commitFromCards(getLoadedStudyCards())) setLoadingRandom(false);
+      },
+    );
   };
 
   return (
@@ -90,6 +145,7 @@ export function SteleStudyPanel({ preferredGrade }: Props) {
         <button
           type="button"
           className={css.studyRandomBtn}
+          aria-busy={loadingRandom || undefined}
           onClick={handleRandom}
         >
           <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
