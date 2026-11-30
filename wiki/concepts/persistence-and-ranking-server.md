@@ -4,12 +4,12 @@ type: hub
 title: 로컬 저장(IndexedDB) 및 기록·랭킹 서버(Workers/D1)
 status: active
 updated: 2026-11-25
-verified: { commit: fbf8630b, date: 2026-11-29 }
+verified: { commit: "560cb6a4", date: 2026-11-30 }
 sources:
   - path: src/persistence/reviewNote.ts
     sha256: "729abb95daffa0b758340070f97fd326647b7e00f7d23f1e0eb34734e6fcad41"
   - path: server/wrangler.toml
-    sha256: "630d680192e27718f41a94011e16707eaa30f36a976a4bc482aeb881b4f0271a"
+    sha256: "37a0e1c6461d48846c233b2d02bb282723a8c39c19468f214e2963f58ba161e2"
   - path: server/migrations/0001_init.sql
     sha256: "071a8e211e35bc76c762b12986cf7b0e8f1c5a4fb9411e2830125bf50e881cc2"
   - path: server/migrations/0004_ranking_seasons.sql
@@ -30,16 +30,16 @@ sources:
 
 - **IndexedDB 저장소** ([db.ts](../../src/persistence/db.ts)): 최고 기록, 판별 요약(`balanceVersion` 포함), 설정([settings.ts](../../src/persistence/settings.ts): `lightTheme`·`lightGraphics` 포함), 미전송 제출 큐를 영속화한다.
 - **오답 노트** ([reviewNote.ts](../../src/persistence/reviewNote.ts)): 판 도중 틀렸거나 ‘모르겠어요’를 선택한 문항을 누적 기록해 홈 오답 노트에서 복습한다.
-- **오프라인 시즌 분리 및 폴백** ([lobbyClient.ts](../../src/persistence/lobbyClient.ts), [lobby.ts](../../src/contracts/lobby.ts)): API 오류·단절 시 로컬 모드로 자동 전환하며, 오프라인 랭킹과 내 기록도 `balanceVersion` 기준으로 시즌 1(`1.0.0`)과 시즌 2(`2.0.0`)를 나눠 표시한다(`7d3ef54a`).
+- **항상 서버 랭킹 연동 및 4탭 통합** ([lobbyClient.ts](../../src/persistence/lobbyClient.ts), [lobby.ts](../../src/contracts/lobby.ts)): 동의 모달을 없애고 서버 기록 연동을 기본(Always-On)으로 통일했다. 홈·전체 랭킹 모두 4탭(`최고 점수`·`최고 웨이브`·`랭킹 점수`·`내 기록`)을 제공하며, API 오류 시 가짜 로컬 순위 대신 `remote_error`와 재시도 UI를 표시한다. 오프라인은 `balanceVersion` 기준으로 시즌 1(`1.0.0`)과 시즌 2(`2.0.0`)를 나눠 집계한다(`7d3ef54a`).
 
 ## 2. 기록·랭킹 서버 아키텍처 (`server/` · `DEC-08`)
 
 - **단일 도메인 및 비밀값 분리** ([wrangler.toml](../../server/wrangler.toml)):
   - 운영 주소는 `https://voca-api.ssamuniverse.com` 하나뿐이며, WAF·거점 캐시 우회를 막기 위해 `workers_dev = false`로 고정한다(`L-TD-202`).
   - 유일한 비밀값 `PLAYER_SALT`는 기기 토큰 HMAC 서명에만 쓰며 저장소·대화·시험 코드에 절대 적지 않는다(로컬은 `server/.dev.vars`).
-- **HTTP 엔드포인트 7종** ([app.ts](../../server/src/app.ts)):
-  1. `GET /v1/health` (무인증, 상태 확인) · 2. `GET /v1/schools` (무인증, NEIS 학교 검색) · 3. `POST /v1/device` (익명 기기 ID·`Bearer` 토큰 발급) · 4. `POST /v1/lobby-visit` (로비 방문·접속 수) · 5. `POST /v1/runs/start` (판 시작 티켓 발급) · 6. `POST /v1/runs/submit` (`question_keys` 대조 **서버 재채점 `question_regraded_combat_bounded`**) · 7. `GET /v1/leaderboard` (학년·통합·학교 필터·시즌별 랭킹 조회, 거점 캐시 60초).
-- **D1 SQLite 스키마 (12개 테이블)**: [0001_init.sql](../../server/migrations/0001_init.sql)의 `completed_runs`, `standings`, `question_keys`, `approved_run_conditions`, `run_verification_rules` 등에 `0003_school_honor.sql`(학교별 명예점 집계)과 [0004_ranking_seasons.sql](../../server/migrations/0004_ranking_seasons.sql)의 `ranking_seasons`가 추가되었다. 매일 `19:00 UTC` Cron이 만료 행을 정리한다.
+- **HTTP 엔드포인트 8종** ([app.ts](../../server/src/app.ts)):
+  1. `GET /v1/health` (무인증, 상태 확인) · 2. `GET /v1/schools` (무인증, NEIS 학교 검색) · 3. `POST /v1/device` (익명 기기 ID·`Bearer` 토큰 발급) · 4. `POST /v1/lobby-visit` (로비 방문·접속 수) · 5. `POST /v1/runs/start` (판 시작 티켓 발급) · 6. `POST /v1/runs/submit` (`question_keys` 대조 **서버 재채점 `question_regraded_combat_bounded`**) · 7. `GET /v1/leaderboard` (랭킹 조회, 거점 캐시 20초 및 제출 직후 `fresh` 우회) · 8. `GET /v1/my-runs` (내 기기 서버 제출 판 조회).
+- **D1 SQLite 스키마 (12개 테이블)**: [0001_init.sql](../../server/migrations/0001_init.sql)의 `completed_runs`, `standings`, `question_keys`, `approved_run_conditions`, `run_verification_rules` 등에 `0003_school_honor.sql`, [0004_ranking_seasons.sql](../../server/migrations/0004_ranking_seasons.sql)(`ranking_seasons`), `0005_include_abandoned_runs.sql`(`end_reason` 및 1문항+ 양수 점수 0웨이브 중단 판 집계)이 추가되었다. 매일 `19:00 UTC` Cron이 만료 행을 정리한다.
 
 ## 3. R6 시즌 2 서버 (2026-11-27 운영 반영)
 

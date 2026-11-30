@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { APP_NAME_EN, APP_NAME_KO, APP_VERSION } from '../../appMeta';
 import { DIFFICULTY_IDS, type DifficultyId } from '../../contracts/balance';
 import type { HomeRankingTabId, RankingPeriod } from '../../contracts/lobby';
 import type { Settings } from '../../application/session';
@@ -142,7 +143,7 @@ export function HomeScreen({
       <div className={css.foreground} inert={activeModal !== null}>
         <header className={css.headerBar}>
           <div className={css.headerInner}>
-            <div className={css.brandGroup}>
+            <div className={css.brandGroup} title={`${APP_NAME_KO} (${APP_NAME_EN}) v${APP_VERSION}`}>
               <div className={css.crestWrap} aria-hidden="true">
                 <img src={R6_HOME_CREST} width={38} height={38} alt="" className={css.crestImg} />
               </div>

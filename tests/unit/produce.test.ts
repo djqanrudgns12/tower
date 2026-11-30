@@ -232,7 +232,7 @@ describe('S6 보충 제작', () => {
     expect(deps.fetchEvidence).toHaveBeenCalledTimes(1);
     const fetchArgs = deps.fetchEvidence.mock.calls[0] as unknown as [{ inputFile: string; outputDir: string }];
     expect(read(fetchArgs[0].inputFile)).toEqual(['word:간직하다', 'idiom:귀가 얇다', 'dialect:정구지']);
-    expect(path.relative(root, fetchArgs[0].outputDir)).toMatch(/^\.orchestrate\/produce\/Q50-G4-022\/.+\/evidence$/);
+    expect(path.relative(root, fetchArgs[0].outputDir).replaceAll('\\', '/')).toMatch(/^\.orchestrate\/produce\/Q50-G4-022\/.+\/evidence$/);
     const call = deps.respond.mock.calls[0] as unknown as [{ prompt: string; cwd: string }];
     expect(call[0].prompt).toContain('뜻만 되풀이하는 해설');
     expect(call[0].prompt).toContain('전투 상한');

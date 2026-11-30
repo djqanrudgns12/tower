@@ -20,8 +20,15 @@ const json = value => `${JSON.stringify(value, null, 2)}\n`;
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const safeId = id => typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id);
 const write = (file, bytes) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, bytes); };
+function resolveNpm(args) {
+  if (process.platform !== 'win32') return { executable: 'npm', args, shell: false };
+  const cli = [process.env.npm_execpath, path.join(path.dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js')]
+    .find(file => typeof file === 'string' && /\.[cm]?js$/i.test(file) && fs.existsSync(file));
+  return cli ? { executable: process.execPath, args: [cli, ...args], shell: false } : { executable: 'npm', args, shell: true };
+}
 function command(root, executable, args) {
-  const result = spawnSync(executable, args, { cwd: root, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, env: { ...process.env, GIT_LITERAL_PATHSPECS: '1' } });
+  const resolved = executable === 'npm' ? resolveNpm(args) : { executable, args, shell: false };
+  const result = spawnSync(resolved.executable, resolved.args, { cwd: root, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, shell: resolved.shell, env: { ...process.env, GIT_LITERAL_PATHSPECS: '1' } });
   if (path.basename(executable) === 'resource-guard' && result.status === 75) {
     throw Object.assign(new Error('자원 대기: 서버 시험은 실행되지 않았다. 반영 기록과 staging을 보존한다.'), { code: 'RESOURCE_WAIT' });
   }

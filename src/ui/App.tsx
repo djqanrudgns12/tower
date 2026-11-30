@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { THEME_COLOR_DARK, THEME_COLOR_LIGHT } from '../appMeta';
 import type { LocalBalanceVersion } from '../application/balanceSession';
 import { consumeEntryUrlPatch } from '../application/entryUrl';
 import { mapPreviewFromLocation } from '../application/mapPreview';
@@ -80,6 +81,8 @@ export function App() {
   useEffect(() => { document.documentElement.dataset.font = settings.fontScale; }, [settings.fontScale]);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = settings.lightTheme ? 'light' : 'dark';
+    const metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.content = settings.lightTheme ? THEME_COLOR_LIGHT : THEME_COLOR_DARK;
   }, [settings.lightTheme]);
   // 움직임 단계(full·simple·minimal). CSS는 'minimal'에서 반복·위치 움직임을 멈춘다(ui-rules-v4 §7.3, global.css·kit).
   useEffect(() => { document.documentElement.dataset.motion = settings.motionMode; }, [settings.motionMode]);

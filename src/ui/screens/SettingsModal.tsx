@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { APP_NAME_EN, APP_NAME_KO, APP_VERSION } from '../../appMeta';
 import { flushPendingRunSyncs, getPendingSyncCount, subscribeRankingSync } from '../../application/lobby';
 import {
   BGM_STEPS,
@@ -15,6 +16,7 @@ import { SoundDirector } from '../audio/sound';
 import { SETTINGS_COPY as T } from '../copy';
 import { Button, Card, Modal, ModalTabPanel, ModalTabs, ModalTabShell, Segmented, Toggle, type ModalTabOption, type SegmentOption } from '../kit';
 import { SETTINGS_SECTIONS as S } from './home/homeCopy';
+import { R6_HOME_CREST } from './r6Map';
 import css from './SettingsModal.module.css';
 
 type SettingsTabId = 'sound' | 'display' | 'records';
@@ -314,6 +316,17 @@ export function SettingsModal({ settings, inRun = false, onUpdate, onHistoryClea
 
               {historyError && <p className={css.alert} role="alert">{historyError}</p>}
               {clearedNotice && <p className={css.status} role="status">{T.cleared}</p>}
+
+              <Card sunk pad="sm" className={css.appInfoCard}>
+                <div className={css.appInfoRow}>
+                  <img src={R6_HOME_CREST} width={28} height={28} alt="" aria-hidden="true" className={css.appInfoCrest} />
+                  <div className={css.appInfoText}>
+                    <span className={css.appInfoKo}>{APP_NAME_KO}</span>
+                    <span className={css.appInfoEn}>{APP_NAME_EN}</span>
+                  </div>
+                  <span className={css.appVersionTag}>v{APP_VERSION}</span>
+                </div>
+              </Card>
             </div>
           )}
         </ModalTabPanel>

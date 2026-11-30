@@ -4,12 +4,12 @@ type: hub
 title: 배포·보존 잠금·검증 예산 운영
 status: active
 updated: 2026-11-25
-verified: { commit: fbf8630b, date: 2026-11-29 }
+verified: { commit: "560cb6a4", date: 2026-11-30 }
 sources:
   - path: AGENTS.md
     sha256: "6a114bb3e7c1c01e63f75603742e3aa7811719234dc84c2471b0d045fbb26bf4"
   - path: package.json
-    sha256: "438e5fc906d190ae6ff3e75af936f686e94d883375aff3ab996bcf06cd749d08"
+    sha256: abf8b7fb181005b015354b61b6381bf89422b817574b31a879f41c0abb93fd1b
   - path: .github/workflows/pages.yml
     sha256: "3d661834606ab2b66da309cbf8d8968032333e6ae8d6a708848c18bf3182459e"
   - path: docs/DEPLOY.md

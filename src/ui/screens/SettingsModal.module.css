@@ -89,6 +89,50 @@
 .optTwo { display: grid; justify-items: center; line-height: 1.15; }
 .optMark { font-size: var(--fs-1); font-weight: 700; color: var(--text-muted); }
 
+.appInfoCard { margin-top: auto; }
+.appInfoRow {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+.appInfoCrest {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: none;
+}
+.appInfoText {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.appInfoKo {
+  font-size: var(--fs-2);
+  font-weight: 800;
+  color: var(--text-strong);
+  line-height: 1.25;
+}
+.appInfoEn {
+  font-size: var(--fs-1);
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+.appVersionTag {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-teal-soft);
+  border: 1px solid var(--teal-border);
+  color: var(--home-tab-active-ink);
+  font-size: var(--fs-1);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (min-width: 640px) {
   .head {
     grid-template-columns: minmax(0, 1fr) 348px;

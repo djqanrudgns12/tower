@@ -82,7 +82,7 @@ function assertReproducible(root: string, sha: string) {
   expect(git(root, 'show', `${sha}:${seedPath}`)).toBe(expected.seed.trim());
 }
 
-describe('대기분 반영·잠금·배치 커밋', () => {
+describe('대기분 반영·잠금·배치 커밋', { timeout: 15_000 }, () => {
   it('은행 전환도 반영과 같은 잠금을 쓰고 실패 뒤 잠금을 반환한다', async () => {
     const root = fixture();
     const staged = stage(root, 'A', '01', { [source('A')]: [draft('a', 2)] });

@@ -4,10 +4,10 @@
 현재 운영 버전(`v1.0.0`)은 리뉴얼(R1~R5), WebP 원화 전환, GitHub Pages 정적 호스팅(`https://voca.ssamuniverse.com`)과 Cloudflare Workers + D1 기록·랭킹 서버(`https://voca-api.ssamuniverse.com`), 그리고 3~6학년 CR-1000 공동검수 공개 문제은행까지 개통된 상태입니다. 에이전트와 기여자는 **[LLM Wiki 색인](wiki/index.md)** · **[문서 허브](docs/README.md)** · **[llms.txt](llms.txt)**에서 최신 구조와 실시간 계약을 바로 확인할 수 있습니다.
 
 <!-- WIKI-AUTO:START:repo-stats -->
-- **제품·밸런스 판**: `v1.0.0` (30Hz 고정 틱 · 화풍 `design-41-kingdom-expedition` · WebP 원화 `378`장)
+- **제품·밸런스 판**: `v2.0.1` (30Hz 고정 틱 · 화풍 `design-41-kingdom-expedition` · WebP 원화 `378`장)
 - **게임 규모**: 학년별 맵 `4`종(3~6학년, 15×9 격자·슬롯 20칸) · 타워 `20`종(Lv4/Lv7 3단 진화) · 적 역할 `10`종 × 종족 `8`종 · 원정 보물 `12`종
 - **공개 문제은행**: 3~6학년 자기 학년 승인 **5,547문항** · 공유 포함 총 출제 풀 **6,583문항** (3학년 1140 · 4학년 1563 · 5학년 1869 · 6학년 2011)
-- **서버·인프라**: 정적 게임 `https://voca.ssamuniverse.com` (GitHub Pages) · 기록/랭킹 API `https://voca-api.ssamuniverse.com` (Cloudflare Workers 라우트 `7`종 + D1 테이블 `12`종)
+- **서버·인프라**: 정적 게임 `https://voca.ssamuniverse.com` (GitHub Pages) · 기록/랭킹 API `https://voca-api.ssamuniverse.com` (Cloudflare Workers 라우트 `8`종 + D1 테이블 `12`종)
 - **지식 베이스**: 전체 마크다운 `227`개 · 핵심 의사결정 `10`건 · 루트 npm 명령 `36`개
 <!-- WIKI-AUTO:END:repo-stats -->
 

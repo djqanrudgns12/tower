@@ -59,7 +59,7 @@ generated_by: tools/wiki/gen.mjs
 | [tools/assets/to-webp.mjs](../tools/assets/to-webp.mjs) | 171 | PNG → WebP 변환 도구 (docs/HOSTING_IMPL_PLAN.md §2). |
 | [tools/assets/webp-compare.mjs](../tools/assets/webp-compare.mjs) | 174 | PNG\|WebP 비교판(접촉판)과 화질 수치를 만든다 |
 | [tools/content/coverage-report.mjs](../tools/content/coverage-report.mjs) | 76 | 내부 실행 도구 |
-| [tools/orchestrate/commit-lock.mjs](../tools/orchestrate/commit-lock.mjs) | 281 | 추적 콘텐츠 쓰기·빌드·서버 시험·경로 한정 커밋을 하나의 잠금으로 묶는다. |
+| [tools/orchestrate/commit-lock.mjs](../tools/orchestrate/commit-lock.mjs) | 288 | 추적 콘텐츠 쓰기·빌드·서버 시험·경로 한정 커밋을 하나의 잠금으로 묶는다. |
 | [tools/orchestrate/content-loop.mjs](../tools/orchestrate/content-loop.mjs) | 678 | 문항 공동검수 전체 자동 루프(공동검수 절차 3~6단계, PRD §9.3). |
 | [tools/qa/perf.mjs](../tools/qa/perf.mjs) | 120 | global window, document, requestAnimationFrame, cancelAnimationFrame -- page.evaluate 안에서 도는 코드 |
 | [tools/qa/scenes.mjs](../tools/qa/scenes.mjs) | 273 | global window, document, getComputedStyle -- page.evaluate 안에서 도는 코드가 쓰는 브라우저 전역이다 |

@@ -14,7 +14,7 @@ generated_by: tools/wiki/gen.mjs
 
 | 항목 | 값 | 원본 |
 | --- | --- | --- |
-| 앱·규칙·밸런스 버전 | `1.0.0` / `0.5-candidate` / `1.0.0` | [package.json](../package.json), [balance.candidate.v0.4.json](../docs/contracts/balance.candidate.v0.4.json) |
+| 앱·규칙·밸런스 버전 | `2.0.1` / `0.5-candidate` / `1.0.0` | [package.json](../package.json), [balance.candidate.v0.4.json](../docs/contracts/balance.candidate.v0.4.json) |
 | 맵 버전 / 화풍 ID | `0.4-candidate` / `design-41-kingdom-expedition` | [product.defaults.v0.5.json](../docs/contracts/product.defaults.v0.5.json) |
 | 고정 틱 / 단위 체계 | `30Hz`, `10000 BP = 1.0`, `1000 milli = 1` | [balance.candidate.v0.4.json](../docs/contracts/balance.candidate.v0.4.json) |
 | 등록 원화 에셋 / PNG 예외 | WebP `378`장 / PNG 예외 `0`건 | [public/assets/manifest.json](../public/assets/manifest.json) |
@@ -93,7 +93,7 @@ generated_by: tools/wiki/gen.mjs
 
 ## 7. 기록·랭킹 서버 API 및 Cloudflare D1 스키마 (`server/`)
 
-- Worker: `vocabulary-td-api` · 도메인: `https://voca-api.ssamuniverse.com` · 허용 출처: `https://voca.ssamuniverse.com` · 랭킹 캐시: `60초` · D1: `vocabulary-td` · 정리 Cron: `0 19 * * *`
+- Worker: `vocabulary-td-api` · 도메인: `https://voca-api.ssamuniverse.com` · 허용 출처: `https://voca.ssamuniverse.com` · 랭킹 캐시: `20초` · D1: `vocabulary-td` · 정리 Cron: `0 19 * * *`
 
 ### 7.1 HTTP 엔드포인트 (`server/src/app.ts`)
 
@@ -106,6 +106,7 @@ generated_by: tools/wiki/gen.mjs
 | `POST` | `/v1/runs/start` | 필수(`Bearer`) | `recordRunStart` | [server/src/app.ts#L36](../server/src/app.ts#L36) |
 | `POST` | `/v1/runs/submit` | 필수(`Bearer`) | `submitCompletedRun` | [server/src/app.ts#L37](../server/src/app.ts#L37) |
 | `GET` | `/v1/leaderboard` | 필수(`Bearer`) | `getLeaderboard` | [server/src/app.ts#L38](../server/src/app.ts#L38) |
+| `GET` | `/v1/my-runs` | 필수(`Bearer`) | `getMyRuns` | [server/src/app.ts#L39](../server/src/app.ts#L39) |
 
 ### 7.2 D1 SQLite 테이블 (`server/migrations/0001_init.sql`)
 
@@ -119,7 +120,7 @@ generated_by: tools/wiki/gen.mjs
 | `question_keys` | 5 | O | 공개 은행 정답 키·검증 규칙·승인 조건(server/seed/question_keys.sql로 채운다). | [server/migrations/0001_init.sql#L64](../server/migrations/0001_init.sql#L64) |
 | `run_verification_rules` | 3 | O | - | [server/migrations/0001_init.sql#L73](../server/migrations/0001_init.sql#L73) |
 | `approved_run_conditions` | 5 | O | - | [server/migrations/0001_init.sql#L80](../server/migrations/0001_init.sql#L80) |
-| `completed_runs` | 26 | O | 기기가 보낸 종료 시각 원본(local_ended_at)을 따로 둔다. | [server/migrations/0001_init.sql#L91](../server/migrations/0001_init.sql#L91) |
+| `completed_runs` | 27 | O | 기기가 보낸 종료 시각 원본(local_ended_at)을 따로 둔다. | [server/migrations/0001_init.sql#L91](../server/migrations/0001_init.sql#L91) |
 | `rate_limits` | 8 | O | 한도를 넘는 증가는 CHECK가 막아 batch 전체가 되돌아간다(거부된 호출은 세지 않는다는 Postgres allow_lobby_rpc와 같다). | [server/migrations/0001_init.sql#L200](../server/migrations/0001_init.sql#L200) |
 | `standings` | 17 | O | - | [server/migrations/0003_school_honor.sql#L5](../server/migrations/0003_school_honor.sql#L5) |
 | `ranking_seasons` | 3 | O | 은행·지도 조합의 승인과 별도로 시즌 제출을 닫아도 과거 순위는 계속 조회한다. | [server/migrations/0004_ranking_seasons.sql#L2](../server/migrations/0004_ranking_seasons.sql#L2) |
@@ -130,4 +131,4 @@ generated_by: tools/wiki/gen.mjs
 | --- | --- | --- |
 | `daily_visitor_hashes_counted` | `AFTER INSERT ON daily_visitor_hashes` | [server/migrations/0001_init.sql#L33](../server/migrations/0001_init.sql#L33) |
 | `run_start_dedup_counted` | `AFTER INSERT ON run_start_dedup` | [server/migrations/0001_init.sql#L56](../server/migrations/0001_init.sql#L56) |
-| `completed_runs_standings` | `AFTER INSERT ON completed_runs` | [server/migrations/0003_school_honor.sql#L56](../server/migrations/0003_school_honor.sql#L56) |
+| `completed_runs_standings` | `AFTER INSERT ON completed_runs` | [server/migrations/0005_include_abandoned_runs.sql#L24](../server/migrations/0005_include_abandoned_runs.sql#L24) |
