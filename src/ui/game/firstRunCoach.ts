@@ -5,8 +5,11 @@ import type { GameView } from '../../application/view';
 export type CoachMark = 'place' | 'start';
 const KEY = 'vocabulary-td.coach';
 
+export const PLACE_COACH_TEXT = '타워를 끌어 놓거나 고른 뒤 빈 돌 받침에서 엔터로 놓아요.';
+export const FIELD_KEY_HINT = '숫자키로 타워를 고르고 화살표로 자리를 옮겨 엔터로 놓아요. Z나 백스페이스로 방금 설치를 되돌리고 Esc로 선택을 풀어요.';
+
 export const COACH_TEXT: Record<CoachMark, string> = {
-  place: '타워를 끌어다 길 옆 돌 받침에 놓아요.',
+  place: PLACE_COACH_TEXT,
   start: '전투 시작을 누르면 적이 와요.',
 };
 

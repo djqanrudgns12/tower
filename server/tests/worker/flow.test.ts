@@ -136,21 +136,21 @@ describe('제출 → 랭킹', () => {
     expect((await ranking(alice, q)).body.totalCount).toBe(3);
   });
 
-  it('0웨이브여도 1문항 이상 풀고 양수 점수를 얻은 중단 판은 랭킹과 내 기록(/v1/my-runs)에 반영된다', async () => {
+  it('0웨이브 또는 ABANDON 중단 판은 제출이 거절되고 랭킹과 내 기록(/v1/my-runs)에 노출되지 않는다', async () => {
     const dave = await t.newDevice();
-    const runId = crypto.randomUUID();
-    expect((await t.call('/v1/runs/start', { token: dave.token, body: { p_run_id: runId } })).status).toBe(200);
-    const submitted = await t.call('/v1/runs/submit', {
+    const zeroWaveId = crypto.randomUUID();
+    expect((await t.call('/v1/runs/start', { token: dave.token, body: { p_run_id: zeroWaveId } })).status).toBe(200);
+    const zeroWaveRes = await t.call('/v1/runs/submit', {
       token: dave.token,
       body: {
-        p_run_id: runId,
+        p_run_id: zeroWaveId,
         p_nickname: '중단수호자',
         p_grade: 3,
         p_difficulty: 'Normal',
-        p_pt: 15,
+        p_pt: 67,
         p_completed_wave: 0,
-        p_correct: 1,
-        p_wrong: 0,
+        p_correct: 5,
+        p_wrong: 1,
         p_skipped: 0,
         p_content_mode: 'published',
         p_balance_version: '2.0.0',
@@ -160,28 +160,46 @@ describe('제출 → 랭킹', () => {
         p_ended_at_wave: 1,
         p_end_reason: 'QUIT',
         p_answers: [{ encounterId: 1, questionId: 'q-a', revision: 1, choice: 'a', phase: 'prep', wave: 1 }],
-        p_active_ticks: 15,
+        p_active_ticks: 30,
       },
     });
-    expect(submitted.status, JSON.stringify(submitted.body)).toBe(200);
-    expect(submitted.body).toEqual({ ok: true, status: 'recorded', verificationLevel: 'question_regraded_combat_bounded' });
+    expect([zeroWaveRes.status, zeroWaveRes.body.error]).toEqual([422, 'PLAUSIBILITY_REJECTED']);
+
+    const abandonId = crypto.randomUUID();
+    expect((await t.call('/v1/runs/start', { token: dave.token, body: { p_run_id: abandonId } })).status).toBe(200);
+    const abandonRes = await t.call('/v1/runs/submit', {
+      token: dave.token,
+      body: {
+        p_run_id: abandonId,
+        p_nickname: '중단수호자',
+        p_grade: 3,
+        p_difficulty: 'Normal',
+        p_pt: 67,
+        p_completed_wave: 1,
+        p_correct: 5,
+        p_wrong: 1,
+        p_skipped: 0,
+        p_content_mode: 'published',
+        p_balance_version: '2.0.0',
+        p_bank_version: 'test-bank',
+        p_map_id: 'garden_u',
+        p_ended_at: new Date().toISOString(),
+        p_ended_at_wave: 1,
+        p_end_reason: 'ABANDON',
+        p_answers: Array.from({ length: 5 }, (_, i) => ({ encounterId: i + 1, questionId: 'q-a', revision: 1, choice: 'a', phase: 'prep', wave: 1 })),
+        p_active_ticks: 1800,
+      },
+    });
+    expect([abandonRes.status, abandonRes.body.error]).toEqual([422, 'PLAUSIBILITY_REJECTED']);
 
     const single = await ranking(dave, 'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=all_time');
-    expect(single.body.myEntry).toMatchObject({ nickname: '중단수호자', primaryValue: 15, secondaryLabel: '0웨이브', runIds: [runId] });
+    expect(single.body.myEntry).toBeNull();
 
     const honor = await ranking(dave, 'p_tab=honor_points&p_grade=3&p_difficulty=Normal&p_period=all_time');
-    expect(honor.body.myEntry).toMatchObject({ primaryValue: 17, secondaryLabel: '기록 1판', runIds: [runId] });
+    expect(honor.body.myEntry).toBeNull();
 
     const myRuns = await t.call('/v1/my-runs?p_grade=3&p_period=all_time', { token: dave.token });
     expect(myRuns.status).toBe(200);
-    expect(myRuns.body.runs).toHaveLength(1);
-    expect((myRuns.body.runs as Array<Record<string, unknown>>)[0]).toMatchObject({
-      runId,
-      nickname: '중단수호자',
-      pt: 15,
-      honorPt: 17,
-      completedWave: 0,
-      endReason: 'QUIT',
-    });
+    expect(myRuns.body.runs).toEqual([]);
   });
 });

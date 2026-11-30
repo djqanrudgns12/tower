@@ -10,8 +10,6 @@ import {
   flushPendingRunSyncs,
   getRejectionMessage,
   queueAndFlushCompletedRun,
-  sendAbandonedRunKeepalive,
-  stashAbandonedRunSync,
 } from '../persistence/lobbyClient';
 import { recordFinishedRun, type ReviewDelta } from '../persistence/reviewNote';
 import { buildRunRecord } from './runRecord';
@@ -52,7 +50,6 @@ export class RunController {
   private completedRecord: { record: RunRecord; localSaved: boolean } | null = null;
   private saveStatus: RunSaveStatus = 'untracked';
   private saveRejectMessage: string | null = null;
-  private abandonedRecorded = false;
   private noticeSeq = 1;
   private hitches: number[] = [];
   readonly renderQuality = new RenderQuality();
@@ -111,7 +108,6 @@ export class RunController {
     this.renderQuality.resetSample();
     this.raf = requestAnimationFrame(this.frame);
     document.addEventListener('visibilitychange', this.onVisibility);
-    if (typeof window !== 'undefined') window.addEventListener('pagehide', this.onPageHide);
   }
 
   stop() {
@@ -119,26 +115,13 @@ export class RunController {
     this.running = false;
     cancelAnimationFrame(this.raf);
     document.removeEventListener('visibilitychange', this.onVisibility);
-    if (typeof window !== 'undefined') window.removeEventListener('pagehide', this.onPageHide);
   }
 
-  /** 화면을 떠날 때. 유효한 중단 플레이(1문항+ 양수 점수 또는 1웨이브+)는 서버·로컬에 반영하고 0점 판은 폐기한다. */
+  /** 화면을 떠날 때. 끝나지 않은 판(새로고침·탭 닫기 등)은 기록·랭킹에 남기지 않고 폐기한다(이어하기 없음). */
   dispose() {
     this.stop();
     if (this.s.phase !== 'GAME_OVER') {
-      if (this.recordOnFinish && !this.abandonedRecorded) {
-        const rec = { ...buildRunRecord(this.s), endReason: this.s.endReason ?? 'ABANDON' };
-        if (isRankableRun(rec)) {
-          this.abandonedRecorded = true;
-          const playerId = this.s.config.playerId;
-          stashAbandonedRunSync(rec, playerId);
-          void addRecord(rec).then(() => queueAndFlushCompletedRun(rec, playerId)).catch(() => undefined);
-        } else {
-          cancelRunStartRetry(this.s.config.runId);
-        }
-      } else {
-        cancelRunStartRetry(this.s.config.runId);
-      }
+      cancelRunStartRetry(this.s.config.runId);
     }
     this.listeners.clear();
     this.eventListeners.clear();
@@ -321,7 +304,8 @@ export class RunController {
     const s = this.s;
     this.reviewDelta = recordFinishedRun(s.quiz.history, s.config.bankId, this.ctx.questions);
     const record = buildRunRecord(s);
-    if (!isRankableRun(record)) {
+    const hasProgress = record.completedWave >= 1 || (record.correct + record.wrong + record.skipped >= 1 && record.pt > 0);
+    if (!hasProgress) {
       cancelRunStartRetry(s.config.runId);
       this.saveStatus = 'untracked';
       this.publish([]);
@@ -349,6 +333,10 @@ export class RunController {
         completed.localSaved = true;
       }
       this.setSaveStatus('saved');
+      if (!isRankableRun(completed.record)) {
+        this.completedRecord = null;
+        return;
+      }
       const outcome = await queueAndFlushCompletedRun(completed.record, this.s.config.playerId);
       if (outcome === 'synced') this.setSaveStatus('synced');
       else if (outcome === 'pending') this.setSaveStatus('pending');
@@ -361,15 +349,6 @@ export class RunController {
       this.setSaveStatus('failed');
     }
   }
-
-  private onPageHide = () => {
-    if (this.s.phase === 'GAME_OVER' || !this.recordOnFinish || this.abandonedRecorded) return;
-    const rec = { ...buildRunRecord(this.s), endReason: this.s.endReason ?? 'ABANDON' };
-    if (!isRankableRun(rec)) return;
-    this.abandonedRecorded = true;
-    stashAbandonedRunSync(rec, this.s.config.playerId);
-    sendAbandonedRunKeepalive(rec);
-  };
 
   private onVisibility = () => {
     if (document.visibilityState === 'hidden' && this.s.phase !== 'GAME_OVER') {

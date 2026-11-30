@@ -1,0 +1,126 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { expect, test, type Page } from './tower-browser';
+import grade3 from '../../src/content/questions/grade3.json' with { type: 'json' };
+import grade3Dev from '../../src/content/questions/grade3.dev.json' with { type: 'json' };
+
+const candidatePath = new URL('../../src/content/questions/grade3.candidate.json', import.meta.url);
+const grade3Candidate: typeof grade3Dev = existsSync(candidatePath) ? JSON.parse(readFileSync(candidatePath, 'utf8')) : { ...grade3Dev, questions: [] };
+const answerBySet = new Map<string, string>();
+for (const bank of [grade3, grade3Candidate, grade3Dev]) {
+  for (const q of bank.questions) answerBySet.set(q.options.map(o => o.text).sort().join('|'), q.options.find(o => o.id === q.correctOptionId)!.text);
+}
+
+async function answerAllPrep(page: Page) {
+  for (let i = 0; i < 10; i++) {
+    if (await page.getByRole('button', { name: '전투 시작' }).isVisible()) return;
+    const panel = page.getByRole('region', { name: '어휘 문제' });
+    const opts = panel.getByRole('group', { name: '보기' }).getByRole('button');
+    if (await opts.first().isEnabled({ timeout: 300 }).catch(() => false)) {
+      const shown = await panel.locator('[data-option-text]').allInnerTexts();
+      const correct = answerBySet.get([...shown].sort().join('|'));
+      const idx = correct ? shown.findIndex(t => t === correct) : 0;
+      const target = opts.nth(idx >= 0 ? idx : 0);
+      await target.click();
+      await expect(target).toBeDisabled();
+    }
+    const next = panel.getByRole('button', { name: '다음 문제' });
+    if (await next.isVisible({ timeout: 500 }).catch(() => false)) {
+      await expect(next).toBeEnabled({ timeout: 6000 });
+      await next.click();
+    }
+    await page.waitForTimeout(1050);
+  }
+}
+
+test.describe('키보드 배치·되돌리기 및 연습/정규 조작 안내 통일', () => {
+  test('정규 판: 타워 선택 → 방향키 → Enter로 배치가 완료되고, Z/Backspace로 되돌릴 수 있다', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await page.evaluate(() => {
+      indexedDB.deleteDatabase('vocabulary-td');
+      localStorage.setItem('vocabulary-td.settings', JSON.stringify({ soundOn: false }));
+    });
+    await page.reload();
+
+    await page.getByRole('textbox', { name: '닉네임' }).fill('키보드수비');
+    await page.getByRole('button', { name: '새 게임', exact: true }).click();
+    await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible({ timeout: 15_000 });
+    await answerAllPrep(page);
+
+    await expect(page.getByRole('button', { name: '전투 시작' })).toBeVisible();
+    // 정규 판 조작 안내 문구 확인
+    const commonHint = '타워를 끌어 놓거나 고른 뒤 빈 돌 받침에서 엔터로 놓아요.';
+    await expect(page.locator('main').getByText(commonHint)).toBeVisible();
+
+    const goldTextBefore = await page.getByRole('img', { name: /^골드 \d+/ }).getAttribute('aria-label');
+    const goldBefore = Number(goldTextBefore?.match(/\d+/)?.[0] ?? 0);
+
+    // 타워 칸에서 키보드로 첫 타워 선택 → 전장에 자동 포커스 → 방향키 → Enter로 즉시 배치 완료
+    const firstTowerOption = page.getByRole('listbox', { name: '타워 칸' }).getByRole('option').first();
+    await firstTowerOption.focus();
+    await page.keyboard.press('Enter');
+    await expect(firstTowerOption).toHaveAttribute('aria-selected', 'true');
+
+    const field = page.getByRole('application', { name: /전장/ });
+    await expect(field).toBeFocused();
+
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+
+    await expect(page.getByRole('application', { name: /타워 1개/ })).toBeVisible();
+    const goldTextAfterBuild = await page.getByRole('img', { name: /^골드 \d+/ }).getAttribute('aria-label');
+    const goldAfterBuild = Number(goldTextAfterBuild?.match(/\d+/)?.[0] ?? 0);
+    expect(goldAfterBuild).toBeLessThan(goldBefore);
+
+    // 3초 이내 키보드 Z로 방금 설치 되돌리기 → 타워 0개, 골드 전액 환불
+    await expect(field).toBeFocused();
+    await page.keyboard.press('z');
+    await expect(page.getByRole('application', { name: /타워 0개/ })).toBeVisible();
+    await expect(page.getByRole('img', { name: `골드 ${goldBefore}` })).toBeVisible();
+
+    // 숫자키 1로 재선택 → 방향키 → Enter 배치 → Backspace로 되돌리기
+    await page.keyboard.press('1');
+    await expect(firstTowerOption).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('application', { name: /타워 1개/ })).toBeVisible();
+
+    await page.keyboard.press('Backspace');
+    await expect(page.getByRole('application', { name: /타워 0개/ })).toBeVisible();
+    await expect(page.getByRole('img', { name: `골드 ${goldBefore}` })).toBeVisible();
+  });
+
+  test('연습 판: 정규와 동일한 배치 안내를 표시하고 키보드만으로 배치·되돌리기를 할 수 있다', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await page.evaluate(() => {
+      indexedDB.deleteDatabase('vocabulary-td');
+      localStorage.removeItem('vocabulary-td.settings');
+    });
+    await page.reload();
+    await page.getByRole('button', { name: '처음이라면 연습부터' }).click();
+
+    const panel = page.getByRole('region', { name: '어휘 문제' });
+    await expect(panel).toBeVisible({ timeout: 15_000 });
+    await answerAllPrep(page);
+
+    await expect(page.getByRole('button', { name: '전투 시작' })).toBeVisible();
+    const commonHint = '타워를 끌어 놓거나 고른 뒤 빈 돌 받침에서 엔터로 놓아요.';
+    await expect(page.locator('main').getByText(commonHint)).toBeVisible();
+
+    // 숫자키 1로 타워 선택 후 방향키 → Enter 배치
+    await page.keyboard.press('1');
+    const field = page.getByRole('application', { name: /전장/ });
+    await expect(field).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('application', { name: /타워 1개/ })).toBeVisible();
+
+    // Z 키로 되돌리기 후 다시 배치
+    await page.keyboard.press('z');
+    await expect(page.getByRole('application', { name: /타워 0개/ })).toBeVisible();
+    await page.keyboard.press('1');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('application', { name: /타워 1개/ })).toBeVisible();
+  });
+});

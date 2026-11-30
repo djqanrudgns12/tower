@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { APP_NAME_EN, APP_NAME_KO, APP_VERSION } from '../../appMeta';
+import { APP_BUILD_ID, APP_NAME_EN, APP_NAME_KO, APP_VERSION } from '../../appMeta';
 import { flushPendingRunSyncs, getPendingSyncCount, subscribeRankingSync } from '../../application/lobby';
 import {
   BGM_STEPS,
@@ -275,8 +275,10 @@ export function SettingsModal({ settings, inRun = false, onUpdate, onHistoryClea
                 {shortcutsOpen && (
                   <dl className={css.shortcutList}>
                     <div><dt>1~4</dt><dd>문제 보기 고르기</dd></div>
-                    <div><dt>1~6</dt><dd>타워 종류 선택</dd></div>
-                    <div><dt>Space</dt><dd>전투 시작 · 다음 문제</dd></div>
+                    <div><dt>1~6</dt><dd>배치 단계 타워 선택</dd></div>
+                    <div><dt>방향키 / Enter</dt><dd>전장 자리 이동 · 타워 설치</dd></div>
+                    <div><dt>Z / Backspace</dt><dd>방금 설치 되돌리기</dd></div>
+                    <div><dt>Space / Enter</dt><dd>다음 문제 · 버튼 실행</dd></div>
                     <div><dt>Esc / M</dt><dd>창 닫기 · 소리 켜고 끄기</dd></div>
                   </dl>
                 )}
@@ -330,7 +332,9 @@ export function SettingsModal({ settings, inRun = false, onUpdate, onHistoryClea
                     <span className={css.appInfoKo}>{APP_NAME_KO}</span>
                     <span className={css.appInfoEn}>{APP_NAME_EN}</span>
                   </div>
-                  <span className={css.appVersionTag}>v{APP_VERSION}</span>
+                  <span className={css.appVersionTag} data-build-id={APP_BUILD_ID}>
+                    v{APP_VERSION}{APP_BUILD_ID !== 'dev' ? ` · ${APP_BUILD_ID}` : ''}
+                  </span>
                 </div>
               </Card>
             </div>

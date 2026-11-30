@@ -30,7 +30,7 @@ import { EvolveCard } from './EvolveCard';
 import { evolutionChoices, previewForm, previewMarker, towerForm, undoBuildCommand, upgradeCommand, upgradeCost, type FormId } from './evolution';
 import { FieldOverlay, TowerTools, type FieldFlash } from './FieldOverlay';
 import { FULL_VIEW, toScreenPoint, WORLD_CELL } from './fieldGeometry';
-import { COACH_TEXT, currentCoach, markCoachDone, readCoachDone } from './firstRunCoach';
+import { COACH_TEXT, currentCoach, FIELD_KEY_HINT, markCoachDone, readCoachDone } from './firstRunCoach';
 import { NEXT_FOES } from './gameCopy';
 import css from './GameScreen.module.css';
 import { Hud } from './Hud';
@@ -401,16 +401,30 @@ export function GameScreen({
     onDrop: (type, slotId) => { build(slotId, type, false); },
   });
 
-  const onArm = (type: TowerId) => {
+  const onArm = useCallback((type: TowerId, viaKeyboard = false, toggle = true) => {
     if (armed === type) {
-      clear();
+      if (toggle) {
+        clear();
+        return;
+      }
+      if (viaKeyboard) {
+        setCursor(c => c ?? map.slots.find(s => !occupied.has(s.id))?.id ?? map.slots[0]?.id ?? null);
+        requestAnimationFrame(() => fieldRef.current?.querySelector<HTMLElement>('[data-keyscope="field"]')?.focus());
+      }
       return;
     }
     setSelection({ ...EMPTY, previewType: type });
     setEvolveOpen(false);
     const reason = blockReason(type);
-    if (reason) showFlash(reason);
-  };
+    if (reason) {
+      showFlash(reason);
+      return;
+    }
+    if (viaKeyboard) {
+      setCursor(c => c ?? map.slots.find(s => !occupied.has(s.id))?.id ?? map.slots[0]?.id ?? null);
+      requestAnimationFrame(() => fieldRef.current?.querySelector<HTMLElement>('[data-keyscope="field"]')?.focus());
+    }
+  }, [armed, clear, blockReason, showFlash, map.slots, occupied]);
 
   /** 키보드·목록으로 고른 뒤 전장 옆 메뉴의 첫 단추로 포커스를 옮긴다(PRD §12.4). */
   const focusOverlay = () => requestAnimationFrame(() => {
@@ -426,14 +440,35 @@ export function GameScreen({
 
   const onFieldKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return;
+    if (!e.altKey && !e.ctrlKey && !e.metaKey) {
+      const idx = ['1', '2', '3', '4', '5', '6'].indexOf(e.key);
+      if (idx >= 0 && towers[idx]) {
+        e.preventDefault();
+        onArm(towers[idx]!, true, false);
+        return;
+      }
+    }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
       setCursor(c => nextSlot(map.slots, c, e.key as Arrow));
-    } else if ((e.key === 'Enter' || e.key === ' ') && cursor) {
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      const targetSlot = cursor ?? map.slots.find(s => !occupied.has(s.id))?.id ?? map.slots[0]?.id ?? null;
+      if (!targetSlot) return;
       e.preventDefault();
-      const builtHere = view.towers.some(t => t.slotId === cursor);
-      pickSlot(cursor);
-      if (builtHere || !armed) focusOverlay();
+      if (cursor !== targetSlot) setCursor(targetSlot);
+      const builtHere = view.towers.some(t => t.slotId === targetSlot);
+      if (armed && !builtHere) {
+        build(targetSlot, armed, true);
+      } else {
+        pickSlot(targetSlot);
+        focusOverlay();
+      }
+    } else if ((e.key === 'Backspace' || e.key.toLowerCase() === 'z') && !e.altKey) {
+      const undoTower = lastBuilt !== null ? view.towers.find(t => t.id === lastBuilt && t.undoable) : null;
+      if (undoTower) {
+        e.preventDefault();
+        onUndo(undoTower.id);
+      }
     } else if (e.key === 'Escape') {
       e.preventDefault();
       clear();
@@ -519,7 +554,7 @@ export function GameScreen({
     }
   };
   /** 설치 되돌리기: 전액 환불. 시간이 지났으면 엔진이 거절하고 이유를 짧게 보인다. */
-  const onUndo = (towerId: number) => {
+  const onUndo = useCallback((towerId: number) => {
     const tower = view.towers.find(t => t.id === towerId);
     const r = controller.dispatch(undoBuildCommand(towerId));
     if (!r.ok) {
@@ -528,9 +563,44 @@ export function GameScreen({
     }
     setFlash(null);
     setLastBuilt(null);
-    if (selection.towerId === towerId) clear();
+    clear();
     refocusField();
-  };
+  }, [controller, view.towers, showFlash, clear, refocusField]);
+
+  useEffect(() => {
+    if (paused || evolveOpen || recruitOpen) return;
+    const down = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || e.isComposing || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable], [role="dialog"]')) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        const undoTower = lastBuilt !== null ? view.towers.find(t => t.id === lastBuilt && t.undoable) : null;
+        if (undoTower) {
+          e.preventDefault();
+          onUndo(undoTower.id);
+        }
+        return;
+      }
+      if (e.ctrlKey || e.metaKey) return;
+      if (view.phase === 'BUILD') {
+        const idx = ['1', '2', '3', '4', '5', '6'].indexOf(e.key);
+        if (idx >= 0 && towers[idx] && !target?.closest('[data-keyscope="field"]')) {
+          e.preventDefault();
+          onArm(towers[idx]!, true, false);
+          return;
+        }
+        if ((e.key === 'Backspace' || e.key.toLowerCase() === 'z') && !target?.closest('[data-keyscope="field"]')) {
+          const undoTower = lastBuilt !== null ? view.towers.find(t => t.id === lastBuilt && t.undoable) : null;
+          if (undoTower) {
+            e.preventDefault();
+            onUndo(undoTower.id);
+          }
+        }
+      }
+    };
+    window.addEventListener('keydown', down);
+    return () => window.removeEventListener('keydown', down);
+  }, [paused, evolveOpen, recruitOpen, view.phase, view.towers, towers, lastBuilt, onArm, onUndo]);
   const onSell = () => {
     if (!selectedTower) return;
     if (towerResult(controller.dispatch({ type: 'sell', towerId: selectedTower.id }))) {
@@ -757,7 +827,7 @@ export function GameScreen({
         onFocus={onFieldFocus}
         onBlur={() => setFieldFocused(false)}
       />
-      <p id="field-keys" className="sr-only">화살표로 설치 자리를 옮기고 엔터로 고릅니다. Esc는 선택을 풉니다.</p>
+      <p id="field-keys" className="sr-only">{FIELD_KEY_HINT}</p>
       <p className="sr-only" aria-live="polite">{keyboardSlotId ? slotDescription(controller.ctx, view, keyboardSlotId) : ''}</p>
       <div data-overlay>
         <FieldOverlay

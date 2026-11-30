@@ -86,6 +86,7 @@ export function ResultScreen({ state, controller, reviewDelta = null, previousBe
   const rankable = isRankableRun({
     contentMode: state.config.contentMode,
     completedWave: state.completedWave,
+    endReason: state.endReason ?? undefined,
     pt: state.pt,
     correct: state.stats.correct,
     wrong: state.stats.wrong,
@@ -167,7 +168,7 @@ export function ResultScreen({ state, controller, reviewDelta = null, previousBe
 
               <p className={css.ranking}>{T.ranking} <strong>{honorPt > 0 ? `+${fmtNumber(honorPt)}` : '0'}</strong></p>
               {state.config.contentMode === 'published' && !rankable && (
-                <p className={css.shareHint}>1문항 이상 풀고 점수를 얻으면 서버 랭킹에 올라가요.</p>
+                <p className={css.shareHint}>1웨이브 이상 지켜야 공개 랭킹에 올라가요.</p>
               )}
               {onOpenNote && noteParts.length > 0 && (
                 <div className={css.note}>

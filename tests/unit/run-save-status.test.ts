@@ -118,26 +118,29 @@ describe('완주 기록 저장 상태', () => {
     expect((await listPendingRunSyncs()).map(item => item.record)).toEqual([record]);
   });
 
-  it('0문항 0웨이브 빈 판은 폐기하고, 0웨이브 1문항+ 양수 점수 중단 판은 서버 큐에 적재한다', async () => {
+  it('0문항 0웨이브 빈 판은 폐기하고, 0웨이브 1문항+ 양수 점수 끝내기 판은 개인 기록에만 남기고 서버 큐에는 올리지 않는다', async () => {
     const emptyController = finishRun({ completedWave: 0, answer: false });
     expect(emptyController.getSaveStatus()).toBe('untracked');
     expect(await listRecords()).toEqual([]);
     expect(await listPendingRunSyncs()).toEqual([]);
 
     const partial = finishRun({ completedWave: 0, answer: true });
-    await vi.waitFor(() => expect(partial.getSaveStatus()).toBe('pending'));
+    await vi.waitFor(() => expect(partial.getSaveStatus()).toBe('saved'));
     expect((await listRecords()).map(r => r.runId)).toEqual([partial.state.config.runId]);
-    expect((await listPendingRunSyncs()).map(q => q.runId)).toEqual([partial.state.config.runId]);
+    expect(await listPendingRunSyncs()).toEqual([]);
+    expect(resultMarkup(partial)).toContain('1웨이브 이상 지켜야 공개 랭킹에 올라가요.');
   });
 
-  it('판이 GAME_OVER 전에 dispose로 이탈돼도 1문항 이상 풀고 양수 점수면 기록·전송 큐에 남긴다', async () => {
+  it('판이 GAME_OVER 전에 dispose로 이탈돼도 개인 기록과 전송 큐에 남기지 않는다', async () => {
     const { ctx, s } = newRun();
     s.config.contentMode = 'published';
+    s.completedWave = 1;
     const controller = new RunController(ctx, s, { recordOnFinish: true });
     expect(controller.dispatch({ type: 'answer', encounterId: s.quiz.current!.id, choice: correctChoice(ctx, s) }).ok).toBe(true);
     controller.dispose();
-    await vi.waitFor(async () => expect((await listPendingRunSyncs()).map(q => q.runId)).toContain(s.config.runId));
-    expect((await listRecords()).map(r => r.runId)).toContain(s.config.runId);
+    await new Promise(r => setTimeout(r, 30));
+    expect(await listPendingRunSyncs()).toEqual([]);
+    expect(await listRecords()).toEqual([]);
   });
 
   it('서버 전송이 성공하면 synced, 영구 거절되면 rejected 상태를 보여 준다', async () => {

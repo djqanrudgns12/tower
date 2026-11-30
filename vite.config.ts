@@ -49,6 +49,12 @@ const stampServiceWorker: Plugin = {
     const stamp = hash.digest('hex').slice(0, 12);
     const swSource = readFileSync(swPath, 'utf8');
     writeFileSync(swPath, swSource.replace('__VOCA_SW_BUILD__', stamp), 'utf8');
+    if (existsSync(indexHtml)) {
+      const htmlSource = readFileSync(indexHtml, 'utf8');
+      if (htmlSource.includes('__VOCA_BUILD_ID__')) {
+        writeFileSync(indexHtml, htmlSource.replaceAll('__VOCA_BUILD_ID__', stamp), 'utf8');
+      }
+    }
   },
 };
 

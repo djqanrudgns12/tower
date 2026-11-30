@@ -2,7 +2,6 @@ import { z } from 'zod';
 import {
   getAccessToken,
   readApiEnv,
-  readStoredAccessTokenSync,
   rejectAccessToken,
   setPublicRecordNotice,
   type ApiEnv,
@@ -26,12 +25,10 @@ import {
   type TelemetrySnapshot,
 } from '../contracts/lobby';
 import {
-  addRecord,
   countPendingRunSyncs,
   deferPendingRunSync,
   enqueueRunSync,
   getPendingRunSync,
-  incrementPendingRunAttempts,
   listPendingRunSyncs,
   listRecords,
   removePendingRunSync,
@@ -40,8 +37,6 @@ import {
 
 const VISIT_DAY_KEY = 'vocabulary-td.visitDay';
 const ABANDON_STASH_KEY = 'vocabulary-td.pendingAbandonRuns';
-const MAX_ABANDON_STASH = 20;
-const KEEPALIVE_MAX_BYTES = 60_000;
 /** 학교 와이파이 순간 지터·공유기 NAT 재협상을 견디도록 8초로 둔다. */
 const RPC_TIMEOUT_MS = 8000;
 
@@ -130,8 +125,8 @@ function matchesSchoolFilter(record: RunRecord, schoolCode: string, schoolName: 
 function formatLocalSecondaryLabel(r: RunRecord, extraTag?: string): string {
   const totalQ = r.correct + r.wrong + r.skipped;
   const acc = totalQ > 0 ? Math.round((r.correct * 100) / totalQ) : 0;
-  const abandonTag = !extraTag && (r.endReason === 'QUIT' || r.endReason === 'ABANDON') ? ' · 중단' : '';
-  return `${r.grade}학년 · ${r.completedWave}웨이브 · 정답 ${acc}%${extraTag ? ` · ${extraTag}` : abandonTag}`;
+  const earlyTag = !extraTag && r.completedWave === 0 ? ' · 조기 종료' : !extraTag && r.endReason === 'QUIT' ? ' · 끝내기' : '';
+  return `${r.grade}학년 · ${r.completedWave}웨이브 · 정답 ${acc}%${extraTag ? ` · ${extraTag}` : earlyTag}`;
 }
 
 /** 로컬 IndexedDB 기록으로부터 4대 분류 순위표를 계산한다(개발/미설정 환경 폴백 및 오프라인 ‘내 기록’ 탭 겸용). */
@@ -146,7 +141,7 @@ export async function buildLocalRanking(
   const records = (await listRecords().catch(() => [])).filter(record =>
     record.balanceVersion === balanceVersion &&
     (week === null || kstIsoWeekKey(new Date(record.endedAt)) === week) &&
-    (record.completedWave >= 1 || (record.completedWave === 0 && record.correct + record.wrong + record.skipped >= 1 && record.pt > 0)),
+    record.endReason !== 'ABANDON',
   );
   const cleanNick = currentNickname.trim();
   const filterCode = cleanPublicSchoolCode(query.schoolCode);
@@ -154,6 +149,7 @@ export async function buildLocalRanking(
 
   if (query.tab === 'local_device') {
     const filtered = records.filter(r =>
+      (r.completedWave >= 1 || (r.correct + r.wrong + r.skipped >= 1 && r.pt > 0)) &&
       (query.grade === 'all' || r.grade === query.grade) && matchesSchoolFilter(r, filterCode, filterName),
     );
     const sorted = [...filtered].sort((a, b) => b.pt - a.pt || b.completedWave - a.completedWave || a.endedAt.localeCompare(b.endedAt));
@@ -191,9 +187,11 @@ export async function buildLocalRanking(
     return { source: 'local_fallback', entries, totalCount: sorted.length, myEntry };
   }
 
+  const rankableRecords = records.filter(r => r.completedWave >= 1);
+
   if (query.tab === 'honor_points') {
     const byNick = new Map<string, { nickname: string; grade: 3 | 4 | 5 | 6; sum: number; count: number; lastAt: string; schoolName: string }>();
-    for (const r of records) {
+    for (const r of rankableRecords) {
       if (query.grade !== 'all' && r.grade !== query.grade) continue;
       if (!matchesSchoolFilter(r, filterCode, filterName)) continue;
       const pts = computeHonorPoints(r);
@@ -235,7 +233,7 @@ export async function buildLocalRanking(
   }
 
   const targetGrade = query.grade === 'all' ? 3 : query.grade;
-  const league = records.filter(
+  const league = rankableRecords.filter(
     r => r.grade === targetGrade && r.difficulty === query.difficulty && matchesSchoolFilter(r, filterCode, filterName),
   );
   const byNick = new Map<string, RunRecord>();
@@ -286,7 +284,7 @@ export async function buildLocalRanking(
 function myRunToEntry(item: MyRunItem, rank: number, pending: boolean): RankingEntry {
   const totalQ = item.correct + item.wrong + item.skipped;
   const acc = totalQ > 0 ? Math.round((item.correct * 100) / totalQ) : 0;
-  const tag = pending ? ' · 전송 대기' : (item.endReason === 'QUIT' || item.endReason === 'ABANDON') ? ' · 중단' : '';
+  const tag = pending ? ' · 전송 대기' : item.completedWave === 0 ? ' · 조기 종료' : item.endReason === 'QUIT' ? ' · 끝내기' : '';
   return {
     rank,
     playerIdHash: item.runId.slice(0, 16),
@@ -614,87 +612,15 @@ function buildSubmitPayload(r: RunRecord): Record<string, unknown> {
   };
 }
 
-interface StashedAbandonRun {
-  record: RunRecord;
-  playerId: string;
-}
-
-function readAbandonStash(): StashedAbandonRun[] {
+function clearLegacyAbandonStash(): void {
   try {
-    const raw = localStorage.getItem(ABANDON_STASH_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is StashedAbandonRun =>
-      typeof item === 'object' && item !== null &&
-      typeof (item as StashedAbandonRun).playerId === 'string' &&
-      typeof (item as StashedAbandonRun).record?.runId === 'string',
-    );
-  } catch {
-    return [];
-  }
-}
-
-function writeAbandonStash(items: readonly StashedAbandonRun[]): void {
-  try {
-    if (items.length === 0) localStorage.removeItem(ABANDON_STASH_KEY);
-    else localStorage.setItem(ABANDON_STASH_KEY, JSON.stringify(items.slice(-MAX_ABANDON_STASH)));
+    localStorage.removeItem(ABANDON_STASH_KEY);
   } catch { /* 저장소 차단 무시 */ }
 }
 
-/** 탭 닫기·새로고침 등 비동기 저장이 끊길 수 있는 이탈 시점에 동기 백업을 남긴다. */
-export function stashAbandonedRunSync(record: RunRecord, playerId: string): void {
-  if (!isRankableRun(record)) return;
-  const rest = readAbandonStash().filter(item => item.record.runId !== record.runId);
-  rest.push({ record, playerId });
-  writeAbandonStash(rest);
-}
-
-function removeAbandonedRunStash(runId: string): void {
-  const current = readAbandonStash();
-  if (!current.some(item => item.record.runId === runId)) return;
-  writeAbandonStash(current.filter(item => item.record.runId !== runId));
-}
-
+/** 예전 버전이 남긴 이탈 백업은 공개 랭킹 대상이 아니므로 비운다. */
 export async function drainAbandonedRunStash(): Promise<void> {
-  const items = readAbandonStash();
-  if (items.length === 0) return;
-  const drained = new Set<string>();
-  for (const item of items) {
-    if (!isRankableRun(item.record)) {
-      drained.add(item.record.runId);
-      continue;
-    }
-    try {
-      await addRecord(item.record);
-      await enqueueRunSync(item.record, item.playerId, true, confirmedStarts.has(item.record.runId));
-      drained.add(item.record.runId);
-    } catch {
-      // 다음 접속 시 다시 이관한다.
-    }
-  }
-  if (drained.size > 0) {
-    writeAbandonStash(readAbandonStash().filter(item => !drained.has(item.record.runId)));
-  }
-}
-
-/** pagehide 이탈 시 브라우저가 종료되기 직전 keepalive 제출을 1회 발사한다(백업 큐와 멱등 공존). */
-export function sendAbandonedRunKeepalive(record: RunRecord): void {
-  if (!isRankableRun(record)) return;
-  const env = readApiEnv();
-  if (!env) return;
-  const token = readStoredAccessTokenSync(env);
-  if (!token) return;
-  const body = JSON.stringify(buildSubmitPayload(record));
-  if (new TextEncoder().encode(body).length >= KEEPALIVE_MAX_BYTES) return;
-  try {
-    void fetch(`${env.base}/v1/runs/submit`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body,
-      keepalive: true,
-    }).catch(() => undefined);
-  } catch { /* keepalive 미지원 환경 무시 */ }
+  clearLegacyAbandonStash();
 }
 
 export function getRejectionMessage(runId: string): string | null {
@@ -785,7 +711,6 @@ export async function flushPendingRunSyncs(opts?: { force?: boolean; priorityRun
         const r = item.record;
         if (!isRankableRun(r)) {
           await removePendingRunSync(item.runId);
-          removeAbandonedRunStash(item.runId);
           continue;
         }
         const isStillQueued = async () => (await getPendingRunSync(item.runId))?.queuedAt === item.queuedAt;
@@ -796,7 +721,6 @@ export async function flushPendingRunSyncs(opts?: { force?: boolean; priorityRun
           if (startOutcome === 'permanent') {
             reportSubmissionRejection(item.runId, 'OWNER_REJECTED');
             await removePendingRunSync(item.runId);
-            removeAbandonedRunStash(item.runId);
             continue;
           }
           if (startOutcome === 'retry') {
@@ -811,13 +735,11 @@ export async function flushPendingRunSyncs(opts?: { force?: boolean; priorityRun
           if (!await isStillQueued()) continue;
           if (res?.ok === true) {
             await removePendingRunSync(item.runId);
-            removeAbandonedRunStash(item.runId);
             syncedAny = true;
             lastSyncedAt = Date.now();
           } else if (res?.error && res.error !== 'RATE_LIMITED') {
             reportSubmissionRejection(item.runId, res.error);
             await removePendingRunSync(item.runId);
-            removeAbandonedRunStash(item.runId);
           } else {
             await deferPendingRunSync(item.runId);
             break;
@@ -825,16 +747,8 @@ export async function flushPendingRunSyncs(opts?: { force?: boolean; priorityRun
         } catch (error) {
           if (!await isStillQueued()) continue;
           if (error instanceof PermanentRpcError) {
-            // 구 Worker 배포 과도기에는 0웨이브 기록을 바로 버리지 않고 잠시 보관해 재전송한다.
-            if (r.completedWave === 0 && error.reason === 'PLAUSIBILITY_REJECTED' && (item.attempts ?? 0) < 6) {
-              await incrementPendingRunAttempts(item.runId);
-              await deferPendingRunSync(item.runId, 60_000);
-              skippedIds.add(item.runId);
-              continue;
-            }
             reportSubmissionRejection(item.runId, error.reason);
             await removePendingRunSync(item.runId);
-            removeAbandonedRunStash(item.runId);
           } else {
             await deferPendingRunSync(item.runId, error instanceof RetryableRpcError ? error.retryAfterMs : undefined);
             break;

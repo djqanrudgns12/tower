@@ -4,7 +4,7 @@ type: project
 title: 프로젝트 계보 및 현행 코드 실체 판정
 status: active
 updated: 2026-11-26
-verified: { commit: "560cb6a4", date: 2026-11-30 }
+verified: { commit: "3d7672b2", date: 2026-11-30 }
 sources:
   - path: package.json
     sha256: abf8b7fb181005b015354b61b6381bf89422b817574b31a879f41c0abb93fd1b

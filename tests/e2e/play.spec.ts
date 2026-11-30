@@ -107,10 +107,10 @@ test('1440×900: 준비 → 설치 → 전투 → 정지 가림 → 재개', asy
   await finishPrep(page);
   await expect(page.getByRole('button', { name: '전투 시작' })).toBeVisible();
   // 첫 판 '놓기' 안내는 준비 바가 아니라 전장 쪽지 한 문장(R5 B11). 상시 문장 1개 규칙: 준비 바에는 같은 문장이 없다.
-  const placeNote = page.locator('main').getByText('타워를 끌어다 길 옆 돌 받침에 놓아요.');
+  const placeNote = page.locator('main').getByText('타워를 끌어 놓거나 고른 뒤 빈 돌 받침에서 엔터로 놓아요.');
   await expect(placeNote).toHaveCount(1);
   await expect(placeNote).toBeVisible();
-  await expect(page.getByRole('region', { name: '전투 준비' }).getByText('타워를 끌어다 길 옆 돌 받침에 놓아요.')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '전투 준비' }).getByText('타워를 끌어 놓거나 고른 뒤 빈 돌 받침에서 엔터로 놓아요.')).toHaveCount(0);
   expect(await placeNote.evaluate(el => el.closest('aside, section') === null)).toBe(true);
   // R6 우측 상황 카드에 웨이브 예고(다음 적 N + 종족 마릿수)가 보인다.
   const forecast = page.getByRole('region', { name: '웨이브 미리보기' });
@@ -329,8 +329,8 @@ test('첫 연습 판: 문제 1개 → 궁수 설치 → 적 3마리 → 회복, 
   await expect(page.getByRole('img', { name: '준비 1/1' })).toBeVisible();
   await shot(page, 'practice-question');
   await finishPrep(page);
-  // 새 화면(ui-rules-v2 §4): 끌어 놓기 안내 → 빈 받침을 누르면 받침 옆 메뉴 안내 → 고르면 바로 설치.
-  await expect(page.getByText('궁수탑을 끌어다 길 옆 빈 돌 받침에 놓아요.')).toBeVisible();
+  // 새 화면(ui-rules-v2 §4): 끌어 놓기/키보드 배치 안내 → 빈 받침을 누르면 받침 옆 메뉴 안내 → 고르면 바로 설치.
+  await expect(page.getByText('타워를 끌어 놓거나 고른 뒤 빈 돌 받침에서 엔터로 놓아요.')).toBeVisible();
   await tapCell(page, 8, 2);
   await expect(page.getByText('받침 옆 작은 메뉴에서 타워를 골라요. 처음에는 궁수탑이 좋아요.')).toBeVisible();
   await page.getByRole('group', { name: '이 자리에 놓을 타워' }).getByRole('button', { name: /궁수탑/ }).click();

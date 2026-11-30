@@ -51,6 +51,16 @@ interface Props {
   onClose(): void;
 }
 
+function moveGroupFocus(e: React.KeyboardEvent<HTMLDivElement>) {
+  const dir = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+  if (!dir) return;
+  const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])')];
+  const at = items.indexOf(e.target as HTMLButtonElement);
+  if (at < 0 || items.length === 0) return;
+  e.preventDefault();
+  items[(at + dir + items.length) % items.length]?.focus();
+}
+
 /** 키캡 안의 값(골드). 살 수 없으면 kit 비활성 모양(aria-disabled)이 알린다. */
 const Cost = ({ value, plus = false }: { value: number; plus?: boolean }) => (
   <span className={css.cost}>{plus ? `+${fmtNumber(value)}` : <><BattleIcon name="coin" size={14} />{fmtNumber(value)}</>}</span>
@@ -96,7 +106,7 @@ export function FieldOverlay(p: Props) {
           avoidBottom={p.avoidBottom}
           onEscape={p.onClose}
         >
-          <div className={css.menu} role="group" aria-label="이 자리에 놓을 타워">
+          <div className={css.menu} role="group" aria-label="이 자리에 놓을 타워" onKeyDown={moveGroupFocus}>
             {p.towers.map(type => {
               const price = buildCost(p.balance, type);
               const short = p.gold < price;
@@ -185,7 +195,7 @@ export function TowerTools(p: Pick<Props, 'balance' | 'gold' | 'onUpgrade' | 'on
   const next = upgradeCost(p.balance, t.type, t.level);
   const refund = sellRefund(p.balance, t);
   return (
-    <div className={p.dock ? css.dockTools : css.tools} data-tower-tools role="group" aria-label={`${label} 레벨 ${t.level}`}>
+    <div className={p.dock ? css.dockTools : css.tools} data-tower-tools role="group" aria-label={`${label} 레벨 ${t.level}`} onKeyDown={moveGroupFocus}>
       {next !== null && (choices ? (
         <Button variant="accent" className={css.tool} aria-disabled={p.gold < next || undefined} aria-label={`진화 ${next} 골드`} onClick={p.onEvolve}>
           <EvolveIcon size={18} />

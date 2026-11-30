@@ -1,5 +1,5 @@
 import { BattleIcon } from './BattleIcon';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { OptionId } from '../../contracts/questions';
 import type { QuestionView } from '../../application/view';
 import { DEFAULTS } from '../../content';
@@ -56,11 +56,34 @@ export function QuestionPanel({
 }: Props) {
   const layout = useLayout();
   const optionsRef = useRef<HTMLDivElement>(null);
+  const explainRef = useRef<HTMLDivElement>(null);
+  const nextBtnRef = useRef<HTMLButtonElement>(null);
+  const firstOptionRef = useRef<HTMLButtonElement>(null);
+  const hadQuestionFocusRef = useRef(false);
+  const prevEncounterIdRef = useRef<number | null>(null);
+  const prevMissedRef = useRef(false);
+  const prevCanNextRef = useRef(false);
   const [columns, setColumns] = useState<{ key: string; cols: 1 | 2 }>({ key: '', cols: 2 });
   const armed = useRef<string | null>(null);
   const keyReady = useRef(false);
   const answered = question.chosen !== null;
   const fb = question.feedback;
+  const isInsidePanel = useCallback((node: EventTarget | null) => {
+    const panelEl = optionsRef.current?.closest('section');
+    return Boolean(panelEl && node instanceof Node && panelEl.contains(node));
+  }, []);
+  const handleAnswer = useCallback((choice: OptionId) => {
+    hadQuestionFocusRef.current = true;
+    onAnswer(choice);
+  }, [onAnswer]);
+  const handleSkip = useCallback(() => {
+    hadQuestionFocusRef.current = true;
+    onSkip();
+  }, [onSkip]);
+  const handleNext = useCallback(() => {
+    hadQuestionFocusRef.current = true;
+    onNext();
+  }, [onNext]);
   // 화면 회전·창 크기·글자 크기가 바뀌면 제출 뒤라도 다시 잰다. 채점 뒤에도 글자 굵기가 그대로라 제출 전후 결과가 같다.
   const measureKey = [question.encounterId, variant, showKeyHints ? 1 : 0, layout.mode, layout.mapW, layout.railW, layout.font].join(':');
   const cols = !keepTwoColumns && columns.key === measureKey ? columns.cols : 2;
@@ -81,9 +104,31 @@ export function QuestionPanel({
   }, [measureKey, columns.key, keepTwoColumns, twoByTwoMinPx, variant]);
 
   useEffect(() => {
+    const onFocusIn = (e: FocusEvent) => {
+      if (isInsidePanel(e.target)) {
+        hadQuestionFocusRef.current = true;
+      } else if (e.target instanceof Node && e.target !== document.body && e.target !== document.documentElement) {
+        hadQuestionFocusRef.current = false;
+      }
+    };
+    window.addEventListener('focusin', onFocusIn);
+    return () => window.removeEventListener('focusin', onFocusIn);
+  }, [isInsidePanel]);
+
+  useEffect(() => {
     keyReady.current = false;
     armed.current = null;
-  }, [question.encounterId]);
+    const prevId = prevEncounterIdRef.current;
+    prevEncounterIdRef.current = question.encounterId;
+    if (prevId !== null && prevId !== question.encounterId && !answered) {
+      const active = document.activeElement;
+      const onField = Boolean((active as HTMLElement | null)?.closest('[data-keyscope="field"]'));
+      const onDialog = Boolean(document.querySelector('[role="dialog"]'));
+      if (!onField && !onDialog && (hadQuestionFocusRef.current || active === document.body || active === document.documentElement)) {
+        requestAnimationFrame(() => firstOptionRef.current?.focus({ preventScroll: true }));
+      }
+    }
+  }, [question.encounterId, answered]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -93,10 +138,10 @@ export function QuestionPanel({
       const index = ['1', '2', '3', '4'].indexOf(e.key);
       if (index >= 0 && !answered) {
         e.preventDefault();
-        onAnswer(question.options[index]!.id);
-      } else if ((e.key === 'Enter' || e.key === ' ') && fb?.canNext && document.activeElement === document.body) {
+        handleAnswer(question.options[index]!.id);
+      } else if ((e.key === 'Enter' || e.key === ' ') && fb?.canNext && (document.activeElement === document.body || document.activeElement === explainRef.current)) {
         e.preventDefault();
-        onNext();
+        handleNext();
       }
     };
     const up = () => {
@@ -108,7 +153,7 @@ export function QuestionPanel({
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
-  }, [question, answered, fb?.canNext, onAnswer, onNext]);
+  }, [question, answered, fb?.canNext, handleAnswer, handleNext]);
 
   const stateOf = (id: OptionId) => {
     if (!answered) return undefined;
@@ -129,9 +174,21 @@ export function QuestionPanel({
   /** 채점 뒤 받은 골드(오답·모르겠어요는 0). 채점 전에는 null. */
   const earned = fb ? (question.reward?.gold ?? 0) : null;
   const missed = fb !== null && fb.result !== 'correct';
+  const canNext = Boolean(fb?.canNext);
+  useEffect(() => {
+    const active = document.activeElement;
+    const lostOrInside = !active || active === document.body || active === document.documentElement || isInsidePanel(active);
+    if (missed && !prevMissedRef.current && !canNext && lostOrInside) {
+      requestAnimationFrame(() => explainRef.current?.focus({ preventScroll: true }));
+    } else if (missed && canNext && !prevCanNextRef.current && (active === explainRef.current || lostOrInside)) {
+      requestAnimationFrame(() => nextBtnRef.current?.focus({ preventScroll: true }));
+    }
+    prevMissedRef.current = missed;
+    prevCanNextRef.current = missed && canNext;
+  }, [missed, canNext, isInsidePanel]);
   // 오답 이유는 해설 칸 맨 위 한 줄(옛 문제판 B3). 해설·이유는 읽는 글이라 글자 크기 설정을 따른다(--read-font).
   const explain = missed ? (
-    <div className={css.explainBox}>
+    <div ref={explainRef} tabIndex={-1} role="region" aria-label="문제 해설" className={css.explainBox}>
       <div className={css.explainText} data-content>
         <p className="sr-only">{answerLine(fb.correctText)}</p>
         {fb.chosenRationale && (
@@ -142,7 +199,7 @@ export function QuestionPanel({
         )}
         <p className={css.explain} data-explain>{fb.explanation}</p>
       </div>
-      <Button variant="primary" block disabled={!fb.canNext} onClick={onNext}>
+      <Button ref={nextBtnRef} variant="primary" block disabled={!fb.canNext} onClick={handleNext}>
         {fb.canNext ? '다음 문제' : readLock(fb.secondsLeft)}
       </Button>
     </div>
@@ -201,6 +258,7 @@ export function QuestionPanel({
             return (
               <Button
                 key={`${question.encounterId}-${o.id}`}
+                {...(i === 0 ? { ref: firstOptionRef } : {})}
                 size="lg"
                 art={false}
                 className={css.option}
@@ -214,7 +272,7 @@ export function QuestionPanel({
                 onClick={e => {
                   // 키보드 클릭(detail=0)은 허용하고, 포인터 클릭은 이 요소에서 시작한 누름만 받는다.
                   if (e.detail > 0 && armed.current !== `${question.encounterId}-${o.id}`) return;
-                  onAnswer(o.id);
+                  handleAnswer(o.id);
                 }}
               >
                 {showKeyHints && <span className={css.num} aria-hidden="true">{i + 1}</span>}
@@ -252,7 +310,7 @@ export function QuestionPanel({
         </div>
         {!answered && (
           <>
-            <Button variant={narrow ? 'secondary' : 'ghost'} size={narrow ? 'md' : 'lg'} art={false} className={css.skip} aria-describedby={skipNoteId} onClick={onSkip}>모르겠어요</Button>
+            <Button variant={narrow ? 'secondary' : 'ghost'} size={narrow ? 'md' : 'lg'} art={false} className={css.skip} aria-describedby={skipNoteId} onClick={handleSkip}>모르겠어요</Button>
             <span id={skipNoteId} className="sr-only">누르면 점수가 줄지 않아요. 골드는 받지 않아요.</span>
           </>
         )}

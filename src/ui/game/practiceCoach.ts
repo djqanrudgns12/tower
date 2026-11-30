@@ -1,5 +1,6 @@
 import type { GameView } from '../../application/view';
 import type { FieldSelection } from '../../game/bridge';
+import { PLACE_COACH_TEXT } from './firstRunCoach';
 
 // 첫 연습 판의 안내(PRD §12.2). 단계마다 해당 조작 옆에 한 문장만 보인다. 모달을 잇달아 띄우지 않는다.
 export type CoachAt = 'question' | 'field' | 'panel' | 'start';
@@ -16,7 +17,7 @@ export function practiceCoach(view: GameView, selection: Pick<FieldSelection, 's
   }
   if (view.phase === 'BUILD') {
     if (view.towers.length > 0) return { at: 'start', text: '‘전투 시작’을 누르면 적 3마리가 길을 따라와요.' };
-    if (!selection.slotId) return { at: 'field', text: '궁수탑을 끌어다 길 옆 빈 돌 받침에 놓아요.' };
+    if (!selection.slotId) return { at: 'field', text: PLACE_COACH_TEXT };
     if (!selection.previewType) return { at: 'panel', text: '받침 옆 작은 메뉴에서 타워를 골라요. 처음에는 궁수탑이 좋아요.' };
     return { at: 'panel', text: '누르면 골드를 내고 바로 놓아요.' };
   }

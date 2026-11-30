@@ -227,7 +227,7 @@ export function myHonorRunIdsStatement(me: string, scope: LeaderboardScope, week
   return sql(
     `SELECT run_id FROM completed_runs r
       WHERE player_hash = ?1 AND verification_level = '${VERIFIED_LEVEL}'
-        AND (completed_wave >= 1 OR (completed_wave = 0 AND (correct + wrong + skipped) >= 1 AND pt > 0))
+        AND completed_wave >= 1 AND end_reason <> 'ABANDON'
         ${gradeClause(scope.grade)} AND (?2 IS NULL OR week_key = ?2) AND balance_version = (SELECT balance_version FROM ranking_seasons WHERE season_id = ?3)
         AND EXISTS (SELECT 1 FROM approved_run_conditions c
           WHERE c.bank_version=r.bank_version AND c.grade=r.grade AND c.balance_version=r.balance_version AND c.map_id=r.map_id AND c.active=1)
@@ -266,7 +266,7 @@ export function myRunsStatement(
        FROM completed_runs r
       WHERE r.player_hash = ?1
         AND r.verification_level = '${VERIFIED_LEVEL}'
-        AND (r.completed_wave >= 1 OR (r.completed_wave = 0 AND (r.correct + r.wrong + r.skipped) >= 1 AND r.pt > 0))
+        AND r.completed_wave >= 1 AND r.end_reason <> 'ABANDON'
         ${opts.grade === 0 ? '' : `AND r.grade = ${Math.trunc(opts.grade)}`}
         AND (?2 IS NULL OR r.week_key = ?2)
         AND r.balance_version = (SELECT balance_version FROM ranking_seasons WHERE season_id = ?3)

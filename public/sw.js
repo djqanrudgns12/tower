@@ -2,7 +2,8 @@
 /* 어휘력 타워 디펜스 런타임 캐시 서비스워커 (HOSTING_IMPL_PLAN §3 단계 8 + 학교 와이파이 내성).
  * - 동일 출처 정적 자산(/assets/**)은 Cache-First로 돌려 GitHub Pages 10분 캐시 만료 뒤 재검증 폭주를 막는다.
  * - 캡티브 포털(text/html 위장 응답)은 정적 자산 캐시에 절대 저장하지 않는다.
- * - 문서 진입(navigate)은 Network-First(4초 제한) 뒤 캐시된 index.html로 폴백해 교실 공유기 순간 끊김에도 열리게 한다.
+ * - 문서 진입(navigate)과 install 프리캐시는 cache: 'no-cache'로 GitHub Pages max-age=600을 우회해 ETag 재검증하며,
+ *   4초 제한 뒤 캐시된 index.html로 폴백해 교실 공유기 순간 끊김에도 열리게 한다.
  * - 기록·랭킹 API(/v1/*, 외부 도메인)는 가로채지 않는다.
  */
 const CACHE_PREFIX = 'voca-td-';
@@ -10,8 +11,29 @@ const BUILD_VERSION = '__VOCA_SW_BUILD__';
 const CACHE_NAME = `${CACHE_PREFIX}${BUILD_VERSION}`;
 const NAV_TIMEOUT_MS = 4000;
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
+function getShellUrl() {
+  return new URL('./', self.registration.scope).href;
+}
+
+self.addEventListener('install', event => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const shellUrl = getShellUrl();
+        const fresh = await fetchWithTimeout(shellUrl, NAV_TIMEOUT_MS, {
+          cache: 'no-cache',
+          credentials: 'same-origin',
+          redirect: 'follow',
+        });
+        if (isSafeDocumentResponse(fresh)) {
+          await cacheResponse(shellUrl, fresh);
+        }
+      } catch {
+        // 오프라인 상태에서도 SW 설치 자체는 완료하고 activate로 넘긴다.
+      }
+      await self.skipWaiting();
+    })(),
+  );
 });
 
 self.addEventListener('activate', event => {
@@ -63,11 +85,11 @@ async function cacheResponse(request, response) {
   }
 }
 
-async function fetchWithTimeout(request, timeoutMs) {
+async function fetchWithTimeout(input, timeoutMs, init = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    return await fetch(request, { signal: ctrl.signal });
+    return await fetch(input, { ...init, signal: ctrl.signal });
   } finally {
     clearTimeout(timer);
   }
@@ -82,11 +104,15 @@ self.addEventListener('fetch', event => {
   if (url.pathname.startsWith('/v1/') || url.pathname.startsWith('/__')) return;
 
   if (request.mode === 'navigate') {
-    const shellUrl = new URL('./', self.registration.scope).href;
+    const shellUrl = getShellUrl();
     event.respondWith(
       (async () => {
         try {
-          const fresh = await fetchWithTimeout(request, NAV_TIMEOUT_MS);
+          const fresh = await fetchWithTimeout(request.url, NAV_TIMEOUT_MS, {
+            cache: 'no-cache',
+            credentials: 'same-origin',
+            redirect: 'follow',
+          });
           if (isSafeDocumentResponse(fresh)) {
             await cacheResponse(shellUrl, fresh);
           }

@@ -150,7 +150,10 @@ export class InputLayer {
       for (const slot of map.slots) if (!s.towers.some(t => t.slotId === slot.id)) g.lineStyle(3, 0xf5ebd4, 0.9).strokeRoundedRect(slot.x * CELL_PX + 5, slot.y * CELL_PX + 5, CELL_PX - 10, CELL_PX - 10, 8);
     }
     const dragCell = drag?.slotId ? map.slots.find(slot => slot.id === drag.slotId) ?? null : null;
-    const cell = drag ? dragCell : selectedCell(bridge);
+    const keyboardPreviewCell = bridge.keyboardSlotId && sel.previewType && !sel.slotId && !sel.towerId
+      ? map.slots.find(slot => slot.id === bridge.keyboardSlotId) ?? null
+      : null;
+    const cell = drag ? dragCell : (selectedCell(bridge) ?? keyboardPreviewCell);
     if (hovered && hovered.id !== cell?.id) this.strokePad(hovered, bridge.lightTheme ? 0xffffff : 0xd8fff9, 2.2);
     if (cell) {
       let range = 0;

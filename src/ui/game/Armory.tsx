@@ -29,7 +29,7 @@ interface Props {
   /** 다음 새 타워를 받는 웨이브 번호. 잠긴 칸에 숫자 배지로 보인다(터치 기기에서도 이유가 보이게, R5 B12). */
   lockedWave?: number | null;
   lockedType?: R6TowerId | null;
-  onArm(type: TowerId): void;
+  onArm(type: TowerId, viaKeyboard?: boolean): void;
   onPress(type: TowerId, e: ReactPointerEvent<HTMLElement>): void;
   /** 끌기 뒤 따라오는 click을 거른다. true면 누르기로 친다. */
   takeClick(): boolean;
@@ -83,7 +83,7 @@ export function Armory({ balance, towers, gold, armed, icons, variant, compact =
               data-short={short || undefined}
               data-fresh={fresh?.has(type) || undefined}
               onPointerDown={e => onPress(type, e)}
-              onClick={() => { if (takeClick()) onArm(type); }}
+              onClick={e => { if (takeClick()) onArm(type, e.detail === 0); }}
             >
               <span className={css.art} data-hotkey={balance.r6 && variant === 'rail' ? String(index + 1) : undefined}>
                 <BattleTowerPortrait type={type} icons={icons} size="fill" />

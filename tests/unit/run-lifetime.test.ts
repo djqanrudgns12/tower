@@ -100,6 +100,7 @@ describe('판 수명(이어하기 없음)', () => {
     expect(await listRecords()).toEqual([]);
 
     c.resume();
+    (c.state as { completedWave: number }).completedWave = 1;
     expect(c.dispatch({ type: 'quit' }).ok).toBe(true);
     await vi.waitFor(() => expect(queueAndFlushCompletedRun).toHaveBeenCalledTimes(1));
     const order = [addRecord, queueAndFlushCompletedRun].map(fn => vi.mocked(fn).mock.invocationCallOrder[0]!);
@@ -109,24 +110,17 @@ describe('판 수명(이어하기 없음)', () => {
     expect(vi.mocked(queueAndFlushCompletedRun).mock.calls[0]).toEqual([records[0], input.playerId]);
   });
 
-  it('1문항 이상 풀고 떠난 판은 ABANDON으로 기록되고, 0점 떠난 판은 폐기되며 판은 서로 막지 않고 연다', async () => {
+  it('GAME_OVER 전에 dispose로 이탈한 판(새로고침·탭 닫기 등)은 1문항을 풀었더라도 기록·큐에 남기지 않고 폐기한다', async () => {
     const left = controllerOf(await startNewRun(input));
     const other = controllerOf(await startNewRun(input));
     expect(other.state.config.runId).not.toBe(left.state.config.runId);
     answer(left);
     left.dispose();
-    await vi.waitFor(() => expect(addRecord).toHaveBeenCalledTimes(1));
-    await vi.waitFor(() => expect(queueAndFlushCompletedRun).toHaveBeenCalledTimes(1));
-    const records = await listRecords();
-    expect(records).toHaveLength(1);
-    expect(records[0]?.runId).toBe(left.state.config.runId);
-    expect(records[0]?.endReason).toBe('ABANDON');
-
-    // 0문항·0점 상태로 떠난 판은 기록하지 않고 폐기한다.
     other.dispose();
-    await new Promise(r => setTimeout(r, 20));
-    expect(addRecord).toHaveBeenCalledTimes(1);
-    expect(queueAndFlushCompletedRun).toHaveBeenCalledTimes(1);
+    await new Promise(r => setTimeout(r, 30));
+    expect(addRecord).not.toHaveBeenCalled();
+    expect(queueAndFlushCompletedRun).not.toHaveBeenCalled();
+    expect(await listRecords()).toEqual([]);
   });
 
   it('전투 시작 때 문항이 소진되어도 종료 이벤트로 완료 기록을 한 번 남긴다', async () => {
@@ -143,7 +137,7 @@ describe('판 수명(이어하기 없음)', () => {
     expect(c.dispatch({ type: 'startBattle' }).ok).toBe(true);
     expect(state.endReason).toBe('CONTENT_COMPLETE');
     await vi.waitFor(() => expect(addRecord).toHaveBeenCalledTimes(1));
-    await vi.waitFor(() => expect(queueAndFlushCompletedRun).toHaveBeenCalledTimes(1));
+    expect(queueAndFlushCompletedRun).not.toHaveBeenCalled();
     expect((await listRecords())[0]!.answers).toHaveLength(1);
     expect((await listQuestionHistory()).map(row => row.questionId)).toEqual([id]);
   });

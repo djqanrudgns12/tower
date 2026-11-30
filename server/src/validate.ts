@@ -36,7 +36,7 @@ export function parseTimestamp(value: unknown): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
-const ALLOWED_END_REASONS = new Set(['DEFEAT', 'QUIT', 'CONTENT_COMPLETE', 'ABANDON', 'COMPLETED']);
+const ALLOWED_END_REASONS = new Set(['DEFEAT', 'QUIT', 'CONTENT_COMPLETE', 'COMPLETED']);
 
 export interface SubmitClaim {
   runId: string;
@@ -59,7 +59,7 @@ export interface SubmitClaim {
   schoolName: string;
 }
 
-/** Postgres PLAUSIBILITY_REJECTED 조건(빈 값·범위·웨이브 관계). 0웨이브는 1문항 이상 풀고 양수 점수일 때만 허용한다. */
+/** Postgres PLAUSIBILITY_REJECTED 조건(빈 값·범위·웨이브 관계). 1웨이브 이상 완주/생존 판만 서버 랭킹에 올린다. */
 export function parseSubmitClaim(body: Record<string, unknown>): SubmitClaim | null {
   const runId = parseRunId(body.p_run_id);
   const grade = intIn(body.p_grade, SMALLINT);
@@ -74,11 +74,10 @@ export function parseSubmitClaim(body: Record<string, unknown>): SubmitClaim | n
   const activeTicks = intIn(body.p_active_ticks, { min: -MAX_ACTIVE_TICKS, max: MAX_ACTIVE_TICKS });
   if (runId === null || grade === null || difficulty === null || pt === null || completedWave === null || correct === null
     || wrong === null || skipped === null || endedAtMs === null || endedAtWave === null || activeTicks === null) return null;
-  if (completedWave < 0 || endedAtWave < Math.max(1, completedWave) || endedAtWave > completedWave + 1
+  if (completedWave < 1 || endedAtWave < completedWave || endedAtWave > completedWave + 1
     || correct < 0 || wrong < 0 || skipped < 0 || activeTicks < 0) return null;
-  if (completedWave === 0 && (correct + wrong + skipped < 1 || pt <= 0)) return null;
   const rawEndReason = body.p_end_reason;
-  let endReason = completedWave >= 1 ? 'COMPLETED' : 'QUIT';
+  let endReason = 'COMPLETED';
   if (rawEndReason !== undefined && rawEndReason !== null) {
     if (typeof rawEndReason !== 'string' || !ALLOWED_END_REASONS.has(rawEndReason)) return null;
     endReason = rawEndReason;

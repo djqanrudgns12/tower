@@ -66,7 +66,7 @@ describe('완주 제출(submit_completed_run)', () => {
     const pt = await t.call('/v1/runs/submit', { token: owner.token, body: submitBody(RUN, { p_pt: 68 }) });
     expect([pt.status, pt.body.error]).toEqual([422, 'PT_MISMATCH']);
 
-    // 전투 진입 전 0웨이브 중단 판은 처치 점수(killPt > 0)를 인정하지 않는다.
+    // 0웨이브 및 ABANDON 중단 판은 공개 랭킹 제출 자체를 차단한다.
     const zeroWaveRun = crypto.randomUUID();
     await t.call('/v1/runs/start', { token: owner.token, body: { p_run_id: zeroWaveRun } });
     await exec(t.db, "DELETE FROM rate_limits WHERE action = 'submit'");
@@ -78,7 +78,7 @@ describe('완주 제출(submit_completed_run)', () => {
         p_active_ticks: 30,
       }),
     });
-    expect([zeroKill.status, zeroKill.body.error]).toEqual([422, 'PT_MISMATCH']);
+    expect([zeroKill.status, zeroKill.body.error]).toEqual([422, 'PLAUSIBILITY_REJECTED']);
   });
 
   it('정상 판은 기록되고, 같은 제출은 멱등이며 접수 시각·원본 종료 시각·7일 묶기를 지킨다', async () => {

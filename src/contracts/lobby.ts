@@ -116,25 +116,26 @@ const HONOR_MULTIPLIER_PERCENT: Record<DifficultyId, number> = {
 
 /**
  * 서버 랭킹 반영 가능 판 여부.
- * 정규 공개 판(`published`)에서 1웨이브 이상 클리어했거나, 0웨이브라도 1문항 이상 풀고 양수 점수를 얻었으면 인정한다.
- * 0문항·0점 조기 이탈 판과 개발 모드는 폐기한다.
+ * 정규 공개 판(`published`)에서 비정상 이탈(`ABANDON`)이 아니고 1웨이브 이상 지켰을 때만 공개 순위 집계에 올린다.
+ * 0웨이브 중단 판과 개발 모드는 공개 순위에서 제외한다.
  */
 export function isRankableRun(input: {
   contentMode: string;
   completedWave: number;
-  pt: number;
-  correct: number;
-  wrong: number;
-  skipped: number;
+  endReason?: string | null | undefined;
+  pt?: number;
+  correct?: number;
+  wrong?: number;
+  skipped?: number;
 }): boolean {
   if (input.contentMode !== 'published') return false;
-  if (input.completedWave >= 1) return true;
-  return input.completedWave === 0 && input.correct + input.wrong + input.skipped >= 1 && input.pt > 0;
+  if (input.endReason === 'ABANDON') return false;
+  return input.completedWave >= 1;
 }
 
 /**
- * 원정 명예점 정수 산식(랜딩 PRD §2.6 + 중단 판 보강).
- * 1웨이브 이상 지킨 판 또는 1문항 이상 풀고 양수 점수를 얻은 0웨이브 판을 인정하며, 부동소수점 없이 정수 나눗셈만 쓴다.
+ * 원정 명예점 정수 산식(랜딩 PRD §2.6).
+ * 1웨이브 이상 지킨 판만 인정하며, 부동소수점 없이 정수 나눗셈만 쓴다.
  */
 export function computeHonorPoints(input: {
   pt: number;
@@ -142,15 +143,11 @@ export function computeHonorPoints(input: {
   completedWave: number;
   correct: number;
 }): number {
-  if (input.completedWave < 0) return 0;
+  if (input.completedWave < 1) return 0;
   const mult = HONOR_MULTIPLIER_PERCENT[input.difficulty as DifficultyId] ?? 100;
   const positivePt = Math.max(0, Math.trunc(input.pt));
-  const correctBonus = Math.max(0, Math.trunc(input.correct)) * 2;
-  if (input.completedWave === 0) {
-    if (positivePt <= 0) return 0;
-    return Math.min(5000, Math.max(0, Math.trunc((positivePt * mult) / 100) + correctBonus));
-  }
   const waveBonus = Math.trunc(input.completedWave) * 15;
+  const correctBonus = Math.max(0, Math.trunc(input.correct)) * 2;
   const raw = Math.trunc((positivePt * mult) / 100) + waveBonus + correctBonus;
   return Math.min(5000, Math.max(0, raw));
 }

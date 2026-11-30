@@ -58,7 +58,7 @@ export function SlotList({ ctx, view, towers, selectedSlotId, onPick }: Props) {
         <span>{built > 0 ? `설치 자리 목록 · 설치 ${built} · 빈 자리 ${empty}곳` : `설치 자리 목록 · 빈 자리 ${empty}곳`}</span>
         <ChevronDownIcon size={12} />
       </summary>
-      <p className={css.note}>빈 자리에 놓을 수 있는 타워: {prices}. 전장에서는 화살표로 자리를 옮기고 엔터로 골라요.</p>
+      <p className={css.note}>빈 자리에 놓을 수 있는 타워: {prices}. 숫자키로 타워를 고르고 화살표로 자리를 옮겨 엔터로 놓아요. Z나 백스페이스로 되돌릴 수 있어요.</p>
       <ol className={css.slotItems}>
         {ctx.map.slots.map(slot => (
           <li key={slot.id}>

@@ -4,7 +4,7 @@ type: lessons
 title: 엔지니어링·콘텐츠 교훈 원장
 status: active
 updated: 2026-11-16
-verified: { commit: "560cb6a4", date: 2026-11-30 }
+verified: { commit: "3d7672b2", date: 2026-11-30 }
 sources:
   - path: AGENTS.md
     sha256: "6a114bb3e7c1c01e63f75603742e3aa7811719234dc84c2471b0d045fbb26bf4"

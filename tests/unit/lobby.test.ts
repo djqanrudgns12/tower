@@ -28,7 +28,6 @@ import {
   buildLocalRanking,
   drainAbandonedRunStash,
   fetchRanking,
-  stashAbandonedRunSync,
 } from '../../src/persistence/lobbyClient';
 import { isRecordSharingEnabled, normalizeSettings, type Settings } from '../../src/persistence/settings';
 import { SoundDirector } from '../../src/ui/audio/sound';
@@ -307,8 +306,8 @@ describe('랜딩 로비 · 설정 v2 · 비석 학습 · 세분화 랭킹 단위
     expect(retracted.some(c => c.questionId === current.questionId)).toBe(false);
   });
 
-  it('원정 명예점(computeHonorPoints)은 0웨이브 양수 점수 중단 판까지 반영하고 0점 판은 0점 처리한다', () => {
-    expect(computeHonorPoints({ pt: 900, difficulty: 'Crazy', completedWave: 0, correct: 5 })).toBe(1360);
+  it('원정 명예점(computeHonorPoints)은 1웨이브 이상 지킨 판만 반영하고 0웨이브·0점 판은 0점 처리한다', () => {
+    expect(computeHonorPoints({ pt: 900, difficulty: 'Crazy', completedWave: 0, correct: 5 })).toBe(0);
     expect(computeHonorPoints({ pt: 0, difficulty: 'Crazy', completedWave: 0, correct: 5 })).toBe(0);
     expect(computeHonorPoints({ pt: -10, difficulty: 'Normal', completedWave: 0, correct: 1 })).toBe(0);
     // 음수 점수여도 1웨이브 이상 생존했으면 웨이브·정답 기본 명예점은 적립된다.
@@ -319,8 +318,10 @@ describe('랜딩 로비 · 설정 v2 · 비석 학습 · 세분화 랭킹 단위
     expect(computeHonorPoints({ pt: 99999, difficulty: 'Crazy', completedWave: 50, correct: 100 })).toBe(5000);
   });
 
-  it('isRankableRun과 0웨이브 재채점 계약이 0점·0문항 판을 폐기하고 유효 중단 판만 허용한다', () => {
-    expect(isRankableRun({ contentMode: 'published', completedWave: 0, pt: 15, correct: 1, wrong: 0, skipped: 0 })).toBe(true);
+  it('isRankableRun은 1웨이브 이상이면서 ABANDON이 아닌 공개 판만 허용한다', () => {
+    expect(isRankableRun({ contentMode: 'published', completedWave: 1, endReason: 'QUIT', pt: 15, correct: 1, wrong: 0, skipped: 0 })).toBe(true);
+    expect(isRankableRun({ contentMode: 'published', completedWave: 1, endReason: 'ABANDON', pt: 15, correct: 1, wrong: 0, skipped: 0 })).toBe(false);
+    expect(isRankableRun({ contentMode: 'published', completedWave: 0, endReason: 'QUIT', pt: 67, correct: 5, wrong: 1, skipped: 0 })).toBe(false);
     expect(isRankableRun({ contentMode: 'published', completedWave: 0, pt: 0, correct: 1, wrong: 0, skipped: 0 })).toBe(false);
     expect(isRankableRun({ contentMode: 'published', completedWave: 0, pt: 10, correct: 0, wrong: 0, skipped: 0 })).toBe(false);
     expect(isRankableRun({ contentMode: 'development', completedWave: 2, pt: 100, correct: 5, wrong: 0, skipped: 0 })).toBe(false);
@@ -389,12 +390,13 @@ describe('랜딩 로비 · 설정 v2 · 비석 학습 · 세분화 랭킹 단위
     expect(err.source).toBe('remote_error');
     expect(err.entries).toEqual([]);
 
-    // 이탈 백업(stashAbandonedRunSync)이 다음 복구 시 IndexedDB 기록·전송 큐로 이관된다.
-    const abandoned = sampleRecord({ runId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', completedWave: 0, endedAtWave: 1, pt: 15, correct: 1, wrong: 0, skipped: 0, endReason: 'ABANDON' });
-    stashAbandonedRunSync(abandoned, 'p-1');
+    // 예전 버전이 남긴 이탈 백업(vocabulary-td.pendingAbandonRuns)은 기록·전송 큐로 올리지 않고 비운다.
+    const legacy = sampleRecord({ runId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', completedWave: 0, endedAtWave: 1, pt: 15, correct: 1, wrong: 0, skipped: 0, endReason: 'ABANDON' });
+    localStorage.setItem('vocabulary-td.pendingAbandonRuns', JSON.stringify([{ record: legacy, playerId: 'p-1' }]));
     await drainAbandonedRunStash();
-    expect((await listRecords()).map(r => r.runId)).toContain(abandoned.runId);
-    expect((await listPendingRunSyncs()).map(q => q.runId)).toContain(abandoned.runId);
+    expect(localStorage.getItem('vocabulary-td.pendingAbandonRuns')).toBeNull();
+    expect((await listRecords()).map(r => r.runId)).not.toContain(legacy.runId);
+    expect((await listPendingRunSyncs()).map(q => q.runId)).not.toContain(legacy.runId);
 
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();

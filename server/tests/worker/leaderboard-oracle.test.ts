@@ -14,7 +14,7 @@ const NOW = Date.parse('2026-11-04T03:00:00Z');
 
 interface Run {
   run_id: string; player_hash: string; nickname: string; grade: number; difficulty: string; pt: number; honor_pt: number;
-  completed_wave: number; correct: number; wrong: number; skipped: number; bank_version: string; balance_version: string; map_id: string;
+  completed_wave: number; correct: number; wrong: number; skipped: number; end_reason: string; bank_version: string; balance_version: string; map_id: string;
   week_key: string; received_at: number; verification_level: string;
 }
 
@@ -34,7 +34,8 @@ const devices: { device: Device; hash: string }[] = [];
 function oracle(runs: Run[], active: Set<string>, q: { tab: string; grade: number; difficulty: string; period: string; limit: number; offset: number }, me: string) {
   const currentWeek = kstIsoWeekKey(new Date(NOW));
   const eligible = runs.filter(r => r.verification_level === VERIFIED
-    && (r.completed_wave >= 1 || (r.completed_wave === 0 && r.correct + r.wrong + r.skipped >= 1 && r.pt > 0))
+    && r.completed_wave >= 1
+    && r.end_reason !== 'ABANDON'
     && r.balance_version === (q.period === 'season1' ? '1.0.0' : '2.0.0')
     && active.has(`${r.bank_version}|${r.grade}|${r.balance_version}|${r.map_id}`)
     && (q.grade === 0 || r.grade === q.grade) && (q.tab === 'honor_points' || r.difficulty === q.difficulty)
