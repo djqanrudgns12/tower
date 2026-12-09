@@ -1,27 +1,927 @@
-.cover { position: fixed; inset: 0; z-index: 100; background: var(--bg-canvas); }
-.line { font-size: var(--fs-2); color: var(--ink-2); }
-.stack { display: grid; gap: var(--s3); }
-.setting { display: grid; gap: var(--s1); }
-.label { font-size: var(--fs-1); font-weight: 700; color: var(--ink-2); }
-.toggle { justify-self: start; }
-.quitSlot {
-  min-height: 124px;
+/* ==========================================================================
+   일시정지 화면 (R6 V5 「휴식의 망루 · 웜 세라믹 전술 수첩」)
+   규약: 0-그라데이션 · 0-블러 · 완전 불투명 가림 · 최소 터치 44px · 0px 점프
+   ========================================================================== */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-4);
+  background: var(--bg-canvas);
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------------------
+   배경 등고선 & 제도 장식 레이어 (PauseDecor.tsx)
+   -------------------------------------------------------------------------- */
+.decorLayer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  color: var(--border-strong);
+}
+
+.contourSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.24;
+}
+
+:global(:root[data-theme='light']) .contourSvg {
+  opacity: 0.28;
+}
+
+.decorCorners {
+  position: absolute;
+  inset: 0;
+}
+
+.cornerFrame,
+.cornerCompass {
+  position: absolute;
+  opacity: 0.34;
+}
+
+:global(:root[data-theme='light']) .cornerFrame,
+:global(:root[data-theme='light']) .cornerCompass {
+  opacity: 0.42;
+}
+
+.cornerFrame {
+  width: 112px;
+  height: 112px;
+}
+
+.cornerCompass {
+  width: 120px;
+  height: 120px;
+}
+
+.cornerFrame[data-pos='tl'] {
+  top: 12px;
+  left: 12px;
+}
+
+.cornerCompass[data-pos='tr'] {
+  top: 12px;
+  right: 12px;
+}
+
+.cornerCompass[data-pos='bl'] {
+  bottom: 12px;
+  left: 12px;
+}
+
+.cornerFrame[data-pos='br'] {
+  bottom: 12px;
+  right: 12px;
+}
+
+@media (max-width: 899px), (max-height: 539px) {
+  .decorCorners {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   중앙 2열 웜 세라믹 수첩 (.folio) — 데스크톱 & 태블릿 기본
+   -------------------------------------------------------------------------- */
+.folio {
+  position: relative;
+  z-index: 1;
+  width: min(780px, calc(100vw - 32px));
+  max-width: 780px;
+  max-height: calc(100dvh - 32px);
+  padding: var(--sp-5);
+  border-radius: var(--radius-panel, 16px);
+  border: 1px solid var(--ceramic-edge);
+  background: var(--bg-panel);
+  box-shadow: var(--popover-shadow, var(--ceramic-shadow));
+  display: grid;
+  grid-template-columns: minmax(264px, 43%) minmax(0, 57%);
+  align-items: stretch;
+  gap: var(--sp-5);
+  overflow: visible;
+}
+
+.ribbon {
+  position: absolute;
+  top: -3px;
+  left: 26px;
+  z-index: 3;
+  color: var(--accent-teal);
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   좌열: 쉼터 디오라마 + 여정 배지 + 제목 + 2x2 요약 웰 (버튼 0개)
+   -------------------------------------------------------------------------- */
+.sanctuary {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  gap: var(--sp-3);
+  min-width: 0;
 }
-.quit { color: var(--red); }
-.confirm {
-  min-height: 124px;
+
+.dioramaFrame {
+  position: relative;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-card, 12px);
+  border: 1px solid var(--ceramic-edge);
+  background: var(--bg-pressed);
+  overflow: hidden;
+}
+
+.dioramaImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 56%;
+}
+
+.sanctuaryBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.stageChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-pressed);
+  color: var(--text-body);
+  font: 700 var(--fs-caption)/1.35 var(--font-display);
+}
+
+.stageChipCrown {
+  display: none;
+}
+
+.stageChipInline {
+  display: inline-flex;
+}
+
+.biomeDot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--biome-dot-color, var(--accent-teal));
+}
+
+.chipSep {
+  width: 1px;
+  height: 11px;
+  background: var(--border-strong);
+  flex: none;
+}
+
+.chipDiff {
+  color: var(--text-strong);
+}
+
+.titleBlock {
   display: grid;
-  align-content: space-between;
-  gap: var(--s2);
-  font-size: var(--fs-2);
+  gap: 4px;
 }
-:global(:root[data-font='large']) .quitSlot,
-:global(:root[data-font='xlarge']) .quitSlot,
-:global(:root[data-font='large']) .confirm,
-:global(:root[data-font='xlarge']) .confirm {
-  min-height: 136px;
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
 }
-.row { display: flex; flex-wrap: wrap; gap: var(--s2); }
+
+.titleIcon {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-xs, 6px);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-card);
+  color: var(--accent-teal);
+}
+
+.title {
+  margin: 0;
+  font: 700 calc(23px * var(--font-scale, 1))/1.2 var(--font-accent, var(--font-display));
+  color: var(--text-strong);
+}
+
+.line {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.line[data-notice='true'] {
+  padding: 6px 10px;
+  border-radius: var(--radius-xs, 6px);
+  border: 1px solid var(--amber-border, var(--border-strong));
+  background: var(--accent-amber-dim);
+  color: var(--text-strong);
+  font-weight: 700;
+}
+
+/* 2x2 음각 요약 웰 */
+.metrics {
+  margin: auto 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.metricWell {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-control, 10px);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-pressed);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.metricLabel {
+  font: 700 var(--fs-caption)/1.2 var(--font-display);
+  color: var(--text-muted);
+}
+
+.metricValue {
+  margin: 0;
+  display: grid;
+  gap: 5px;
+  font: 800 calc(16px * var(--font-scale, 1))/1.2 var(--font-num, var(--font-display));
+  color: var(--text-strong);
+}
+
+.metricSub {
+  font-weight: 700;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+}
+
+.valAmber {
+  color: var(--accent-amber);
+}
+
+:global(:root[data-theme='light']) .valAmber {
+  color: var(--accent-amber-pressed, var(--accent-amber));
+}
+
+.valTeal {
+  color: var(--accent-teal);
+}
+
+.hpTrack {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-hairline);
+  overflow: hidden;
+}
+
+.hpFill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: var(--accent-teal);
+  transition: transform 160ms var(--ease-out);
+}
+
+.hpFill[data-low='true'] {
+  background: var(--status-danger);
+}
+
+/* --------------------------------------------------------------------------
+   우열: 계속하기 CTA + 빠른 설정 세라믹 카드 + 제로 점프 끝내기 푸터
+   -------------------------------------------------------------------------- */
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.resumeBtn {
+  min-height: 54px;
+  border-radius: var(--radius-card, 12px);
+  box-shadow: 0 3px 0 var(--keycap-lip-amber, var(--amber-lip));
+}
+
+.resumeBtn:active:not(:disabled, [aria-disabled='true']) {
+  box-shadow: 0 1px 0 var(--keycap-lip-amber, var(--amber-lip));
+}
+
+.blockedPanel {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.blockedNote {
+  padding: var(--sp-4);
+  border-radius: var(--radius-card, 12px);
+  border: 1px solid var(--danger-border, var(--border-strong));
+  background: var(--status-danger-bg);
+  color: var(--text-strong);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+.settingsCard {
+  padding: 14px;
+  border-radius: var(--radius-card, 12px);
+  border: 1px solid var(--ceramic-edge);
+  background: var(--bg-card);
+  box-shadow: var(--ceramic-shadow);
+  display: grid;
+  gap: 12px;
+}
+
+.fontGroup {
+  display: grid;
+  gap: 6px;
+}
+
+.label {
+  font: 700 var(--fs-caption)/1.2 var(--font-display);
+  color: var(--text-muted);
+}
+
+/* 2열 택타일 토글 타일 (소리 / 화면) */
+.tileGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.tileGrid[data-single='true'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.toggleTile {
+  min-height: 50px;
+  padding: 8px 10px;
+  border-radius: var(--radius-control, 10px);
+  border: 1px solid var(--keycap-edge, var(--border-hairline));
+  background: var(--bg-panel);
+  box-shadow: 0 2px 0 var(--keycap-lip);
+  color: var(--text-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  touch-action: manipulation;
+  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+}
+
+.toggleTile:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
+}
+
+.toggleTile:active {
+  background: var(--bg-pressed);
+  box-shadow: 0 1px 0 var(--keycap-lip);
+}
+
+.toggleTile:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.toggleTile[aria-checked='true'] {
+  border-color: var(--teal-border, var(--accent-teal));
+  background: var(--accent-teal-dim);
+}
+
+.toggleTile[data-tone][aria-checked='true'] {
+  border-color: var(--amber-border, var(--accent-amber));
+  background: var(--accent-amber-dim);
+}
+
+.tileMain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tileIcon {
+  color: var(--text-muted);
+  display: inline-flex;
+  flex: none;
+}
+
+.toggleTile[aria-checked='true'] .tileIcon {
+  color: var(--accent-teal);
+}
+
+.toggleTile[data-tone][aria-checked='true'] .tileIcon {
+  color: var(--accent-amber);
+}
+
+.tileText {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.tileTitle {
+  font: 700 var(--fs-body)/1.15 var(--font-display);
+  color: var(--text-strong);
+}
+
+.tileState {
+  font: 700 var(--fs-caption)/1.15 var(--font-body);
+  color: var(--text-muted);
+}
+
+.pillTrack {
+  width: 36px;
+  height: 20px;
+  padding: 2px;
+  flex: none;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-pressed);
+  display: inline-flex;
+  align-items: center;
+}
+
+.pillKnob {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: transform var(--t-ui, 160ms) var(--ease-out);
+}
+
+.toggleTile[aria-checked='true'] .pillTrack {
+  border-color: var(--accent-teal);
+  background: var(--bg-card);
+}
+
+.toggleTile[aria-checked='true'] .pillKnob {
+  transform: translateX(16px);
+  background: var(--accent-teal);
+}
+
+.toggleTile[data-tone][aria-checked='true'] .pillTrack[data-theme-pill] {
+  border-color: var(--accent-amber);
+  background: var(--bg-card);
+}
+
+.toggleTile[data-tone][aria-checked='true'] .pillKnob {
+  background: var(--accent-amber);
+}
+
+/* --------------------------------------------------------------------------
+   세부 음량 조절 (배경음 / 효과음 5단계, 44px 터치 타깃 보장)
+   -------------------------------------------------------------------------- */
+.volumeSection {
+  display: grid;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.volumeSection[data-muted='true'] {
+  opacity: 0.62;
+}
+
+.volumeRow {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.volumeMeta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.volumeLabel {
+  font: 700 var(--fs-caption)/1.2 var(--font-display);
+  color: var(--text-body);
+}
+
+.volumePct {
+  font: 700 var(--fs-caption)/1.2 var(--font-num, var(--font-display));
+  color: var(--text-muted);
+}
+
+.volumeTrack {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(44px, 1fr));
+  gap: 4px;
+  align-items: center;
+}
+
+.volStep {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: var(--radius-xs, 6px);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+.volStep:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.volBar {
+  width: 100%;
+  height: 10px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-pressed);
+  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out), height 120ms var(--ease-out);
+}
+
+.volStep:hover .volBar {
+  border-color: var(--accent-teal);
+}
+
+.volBar[data-filled='true'] {
+  border-color: var(--accent-teal);
+  background: var(--accent-teal);
+}
+
+.volBar[data-zero='true'][data-current='true'] {
+  border-color: var(--status-danger);
+  background: var(--status-danger-bg);
+}
+
+.volBar[data-current='true']:not([data-zero='true']) {
+  height: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   하단 끝내기 푸터 (124px 빈 구멍 제거 · 좌열 기준 제로 점프)
+   -------------------------------------------------------------------------- */
+.quitFooter {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.quitBtn {
+  min-height: 44px;
+  color: var(--status-danger);
+  border-radius: var(--radius-control, 10px);
+}
+
+.quitBtn:hover:not(:disabled) {
+  background: var(--status-danger-bg);
+}
+
+.confirmBox {
+  padding: 10px 12px;
+  border-radius: var(--radius-card, 12px);
+  border: 1px solid var(--danger-border, var(--status-danger));
+  background: var(--status-danger-bg);
+  display: grid;
+  gap: 8px;
+}
+
+.confirmText {
+  margin: 0;
+  font-size: var(--fs-caption);
+  line-height: 1.4;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.confirmRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.confirmBtn {
+  min-height: 44px;
+}
+
+/* --------------------------------------------------------------------------
+   태블릿 / 데스크톱 (너비 ≥ 720px · 높이 ≥ 480px — 좌열 고정 최소 높이로 끝내기 전환 점프 0)
+   -------------------------------------------------------------------------- */
+@media (min-width: 720px) and (min-height: 480px) {
+  .sanctuary {
+    min-height: 466px;
+  }
+
+  .dioramaFrame {
+    aspect-ratio: 16 / 10.5;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   태블릿 / 소형 데스크톱 (720px ~ 819px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 819px) and (min-width: 720px) and (min-height: 480px) {
+  .folio {
+    width: min(688px, calc(100vw - 24px));
+    padding: var(--sp-4);
+    gap: var(--sp-4);
+    grid-template-columns: 41% 59%;
+  }
+
+  .volumeRow {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   모바일 세로 (폭 < 720px · 높이 ≥ 480px — 시닉 크라운 + 바닥 세라믹 시트)
+   -------------------------------------------------------------------------- */
+@media (max-width: 719px) and (min-height: 480px) {
+  .backdrop {
+    padding: 0;
+    place-items: stretch;
+  }
+
+  .folio {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .ribbon {
+    display: none;
+  }
+
+  .sanctuary {
+    gap: 0;
+  }
+
+  .dioramaFrame {
+    height: clamp(148px, 23dvh, 212px);
+    aspect-ratio: auto;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .stageChipInline {
+    display: none;
+  }
+
+  .stageChipCrown {
+    display: inline-flex;
+    position: absolute;
+    top: max(12px, env(safe-area-inset-top));
+    left: 12px;
+    z-index: 2;
+    background: var(--bg-panel);
+    box-shadow: var(--ceramic-shadow);
+  }
+
+  .sanctuaryBody {
+    position: relative;
+    z-index: 2;
+    margin-top: -18px;
+    padding: 16px 16px 12px;
+    border-radius: 22px 22px 0 0;
+    border-top: 1px solid var(--ceramic-edge);
+    background: var(--bg-panel);
+    gap: 10px;
+    flex: none;
+  }
+
+  .titleBlock {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
+  .line[data-notice='true'] {
+    width: 100%;
+  }
+
+  /* 1줄 4칩 요약 레일 */
+  .metrics {
+    margin-top: 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .metricWell {
+    padding: 7px 6px;
+    align-items: center;
+    text-align: center;
+    gap: 2px;
+  }
+
+  .metricValue {
+    font-size: calc(14px * var(--font-scale, 1));
+  }
+
+  .hpTrack {
+    display: none;
+  }
+
+  .controls {
+    flex: 1 0 auto;
+    padding: 0 16px max(16px, env(safe-area-inset-bottom));
+    background: var(--bg-panel);
+    gap: 10px;
+  }
+
+  .settingsCard {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .volumeRow {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   모바일 짧은 가로 (높이 < 480px · 가로 방향, 예: 844x390 — 무스크롤 2열)
+   -------------------------------------------------------------------------- */
+@media (max-height: 479px) and (orientation: landscape) {
+  .backdrop {
+    padding: 8px;
+  }
+
+  .folio {
+    width: min(812px, calc(100vw - 16px));
+    max-width: 812px;
+    max-height: calc(100dvh - 16px);
+    padding: 12px;
+    gap: 12px;
+    grid-template-columns: 35% 65%;
+    overflow: hidden;
+  }
+
+  .ribbon {
+    display: none;
+  }
+
+  .sanctuary {
+    gap: 8px;
+    overflow-y: auto;
+  }
+
+  .dioramaFrame {
+    aspect-ratio: auto;
+    height: 112px;
+  }
+
+  .dioramaImg {
+    object-position: 50% 60%;
+  }
+
+  .sanctuaryBody {
+    gap: 6px;
+  }
+
+  .stageChipInline {
+    padding: 2px 10px;
+  }
+
+  .titleIcon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .title {
+    font-size: calc(18px * var(--font-scale, 1));
+  }
+
+  .metrics {
+    gap: 6px;
+  }
+
+  .metricWell {
+    padding: 6px 8px;
+    gap: 2px;
+  }
+
+  .metricValue {
+    font-size: calc(14px * var(--font-scale, 1));
+  }
+
+  .controls {
+    gap: 8px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+
+  .resumeBtn {
+    min-height: 44px;
+  }
+
+  .settingsCard {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .toggleTile {
+    min-height: 44px;
+    padding: 6px 8px;
+  }
+
+  .volumeSection {
+    padding-top: 6px;
+    gap: 2px;
+  }
+
+  .quitFooter {
+    padding-top: 8px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   큰 글자 단계 & 색약 & 고대비 접근성 보장
+   -------------------------------------------------------------------------- */
+:global(:root[data-font='large']) .folio,
+:global(:root[data-font='xlarge']) .folio {
+  max-width: 820px;
+}
+
+:global(:root[data-colorblind='true']) .volStep[aria-checked='true'] {
+  outline: 2px solid var(--accent-teal);
+  outline-offset: -3px;
+}
+
+:global(:root[data-colorblind='true']) .toggleTile[aria-checked='true'] {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+@media (forced-colors: active) {
+  .decorLayer,
+  .ribbon {
+    display: none;
+  }
+
+  .folio,
+  .settingsCard,
+  .metricWell,
+  .toggleTile,
+  .confirmBox,
+  .stageChip {
+    border: 1px solid CanvasText;
+  }
+
+  .volBar {
+    border: 1px solid ButtonText;
+  }
+
+  .volBar[data-filled='true'] {
+    background: Highlight;
+  }
+}

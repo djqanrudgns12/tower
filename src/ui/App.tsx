@@ -16,6 +16,8 @@ import {
   type FontScale,
   type ReviewDelta,
   type Settings,
+  type VolumeStepBgm,
+  type VolumeStepSfx,
 } from '../application/session';
 import type { DifficultyId } from '../contracts/balance';
 import { PILOT_TOWERS, prefetchGradeContent, reviewQuestions } from '../content';
@@ -236,6 +238,8 @@ export function App() {
               onFont={(f: FontScale) => update({ fontScale: f })}
               onSound={(on: boolean) => update({ soundOn: on })}
               onToggleTheme={() => update({ lightTheme: settings.lightTheme === false })}
+              onBgmVolume={(bgmVolume: VolumeStepBgm) => update({ bgmVolume })}
+              onSfxVolume={(sfxVolume: VolumeStepSfx) => update({ sfxVolume })}
               onExit={reason => (screen.practice ? finishPractice(screen.controller, 'home') : exitGame(screen.controller, reason, screen.bestWave ?? null))}
               {...(screen.practice ? { practice: { onFinish: (next: 'new' | 'again' | 'home') => finishPractice(screen.controller, next) } } : {})}
             />

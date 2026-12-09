@@ -80,4 +80,37 @@ describe('일시정지 창(B15)', () => {
     expect(html).toContain('처음 화면으로');
     expect(html).not.toContain('계속하기');
   });
+
+  it('R6 V5 수첩 확장 props(바이옴 쉼터·요약 지표·낮/밤 토글·세부 음량)를 지원하고 좌열에 버튼을 두지 않는다', () => {
+    const html = renderToStaticMarkup(createElement(PauseOverlay, {
+      reasons: ['USER'],
+      renderLost: false,
+      fontScale: 'base',
+      soundOn: true,
+      biome: 'ochre',
+      biomeLabel: '5학년 · 황토',
+      difficultyLabel: '보통',
+      summary: { wave: 3, totalWaves: 20, gateHp: 18, gateMaxHp: 20, gold: 145, correct: 12 },
+      lightTheme: false,
+      bgmVolume: 0.35,
+      sfxVolume: 0.6,
+      onResume: noop,
+      onFont: noop,
+      onSound: noop,
+      onToggleTheme: noop,
+      onBgmVolume: noop,
+      onSfxVolume: noop,
+      onQuit: noop,
+      onLeave: noop,
+    }));
+    expect(html).toContain('assets/r6/pause/rest-ochre-night.webp');
+    expect(html).toContain('5학년 · 황토');
+    expect(html).toContain('145');
+    expect(html).toContain('배경 음악 크기');
+    expect(html).toContain('효과음 크기');
+    expect(html).toContain('어둡게');
+    // DOM 첫 번째 <button>은 반드시 계속하기다(좌열 요약에 버튼 0개).
+    const firstBtnMatch = html.match(/<button\b[\s\S]*?<\/button>/);
+    expect(firstBtnMatch?.[0]).toContain('계속하기');
+  });
 });

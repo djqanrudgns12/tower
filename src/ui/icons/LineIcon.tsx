@@ -9,6 +9,7 @@ const shapes = {
   'hud/cross': <><polygon points="8,3.5 16,3.5 20.5,8 20.5,16 16,20.5 8,20.5 3.5,16 3.5,8" /><path d="M8.5 8.5L15.5 15.5M15.5 8.5L8.5 15.5" /></>,
   'hud/edit': <><polygon points="4,20 5,15.5 16,4.5 19.5,8 8.5,19" /><path d="M13.5 7L17 10.5M5 15.5L8.5 19" /></>,
   'hud/enemies': <><polygon points="8,7 12.5,16 3.5,16" /><path d="M15.5 7.5H20.5M15.5 12H20.5M15.5 16.5H20.5" /></>,
+  'hud/exit': <><path d="M12.5 4.5H5V19.5H12.5M10.5 12H20M16.5 8.5L20 12L16.5 15.5" /></>,
   'hud/gate': <><path d="M3.5 20.5V4H6.5V6.5H10V4H14V6.5H17.5V4H20.5V20.5M7.5 6.5V20.5M16.5 6.5V20.5M7.5 9.5H16.5M9.5 20.5V13L11.5 11H12.5L14.5 13V20.5M12 11V20.5M2.5 20.5H21.5" /></>,
   'hud/gold': <><polygon points="8,3 16,3 21,8 21,16 16,21 8,21 3,16 3,8" /><rect x="9" y="9" width="6" height="6" /></>,
   'hud/guide': <><polygon points="3,5 12,6.8 12,19.5 3,17.7" /><polygon points="21,5 12,6.8 12,19.5 21,17.7" /><path d="M5.5 9.5L9.5 10.2M5.5 13L9.5 13.7M5.5 16L8.5 16.5M16.5 9.5V13.5" /><rect x="15.7" y="15.3" width="1.6" height="1.6" fill="currentColor" stroke="none" /></>,

@@ -360,12 +360,20 @@ interface ModalProps {
   dismissable?: boolean;
   /** 처음 포커스를 줄 곳. 기본은 내용의 첫 조작 요소다. 내용이 읽기·둘러보기뿐인 창(전체 랭킹)은 닫기('close')에서 시작한다. */
   initialFocus?: 'content' | 'close';
+  /** 외부 scrim 래퍼 추가 클래스(예: 일시정지 불투명 배경). */
+  scrimClassName?: string | undefined;
+  /** dialog 본체 추가 클래스(예: 2열 테이블탑 수첩). */
+  dialogClassName?: string | undefined;
+  /** 기본 dialogHead를 숨기고 children 내부에서 제목(#titleId)과 레이아웃을 직접 구성한다. */
+  hideHeader?: boolean | undefined;
+  /** scrim 안쪽, dialog 뒤에 깔리는 장식/배경 노드. */
+  backdrop?: ReactNode;
   onDialogKeyDown?(e: KeyboardEvent<HTMLDivElement>): void;
   children: ReactNode;
 }
 
 /** 모달을 닫으면 연 버튼으로 포커스를 돌린다. 겹친 창에서는 맨 위 창이 키 입력을 받는다. */
-export function Modal({ titleId, title, onClose, size = 'md', fixed = false, footer, dismissable = true, initialFocus = 'content', onDialogKeyDown, children }: ModalProps) {
+export function Modal({ titleId, title, onClose, size = 'md', fixed = false, footer, dismissable = true, initialFocus = 'content', scrimClassName, dialogClassName, hideHeader = false, backdrop, onDialogKeyDown, children }: ModalProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [opener] = useState<HTMLElement | null>(() => (typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null)));
   const close = useEffectEvent(() => { if (dismissable) onClose(); });
@@ -401,19 +409,22 @@ export function Modal({ titleId, title, onClose, size = 'md', fixed = false, foo
   }, [opener, startAtClose, token]);
 
   return (
-    <div className={css.scrim} onMouseDown={e => { if (dismissable && e.target === e.currentTarget) onClose(); }}>
+    <div className={cx(css.scrim, scrimClassName)} onMouseDown={e => { if (dismissable && e.target === e.currentTarget) onClose(); }}>
+      {backdrop}
       <div
         ref={boxRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={cx(surface, panelColors, css.dialog, size === 'sm' ? css.dialogSm : size === 'lg' ? css.dialogLg : css.dialogMd, fixed && css.frameFixed)}
+        className={cx(surface, panelColors, css.dialog, size === 'sm' ? css.dialogSm : size === 'lg' ? css.dialogLg : css.dialogMd, fixed && css.frameFixed, dialogClassName)}
         onKeyDown={onDialogKeyDown}
       >
-        <div className={css.dialogHead} data-dialog-head>
-          <h2 id={titleId} className={css.dialogTitle}>{title}</h2>
-          {dismissable && <IconButton label="닫기" icon={<LineIcon name="hud/close" />} variant="secondary" onClick={onClose} />}
-        </div>
+        {!hideHeader && (
+          <div className={css.dialogHead} data-dialog-head>
+            <h2 id={titleId} className={css.dialogTitle}>{title}</h2>
+            {dismissable && <IconButton label="닫기" icon={<LineIcon name="hud/close" />} variant="secondary" onClick={onClose} />}
+          </div>
+        )}
         {children}
         {footer && <div className={css.dialogFoot}>{footer}</div>}
       </div>

@@ -13,11 +13,11 @@ import { FieldBridgeHandle, type FieldDrag, type FieldSelection, type FieldTap, 
 import { biomeForGrade, mapThemeLabel, resolveRunGrade } from '../../game/r6/mapPhase';
 import { r6Overview } from '../../game/r6/mapProjection';
 import { PhaserBattlefield } from '../../game/PhaserBattlefield';
-import type { FontScale } from '../../application/session';
+import type { FontScale, VolumeStepBgm, VolumeStepSfx } from '../../application/session';
 import { DEFAULTS } from '../../content';
 import { biomeFromMapId } from '../audio/scales';
 import { SoundDirector } from '../audio/sound';
-import { commandErrorText } from '../copy';
+import { commandErrorText, DIFFICULTY_COPY } from '../copy';
 import { LineIcon } from '../icons/LineIcon';
 
 import { Button, Card, ProgressSteps } from '../kit';
@@ -69,6 +69,8 @@ interface Props {
   onFont(scale: FontScale): void;
   onSound(on: boolean): void;
   onToggleTheme?(): void;
+  onBgmVolume?(volume: VolumeStepBgm): void;
+  onSfxVolume?(volume: VolumeStepSfx): void;
   onExit(reason: 'over' | 'abandon'): void;
   /** 첫 연습 판(PRD §12.2). 있으면 안내 문장·건너뛰기·연습 끝 패널을 보인다. */
   practice?: { onFinish(next: 'new' | 'again' | 'home'): void };
@@ -101,6 +103,8 @@ export function GameScreen({
   onFont,
   onSound,
   onToggleTheme,
+  onBgmVolume,
+  onSfxVolume,
   onExit,
   practice,
 }: Props) {
@@ -1033,9 +1037,26 @@ export function GameScreen({
           renderLost={view.renderLost}
           fontScale={fontScale}
           soundOn={soundOn}
+          biome={r6 ? biomeForGrade(runGrade) : undefined}
+          biomeLabel={r6 ? themeLabel?.biomeShort : undefined}
+          difficultyLabel={practice ? '연습' : DIFFICULTY_COPY[controller.state.config.difficulty].label}
+          summary={{
+            wave: Math.max(1, view.wave),
+            totalWaves: r6 && view.wave <= 20 ? 20 : undefined,
+            gateHp: view.gateHp,
+            gateMaxHp: view.gateMaxHp,
+            gold: view.gold,
+            correct: view.stats.correct,
+          }}
+          lightTheme={lightTheme}
+          bgmVolume={bgmVolume ?? DEFAULTS.audio.bgmVolume}
+          sfxVolume={sfxVolume ?? DEFAULTS.audio.sfxVolume}
           onResume={() => controller.resume()}
           onFont={onFont}
           onSound={onSound}
+          {...(onToggleTheme ? { onToggleTheme } : {})}
+          {...(onBgmVolume ? { onBgmVolume } : {})}
+          {...(onSfxVolume ? { onSfxVolume } : {})}
           onQuit={() => {
             controller.resume();
             controller.dispatch({ type: 'quit' });

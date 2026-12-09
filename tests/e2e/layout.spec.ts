@@ -923,3 +923,123 @@ test('WP-U6 전투 화면 세라믹 기준: gradient 0·backdrop-filter 0 및 �
     ).toEqual([]);
   }
 });
+
+test('WP-P4 일시정지 화면(A안): 낮/밤/색약 0-그라데이션·0-블러·WCAG AA·6대 뷰포트·제로점프·테마/음량 연동', async ({ page }) => {
+  test.setTimeout(120_000);
+  const modes = [
+    { name: '낮 기본', lightTheme: true, colorblindPalette: false },
+    { name: '밤 기본', lightTheme: false, colorblindPalette: false },
+    { name: '낮 색약', lightTheme: true, colorblindPalette: true },
+    { name: '밤 색약', lightTheme: false, colorblindPalette: true },
+  ] as const;
+
+  for (const mode of modes) {
+    await startGame(page, 1440, 900, { lightTheme: mode.lightTheme, colorblindPalette: mode.colorblindPalette });
+    await page.getByRole('button', { name: '일시정지' }).first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('img').first()).toHaveJSProperty('complete', true);
+    const imgWidth = await dialog.locator('img').first().evaluate((img: HTMLImageElement) => img.naturalWidth);
+    expect(imgWidth, `${mode.name} 쉼터 디오라마 WebP 로드`).toBe(768);
+    const firstBtnText = await dialog.locator('button').first().innerText();
+    expect(firstBtnText, `${mode.name} DOM 첫 버튼 계속하기`).toContain('계속하기');
+
+    const audit = await page.evaluate(() => {
+      const gradients: string[] = [];
+      const blurs: string[] = [];
+      for (const el of document.querySelectorAll('*')) {
+        if (el.tagName === 'CANVAS') continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        const cs = getComputedStyle(el);
+        if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+        if (cs.backgroundImage && cs.backgroundImage !== 'none' && /gradient\(/i.test(cs.backgroundImage)) {
+          gradients.push(`${el.tagName}.${el.className}`);
+        }
+        const bf = cs.backdropFilter || (cs as unknown as { webkitBackdropFilter?: string }).webkitBackdropFilter || 'none';
+        if (bf && bf !== 'none') {
+          blurs.push(`${el.tagName}.${el.className}:${bf}`);
+        }
+      }
+      return { gradients, blurs };
+    });
+    expect(audit.gradients, `${mode.name} 일시정지 gradient 0건`).toEqual([]);
+    expect(audit.blurs, `${mode.name} 일시정지 backdrop-filter 0건`).toEqual([]);
+
+    const axe = await new AxeBuilder({ page }).exclude('canvas').analyze();
+    expect(
+      axe.violations.flatMap(v => v.nodes.map(n => `${v.id}: ${n.target.join(' ')} (${n.failureSummary ?? ''})`)),
+      `${mode.name} 일시정지 WCAG AA 위반 0건`,
+    ).toEqual([]);
+  }
+
+  // 데스크톱 인터랙션: 화면 낮/밤 실시간 전환, 세부 음량, 끝내기 제로점프
+  await startGame(page, 1440, 900, { lightTheme: true });
+  await page.getByRole('button', { name: '일시정지' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+
+  const themeSwitch = dialog.getByRole('switch', { name: '화면' });
+  await expect(themeSwitch).toBeChecked();
+  await themeSwitch.click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(dialog.locator('img').first()).toHaveAttribute('src', /rest-meadow-night\.webp$/);
+  await themeSwitch.click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(dialog.locator('img').first()).toHaveAttribute('src', /rest-meadow-day\.webp$/);
+
+  await dialog.getByRole('radio', { name: '배경 음악 크기 35%' }).click();
+  await dialog.getByRole('radio', { name: '효과음 크기 60%' }).click();
+  const savedAudio = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('vocabulary-td.settings') ?? '{}');
+    return { bgm: s.bgmVolume, sfx: s.sfxVolume };
+  });
+  expect(savedAudio).toEqual({ bgm: 0.35, sfx: 0.6 });
+
+  const boxBefore = (await dialog.boundingBox())!;
+  await dialog.getByRole('button', { name: '이번 판 끝내기' }).click();
+  const boxAfter = (await dialog.boundingBox())!;
+  expect(Math.abs(boxAfter.height - boxBefore.height), '끝내기 확인 전환 시 높이 점프 0').toBeLessThanOrEqual(0.5);
+  await dialog.getByRole('button', { name: '취소' }).click();
+
+  // 6대 뷰포트 넘침·터치·글자 검사
+  for (const [w, h] of [[1920, 1080], [1440, 900], [1366, 650], [390, 844], [360, 800], [844, 390]] as const) {
+    await startGame(page, w, h, { lightTheme: true });
+    await page.getByRole('button', { name: '일시정지' }).first().click();
+    const d = page.getByRole('dialog');
+    await expect(d).toBeVisible();
+    await expect(d.locator('img').first()).toHaveJSProperty('complete', true);
+    const check = await d.evaluate((root) => {
+      const doc = document.documentElement;
+      const overflowX = doc.scrollWidth - window.innerWidth;
+      const overflowY = doc.scrollHeight - window.innerHeight;
+      let minTouch = Infinity;
+      let minTouchTarget = '';
+      for (const btn of root.querySelectorAll('button')) {
+        const r = btn.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        const m = Math.min(r.width, r.height);
+        if (m < minTouch) {
+          minTouch = m;
+          minTouchTarget = `${btn.textContent?.trim() || btn.getAttribute('aria-label') || 'btn'} (${r.width.toFixed(1)}x${r.height.toFixed(1)})`;
+        }
+      }
+      let minFont = Infinity;
+      for (const el of root.querySelectorAll('*')) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        const hasText = [...el.childNodes].some(n => n.nodeType === 3 && (n.textContent ?? '').trim().length > 0);
+        if (!hasText) continue;
+        const fs = Number.parseFloat(cs.fontSize);
+        if (Number.isFinite(fs) && fs < minFont) minFont = fs;
+      }
+      return { overflowX, overflowY, minTouch, minTouchTarget, minFont };
+    });
+    expect(check.overflowX, `${w}×${h} 일시정지 가로 넘침`).toBeLessThanOrEqual(0);
+    expect(check.overflowY, `${w}×${h} 일시정지 세로 넘침`).toBeLessThanOrEqual(0);
+    expect(check.minTouch, `${w}×${h} 일시정지 최소 터치 (${check.minTouchTarget})`).toBeGreaterThanOrEqual(43.5);
+    expect(check.minFont, `${w}×${h} 일시정지 최소 글자`).toBeGreaterThanOrEqual(13);
+  }
+});
