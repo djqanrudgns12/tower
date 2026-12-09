@@ -28,16 +28,17 @@ const noop = () => undefined;
 describe('WP-B1~B4 UI 모델 · 오버레이 · 문제 카드 동작', () => {
   it('resolveUndoPlace는 길 위·경계에 겹치지 않는 방향(below/side/above)을 선택한다', () => {
     const garden = maps.maps.find(m => m.id === 'garden_u')!;
+    const pathCells = garden.pathCells.map((cell): readonly [number, number] => [cell[0] ?? 0, cell[1] ?? 0]);
     const s01 = garden.slots.find(s => s.id === 'garden_u-s01')!;
     const s07 = garden.slots.find(s => s.id === 'garden_u-s07')!;
     const s08 = garden.slots.find(s => s.id === 'garden_u-s08')!;
 
     // y=0(상단 경계) -> below (단 s01은 y+1이 길이라 side)
-    expect(resolveUndoPlace(s01, garden.pathCells, garden.gridHeight)).toBe('side');
+    expect(resolveUndoPlace(s01, pathCells, garden.gridHeight)).toBe('side');
     // s07: 위는 길, 아래는 잔디 -> below
-    expect(resolveUndoPlace(s07, garden.pathCells, garden.gridHeight)).toBe('below');
+    expect(resolveUndoPlace(s07, pathCells, garden.gridHeight)).toBe('below');
     // s08: 위·아래 모두 길 -> side(경로 회피)
-    expect(resolveUndoPlace(s08, garden.pathCells, garden.gridHeight)).toBe('side');
+    expect(resolveUndoPlace(s08, pathCells, garden.gridHeight)).toBe('side');
     // 상단이 비경로면 기본 above
     expect(resolveUndoPlace({ x: 6, y: 5 }, [[0, 0]], garden.gridHeight)).toBe('above');
   });
