@@ -1,10 +1,13 @@
 import balanceJson from '../../docs/contracts/balance.candidate.v0.4.json';
+import balanceV2Json from '../../docs/contracts/balance.v2.json';
 import mapsJson from '../../docs/contracts/maps.candidate.v0.4.json';
 import defaultsJson from '../../docs/contracts/product.defaults.v0.5.json';
 import { balanceSchema, type DifficultyId, type TowerId } from '../contracts/balance';
+import { balanceV2Schema } from '../contracts/balanceV2';
 import { mapsFileSchema, type MapConfig } from '../contracts/maps';
 import { bankFileSchema, bankManifestSchema, difficultyGateSchema, readingLoad, retractionListSchema, type BankFile, type DifficultyTier, type RetractionList } from '../contracts/questions';
 import { createContext, isQuestionEligibleForDifficulty, type DifficultyGate, type GameContext, type RuntimeQuestion } from '../domain/context';
+import { compileR6Balance } from '../domain/r6Balance';
 import manifestJson from './questions/manifest.json';
 import { createGradeLoader, type BankLoader } from './gradeLoader';
 import practiceJson from './questions/practice.json';
@@ -101,19 +104,21 @@ export function reviewQuestions(grade: number): ReadonlyMap<string, RuntimeQuest
 }
 
 /**
- * 첫 연습 판(PRD §12.2): 문제 1개 → 골드 → 궁수 설치 → 적 3마리 → 생존 회복. 정규 규칙은 그대로 두고
+ * 첫 연습 판(PRD §12.2): 문제 1개 → 골드 → 레일 포탑 설치 → 적 3마리 → 생존 회복. 시즌 2(R6) 규칙과 전장·기물을 그대로 쓰되
  * 시도 수·마릿수·등장 간격만 줄인다. 문항은 연습 전용 묶음이며 정규 은행·기록에 쓰지 않는다.
  */
 export const PRACTICE = { grade: 3, difficulty: 'Easy' as DifficultyId, seed: 20261028, enemies: 3, spawnIntervalMs: 2200 };
 const practiceBank = bankFileSchema.parse(practiceJson);
 
 export function practiceContext(): GameContext {
-  const balance = structuredClone(BALANCE);
-  balance.balanceVersion = `${BALANCE.balanceVersion}+practice`;
-  balance.run.prepAttempts.firstWave = 1;
-  balance.waves.count = { ...balance.waves.count, base: PRACTICE.enemies, step: 0 };
-  balance.waves.spawnIntervalMs = { ...balance.waves.spawnIntervalMs, overrides: { 1: PRACTICE.spawnIntervalMs } };
-  const { map } = gradeContent(PRACTICE.grade);
+  const rules = structuredClone(balanceV2Schema.parse(balanceV2Json));
+  rules.run.prepAttempts.firstWave = 1;
+  rules.waves.count = { ...rules.waves.count, base: PRACTICE.enemies, step: 0, max: PRACTICE.enemies };
+  rules.waves.spawnIntervalMs = { ...rules.waves.spawnIntervalMs, overrides: { 1: PRACTICE.spawnIntervalMs } };
+  const balance = compileR6Balance(BALANCE, rules);
+  balance.balanceVersion = `${rules.balanceVersion}+practice`;
+  const map = MAPS.find(m => m.id === rules.prototypeMap);
+  if (!map) throw new Error('연습 맵이 없다');
   return createContext({ balance, difficulty: PRACTICE.difficulty, map, questions: toRuntime(practiceBank), battleReadingLoadMax: 70 });
 }
 

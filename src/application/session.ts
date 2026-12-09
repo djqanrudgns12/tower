@@ -1,6 +1,7 @@
 import type { DifficultyId } from '../contracts/balance';
+import { R6_TOWERS } from '../contracts/balanceV2';
 import { cleanPublicSchoolCode, cleanPublicSchoolName } from '../contracts/lobby';
-import { ContentUnavailableError, contextFor, gradeContent, gradeLoadState, PILOT_TOWERS, PRACTICE, PRACTICE_BANK, practiceContext, reviewQuestions } from '../content';
+import { ContentUnavailableError, contextFor, gradeContent, gradeLoadState, PRACTICE, PRACTICE_BANK, practiceContext, reviewQuestions } from '../content';
 import type { GameContext } from '../domain/context';
 import { createRun } from '../domain/run';
 import type { RunState } from '../domain/types';
@@ -107,7 +108,7 @@ export function startPractice(playerId: string): RunController {
   const state = createRun(ctx, {
     runId: `practice-${crypto.randomUUID()}`, playerId, nickname: '연습', grade: PRACTICE.grade, difficulty: PRACTICE.difficulty,
     mapId: ctx.map.id, seed: PRACTICE.seed, bankId: PRACTICE_BANK.bankId, bankVersion: PRACTICE_BANK.bankVersion,
-    contentMode: 'development', availableTowers: [...PILOT_TOWERS], rankingEligibility: 'personal', createdAt: new Date().toISOString(),
+    contentMode: 'development', availableTowers: [...R6_TOWERS], rankingEligibility: 'personal', createdAt: new Date().toISOString(),
   });
-  return new RunController(ctx, state, { recordOnFinish: false });
+  return new RunController(ctx, state as RunState, { recordOnFinish: false });
 }

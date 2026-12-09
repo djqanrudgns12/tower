@@ -26,7 +26,12 @@ void fontsReady.finally(() => {
   );
 });
 
-window.addEventListener('vite:preloadError', () => {
+window.addEventListener('vite:preloadError', event => {
+  const win = window as Window & { __VOCA_PROTECT_SESSION__?: boolean };
+  if (win.__VOCA_PROTECT_SESSION__) {
+    event.preventDefault();
+    return;
+  }
   try {
     const key = 'vocabulary-td.preloadReload';
     if (sessionStorage.getItem(key) === APP_BUILD_ID) return;

@@ -318,7 +318,7 @@ test('사용 설명서 완독 후 새 게임 시작: 목차에서 1장을 열어
   await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible();
 });
 
-test('첫 연습 판: 문제 1개 → 궁수 설치 → 적 3마리 → 회복, 안내는 조작 옆 한 문장(PRD §12.2)', async ({ page }) => {
+test('첫 연습 판: 문제 1개 → 레일 포탑 설치 → 적 3마리 → 회복, 안내는 조작 옆 한 문장(PRD §12.2)', async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
@@ -332,8 +332,8 @@ test('첫 연습 판: 문제 1개 → 궁수 설치 → 적 3마리 → 회복, 
   // 새 화면(ui-rules-v2 §4): 끌어 놓기/키보드 배치 안내 → 빈 받침을 누르면 받침 옆 메뉴 안내 → 고르면 바로 설치.
   await expect(page.getByText('타워를 끌어 놓거나 고른 뒤 빈 돌 받침에서 엔터로 놓아요.')).toBeVisible();
   await tapCell(page, 8, 2);
-  await expect(page.getByText('받침 옆 작은 메뉴에서 타워를 골라요. 처음에는 궁수탑이 좋아요.')).toBeVisible();
-  await page.getByRole('group', { name: '이 자리에 놓을 타워' }).getByRole('button', { name: /궁수탑/ }).click();
+  await expect(page.getByText('받침 옆 작은 메뉴에서 타워를 골라요. 처음에는 레일 포탑이 좋아요.')).toBeVisible();
+  await page.getByRole('group', { name: '이 자리에 놓을 타워' }).getByRole('button', { name: /레일 포탑/ }).click();
   await towerCount(page, 1);
   await expect(page.getByText('‘전투 시작’을 누르면 적 3마리가 길을 따라와요.')).toBeVisible();
   await shot(page, 'practice-start');

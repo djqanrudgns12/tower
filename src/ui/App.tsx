@@ -22,12 +22,13 @@ import { PILOT_TOWERS, prefetchGradeContent, reviewQuestions } from '../content'
 import type { RunState } from '../domain/types';
 import { cleanNickname } from './copy';
 import { HomeScreen } from './screens/HomeScreen';
+import { NoteScreen } from './screens/NoteScreen';
+import { ResultScreen } from './screens/ResultScreen';
+import { ScreenErrorBoundary } from './ScreenErrorBoundary';
 import { buildNoteEntries } from './screens/noteModel';
 import { useGradeContent } from './useGradeContent';
 
 const GameScreen = lazy(() => import('./game/GameScreen').then(m => ({ default: m.GameScreen })));
-const ResultScreen = lazy(() => import('./screens/ResultScreen').then(m => ({ default: m.ResultScreen })));
-const NoteScreen = lazy(() => import('./screens/NoteScreen').then(m => ({ default: m.NoteScreen })));
 
 type Screen =
   | { name: 'home'; initialModal?: 'new' | null; focusNickname?: boolean }
@@ -179,53 +180,69 @@ export function App() {
   const noteGrade = noteSource.name === 'result' ? noteSource.state.config.grade : settings.lastGrade;
   const noteContent = useGradeContent(noteGrade);
   const noteItems = screen.name === 'home' || screen.name === 'note' ? reviewNoteItems(noteGrade) : [];
+  const protectSession = screen.name === 'game' || screen.name === 'result';
 
-  switch (screen.name) {
-    case 'home':
-      return (
-        <HomeScreen
-          balanceVersion={balanceVersion}
-          message={message}
-          settings={settings}
-          initialModal={screen.initialModal ?? null}
-          focusNicknameOnMount={screen.focusNickname ?? false}
-          onOpenNote={() => setScreen({ name: 'note', back: { name: 'home' } })}
-          noteCount={noteItems.length}
-          onHistoryCleared={() => setNoteTick(t => t + 1)}
-          onClearMessage={() => setMessage(null)}
-          onStartNew={startNew}
-          onPractice={startPracticeRun}
-          onSettings={update}
-        />
-      );
-    case 'game':
-      return (
-        <Suspense fallback={null}>
-          <GameScreen
-            key={screen.controller.state.config.runId}
-            controller={screen.controller}
-            towers={PILOT_TOWERS}
-            fontScale={settings.fontScale}
-            reducedMotion={settings.reducedMotion}
-            lightGraphics={settings.lightGraphics === true}
-            lightTheme={settings.lightTheme !== false}
-            soundOn={settings.soundOn}
-            bgmVolume={settings.bgmVolume}
-            sfxVolume={settings.sfxVolume}
-            highContrastMap={settings.highContrastMap}
-            showKeyHints={settings.showKeyHints}
-            bestWave={screen.bestWave ?? null}
-            onFont={(f: FontScale) => update({ fontScale: f })}
-            onSound={(on: boolean) => update({ soundOn: on })}
-            onToggleTheme={() => update({ lightTheme: settings.lightTheme === false })}
-            onExit={reason => (screen.practice ? finishPractice(screen.controller, 'home') : exitGame(screen.controller, reason, screen.bestWave ?? null))}
-            {...(screen.practice ? { practice: { onFinish: (next: 'new' | 'again' | 'home') => finishPractice(screen.controller, next) } } : {})}
+  useEffect(() => {
+    const win = window as Window & { __VOCA_PROTECT_SESSION__?: boolean };
+    win.__VOCA_PROTECT_SESSION__ = protectSession;
+    return () => {
+      win.__VOCA_PROTECT_SESSION__ = false;
+    };
+  }, [protectSession]);
+
+  const activeController = screen.name === 'game' || screen.name === 'result' ? screen.controller : null;
+  const resetKey = screen.name === 'game'
+    ? `game:${screen.controller.state.config.runId}`
+    : screen.name === 'result'
+      ? `result:${screen.state.config.runId}`
+      : screen.name;
+
+  const renderScreen = () => {
+    switch (screen.name) {
+      case 'home':
+        return (
+          <HomeScreen
+            balanceVersion={balanceVersion}
+            message={message}
+            settings={settings}
+            initialModal={screen.initialModal ?? null}
+            focusNicknameOnMount={screen.focusNickname ?? false}
+            onOpenNote={() => setScreen({ name: 'note', back: { name: 'home' } })}
+            noteCount={noteItems.length}
+            onHistoryCleared={() => setNoteTick(t => t + 1)}
+            onClearMessage={() => setMessage(null)}
+            onStartNew={startNew}
+            onPractice={startPracticeRun}
+            onSettings={update}
           />
-        </Suspense>
-      );
-    case 'result':
-      return (
-        <Suspense fallback={null}>
+        );
+      case 'game':
+        return (
+          <Suspense fallback={null}>
+            <GameScreen
+              key={screen.controller.state.config.runId}
+              controller={screen.controller}
+              towers={PILOT_TOWERS}
+              fontScale={settings.fontScale}
+              reducedMotion={settings.reducedMotion}
+              lightGraphics={settings.lightGraphics === true}
+              lightTheme={settings.lightTheme !== false}
+              soundOn={settings.soundOn}
+              bgmVolume={settings.bgmVolume}
+              sfxVolume={settings.sfxVolume}
+              highContrastMap={settings.highContrastMap}
+              showKeyHints={settings.showKeyHints}
+              bestWave={screen.bestWave ?? null}
+              onFont={(f: FontScale) => update({ fontScale: f })}
+              onSound={(on: boolean) => update({ soundOn: on })}
+              onToggleTheme={() => update({ lightTheme: settings.lightTheme === false })}
+              onExit={reason => (screen.practice ? finishPractice(screen.controller, 'home') : exitGame(screen.controller, reason, screen.bestWave ?? null))}
+              {...(screen.practice ? { practice: { onFinish: (next: 'new' | 'again' | 'home') => finishPractice(screen.controller, next) } } : {})}
+            />
+          </Suspense>
+        );
+      case 'result':
+        return (
           <ResultScreen
             state={screen.state}
             controller={screen.controller}
@@ -235,11 +252,9 @@ export function App() {
             onAgain={() => setScreen({ name: 'home', initialModal: 'new' })}
             onHome={() => setScreen({ name: 'home' })}
           />
-        </Suspense>
-      );
-    case 'note':
-      return (
-        <Suspense fallback={null}>
+        );
+      case 'note':
+        return (
           <NoteScreen
             entries={buildNoteEntries(noteItems, reviewQuestions(noteGrade))}
             loading={noteContent.status === 'loading' || noteContent.status === 'unloaded'}
@@ -247,7 +262,20 @@ export function App() {
             onRetry={noteContent.retry}
             onBack={() => setScreen(screen.back)}
           />
-        </Suspense>
-      );
-  }
+        );
+    }
+  };
+
+  return (
+    <ScreenErrorBoundary
+      resetKey={resetKey}
+      controller={activeController}
+      onGoHome={() => {
+        if (screen.name === 'game') screen.controller.dispose();
+        setScreen({ name: 'home' });
+      }}
+    >
+      {renderScreen()}
+    </ScreenErrorBoundary>
+  );
 }

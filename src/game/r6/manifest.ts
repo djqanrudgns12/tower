@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ENTITY_IDS, R6_TOWERS, SPECIES, type R6TowerId } from '../../contracts/balanceV2';
 import type { GameContext } from '../../domain/context';
 
-export const isR6Battlefield = (ctx: GameContext) => ctx.balance.balanceVersion === '2.0.0';
+export const isR6Battlefield = (ctx: GameContext) => Boolean(ctx.balance.r6);
 export const R6_COLORS = { carbon: 0x12161b, slate: 0x1d242c, line: 0x4a5563, silver: 0xb8c0c8, amber: 0xe69f24, teal: 0x2fb5a3 };
 
 const path = (ext: string) => z.string().refine(value =>

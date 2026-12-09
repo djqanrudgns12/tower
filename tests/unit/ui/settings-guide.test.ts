@@ -65,5 +65,15 @@ describe('R6 도감과 설정 고도화(WP-C2-04)', () => {
       onClose: vi.fn(),
     }));
     expect(spy).toHaveBeenCalledWith({ biome: 'snow' });
+
+    const displayHtml = renderToStaticMarkup(createElement(SettingsModal, {
+      settings: base,
+      initialTab: 'display',
+      onUpdate: vi.fn(),
+      onHistoryCleared: vi.fn(),
+      onClose: vi.fn(),
+    }));
+    expect(displayHtml).toContain('간단은 꾸밈을, 정지는 자동 시연과 화면 효과를 줄여요. 적은 계속 움직여요');
+    expect(displayHtml).toContain('화면과 상태 표시에 청록·주홍 안전 배색과 테두리를 써요. 전장 구분은 고대비 지도와 함께 써요.');
   });
 });

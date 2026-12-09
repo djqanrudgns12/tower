@@ -88,7 +88,12 @@ export function NoteScreen({ entries, onBack, loading = false, loadError = false
         {loading || loadError ? (
           <div className={css.empty}>
             <p className={css.emptyText} role="status">{loadError ? '오답 노트를 불러오지 못했어요.' : '오답 노트를 불러오는 중이에요.'}</p>
-            {loadError && onRetry && <Button onClick={onRetry}>다시 불러오기</Button>}
+            {loadError && (
+              <div className={css.emptyActions}>
+                {onRetry && <Button onClick={onRetry}>다시 불러오기</Button>}
+                <Button variant="secondary" onClick={() => window.location.reload()}>새로고침</Button>
+              </div>
+            )}
           </div>
         ) : entries.length === 0 ? (
           <div className={css.empty}>

@@ -343,7 +343,7 @@ function launch(s: RunState, tower: Tower, from: { x: number; y: number }, stats
     firedTick: s.tick, arrivalTick: s.tick + flight, splashRadius: target ? 0 : stats.splashRadius, maxTargets: stats.maxTargets,
   };
   s.projectiles.push(projectile);
-  ev.push({ type: 'fire', ...(s.config.balanceVersion==='2.0.0' && {tick:s.tick}), projectileId: projectile.id, towerId: tower.id, towerType: tower.type });
+  ev.push({ type: 'fire', ...(s.config.balanceVersion.startsWith('2.0.0') && {tick:s.tick}), projectileId: projectile.id, towerId: tower.id, towerType: tower.type });
 }
 
 /** 정수 선분 판정: 타워→기준점 방향 d로, 전방 거리 0..length·폭 width 안이면 전방 내적, 아니면 null. */

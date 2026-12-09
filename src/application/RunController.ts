@@ -65,7 +65,7 @@ export class RunController {
   constructor(ctx: GameContext, state: RunState, opts: RunControllerOptions) {
     this.ctx = ctx;
     this.s = state;
-    this.adaptiveRender = ctx.balance.balanceVersion === '2.0.0';
+    this.adaptiveRender = Boolean(ctx.balance.r6);
     this.recordOnFinish = opts.recordOnFinish;
     this.view = { ...selectView(ctx, state), notices: [], renderLost: false, reviewDelta: null };
     this.key = viewKey(state);

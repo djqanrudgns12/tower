@@ -17,7 +17,7 @@ export function nickProblemOf(raw: string): { nickname: string; problem: string 
   return { nickname: value, problem: error === null ? null : value === '' ? NEWGAME_COPY.needNickname : error };
 }
 
-/** 설정 창(S1·S2): 3탭 이름과 한 줄 설명. 이름·조작 문구는 copy.ts의 SETTINGS_COPY를 그대로 쓴다. 설명은 공백 포함 20자 미만으로 짧게(상시 문장 셈에 들지 않게). */
+/** 설정 창(S1·S2): 3탭 이름과 한 줄 설명. 이름·조작 문구는 copy.ts의 SETTINGS_COPY를 그대로 쓴다. */
 export const SETTINGS_SECTIONS = {
   tabLabel: '환경설정 분류',
   sound: '소리',
@@ -28,7 +28,7 @@ export const SETTINGS_SECTIONS = {
   /** 기본값인 고르기 칸 글자 아래 작게 붙는 표식. */
   base: '(기본)',
   baseSr: '기본',
-  motionHint: '정지는 모든 움직임을 멈춰요',
+  motionHint: '간단은 꾸밈을, 정지는 자동 시연과 화면 효과를 줄여요. 적은 계속 움직여요',
   contrastHint: '길과 받침에 진한 선을 그려요',
 } as const;
 

@@ -406,7 +406,7 @@ function quit(s: RunState, ev: DomainEvent[]): CommandError | null {
 function endRun(s: RunState, reason: RunEndReason, ev: DomainEvent[]) {
   s.phase = 'GAME_OVER';
   s.endReason = reason;
-  if (s.config.balanceVersion==='2.0.0') for (const tower of s.towers) tower.burst=null;
+  if (s.config.balanceVersion.startsWith('2.0.0')) for (const tower of s.towers) tower.burst=null;
   s.endedAtWave = s.wave;
   // 미제출 문항은 무보상·무벌점으로 취소한다(PRD §2.2, §3.5).
   if (s.quiz.current && !s.quiz.current.answer) s.quiz.current = null;

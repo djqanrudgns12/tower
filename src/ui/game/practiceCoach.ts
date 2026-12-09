@@ -18,7 +18,7 @@ export function practiceCoach(view: GameView, selection: Pick<FieldSelection, 's
   if (view.phase === 'BUILD') {
     if (view.towers.length > 0) return { at: 'start', text: '‘전투 시작’을 누르면 적 3마리가 길을 따라와요.' };
     if (!selection.slotId) return { at: 'field', text: PLACE_COACH_TEXT };
-    if (!selection.previewType) return { at: 'panel', text: '받침 옆 작은 메뉴에서 타워를 골라요. 처음에는 궁수탑이 좋아요.' };
+    if (!selection.previewType) return { at: 'panel', text: '받침 옆 작은 메뉴에서 타워를 골라요. 처음에는 레일 포탑이 좋아요.' };
     return { at: 'panel', text: '누르면 골드를 내고 바로 놓아요.' };
   }
   if (view.phase === 'BATTLE') return { at: 'question', text: '타워는 알아서 쏴요. 전투 중에도 문제를 풀면 골드를 더 받아요.' };

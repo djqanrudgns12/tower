@@ -25,6 +25,7 @@ type SettingsTabId = 'sound' | 'display' | 'records';
 interface Props {
   settings: Settings;
   inRun?: boolean;
+  initialTab?: SettingsTabId;
   onUpdate(patch: Partial<Settings>): void;
   onHistoryCleared(): void;
   onClose(): void;
@@ -91,9 +92,9 @@ function SwitchRow({ label, checked, hint, contentHint = false, onChange }: { la
  * 환경설정(md 680×540 고정 프레임 + 3탭: 소리 / 화면·조작 / 기록 관리).
  * 탭을 전환해도 창 바깥 크기가 흔들리지 않고, 모든 조작 트랙이 오른쪽 고정 축에 정렬된다.
  */
-export function SettingsModal({ settings, inRun = false, onUpdate, onHistoryCleared, onClose }: Props) {
+export function SettingsModal({ settings, inRun = false, initialTab = 'sound', onUpdate, onHistoryCleared, onClose }: Props) {
   void inRun;
-  const [tab, setTab] = useState<SettingsTabId>('sound');
+  const [tab, setTab] = useState<SettingsTabId>(initialTab);
   const [historyError, setHistoryError] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearedNotice, setClearedNotice] = useState(false);
@@ -251,7 +252,7 @@ export function SettingsModal({ settings, inRun = false, onUpdate, onHistoryClea
               <SwitchRow
                 label="색약 보조 색상"
                 checked={settings.colorblindPalette === true}
-                hint="청록·주홍 구분이 뚜렷한 안전 배색과 테두리로 바꿔요."
+                hint="화면과 상태 표시에 청록·주홍 안전 배색과 테두리를 써요. 전장 구분은 고대비 지도와 함께 써요."
                 onChange={colorblindPalette => onUpdate({ colorblindPalette })}
               />
 

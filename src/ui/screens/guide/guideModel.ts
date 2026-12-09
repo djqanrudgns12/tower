@@ -110,7 +110,7 @@ export function buildGuideChapters(balance: Balance = BALANCE): readonly GuideCh
         {
           badge: '안전장치',
           title: '오답과 ‘모르겠어요’',
-          body: '틀려도 골드와 성문은 그대로고 점수만 줄어요. ‘모르겠어요’는 감점 없이 정답과 뜻을 알려 줘요.',
+          body: '틀려도 골드와 성문은 그대로지만 전투 중 적은 계속 와요. ‘모르겠어요’는 감점 없이 정답과 뜻을 알려 줘요.',
           icon: 'seal',
         },
         {
