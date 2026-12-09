@@ -3105,6 +3105,68 @@
       "levelAssessmentHash": "5d6f188daa1e46134f408219fad4bcd8a5b0cf4e0b6969819f41ef06846f5db0"
     },
     {
+      "questionId": "g6-argon-0197",
+      "revision": 2,
+      "contentHash": "cb3282d6942422bb62d4612a0cc12acdc26cb6d529009fd5fdc0fe2260953b16",
+      "precomputed": {
+        "typeBase": 0,
+        "lengthBump": 1,
+        "t3Base": 3,
+        "readingLoad": 71,
+        "krdictGrade": null,
+        "stdictSpecialized": false
+      },
+      "judges": [
+        {
+          "questionId": "g6-argon-0197",
+          "revision": 2,
+          "contentHash": "cb3282d6942422bb62d4612a0cc12acdc26cb6d529009fd5fdc0fe2260953b16",
+          "judge": "argon",
+          "model": "Gemini 4 Argon (High)",
+          "L1": 2,
+          "L2": 0,
+          "T1": 1,
+          "inference": 0,
+          "idiomOpacity": null,
+          "elementaryFit": "pass",
+          "basisType": "curriculum_explicit",
+          "unit": "[6국04-02] 표준어와 방언의 기능을 파악하고 언어 공동체와 국어생활과의 관계를 이해한다.",
+          "reason": "구체 사물(멸치)을 가리키는 5~6학년군 제주 방언 문항으로, 지문에 ‘뼈째 먹는 은빛 작은 바닷물고기·칼슘·밑반찬’ 직접 단서가 제시된 초등 적합 문항."
+        },
+        {
+          "questionId": "g6-argon-0197",
+          "revision": 2,
+          "contentHash": "cb3282d6942422bb62d4612a0cc12acdc26cb6d529009fd5fdc0fe2260953b16",
+          "judge": "codex",
+          "model": "gpt-6-astra",
+          "L1": 2,
+          "L2": 0,
+          "T1": 1,
+          "inference": 0,
+          "idiomOpacity": null,
+          "elementaryFit": "pass",
+          "basisType": "curriculum_explicit",
+          "unit": "[6국04-02] 표준어와 방언의 기능을 파악하고 언어 공동체와 국어생활과의 관계를 이해한다.",
+          "reason": "전국적으로 노출이 제한된 방언이지만 구체적인 생선 이름이며, 작은 크기와 뼈째 먹는 볶음 반찬이라는 직접 단서로 같은 생선 범주의 오답을 가려낸다."
+        }
+      ],
+      "merged": {
+        "rule": 3,
+        "L": 2,
+        "T": 5,
+        "V": 9,
+        "ownTier": "challenge",
+        "band": {
+          "min": 6,
+          "max": 6
+        },
+        "flags": [
+          "too_easy"
+        ]
+      },
+      "levelAssessmentHash": "0c854fc5b2ed5fc9661d3daaf4d292e6f53688bd43bc3084ed1a3a7fd4d91870"
+    },
+    {
       "questionId": "g6-argon-0198",
       "revision": 1,
       "contentHash": "b51bbfcbae311a89d84e378fd99e264c7205941799c6366d4f2fe9c99a65bca8",

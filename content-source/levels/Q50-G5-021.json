@@ -2544,6 +2544,66 @@
       "levelAssessmentHash": "fe4df584d018d19f38c47cc62c69687d897ebc1a7cc5579b39e2306024e3b232"
     },
     {
+      "questionId": "g5-argon-1037",
+      "revision": 3,
+      "contentHash": "407afcbab75e73b71de50a78133486e6351b48c2acf752683ec23769ebe2a2f3",
+      "precomputed": {
+        "typeBase": 0,
+        "lengthBump": 2,
+        "t3Base": 0,
+        "readingLoad": 95,
+        "krdictGrade": null,
+        "stdictSpecialized": false
+      },
+      "judges": [
+        {
+          "questionId": "g5-argon-1037",
+          "revision": 3,
+          "contentHash": "407afcbab75e73b71de50a78133486e6351b48c2acf752683ec23769ebe2a2f3",
+          "judge": "argon",
+          "model": "Gemini 4 Argon (High)",
+          "L1": 1,
+          "L2": 2,
+          "T1": 1,
+          "inference": 0,
+          "idiomOpacity": null,
+          "elementaryFit": "pass",
+          "basisType": "stdict_structural",
+          "unit": "stdict:전문어 표지 없음",
+          "reason": "3~4학년 학습 빈출 한자 형태소 결합 분류 개념어의 제1의미이며, 예문에 분리배출 단서가 있고 오답 중 반의어 1개가 같은 의미장에 속함."
+        },
+        {
+          "questionId": "g5-argon-1037",
+          "revision": 3,
+          "contentHash": "407afcbab75e73b71de50a78133486e6351b48c2acf752683ec23769ebe2a2f3",
+          "judge": "codex",
+          "model": "gpt-6-astra",
+          "L1": 1,
+          "L2": 2,
+          "T1": 1,
+          "inference": 0,
+          "idiomOpacity": null,
+          "elementaryFit": "pass",
+          "basisType": "stdict_structural",
+          "unit": "stdict:전문어 표지 없음",
+          "reason": "학습에서 자주 접하는 분류·차이 판단의 한자 개념어이며, 합친다는 반대 의미와 버린다는 상황 연관 오답이 있으나 재질별 분리 행동이 직접 제시된다."
+        }
+      ],
+      "merged": {
+        "rule": 3,
+        "L": 3,
+        "T": 3,
+        "V": 9,
+        "ownTier": "basic",
+        "band": {
+          "min": 5,
+          "max": 5
+        },
+        "flags": []
+      },
+      "levelAssessmentHash": "1ea2b82e50990970be4d43b91f34cfe5b2ffc0f6a3225383887012c7f9798282"
+    },
+    {
       "questionId": "g5-argon-1038",
       "revision": 1,
       "contentHash": "b3ea5443cc31fb430be5d21178dad7cbe11afa66d326987a67e8fafedd04bc91",

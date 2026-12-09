@@ -1043,6 +1043,68 @@
       "levelAssessmentHash": "e247a16e75e471971ac1e2db1b6ffc2bf276410bd56774f3e752734f36fd6992"
     },
     {
+      "questionId": "g5-argon-0116",
+      "revision": 3,
+      "contentHash": "53d8eebf0ae3d87421d5f34c88fa765e5e04ddb06d93bf9a390a98f29c283460",
+      "precomputed": {
+        "typeBase": 1,
+        "lengthBump": 2,
+        "t3Base": 0,
+        "readingLoad": 87,
+        "krdictGrade": null,
+        "stdictSpecialized": false
+      },
+      "judges": [
+        {
+          "questionId": "g5-argon-0116",
+          "revision": 3,
+          "contentHash": "53d8eebf0ae3d87421d5f34c88fa765e5e04ddb06d93bf9a390a98f29c283460",
+          "judge": "argon",
+          "model": "Gemini 4 Argon (High)",
+          "L1": 1,
+          "L2": 0,
+          "T1": 1,
+          "inference": 0,
+          "idiomOpacity": null,
+          "elementaryFit": "pass",
+          "basisType": "stdict_structural",
+          "unit": "stdict:전문어 표지 없음",
+          "reason": "구체 동작 고유어 ‘감싸다’의 제1의미를 ‘부드러운 천으로’ 직접 단서와 함께 반의 맥락으로 묻는 초등 적합 문항."
+        },
+        {
+          "questionId": "g5-argon-0116",
+          "revision": 3,
+          "contentHash": "53d8eebf0ae3d87421d5f34c88fa765e5e04ddb06d93bf9a390a98f29c283460",
+          "judge": "codex",
+          "model": "gpt-6-astra",
+          "L1": 0,
+          "L2": 0,
+          "T1": 2,
+          "inference": 0,
+          "idiomOpacity": null,
+          "elementaryFit": "pass",
+          "basisType": "curriculum_explicit",
+          "unit": "[4국04-01] 단어와 단어 간의 의미 관계",
+          "reason": "기초적인 구체 동작의 첫째 뜻이며, 천으로 싸는 직접 행동 단서 속에서 유사 표현인 오답 셋과 반대 표현을 구별한다."
+        }
+      ],
+      "merged": {
+        "rule": 3,
+        "L": 1,
+        "T": 5,
+        "V": 7,
+        "ownTier": "basic",
+        "band": {
+          "min": 4,
+          "max": 5
+        },
+        "flags": [
+          "too_easy"
+        ]
+      },
+      "levelAssessmentHash": "43a8c614406e23a1778c8a4e2e373fdc717a6af8feaa487039488d241f55104a"
+    },
+    {
       "questionId": "g5-argon-0117",
       "revision": 1,
       "contentHash": "b351ad1e80036c3bf003c91c51d24e9fe5f47519f61af1a22301a5e4d61d8995",
@@ -3285,6 +3347,66 @@
         "flags": []
       },
       "levelAssessmentHash": "4515cb68fa9fd03f59b0b5566089c46c21fd61b7a499a0faee4e5871b647e813"
+    },
+    {
+      "questionId": "g5-argon-0148",
+      "revision": 3,
+      "contentHash": "8ebf2cb9acd5b36c1dd65839b5387d514d2f285fcb62da959a2d8ef78199d047",
+      "precomputed": {
+        "typeBase": 0,
+        "lengthBump": 0,
+        "t3Base": 3,
+        "readingLoad": 54,
+        "krdictGrade": null,
+        "stdictSpecialized": false
+      },
+      "judges": [
+        {
+          "questionId": "g5-argon-0148",
+          "revision": 3,
+          "contentHash": "8ebf2cb9acd5b36c1dd65839b5387d514d2f285fcb62da959a2d8ef78199d047",
+          "judge": "argon",
+          "model": "Gemini 4 Argon (High)",
+          "L1": 2,
+          "L2": 1,
+          "T1": 1,
+          "inference": 0,
+          "idiomOpacity": null,
+          "elementaryFit": "pass",
+          "basisType": "curriculum_explicit",
+          "unit": "[6국04-02] 표준어와 방언의 기능을 파악하고 언어 공동체와 국어생활과의 관계를 이해한다.",
+          "reason": "5~6학년군 방언 학습에 해당하는 경상 방언 부사로, 지문에 ‘단단히’ 직접 단서가 제시된 초등 적합 문항."
+        },
+        {
+          "questionId": "g5-argon-0148",
+          "revision": 3,
+          "contentHash": "8ebf2cb9acd5b36c1dd65839b5387d514d2f285fcb62da959a2d8ef78199d047",
+          "judge": "codex",
+          "model": "gpt-6-astra",
+          "L1": 2,
+          "L2": 0,
+          "T1": 1,
+          "inference": 0,
+          "idiomOpacity": null,
+          "elementaryFit": "pass",
+          "basisType": "curriculum_explicit",
+          "unit": "[6국04-02] 표준어와 방언의 기능을 파악하고 언어 공동체와 국어생활과의 관계를 이해한다.",
+          "reason": "전국적으로 노출이 제한된 방언이나 뜻은 구체적인 동작 방식이며, ‘단단히 묶으라며’라는 직접 단서로 속도·정도를 나타내는 오답과 구별할 수 있다."
+        }
+      ],
+      "merged": {
+        "rule": 3,
+        "L": 3,
+        "T": 4,
+        "V": 10,
+        "ownTier": "challenge",
+        "band": {
+          "min": 5,
+          "max": 5
+        },
+        "flags": []
+      },
+      "levelAssessmentHash": "d5ea5f9312b4b938ab375817adb147ddc2d9ad8d2009b809176d516fe0580866"
     },
     {
       "questionId": "g5-argon-0149",

@@ -3244,6 +3244,68 @@
       "levelAssessmentHash": "bc2890e7993f38ba66fbcb6f4a33beea73b0e2043ae18805bd014d2585923589"
     },
     {
+      "questionId": "g6-argon-0097",
+      "revision": 2,
+      "contentHash": "e38cba7e7b2e7b8efe009135f22093ca2a7f656503d848c42aae8e3ea9d28e8f",
+      "precomputed": {
+        "typeBase": 0,
+        "lengthBump": 1,
+        "t3Base": 3,
+        "readingLoad": 81,
+        "krdictGrade": null,
+        "stdictSpecialized": false
+      },
+      "judges": [
+        {
+          "questionId": "g6-argon-0097",
+          "revision": 2,
+          "contentHash": "e38cba7e7b2e7b8efe009135f22093ca2a7f656503d848c42aae8e3ea9d28e8f",
+          "judge": "argon",
+          "model": "Gemini 4 Argon (High)",
+          "L1": 2,
+          "L2": 0,
+          "T1": 1,
+          "inference": 0,
+          "idiomOpacity": null,
+          "elementaryFit": "pass",
+          "basisType": "curriculum_explicit",
+          "unit": "[6국04-02] 표준어와 방언의 기능을 파악하고 언어 공동체와 국어생활과의 관계를 이해한다.",
+          "reason": "5~6학년군 방언 학습 범위의 구체 사물 방언이며, 작고 은빛 나는 국물용 물고기라는 직접 단서가 있고 오답은 같은 바닷물고기 의미장임."
+        },
+        {
+          "questionId": "g6-argon-0097",
+          "revision": 2,
+          "contentHash": "e38cba7e7b2e7b8efe009135f22093ca2a7f656503d848c42aae8e3ea9d28e8f",
+          "judge": "codex",
+          "model": "gpt-6-astra",
+          "L1": 2,
+          "L2": 0,
+          "T1": 1,
+          "inference": 0,
+          "idiomOpacity": null,
+          "elementaryFit": "pass",
+          "basisType": "curriculum_explicit",
+          "unit": "[6국04-02] 표준어와 방언의 기능을 파악하고 언어 공동체와 국어생활과의 관계를 이해한다.",
+          "reason": "전국 공통 생활 노출이 제한된 방언이지만 구체적인 물고기 이름이며, 다른 물고기와 구별할 수 있도록 작은 크기와 국물 내기라는 직접 단서가 있다."
+        }
+      ],
+      "merged": {
+        "rule": 3,
+        "L": 2,
+        "T": 5,
+        "V": 9,
+        "ownTier": "challenge",
+        "band": {
+          "min": 6,
+          "max": 6
+        },
+        "flags": [
+          "too_easy"
+        ]
+      },
+      "levelAssessmentHash": "ec974a80417090d6a440a0fae7a7d5f7096176a0baaca033ea68ce193f3f7614"
+    },
+    {
       "questionId": "g6-argon-0098",
       "revision": 1,
       "contentHash": "a0cf76cd80a0d6adc61daa4cabbc9474e618444713ec6774454efefc2e7fba82",

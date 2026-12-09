@@ -315,6 +315,28 @@
       ]
     },
     {
+      "questionId": "g5-argon-0116",
+      "revision": 3,
+      "contentHash": "53d8eebf0ae3d87421d5f34c88fa765e5e04ddb06d93bf9a390a98f29c283460",
+      "run": {
+        "id": "20261209T191444007Z-27294-d17b99c8-4fe5-4f36-8e61-a9d44b9830b1",
+        "model": "Gemini 4 Argon (High)",
+        "effort": "high"
+      },
+      "blindChoice": "a",
+      "verdicts": {
+        "source": "pass",
+        "uniqueness": "pass",
+        "grade": "pass",
+        "language": "pass",
+        "explanation": "pass"
+      },
+      "findings": [
+        "[블라인드] [권고] 오답 b·c·d가 모두 ‘감싸다’의 유의 표현이어서 뜻과 무관하게 a가 도드라지므로, 오답 중 한두 개를 중립적인 동작으로 바꾸면 풀이 단서를 줄일 수 있습니다.",
+        "[공개 대조] [권고] 오답 b·c·d가 모두 ‘감싸다’의 유의 표현이어서 뜻과 무관하게 a가 도드라지므로, 오답 중 한두 개를 중립적인 동작으로 바꾸면 풀이 단서를 줄일 수 있습니다."
+      ]
+    },
+    {
       "questionId": "g5-argon-0117",
       "revision": 1,
       "contentHash": "b351ad1e80036c3bf003c91c51d24e9fe5f47519f61af1a22301a5e4d61d8995",
@@ -1077,6 +1099,28 @@
       "findings": [
         "정답 키·해설 없이 blind-input만으로 독립 풀이(d) 후 사전 원문 뜻풀이와 대조함.",
         "사전 뜻·문맥 유일성·학년 수준·어법 검토 통과."
+      ]
+    },
+    {
+      "questionId": "g5-argon-0148",
+      "revision": 3,
+      "contentHash": "8ebf2cb9acd5b36c1dd65839b5387d514d2f285fcb62da959a2d8ef78199d047",
+      "run": {
+        "id": "20261209T191444007Z-27294-d17b99c8-4fe5-4f36-8e61-a9d44b9830b1",
+        "model": "Gemini 4 Argon (High)",
+        "effort": "high"
+      },
+      "blindChoice": "d",
+      "verdicts": {
+        "source": "pass",
+        "uniqueness": "pass",
+        "grade": "pass",
+        "language": "pass",
+        "explanation": "pass"
+      },
+      "findings": [
+        "[블라인드] [권고] ‘경상도 아버지께서’는 ‘경상도 출신인 아버지께서’나 ‘경상도 할아버지께서’처럼 적으면 표현이 더 자연스럽습니다.",
+        "[공개 대조] [권고] ‘경상도 아버지께서’는 ‘경상도 출신인 아버지께서’나 ‘경상도 할아버지께서’처럼 적으면 표현이 더 자연스럽습니다."
       ]
     },
     {

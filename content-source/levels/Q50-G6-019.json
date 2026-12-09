@@ -2443,6 +2443,66 @@
       "levelAssessmentHash": "40a24357aadd8d6db83689ab8889dfaf47dbd1e5c8e5a34d8b0056805f10acf3"
     },
     {
+      "questionId": "g6-argon-0935",
+      "revision": 5,
+      "contentHash": "691e755c3bda073877fc577cc6b855a04e41d9cec63fe433daa1440909d2d982",
+      "precomputed": {
+        "typeBase": 2,
+        "lengthBump": 2,
+        "t3Base": 0,
+        "readingLoad": 106,
+        "krdictGrade": null,
+        "stdictSpecialized": false
+      },
+      "judges": [
+        {
+          "questionId": "g6-argon-0935",
+          "revision": 5,
+          "contentHash": "691e755c3bda073877fc577cc6b855a04e41d9cec63fe433daa1440909d2d982",
+          "judge": "argon",
+          "model": "Gemini 4 Argon (High)",
+          "L1": 3,
+          "L2": 3,
+          "T1": 2,
+          "inference": 0,
+          "idiomOpacity": null,
+          "elementaryFit": "pass",
+          "basisType": "curriculum_explicit",
+          "unit": "[6국01-07] 절차와 규칙을 지키고 타당한 이유와 근거를 제시하며 토론한다.",
+          "reason": "토론 절차에서 주장과 근거의 체계를 세우는 6학년 격식·구어 저빈도 한자어(立論)로, 질의·반박 등 같은 의미장의 경계 오답을 각 선지의 직접 행동 단서로 구별하는 문항이다."
+        },
+        {
+          "questionId": "g6-argon-0935",
+          "revision": 5,
+          "contentHash": "691e755c3bda073877fc577cc6b855a04e41d9cec63fe433daa1440909d2d982",
+          "judge": "codex",
+          "model": "gpt-6-astra",
+          "L1": 3,
+          "L2": 3,
+          "T1": 2,
+          "inference": 0,
+          "idiomOpacity": null,
+          "elementaryFit": "pass",
+          "basisType": "curriculum_explicit",
+          "unit": "[6국01-07] 절차와 규칙을 지키고 타당한 이유와 근거를 제시하며 토론한다.",
+          "reason": "입론은 일상 노출이 적고 의론의 체계 수립을 나타내는 추상 한자어이나 초등 고학년 토론 학습에 적합하다. 질의·반박과의 기능 구별이 필요하며, 주장과 근거를 밝힌다는 직접 행동 단서가 있다."
+        }
+      ],
+      "merged": {
+        "rule": 3,
+        "L": 6,
+        "T": 5,
+        "V": 17,
+        "ownTier": "advanced",
+        "band": {
+          "min": 6,
+          "max": 6
+        },
+        "flags": []
+      },
+      "levelAssessmentHash": "d2dad64d61d74056b5092abc78b82441bd8fd317cde493fa80dee3984dd087d7"
+    },
+    {
       "questionId": "g6-argon-0936",
       "revision": 3,
       "contentHash": "fe7fc659086862b9c8ca8ba0c9cf0179f288a6496a822af4fdc69adcb5eb03fd",

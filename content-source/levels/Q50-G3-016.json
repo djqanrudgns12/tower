@@ -723,6 +723,66 @@
       "levelAssessmentHash": "4e7b71302182d71a276a75dfb68abd3a6e73829f20584bdd7e5ccf543fad214f"
     },
     {
+      "questionId": "g3-argon-0712",
+      "revision": 2,
+      "contentHash": "b90052c1054884761c0a66ae89a63b153dcab0ee1f9ff141e21dc9a1317226cb",
+      "precomputed": {
+        "typeBase": 1,
+        "lengthBump": 1,
+        "t3Base": 0,
+        "readingLoad": 72,
+        "krdictGrade": null,
+        "stdictSpecialized": false
+      },
+      "judges": [
+        {
+          "questionId": "g3-argon-0712",
+          "revision": 2,
+          "contentHash": "b90052c1054884761c0a66ae89a63b153dcab0ee1f9ff141e21dc9a1317226cb",
+          "judge": "argon",
+          "model": "Gemini 4 Argon (High)",
+          "L1": 0,
+          "L2": 0,
+          "T1": 1,
+          "inference": 0,
+          "idiomOpacity": null,
+          "elementaryFit": "pass",
+          "basisType": "stdict_structural",
+          "unit": "stdict:전문어 표지 없음",
+          "reason": "기초 생활 고유어 ‘모퉁이’의 제1의미 반의 맥락을 ‘돌아 걸어갔다’ 직접 단서로 확인하는 초등 적합 문항."
+        },
+        {
+          "questionId": "g3-argon-0712",
+          "revision": 2,
+          "contentHash": "b90052c1054884761c0a66ae89a63b153dcab0ee1f9ff141e21dc9a1317226cb",
+          "judge": "codex",
+          "model": "gpt-6-astra",
+          "L1": 0,
+          "L2": 0,
+          "T1": 2,
+          "inference": 0,
+          "idiomOpacity": null,
+          "elementaryFit": "pass",
+          "basisType": "curriculum_explicit",
+          "unit": "[4국04-01] 단어와 단어 간의 의미 관계",
+          "reason": "생활에서 접하는 구체적인 장소를 가리키는 고유어이며, 오답 셋이 모두 목표어와 유사한 모양을 설명하므로 반대 관계를 구별해야 한다."
+        }
+      ],
+      "merged": {
+        "rule": 3,
+        "L": 0,
+        "T": 4,
+        "V": 4,
+        "ownTier": "core",
+        "band": {
+          "min": 3,
+          "max": 3
+        },
+        "flags": []
+      },
+      "levelAssessmentHash": "af2d9ad5a52dfcf206355f8ec113e2ad5680624eb36568f3c7dfae770da7a1ed"
+    },
+    {
       "questionId": "g3-argon-0713",
       "revision": 1,
       "contentHash": "a8bb2a6b9f5a7b616c840f9ddf86acd5eddb597eb75ddd89ee4d63fed5f947cb",

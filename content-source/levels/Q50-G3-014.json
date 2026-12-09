@@ -1505,6 +1505,66 @@
       "levelAssessmentHash": "f82e1fee98ee2c24b06483e889f9784bd11c0c673298aaa37dbaad24b7e8e5ec"
     },
     {
+      "questionId": "g3-argon-0623",
+      "revision": 4,
+      "contentHash": "f639dfd0fa4748a5af475b0c82eeb8f328b337343470e4e5ff49de53e664a51e",
+      "precomputed": {
+        "typeBase": 1,
+        "lengthBump": 1,
+        "t3Base": 0,
+        "readingLoad": 85,
+        "krdictGrade": null,
+        "stdictSpecialized": false
+      },
+      "judges": [
+        {
+          "questionId": "g3-argon-0623",
+          "revision": 4,
+          "contentHash": "f639dfd0fa4748a5af475b0c82eeb8f328b337343470e4e5ff49de53e664a51e",
+          "judge": "argon",
+          "model": "Gemini 4 Argon (High)",
+          "L1": 1,
+          "L2": 1,
+          "T1": 1,
+          "inference": 0,
+          "idiomOpacity": null,
+          "elementaryFit": "pass",
+          "basisType": "stdict_structural",
+          "unit": "stdict:전문어 표지 없음",
+          "reason": "3~4학년 생활·동화에 자주 나오는 의지·태도 파생 고유어이며, 제1의미와 일부 반의 의미장 오답에 지문 행동 단서가 직접 제시됨."
+        },
+        {
+          "questionId": "g3-argon-0623",
+          "revision": 4,
+          "contentHash": "f639dfd0fa4748a5af475b0c82eeb8f328b337343470e4e5ff49de53e664a51e",
+          "judge": "codex",
+          "model": "gpt-6-astra",
+          "L1": 1,
+          "L2": 1,
+          "T1": 1,
+          "inference": 0,
+          "idiomOpacity": null,
+          "elementaryFit": "pass",
+          "basisType": "stdict_structural",
+          "unit": "stdict:전문어 표지 없음",
+          "reason": "동화와 학교생활에서 접하는 의지·태도 어휘이며, 약속을 잊거나 그만둔다는 오답과 대비되지만 ‘꼭 지키겠다’는 직접 단서가 있다."
+        }
+      ],
+      "merged": {
+        "rule": 3,
+        "L": 2,
+        "T": 3,
+        "V": 7,
+        "ownTier": "challenge",
+        "band": {
+          "min": 3,
+          "max": 4
+        },
+        "flags": []
+      },
+      "levelAssessmentHash": "4fe17ad745f59ecbe621f8a0e73d02a71d72c369ca2a58f16107708f4f21cc06"
+    },
+    {
       "questionId": "g3-argon-0624",
       "revision": 1,
       "contentHash": "6a38001a1235baf4bb60777a9400210a8b2657c38dd3623aba3c88b4ba568066",
