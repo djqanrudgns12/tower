@@ -56,6 +56,5 @@ export const NOTE_EXTRA = {
 /** 랭킹 목록(홈 판·전체 랭킹 창). 안에서 스크롤하는 상자라 키보드로 닿는 이름 있는 영역이다. */
 export const RANKING_EXTRA = {
   listLabel: '랭킹 목록',
-  honorShort: '1문항+ 양수 점수 또는 1웨이브+ 정규 판 합산',
   localShort: '서버에 등록된 내 플레이 기록과 대기 기록이에요',
 } as const;

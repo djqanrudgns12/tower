@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import type { RunController, RunSaveStatus } from '../../application/RunController';
 import { reviewQuestions } from '../../content';
-import { computeHonorPoints, isRankableRun } from '../../contracts/lobby';
+import { isRankableRun } from '../../contracts/lobby';
 import type { RunState } from '../../domain/types';
 import { DIFFICULTY_COPY, fmtNumber, RESULT_COPY as T, resultHeadline } from '../copy';
 import { LineIcon } from '../icons/LineIcon';
@@ -101,12 +101,6 @@ export function ResultScreen({ state, controller, reviewDelta = null, previousBe
     if (!q) return [];
     return [{ id: a.id, lemma: q.target.lemma, answer: q.options.find(o => o.id === q.correctOptionId)?.text ?? '', stem: q.stem, explanation: q.explanation }];
   });
-  const honorPt = computeHonorPoints({
-    pt: state.pt,
-    difficulty: state.config.difficulty,
-    completedWave: state.completedWave,
-    correct: state.stats.correct,
-  });
   const headline = resultHeadline({ endReason: state.endReason, completedWave: state.completedWave, previousBest });
   const noteParts = reviewDelta
     ? [
@@ -166,7 +160,6 @@ export function ResultScreen({ state, controller, reviewDelta = null, previousBe
                 <Card sunk pad="sm" className={css.tile ?? ''}><Stat icon={null} value={fmtNumber(state.pt)} label={T.score} className={css.stat ?? ''} /></Card>
               </div>
 
-              <p className={css.ranking}>{T.ranking} <strong>{honorPt > 0 ? `+${fmtNumber(honorPt)}` : '0'}</strong></p>
               {state.config.contentMode === 'published' && !rankable && (
                 <p className={css.shareHint}>1웨이브 이상 지켜야 공개 랭킹에 올라가요.</p>
               )}

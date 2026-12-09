@@ -108,8 +108,11 @@ describe('422 입력 오류', () => {
     for (const query of [
       'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=all_time&p_limit=&p_offset=0',
       'p_tab=local_device&p_grade=3&p_difficulty=Normal&p_period=all_time',
+      'p_tab=honor_points&p_grade=0&p_difficulty=all&p_period=all_time',
       'p_tab=single_score&p_grade=7&p_difficulty=Normal&p_period=all_time',
       'p_tab=single_score&p_grade=3&p_difficulty=Easy2&p_period=all_time',
+      'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=weekly',
+      'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=season1',
       'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=monthly',
       'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=all_time&p_limit=101',
       'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=all_time&p_offset=10001',
@@ -145,7 +148,7 @@ describe('422 입력 오류', () => {
 
   it('내 기록 조회(/v1/my-runs) 조건이 틀리면 INVALID_QUERY', async () => {
     await exec(t.db, 'DELETE FROM rate_limits');
-    for (const query of ['p_grade=7', 'p_period=monthly', 'p_limit=101', 'p_offset=-1']) {
+    for (const query of ['p_grade=7', 'p_difficulty=Ultra', 'p_period=weekly', 'p_period=monthly', 'p_limit=101', 'p_offset=-1']) {
       const r = await t.call(`/v1/my-runs?${query}`, { token: device.token });
       expect([r.status, r.body.error], query).toEqual([422, 'INVALID_QUERY']);
     }

@@ -99,7 +99,7 @@ describe('공개 동의·저장 회귀', () => {
     await enqueueRunSync(record('pending'), 'local');
     const telemetry = await fetchInitialTelemetry('local');
     await reportRunStarted('run', 'local');
-    await fetchRanking({ tab: 'single_score', grade: 3, difficulty: 'Normal', period: 'all_time', limit: 8, offset: 0 }, 'local', '솔방울');
+    await fetchRanking({ tab: 'single_score', grade: 3, difficulty: 'Normal', limit: 8, offset: 0 }, 'local', '솔방울');
     await flushPendingRunSyncs();
     expect(fetchSpy).toHaveBeenCalledTimes(0);
     expect(telemetry).toMatchObject({ status: 'offline', onlineNow: null });
@@ -113,7 +113,7 @@ describe('공개 동의·저장 회귀', () => {
 
   it('현재 별명의 기록이 없어도 다른 별명의 최고 기록을 내 기록으로 대체하지 않는다', async () => {
     await addRecord({ ...record('local-run'), balanceVersion: '2.0.0' });
-    const ranking = await buildLocalRanking({ tab: 'local_device', grade: 3, difficulty: 'Normal', period: 'all_time', limit: 8, offset: 0 }, '새별명');
+    const ranking = await buildLocalRanking({ tab: 'local_device', grade: 3, difficulty: 'Normal', limit: 8, offset: 0 }, '새별명');
     expect(ranking.entries.map(entry => entry.nickname)).toEqual(['솔방울']);
     expect(ranking.myEntry).toBeNull();
   });
@@ -148,7 +148,7 @@ describe('일시 장애 동기화 보존', () => {
     const entry = { rank: 1, playerIdHash: 'opaque', isMe: true, nickname: '솔방울', grade: 3, difficulty: 'Normal', primaryValue: 67, secondaryLabel: '1웨이브', achievedAtIso: '2026-10-30T01:00:00Z' };
     const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ entries: [entry], totalCount: 1, myEntry: entry })));
     vi.stubGlobal('fetch', fetchSpy);
-    const query = { tab: 'single_score', grade: 3, difficulty: 'Normal', period: 'all_time', limit: 8, offset: 0 } as const;
+    const query = { tab: 'single_score', grade: 3, difficulty: 'Normal', limit: 8, offset: 0 } as const;
     const result = await fetchRanking(query, 'local', '새별명');
     expect(result.source).toBe('remote');
     expect(result.myEntry?.nickname).toBe('솔방울');

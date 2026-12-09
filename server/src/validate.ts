@@ -136,17 +136,15 @@ export function canonicalJson(value: unknown): string {
   return JSON.stringify(value) ?? 'null';
 }
 
-export const RANKING_TABS = ['single_score', 'best_wave', 'honor_points'] as const;
+export const RANKING_TABS = ['single_score', 'best_wave'] as const;
 export type RankingTab = (typeof RANKING_TABS)[number];
 const GRADES = [0, 3, 4, 5, 6];
-const DIFFICULTIES = ['Easy', 'Normal', 'Hard', 'Crazy'];
-const PERIODS = ['weekly', 'season1', 'season2', 'all_time'];
+const DIFFICULTIES = ['all', 'Easy', 'Normal', 'Hard', 'Crazy'] as const;
 
 export interface RankingParams {
   tab: RankingTab;
   grade: number;
   difficulty: string;
-  period: 'weekly' | 'season1' | 'season2' | 'all_time';
   limit: number;
   offset: number;
   fresh: boolean;
@@ -156,7 +154,7 @@ export interface RankingParams {
 
 export interface MyRunsParams {
   grade: number;
-  period: 'weekly' | 'season1' | 'season2' | 'all_time';
+  difficulty: string;
   limit: number;
   offset: number;
   schoolCode?: string;
@@ -169,7 +167,7 @@ function queryInt(params: URLSearchParams, name: string, fallback: number): numb
   return /^-?\d{1,6}$/.test(raw) ? Number(raw) : null;
 }
 
-/** Postgres get_leaderboard_slice의 INVALID_QUERY 조건. p_limit·p_offset을 빼면 기본값 8·0(RPC 기본값과 같다). */
+/** GET /v1/leaderboard 파라미터 검증. 시즌·주간 구분 없이 통합 누적 순위만 조회한다(p_period는 생략 또는 all_time 허용). */
 export function parseRankingParams(params: URLSearchParams): RankingParams | null {
   const tab = params.get('p_tab');
   const gradeText = params.get('p_grade');
@@ -177,10 +175,12 @@ export function parseRankingParams(params: URLSearchParams): RankingParams | nul
   const period = params.get('p_period');
   const limit = queryInt(params, 'p_limit', 8);
   const offset = queryInt(params, 'p_offset', 0);
-  if (tab === null || gradeText === null || difficulty === null || period === null || limit === null || offset === null) return null;
+  if (tab === null || gradeText === null || difficulty === null || limit === null || offset === null) return null;
+  if (period !== null && period !== 'all_time') return null;
   const grade = /^\d$/.test(gradeText) ? Number(gradeText) : NaN;
-  if (!(RANKING_TABS as readonly string[]).includes(tab) || !GRADES.includes(grade) || !DIFFICULTIES.includes(difficulty)
-    || !PERIODS.includes(period) || limit < 1 || limit > 100 || offset < 0 || offset > 10000) return null;
+  if (!(RANKING_TABS as readonly string[]).includes(tab) || !GRADES.includes(grade)
+    || !(DIFFICULTIES as readonly string[]).includes(difficulty)
+    || limit < 1 || limit > 100 || offset < 0 || offset > 10000) return null;
 
   const rawSchoolCode = params.get('p_school_code');
   const schoolCode = rawSchoolCode ? cleanPublicSchoolCode(rawSchoolCode) : '';
@@ -194,7 +194,6 @@ export function parseRankingParams(params: URLSearchParams): RankingParams | nul
     tab: tab as RankingTab,
     grade,
     difficulty,
-    period: period as RankingParams['period'],
     limit,
     offset,
     fresh: params.get('p_fresh') === '1',
@@ -206,12 +205,15 @@ export function parseRankingParams(params: URLSearchParams): RankingParams | nul
 /** GET /v1/my-runs 파라미터 파싱 및 검증. */
 export function parseMyRunsParams(params: URLSearchParams): MyRunsParams | null {
   const gradeText = params.get('p_grade') ?? '0';
-  const period = params.get('p_period') ?? 'all_time';
+  const difficulty = params.get('p_difficulty') ?? 'all';
+  const period = params.get('p_period');
   const limit = queryInt(params, 'p_limit', 100);
   const offset = queryInt(params, 'p_offset', 0);
   if (limit === null || offset === null) return null;
+  if (period !== null && period !== 'all_time') return null;
   const grade = /^\d$/.test(gradeText) ? Number(gradeText) : NaN;
-  if (!GRADES.includes(grade) || !PERIODS.includes(period) || limit < 1 || limit > 100 || offset < 0 || offset > 1000) return null;
+  if (!GRADES.includes(grade) || !(DIFFICULTIES as readonly string[]).includes(difficulty)
+    || limit < 1 || limit > 100 || offset < 0 || offset > 1000) return null;
 
   const rawSchoolCode = params.get('p_school_code');
   const schoolCode = rawSchoolCode ? cleanPublicSchoolCode(rawSchoolCode) : '';
@@ -223,7 +225,7 @@ export function parseMyRunsParams(params: URLSearchParams): MyRunsParams | null 
 
   return {
     grade,
-    period: period as MyRunsParams['period'],
+    difficulty,
     limit,
     offset,
     ...(schoolCode ? { schoolCode } : {}),

@@ -72,7 +72,7 @@ describe('판 시작(record_run_start)', () => {
 });
 
 describe('제출 → 랭킹', () => {
-  it('세 분류 모두 지금 RPC 결과와 같은 모양으로 내 기록을 보여 준다', async () => {
+  it('최고 점수·최고 웨이브가 학년/난이도 세부와 전체 통합 모두에서 정확한 순위를 보여 준다', async () => {
     const runId = await playRun(alice);
     const single = await ranking(alice, 'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=all_time&p_limit=8&p_offset=0');
     expect(rankingSliceResponseSchema.safeParse(single.body).success).toBe(true);
@@ -84,25 +84,34 @@ describe('제출 → 랭킹', () => {
     expect(single.body).toMatchObject({ totalCount: 1, entries: [expectedEntry], myEntry: expectedEntry });
     expect((single.body.myEntry as { achievedAtIso: string }).achievedAtIso).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 
-    const wave = await ranking(alice, 'p_tab=best_wave&p_grade=3&p_difficulty=Normal&p_period=season2');
-    expect(wave.body.myEntry).toMatchObject({ primaryValue: 1, secondaryLabel: '67점', runIds: [runId] });
+    const wave = await ranking(alice, 'p_tab=best_wave&p_grade=0&p_difficulty=all');
+    expect(wave.body.myEntry).toMatchObject({ primaryValue: 1, secondaryLabel: '67점', grade: 3, difficulty: 'Normal', runIds: [runId] });
 
-    const honor = await ranking(alice, 'p_tab=honor_points&p_grade=0&p_difficulty=Easy&p_period=weekly');
-    expect(honor.body.myEntry).toMatchObject({ primaryValue: 67 + 15 + 6, secondaryLabel: '기록 1판', grade: 3, difficulty: 'Normal', runIds: [runId] });
+    const allDiff = await ranking(alice, 'p_tab=single_score&p_grade=3&p_difficulty=all');
+    expect(allDiff.body.myEntry).toMatchObject({ primaryValue: 67, difficulty: 'Normal', runIds: [runId] });
 
     // 다른 난이도·학년 리그에는 나오지 않는다.
     expect((await ranking(alice, 'p_tab=single_score&p_grade=3&p_difficulty=Hard&p_period=all_time')).body).toEqual({ entries: [], totalCount: 0, myEntry: null });
-    expect((await ranking(alice, 'p_tab=honor_points&p_grade=4&p_difficulty=Normal&p_period=all_time')).body.totalCount).toBe(0);
+    expect((await ranking(alice, 'p_tab=single_score&p_grade=4&p_difficulty=all')).body.totalCount).toBe(0);
   });
 
-  it('최고 판만 남기고, 명예점은 판마다 더하며 마지막 별명을 쓴다', async () => {
+  it('기기당 최고 판만 남기고, 통합 랭킹에서도 여러 난이도 중 최고 기록 1개만 반영한다', async () => {
     const weaker = await playRun(alice, { p_pt: 50, p_nickname: '도토리' });
     const single = await ranking(alice, 'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=all_time');
     expect(single.body.myEntry).toMatchObject({ primaryValue: 67, nickname: '솔방울' });
     expect((single.body.myEntry as { runIds: string[] }).runIds).not.toContain(weaker);
-    const honor = await ranking(alice, 'p_tab=honor_points&p_grade=3&p_difficulty=Normal&p_period=all_time');
-    expect(honor.body.myEntry).toMatchObject({ primaryValue: 88 + (50 + 15 + 6), secondaryLabel: '기록 2판', nickname: '도토리' });
-    expect((honor.body.myEntry as { runIds: string[] }).runIds).toHaveLength(2);
+
+    const harder = await playRun(alice, { p_difficulty: 'Hard', p_pt: 75, p_nickname: '어려움고수' });
+    const unified = await ranking(alice, 'p_tab=single_score&p_grade=0&p_difficulty=all');
+    expect(unified.body.totalCount).toBe(1);
+    expect(unified.body.myEntry).toMatchObject({ primaryValue: 75, difficulty: 'Hard', nickname: '어려움고수', runIds: [harder] });
+
+    // 내 기록(/v1/my-runs)도 난이도별·전체 필터를 지원한다.
+    const myHard = await t.call('/v1/my-runs?p_grade=0&p_difficulty=Hard', { token: alice.token });
+    expect(myHard.status).toBe(200);
+    expect((myHard.body.runs as Array<{ runId: string }>).map(r => r.runId)).toEqual([harder]);
+    const myAll = await t.call('/v1/my-runs?p_grade=0&p_difficulty=all', { token: alice.token });
+    expect((myAll.body.runs as Array<{ runId: string }>)).toHaveLength(3);
   });
 
   it('남의 항목에는 runIds를 주지 않고, 순위·쪽 나누기·전체 수가 맞다', async () => {
@@ -117,15 +126,13 @@ describe('제출 → 랭킹', () => {
     expect(beyond.body.myEntry).toMatchObject({ rank: 2 });
   });
 
-  it('지난주에 끝난 판은 주간 랭킹에 없고 전체 랭킹에는 있다(종료 시각 7일 묶기)', async () => {
+  it('지난주에 끝난 판도 기간 구분 없이 통합 랭킹에 그대로 포함된다', async () => {
     const carol = await t.newDevice();
     await playRun(carol, { p_ended_at: new Date(Date.now() - 8 * DAY).toISOString(), p_pt: 40 });
-    const [run] = await rows(t.db, 'SELECT week_key FROM completed_runs WHERE pt = 40');
-    const weekly = await ranking(carol, 'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=weekly');
     const allTime = await ranking(carol, 'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=all_time');
     expect(allTime.body.myEntry).toMatchObject({ primaryValue: 40 });
-    const thisWeek = (await rows(t.db, 'SELECT week_key FROM completed_runs WHERE pt = 67'))[0]!.week_key;
-    expect(weekly.body.myEntry === null).toBe(run!.week_key !== thisWeek);
+    const unified = await ranking(carol, 'p_tab=single_score&p_grade=0&p_difficulty=all');
+    expect(unified.body.myEntry).toMatchObject({ primaryValue: 40, grade: 3, difficulty: 'Normal' });
   });
 
   it('승인 조건을 끄면 그 조건의 기록이 랭킹에서 빠지고, 다시 켜면 돌아온다', async () => {
@@ -195,8 +202,8 @@ describe('제출 → 랭킹', () => {
     const single = await ranking(dave, 'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=all_time');
     expect(single.body.myEntry).toBeNull();
 
-    const honor = await ranking(dave, 'p_tab=honor_points&p_grade=3&p_difficulty=Normal&p_period=all_time');
-    expect(honor.body.myEntry).toBeNull();
+    const unified = await ranking(dave, 'p_tab=best_wave&p_grade=0&p_difficulty=all');
+    expect(unified.body.myEntry).toBeNull();
 
     const myRuns = await t.call('/v1/my-runs?p_grade=3&p_period=all_time', { token: dave.token });
     expect(myRuns.status).toBe(200);

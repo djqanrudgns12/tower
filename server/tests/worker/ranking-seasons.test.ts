@@ -36,7 +36,7 @@ describe('공개 은행의 시즌 전환', () => {
     }
   });
 
-  it('같은 학생의 두 시즌 제출·재전송·학교·캐시·내 기록과 점수·시간 경계를 분리한다', async () => {
+  it('승인된 판 제출·재전송·학교·캐시·내 기록과 점수·시간 경계를 검증하고 시즌 구분 없이 통합 조회한다', async () => {
     const { token } = await server.newDevice();
     const cache = memoryCache();
     const now = Date.now();
@@ -56,14 +56,15 @@ describe('공개 은행의 시즌 전환', () => {
       const submit = (overrides = {}) => server.direct('/v1/runs/submit', { token, now, cache, body: { ...body, ...overrides } });
       return { runId, submit };
     };
-    const ranking = async (period: string, tab = 'honor_points') => {
-      const response = await server.direct(`/v1/leaderboard?p_tab=${tab}&p_period=${period}&p_grade=4&p_difficulty=Normal&p_school_code=${school}`, { token, now, cache });
+    const ranking = async (tab: 'single_score' | 'best_wave' = 'single_score', grade = 4, difficulty = 'Normal') => {
+      const response = await server.direct(`/v1/leaderboard?p_tab=${tab}&p_grade=${grade}&p_difficulty=${difficulty}&p_school_code=${school}`, { token, now, cache });
       expect(response.status).toBe(200);
       return response.body.myEntry;
     };
     const old = await play('1.0.0', 'river_z', 78);
     expect((await old.submit()).body.status).toBe('recorded');
-    expect(await ranking('season2')).toBeNull();
+    expect(await ranking('single_score', 4, 'Normal')).toMatchObject({ primaryValue: 78, runIds: [old.runId] });
+
     const fresh = await play('2.0.0', 'garden_u', 105);
     expect((await fresh.submit({ p_map_id: 'river_z' })).body.error).toBe('VERSION_REJECTED');
     expect((await fresh.submit({ p_pt: 106 })).body.error).toBe('PT_MISMATCH');
@@ -71,17 +72,16 @@ describe('공개 은행의 시즌 전환', () => {
     expect((await fresh.submit({ p_active_ticks: 1000 })).body.error).toBe('DURATION_REJECTED');
     await exec(server.db, "DELETE FROM rate_limits WHERE action='submit'");
     expect((await fresh.submit({ p_active_ticks: 1001 })).body.status).toBe('recorded');
-    for (const period of ['weekly', 'all_time', 'season2']) {
-      expect(await ranking(period)).toMatchObject({ primaryValue: 130, runIds: [fresh.runId] });
-    }
-    expect(await ranking('season1')).toMatchObject({ primaryValue: 103, runIds: [old.runId] });
-    expect(await ranking('season1', 'single_score')).toMatchObject({ primaryValue: 78 });
-    expect(await ranking('season2', 'best_wave')).toMatchObject({ runIds: [fresh.runId] });
-    expect(await rows(server.db, 'SELECT season_id FROM completed_runs ORDER BY balance_version')).toEqual([{ season_id: 'season1' }, { season_id: 'season2' }]);
+
+    // 통합 랭킹은 승인된 모든 기록 중 최고 기록(105점)을 선출한다.
+    expect(await ranking('single_score', 0, 'all')).toMatchObject({ primaryValue: 105, runIds: [fresh.runId] });
+    expect(await ranking('best_wave', 4, 'all')).toMatchObject({ primaryValue: 1, secondaryLabel: '105점', runIds: [fresh.runId] });
+
+    // 구버전 제출 개폐(submissions_open=0)는 신규 제출만 막고 기존 멱등 재전송과 조회는 유지한다.
     await exec(server.db, "UPDATE ranking_seasons SET submissions_open=0 WHERE season_id='season1'");
     expect((await old.submit()).body.status).toBe('already_recorded');
     const late = await play('1.0.0', 'river_z', 80);
     expect((await late.submit()).status).toBe(503);
-    expect(await ranking('season1', 'best_wave')).toMatchObject({ runIds: [old.runId] });
+    expect(await ranking('single_score', 4, 'Normal')).toMatchObject({ primaryValue: 105, runIds: [fresh.runId] });
   });
 });

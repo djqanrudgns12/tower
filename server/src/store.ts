@@ -2,7 +2,7 @@
  * 요청마다 D1에 보낼 SQL. 한 요청은 보통 batch 한 번(제출은 두 번)으로 끝나도록 읽기·쓰기를 묶었다.
  * 판단(재채점·시간 검사)은 handlers.ts가 하고, 여기서는 SQL 모양만 정한다.
  */
-import { sql, type SqlStatement } from './db';
+import { sql, type SqlStatement, type SqlValue } from './db';
 import { DAY_MS, kstDateKey, kstDateKeyDaysAgo, utcMinuteKey } from './time';
 
 export const VERIFIED_LEVEL = 'question_regraded_combat_bounded';
@@ -185,14 +185,12 @@ export function insertCompletedRunStatement(r: CompletedRunRow): SqlStatement {
 }
 
 const RANKED_CONDITION = `(bank_version, grade, balance_version, map_id) IN
-  (SELECT bank_version, grade, balance_version, map_id FROM approved_run_conditions JOIN ranking_seasons USING (balance_version) WHERE active = 1 AND season_id = ?4)`;
+  (SELECT bank_version, grade, balance_version, map_id FROM approved_run_conditions WHERE active = 1)`;
 
 export interface LeaderboardScope {
-  tab: 'single_score' | 'best_wave' | 'honor_points';
-  season: string;
-  period: string; // 'all' 또는 'week:YYYY-Www'
+  tab: 'single_score' | 'best_wave';
   grade: number; // 0이면 모든 학년
-  difficulty: string;
+  difficulty: string; // 'all'이면 모든 난이도
   schoolCode?: string | undefined;
   schoolName?: string | undefined;
 }
@@ -200,40 +198,29 @@ export interface LeaderboardScope {
 /** 학년 0(전체)이면 조건을 빼서, 특정 학년이면 집계표 기본 키 앞부분(kind, period, grade, difficulty)을 그대로 타게 한다. */
 const gradeClause = (grade: number) => (grade === 0 ? '' : `AND grade = ${Math.trunc(grade)}`);
 
-// 클라이언트와 같은 우선순위로 집계 행과 내 원본 판에 동일한 학교 조건을 붙인다.
-function schoolFilter(scope: LeaderboardScope, binding: '?4' | '?5') {
-  if (scope.schoolCode) return { clause: `AND school_code = ${binding}`, params: [scope.schoolCode] };
-  if (scope.schoolName) return { clause: `AND school_name = ${binding}`, params: [scope.schoolName] };
-  return { clause: '', params: [] };
-}
-
 /**
- * Postgres get_leaderboard_slice의 eligible 단계: 승인 조건이 켜진 집계 행만 기본 키 범위로 한 번 읽는다.
- * 순위(best/grouped → ranked)는 ranking.ts가 매긴다. 승인 조건 IN은 임시 색인을 한 번 만들 뿐이라 읽기가 거의 늘지 않는다.
+ * 승인 조건(active=1)이 켜진 누적(period='all') 집계 행만 기본 키 범위로 한 번 읽는다.
+ * 학년 0(전체)·난이도 all(전체)이면 해당 축 조건을 생략하고, 기기별 최고 판 선출과 순위는 ranking.ts가 매긴다.
  */
 export function leaderboardRowsStatement(s: LeaderboardScope): SqlStatement {
-  const diff = s.tab === 'honor_points' ? '*' : s.difficulty;
-  const school = schoolFilter(s, '?5');
+  const params: SqlValue[] = [s.tab];
+  let diffClause = '';
+  if (s.difficulty !== 'all') {
+    params.push(s.difficulty);
+    diffClause = `AND difficulty = ?${params.length}`;
+  }
+  let schoolClause = '';
+  if (s.schoolCode) {
+    params.push(s.schoolCode);
+    schoolClause = `AND school_code = ?${params.length}`;
+  } else if (s.schoolName) {
+    params.push(s.schoolName);
+    schoolClause = `AND school_name = ?${params.length}`;
+  }
   return sql(
     `SELECT player_hash, nickname, grade, difficulty, val, secondary, correct, achieved_at, run_id, school_code, school_name FROM standings
-      WHERE kind = ?1 AND period = ?2 ${gradeClause(s.grade)} AND difficulty = ?3 AND ${RANKED_CONDITION} ${school.clause}`,
-    s.tab, s.period, diff, s.season, ...school.params,
-  );
-}
-
-/** 명예점과 같은 학교·학년·기간·승인 조건을 만족한 내 판만 반환한다. */
-export function myHonorRunIdsStatement(me: string, scope: LeaderboardScope, weekKey: string | null): SqlStatement {
-  const school = schoolFilter(scope, '?4');
-  return sql(
-    `SELECT run_id FROM completed_runs r
-      WHERE player_hash = ?1 AND verification_level = '${VERIFIED_LEVEL}'
-        AND completed_wave >= 1 AND end_reason <> 'ABANDON'
-        ${gradeClause(scope.grade)} AND (?2 IS NULL OR week_key = ?2) AND balance_version = (SELECT balance_version FROM ranking_seasons WHERE season_id = ?3)
-        AND EXISTS (SELECT 1 FROM approved_run_conditions c
-          WHERE c.bank_version=r.bank_version AND c.grade=r.grade AND c.balance_version=r.balance_version AND c.map_id=r.map_id AND c.active=1)
-        ${school.clause}
-      ORDER BY received_at, run_id`,
-    me, weekKey, scope.season, ...school.params,
+      WHERE kind = ?1 AND period = 'all' ${gradeClause(s.grade)} ${diffClause} AND ${RANKED_CONDITION} ${schoolClause}`,
+    ...params,
   );
 }
 
@@ -246,20 +233,32 @@ export function hasRecentSubmitStatement(me: string, sinceMs: number): SqlStatem
 export function myRunsStatement(
   me: string,
   opts: {
-    season: string;
     grade: number;
-    weekKey: string | null;
+    difficulty: string;
     limit: number;
     offset: number;
     schoolCode?: string | undefined;
     schoolName?: string | undefined;
   },
 ): SqlStatement {
-  const school = opts.schoolCode
-    ? { clause: 'AND r.school_code = ?6', params: [opts.schoolCode] }
-    : opts.schoolName
-      ? { clause: 'AND r.school_name = ?6', params: [opts.schoolName] }
-      : { clause: '', params: [] };
+  const params: SqlValue[] = [me];
+  let diffClause = '';
+  if (opts.difficulty !== 'all') {
+    params.push(opts.difficulty);
+    diffClause = `AND r.difficulty = ?${params.length}`;
+  }
+  let schoolClause = '';
+  if (opts.schoolCode) {
+    params.push(opts.schoolCode);
+    schoolClause = `AND r.school_code = ?${params.length}`;
+  } else if (opts.schoolName) {
+    params.push(opts.schoolName);
+    schoolClause = `AND r.school_name = ?${params.length}`;
+  }
+  params.push(opts.limit);
+  const limitIdx = params.length;
+  params.push(opts.offset);
+  const offsetIdx = params.length;
   return sql(
     `SELECT r.run_id, r.nickname, r.grade, r.difficulty, r.pt, r.honor_pt, r.completed_wave,
             r.correct, r.wrong, r.skipped, r.end_reason, r.balance_version, r.received_at, r.school_name
@@ -268,14 +267,13 @@ export function myRunsStatement(
         AND r.verification_level = '${VERIFIED_LEVEL}'
         AND r.completed_wave >= 1 AND r.end_reason <> 'ABANDON'
         ${opts.grade === 0 ? '' : `AND r.grade = ${Math.trunc(opts.grade)}`}
-        AND (?2 IS NULL OR r.week_key = ?2)
-        AND r.balance_version = (SELECT balance_version FROM ranking_seasons WHERE season_id = ?3)
+        ${diffClause}
         AND EXISTS (SELECT 1 FROM approved_run_conditions c
           WHERE c.bank_version=r.bank_version AND c.grade=r.grade AND c.balance_version=r.balance_version AND c.map_id=r.map_id AND c.active=1)
-        ${school.clause}
+        ${schoolClause}
       ORDER BY r.received_at DESC, r.run_id DESC
-      LIMIT ?4 OFFSET ?5`,
-    me, opts.weekKey, opts.season, opts.limit, opts.offset, ...school.params,
+      LIMIT ?${limitIdx} OFFSET ?${offsetIdx}`,
+    ...params,
   );
 }
 

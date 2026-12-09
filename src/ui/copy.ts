@@ -19,7 +19,7 @@ export const MAP_NAMES: Readonly<Record<string, string>> = {
   snow_step: '설원',
 };
 
-/** 홈·새 게임 문구(ui-rules-v4 용어: 시작·새 게임·닉네임·랭킹 점수). */
+/** 홈·새 게임 문구(ui-rules-v4 용어: 시작·새 게임·닉네임). */
 export const HOME_COPY = {
   start: '시작',
   gradeSoon: '문제 준비 중이에요',
@@ -111,7 +111,7 @@ export function cleanNickname(raw: string): { value: string; error: string | nul
   return { value: r.value, error: r.error === null ? null : r.error.replace('별명', '닉네임') };
 }
 
-/** 결과 화면 문구(R4 U3, ui-rules-v4 용어: 랭킹 점수·연속 정답 보너스). 상시 문장은 2개 이하라 한 줄씩만 둔다. */
+/** 결과 화면 문구(R4 U3, ui-rules-v4 용어: 연속 정답 보너스). 상시 문장은 2개 이하라 한 줄씩만 둔다. */
 export const RESULT_COPY = {
   defeat: '성문이 무너졌어요',
   ended: '이번 판을 마쳤어요',
@@ -122,7 +122,6 @@ export const RESULT_COPY = {
   correct: '정답',
   kills: '처치',
   score: '점수',
-  ranking: '랭킹 점수',
   noteAdded: '새로 담은 낱말',
   noteGraduated: '외운 낱말',
   openNote: '노트 보기',

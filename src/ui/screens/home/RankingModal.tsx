@@ -1,25 +1,23 @@
 import { useEffect, useState } from 'react';
-import { DIFFICULTY_IDS, type DifficultyId } from '../../../contracts/balance';
+import { DIFFICULTY_IDS } from '../../../contracts/balance';
 import {
   HOME_RANKING_TAB_IDS,
   type HomeRankingTabId,
-  type RankingPeriod,
+  type RankingDifficultyFilter,
+  type RankingGradeFilter,
   type RankingResponse,
 } from '../../../contracts/lobby';
 import { fetchRanking, flushPendingRunSyncs, subscribeRankingSync } from '../../../application/lobby';
 import { DIFFICULTY_COPY } from '../../copy';
 import { Button, Card, Modal, ModalTabPanel, ModalTabs, ModalTabShell, Segmented, type ModalTabOption, type SegmentOption } from '../../kit';
 import { RANKING_EXTRA } from './homeCopy';
-import { avatarForNickname, formatPrimaryMetric, PERIOD_LABELS, RANKING_PERIOD_OPTIONS, TAB_LABELS } from './RankingBoard';
+import { avatarForNickname, formatPrimaryMetric, formatRankingSubLabel, TAB_LABELS } from './RankingBoard';
 import css from './home.module.css';
-
-const periodOptions: SegmentOption<RankingPeriod>[] = RANKING_PERIOD_OPTIONS.map(period => ({ value: period, label: PERIOD_LABELS[period] }));
 
 interface Props {
   initialTab: HomeRankingTabId;
-  initialGrade: 3 | 4 | 5 | 6 | 'all';
-  initialDifficulty: DifficultyId;
-  initialPeriod: RankingPeriod;
+  initialGrade: RankingGradeFilter;
+  initialDifficulty: RankingDifficultyFilter;
   playerId: string;
   currentNickname: string;
   onClose(): void;
@@ -29,42 +27,37 @@ export function RankingModal({
   initialTab,
   initialGrade,
   initialDifficulty,
-  initialPeriod,
   playerId,
   currentNickname,
   onClose,
 }: Props) {
   const [tab, setTab] = useState<HomeRankingTabId>(initialTab);
-  const [grade, setGrade] = useState<3 | 4 | 5 | 6 | 'all'>(initialGrade);
-  const [difficulty, setDifficulty] = useState<DifficultyId>(initialDifficulty);
-  const [period, setPeriod] = useState<RankingPeriod>(initialPeriod);
+  const [grade, setGrade] = useState<RankingGradeFilter>(initialGrade);
+  const [difficulty, setDifficulty] = useState<RankingDifficultyFilter>(initialDifficulty);
   const [syncTick, setSyncTick] = useState(0);
-  const [result, setResult] = useState<{ tab: HomeRankingTabId; period: RankingPeriod; data: RankingResponse } | null>(null);
-
-  const showAllGrade = tab === 'local_device' || tab === 'honor_points';
-  const effectiveGrade: 3 | 4 | 5 | 6 | 'all' =
-    !showAllGrade && grade === 'all' ? 3 : grade;
+  const [result, setResult] = useState<{ key: string; data: RankingResponse } | null>(null);
 
   useEffect(() => subscribeRankingSync(() => setSyncTick(t => t + 1)), []);
+
+  const queryKey = `${tab}|${grade}|${difficulty}`;
 
   useEffect(() => {
     let active = true;
     void fetchRanking(
       {
         tab,
-        grade: effectiveGrade,
+        grade,
         difficulty,
-        period,
         limit: 100,
         offset: 0,
       },
       playerId,
       currentNickname,
     ).then(res => {
-      if (active) setResult({ tab, period, data: res });
+      if (active) setResult({ key: queryKey, data: res });
     });
     return () => { active = false; };
-  }, [tab, effectiveGrade, difficulty, period, playerId, currentNickname, syncTick]);
+  }, [tab, grade, difficulty, queryKey, playerId, currentNickname, syncTick]);
 
   const tabOptions: ModalTabOption<HomeRankingTabId>[] = HOME_RANKING_TAB_IDS.map(id => ({
     value: id,
@@ -72,13 +65,14 @@ export function RankingModal({
     id: `rank-modal-tab-${id}`,
   }));
   const gradeOptions: SegmentOption<string>[] = [
-    ...(showAllGrade
-      ? [{ value: 'all', label: '전체', ariaLabel: '전체 학년' }]
-      : []),
+    { value: 'all', label: '전체', ariaLabel: '전체 학년' },
     ...([3, 4, 5, 6] as const).map(g => ({ value: String(g), label: `${g}학년` })),
   ];
-  const difficultyOptions: SegmentOption<DifficultyId>[] = DIFFICULTY_IDS.map(d => ({ value: d, label: DIFFICULTY_COPY[d].label }));
-  const data = result?.tab === tab && result.period === period ? result.data : null;
+  const difficultyOptions: SegmentOption<RankingDifficultyFilter>[] = [
+    { value: 'all', label: '전체', ariaLabel: '전체 난이도' },
+    ...DIFFICULTY_IDS.map(d => ({ value: d, label: DIFFICULTY_COPY[d].label })),
+  ];
+  const data = result?.key === queryKey ? result.data : null;
   const remoteError = data?.source === 'remote_error';
 
   return (
@@ -97,26 +91,16 @@ export function RankingModal({
               className={css.compactSeg}
               label="상세 학년 범위"
               options={gradeOptions}
-              value={String(effectiveGrade)}
+              value={String(grade)}
               onChange={v => setGrade(v === 'all' ? 'all' : (Number(v) as 3 | 4 | 5 | 6))}
             />
-            {(tab === 'single_score' || tab === 'best_wave') && (
-              <Segmented<DifficultyId>
-                className={css.compactSeg}
-                label="상세 난이도 범위"
-                options={difficultyOptions}
-                value={difficulty}
-                onChange={setDifficulty}
-              />
-            )}
-            <Segmented<RankingPeriod>
+            <Segmented<RankingDifficultyFilter>
               className={css.compactSeg}
-              label="상세 집계 기간"
-              options={periodOptions}
-              value={period}
-              onChange={setPeriod}
+              label="상세 난이도 범위"
+              options={difficultyOptions}
+              value={difficulty}
+              onChange={setDifficulty}
             />
-            {tab === 'honor_points' && <span className={css.filterMeta}>{RANKING_EXTRA.honorShort}</span>}
             {tab === 'local_device' && <span className={css.filterMeta}>{RANKING_EXTRA.localShort}</span>}
           </div>
 
@@ -154,7 +138,9 @@ export function RankingModal({
                         <span className={css.rankNick}>{entry.nickname}</span>
                         {entry.isMe && <span className={css.meTag}>나</span>}
                       </span>
-                      <span className={css.rankSub}>{entry.secondaryLabel}</span>
+                      <span className={css.rankSub}>
+                        {formatRankingSubLabel(tab, entry, grade, difficulty)}
+                      </span>
                     </div>
                     <strong className={css.rankScore}>{formatPrimaryMetric(tab, entry.primaryValue)}</strong>
                   </li>

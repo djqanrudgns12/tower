@@ -31,40 +31,29 @@ function mulberry32(seed: number) {
 let t: TestServer;
 const devices: { device: Device; hash: string }[] = [];
 
-function oracle(runs: Run[], active: Set<string>, q: { tab: string; grade: number; difficulty: string; period: string; limit: number; offset: number }, me: string) {
-  const currentWeek = kstIsoWeekKey(new Date(NOW));
+function oracle(runs: Run[], active: Set<string>, q: { tab: 'single_score' | 'best_wave'; grade: number; difficulty: string; limit: number; offset: number }, me: string) {
   const eligible = runs.filter(r => r.verification_level === VERIFIED
     && r.completed_wave >= 1
     && r.end_reason !== 'ABANDON'
-    && r.balance_version === (q.period === 'season1' ? '1.0.0' : '2.0.0')
     && active.has(`${r.bank_version}|${r.grade}|${r.balance_version}|${r.map_id}`)
-    && (q.grade === 0 || r.grade === q.grade) && (q.tab === 'honor_points' || r.difficulty === q.difficulty)
-    && (q.period !== 'weekly' || r.week_key === currentWeek));
+    && (q.grade === 0 || r.grade === q.grade)
+    && (q.difficulty === 'all' || r.difficulty === q.difficulty));
   type Item = { hash: string; nickname: string; grade: number; difficulty: string; val: number; secondary: number; correct: number; achieved: number; runIds: string[] };
   const items: Item[] = [];
   const byPlayer = new Map<string, Run[]>();
   for (const r of eligible) byPlayer.set(r.player_hash, [...(byPlayer.get(r.player_hash) ?? []), r]);
   for (const [hash, list] of byPlayer) {
-    if (q.tab === 'honor_points') {
-      const latest = [...list].sort((a, b) => b.received_at - a.received_at)[0]!;
-      items.push({
-        hash, nickname: latest.nickname, grade: Math.max(...list.map(r => r.grade)), difficulty: 'Normal',
-        val: list.reduce((s, r) => s + r.honor_pt, 0), secondary: list.length, correct: 0,
-        achieved: Math.max(...list.map(r => r.received_at)), runIds: [...list].sort((a, b) => a.received_at - b.received_at).map(r => r.run_id),
-      });
-    } else {
-      const primary = (r: Run) => (q.tab === 'best_wave' ? r.completed_wave : r.pt);
-      const secondary = (r: Run) => (q.tab === 'best_wave' ? r.pt : r.completed_wave);
-      const best = [...list].sort((a, b) => primary(b) - primary(a) || secondary(b) - secondary(a) || b.correct - a.correct || a.received_at - b.received_at)[0]!;
-      items.push({
-        hash, nickname: best.nickname, grade: best.grade, difficulty: best.difficulty, val: primary(best), secondary: secondary(best),
-        correct: best.correct, achieved: best.received_at, runIds: [best.run_id],
-      });
-    }
+    const primary = (r: Run) => (q.tab === 'best_wave' ? r.completed_wave : r.pt);
+    const secondary = (r: Run) => (q.tab === 'best_wave' ? r.pt : r.completed_wave);
+    const best = [...list].sort((a, b) => primary(b) - primary(a) || secondary(b) - secondary(a) || b.correct - a.correct || a.received_at - b.received_at)[0]!;
+    items.push({
+      hash, nickname: best.nickname, grade: best.grade, difficulty: best.difficulty, val: primary(best), secondary: secondary(best),
+      correct: best.correct, achieved: best.received_at, runIds: [best.run_id],
+    });
   }
-  items.sort((a, b) => b.val - a.val || (q.tab === 'honor_points' ? a.secondary - b.secondary : b.secondary - a.secondary)
+  items.sort((a, b) => b.val - a.val || b.secondary - a.secondary
     || b.correct - a.correct || a.achieved - b.achieved || (a.hash < b.hash ? -1 : a.hash > b.hash ? 1 : 0));
-  const label = (s: number) => (q.tab === 'honor_points' ? `기록 ${s}판` : q.tab === 'best_wave' ? `${s}점` : `${s}웨이브`);
+  const label = (s: number) => (q.tab === 'best_wave' ? `${s}점` : `${s}웨이브`);
   const entry = (item: Item, index: number) => ({
     rank: index + 1, playerIdHash: item.hash.slice(0, 16), isMe: item.hash === me, runIds: item.hash === me ? item.runIds : [],
     nickname: item.nickname, grade: item.grade, difficulty: item.difficulty, primaryValue: item.val, secondaryLabel: label(item.secondary),
@@ -125,39 +114,37 @@ async function compareAll() {
   let withMine = 0;
   // 기기 4대가 돌아가며 부르므로 기기당 분당 랭킹 한도(120) 안에 든다.
   await exec(t.db, 'DELETE FROM rate_limits');
-  for (const tab of ['single_score', 'best_wave', 'honor_points']) {
+  for (const tab of ['single_score', 'best_wave'] as const) {
     for (const grade of [0, 3, 4]) {
-      for (const difficulty of ['Normal', 'Hard']) {
-        for (const period of ['weekly', 'season1', 'season2', 'all_time']) {
-          for (const [limit, offset] of [[8, 0], [5, 3], [50, 0]] as const) {
-            const { device, hash } = devices[compared % devices.length]!;
-            const query = `p_tab=${tab}&p_grade=${grade}&p_difficulty=${difficulty}&p_period=${period}&p_limit=${limit}&p_offset=${offset}`;
-            const response = await t.direct(`/v1/leaderboard?${query}`, { token: device.token, now: NOW });
-            expect(response.status, query).toBe(200);
-            expect(response.body, query).toEqual(oracle(runs, active, { tab, grade, difficulty, period, limit, offset }, hash));
-            compared++;
-            if ((response.body.entries as unknown[]).length > 0) nonEmpty++;
-            if (response.body.myEntry) withMine++;
-          }
+      for (const difficulty of ['all', 'Normal', 'Hard']) {
+        for (const [limit, offset] of [[8, 0], [5, 3], [50, 0]] as const) {
+          const { device, hash } = devices[compared % devices.length]!;
+          const query = `p_tab=${tab}&p_grade=${grade}&p_difficulty=${difficulty}&p_period=all_time&p_limit=${limit}&p_offset=${offset}`;
+          const response = await t.direct(`/v1/leaderboard?${query}`, { token: device.token, now: NOW });
+          expect(response.status, query).toBe(200);
+          expect(response.body, query).toEqual(oracle(runs, active, { tab, grade, difficulty, limit, offset }, hash));
+          compared++;
+          if ((response.body.entries as unknown[]).length > 0) nonEmpty++;
+          if (response.body.myEntry) withMine++;
         }
       }
     }
   }
   // 빈 결과끼리만 같아서 통과하는 일이 없게, 실제로 내용이 있는 비교가 충분한지도 본다.
-  expect(nonEmpty).toBeGreaterThan(100);
-  expect(withMine).toBeGreaterThan(50);
+  expect(nonEmpty).toBeGreaterThan(30);
+  expect(withMine).toBeGreaterThan(20);
   return compared;
 }
 
-describe('랭킹 집계표 = Postgres 질의', () => {
-  it('모든 분류·학년·난이도·기간·쪽 조합에서 기준 구현과 같다', async () => {
-    expect(await compareAll()).toBe(216);
+describe('랭킹 집계표 = 통합 랭킹 기준 구현', () => {
+  it('모든 분류·학년(전체 포함)·난이도(전체 포함)·쪽 조합에서 기준 구현과 같다', async () => {
+    expect(await compareAll()).toBe(54);
   }, 120_000);
 
   it('승인 조건이 바뀌어도(이전 은행 다시 켜기) 같다', async () => {
     await exec(t.db, "UPDATE approved_run_conditions SET active = 1 WHERE bank_version = 'old-bank'");
     await exec(t.db, "UPDATE approved_run_conditions SET active = 0 WHERE bank_version = 'test-bank-4'");
-    expect(await compareAll()).toBe(216);
+    expect(await compareAll()).toBe(54);
   }, 120_000);
 
   it('rebuild-standings.sql로 다시 만든 집계표가 트리거로 쌓은 집계표와 같다', async () => {

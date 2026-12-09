@@ -380,13 +380,13 @@ describe('랜딩 로비 · 설정 v2 · 비석 학습 · 세분화 랭킹 단위
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     })));
-    const ok = await fetchRanking({ tab: 'single_score', grade: 3, difficulty: 'Normal', period: 'all_time', limit: 8, offset: 0 }, 'p-1', '원격우등생');
+    const ok = await fetchRanking({ tab: 'single_score', grade: 3, difficulty: 'Normal', limit: 8, offset: 0 }, 'p-1', '원격우등생');
     expect(ok.source).toBe('remote');
     expect(ok.myEntry?.isMe).toBe(true);
     expect(ok.entries[0]?.isMe).toBe(true);
 
     vi.stubGlobal('fetch', vi.fn(async () => new Response('down', { status: 503 })));
-    const err = await fetchRanking({ tab: 'single_score', grade: 3, difficulty: 'Normal', period: 'all_time', limit: 8, offset: 0 }, 'p-1', '원격우등생');
+    const err = await fetchRanking({ tab: 'single_score', grade: 3, difficulty: 'Normal', limit: 8, offset: 0 }, 'p-1', '원격우등생');
     expect(err.source).toBe('remote_error');
     expect(err.entries).toEqual([]);
 
@@ -402,44 +402,55 @@ describe('랜딩 로비 · 설정 v2 · 비석 학습 · 세분화 랭킹 단위
     vi.unstubAllGlobals();
   });
 
-  it('세분화 로컬 랭킹(buildLocalRanking)은 학년·난이도 리그를 분리하고 누적 명예점·동기화 큐를 정확히 관리한다', async () => {
-    const rNormal = sampleRecord({ nickname: '참나무방패', grade: 3, difficulty: 'Normal', pt: 1500, completedWave: 8, correct: 18, endedAt: '2026-10-30T01:00:00.000Z' });
-    const rHard = sampleRecord({ nickname: '별빛수호자', grade: 3, difficulty: 'Hard', pt: 2400, completedWave: 11, correct: 22, endedAt: '2026-10-30T02:00:00.000Z' });
-    const rOldWeek = sampleRecord({ nickname: '참나무방패', grade: 3, difficulty: 'Normal', pt: 800, completedWave: 4, correct: 9, endedAt: '2026-10-01T02:00:00.000Z' });
+  it('로컬 랭킹(buildLocalRanking)은 학년·난이도 전체 통합과 세부 리그 분리, 동기화 큐를 정확히 처리한다', async () => {
+    const r3Normal = sampleRecord({ nickname: '참나무방패', grade: 3, difficulty: 'Normal', pt: 1500, completedWave: 8, correct: 18, endedAt: '2026-10-30T01:00:00.000Z' });
+    const r3Hard = sampleRecord({ nickname: '별빛수호자', grade: 3, difficulty: 'Hard', pt: 2400, completedWave: 11, correct: 22, endedAt: '2026-10-30T02:00:00.000Z' });
+    const r5Crazy = sampleRecord({ nickname: '참나무방패', grade: 5, difficulty: 'Crazy', pt: 3100, completedWave: 14, correct: 30, endedAt: '2026-10-01T02:00:00.000Z' });
 
-    await addRecord(rNormal);
-    await addRecord(rHard);
-    await addRecord(rOldWeek);
+    await addRecord(r3Normal);
+    await addRecord(r3Hard);
+    await addRecord(r5Crazy);
 
-    // 한 판 최고점(3학년 Normal): Hard 기록(2400점)이 절대 섞이지 않아야 한다(PRD §15.1).
+    // 세부 리그(3학년 Normal): Hard·5학년 기록이 섞이지 않는다.
     const normalBoard = await buildLocalRanking(
-      { tab: 'single_score', grade: 3, difficulty: 'Normal', period: 'all_time', limit: 8, offset: 0 },
+      { tab: 'single_score', grade: 3, difficulty: 'Normal', limit: 8, offset: 0 },
       '참나무방패',
-      new Date('2026-10-30T04:00:00.000Z'),
     );
     expect(normalBoard.entries).toHaveLength(1);
     expect(normalBoard.entries[0]?.nickname).toBe('참나무방패');
     expect(normalBoard.entries[0]?.primaryValue).toBe(1500);
 
-    // 누적 명예점: 주간(2026-W44) vs 누적(all_time) 분리 검증
-    expect(kstIsoWeekKey(new Date('2026-10-30T04:00:00.000Z'))).toBe('2026-W44');
-    const weeklyHonor = await buildLocalRanking(
-      { tab: 'honor_points', grade: 'all', difficulty: 'Normal', period: 'weekly', limit: 8, offset: 0 },
+    // 학년 전체 + 난이도 전체 통합 랭킹: 닉네임별 최고 기록 1건씩 통합 정렬
+    const unifiedScore = await buildLocalRanking(
+      { tab: 'single_score', grade: 'all', difficulty: 'all', limit: 8, offset: 0 },
       '참나무방패',
-      new Date('2026-10-30T04:00:00.000Z'),
     );
-    const allTimeHonor = await buildLocalRanking(
-      { tab: 'honor_points', grade: 'all', difficulty: 'Normal', period: 'all_time', limit: 8, offset: 0 },
+    expect(unifiedScore.entries.map(e => [e.nickname, e.grade, e.difficulty, e.primaryValue])).toEqual([
+      ['참나무방패', 5, 'Crazy', 3100],
+      ['별빛수호자', 3, 'Hard', 2400],
+    ]);
+
+    // 3학년 + 전체 난이도
+    const grade3AllDiff = await buildLocalRanking(
+      { tab: 'best_wave', grade: 3, difficulty: 'all', limit: 8, offset: 0 },
       '참나무방패',
-      new Date('2026-10-30T04:00:00.000Z'),
     );
-    const myWeekly = weeklyHonor.myEntry!.primaryValue;
-    const myAllTime = allTimeHonor.myEntry!.primaryValue;
-    expect(myAllTime).toBeGreaterThan(myWeekly);
+    expect(grade3AllDiff.entries.map(e => [e.nickname, e.difficulty, e.primaryValue])).toEqual([
+      ['별빛수호자', 'Hard', 11],
+      ['참나무방패', 'Normal', 8],
+    ]);
+
+    // 내 기록(local_device)도 학년·난이도 필터를 지원한다
+    const localHard = await buildLocalRanking(
+      { tab: 'local_device', grade: 'all', difficulty: 'Hard', limit: 8, offset: 0 },
+      '별빛수호자',
+    );
+    expect(localHard.entries).toHaveLength(1);
+    expect(localHard.entries[0]?.secondaryLabel).toContain('3학년 · 어려움');
 
     // 오프라인 동기화 큐 멱등 적재 및 clearLocalHistory 정리 검증
-    await enqueueRunSync(rNormal, 'player-uuid');
-    await enqueueRunSync(rNormal, 'player-uuid');
+    await enqueueRunSync(r3Normal, 'player-uuid');
+    await enqueueRunSync(r3Normal, 'player-uuid');
     expect(await listPendingRunSyncs()).toHaveLength(1);
 
     await clearLocalHistory();
@@ -447,29 +458,21 @@ describe('랜딩 로비 · 설정 v2 · 비석 학습 · 세분화 랭킹 단위
     expect(await listPendingRunSyncs()).toHaveLength(0);
   });
 
-  it.each([
-    ['local_device', [850, 450], [450], [1700]],
-    ['single_score', [850], [450], [1700]],
-    ['best_wave', [8], [4], [16]],
-    ['honor_points', [1536], [538], [1968]],
-  ] as const)('%s의 누적·주간·지난 시즌은 밸런스 판과 KST 주간에 맞는 기록만 집계한다', async (tab, season2, weekly, season1) => {
+  it('시즌·주차 구분 없이 모든 완주 기록을 통합 집계한다', async () => {
     const nickname = '하늘바람';
-    const oldSeason = sampleRecord({ balanceVersion: '1.0.0', pt: 1700, completedWave: 16, endedAt: '2026-10-30T01:00:00.000Z' });
+    const oldBalance = sampleRecord({ balanceVersion: '1.0.0', pt: 1700, completedWave: 16, endedAt: '2026-10-30T01:00:00.000Z' });
     const recent = sampleRecord({ pt: 450, completedWave: 4, endedAt: '2026-10-30T02:00:00.000Z' });
     const previousWeek = sampleRecord({ pt: 850, completedWave: 8, endedAt: '2026-10-25T14:59:59.000Z' });
-    for (const record of [oldSeason, recent, previousWeek]) await addRecord(record);
+    for (const record of [oldBalance, recent, previousWeek]) await addRecord(record);
 
-    const now = new Date('2026-10-30T04:00:00.000Z');
-    const query = { tab, grade: 3, difficulty: 'Normal', limit: 8, offset: 0 } as const;
-    for (const [period, values] of [['all_time', season2], ['weekly', weekly], ['season1', season1]] as const) {
-      const result = await buildLocalRanking({ ...query, period }, nickname, now);
-      expect(result.entries.map(entry => entry.primaryValue)).toEqual(values);
-      expect(result.myEntry?.primaryValue).toBe(values[0]);
-      expect(result.totalCount).toBe(values.length);
-    }
+    const score = await buildLocalRanking({ tab: 'single_score', grade: 'all', difficulty: 'all', limit: 8, offset: 0 }, nickname);
+    expect(score.entries.map(e => e.primaryValue)).toEqual([1700]);
+    const wave = await buildLocalRanking({ tab: 'best_wave', grade: 'all', difficulty: 'all', limit: 8, offset: 0 }, nickname);
+    expect(wave.entries.map(e => e.primaryValue)).toEqual([16]);
+    const local = await buildLocalRanking({ tab: 'local_device', grade: 'all', difficulty: 'all', limit: 8, offset: 0 }, nickname);
+    expect(local.entries.map(e => e.primaryValue)).toEqual([1700, 850, 450]);
+    expect(local.totalCount).toBe(3);
 
-    expect((await listRecords()).map(record => [record.runId, record.balanceVersion])).toEqual([
-      [recent.runId, '2.0.0'], [oldSeason.runId, '1.0.0'], [previousWeek.runId, '2.0.0'],
-    ]);
+    expect(kstIsoWeekKey(new Date('2026-10-30T04:00:00.000Z'))).toBe('2026-W44');
   });
 });

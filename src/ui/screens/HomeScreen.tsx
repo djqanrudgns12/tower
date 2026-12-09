@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { APP_NAME_EN, APP_NAME_KO, APP_VERSION } from '../../appMeta';
 import { DIFFICULTY_IDS, type DifficultyId } from '../../contracts/balance';
-import type { HomeRankingTabId, RankingPeriod } from '../../contracts/lobby';
+import type { HomeRankingTabId, RankingDifficultyFilter, RankingGradeFilter } from '../../contracts/lobby';
 import type { Settings } from '../../application/session';
 import { isGradeAvailable } from '../../content';
 import { type LocalBalanceVersion } from '../../application/balanceSession';
@@ -28,9 +28,8 @@ type ModalState =
   | {
       kind: 'ranking';
       tab: HomeRankingTabId;
-      grade: Grade | 'all';
-      difficulty: DifficultyId;
-      period: RankingPeriod;
+      grade: RankingGradeFilter;
+      difficulty: RankingDifficultyFilter;
     };
 
 interface Props {
@@ -149,7 +148,6 @@ export function HomeScreen({
               </div>
               <div className={css.brandText}>
                 <h1 className={css.brandTitle}>어휘력 타워 디펜스</h1>
-                <span className={css.seasonTag}>시즌 2</span>
               </div>
             </div>
 
@@ -340,7 +338,6 @@ export function HomeScreen({
           initialTab={activeModal.tab}
           initialGrade={activeModal.grade}
           initialDifficulty={activeModal.difficulty}
-          initialPeriod={activeModal.period}
           playerId={settings.playerId}
           currentNickname={settings.lastNickname}
           onClose={() => setActiveModal(null)}

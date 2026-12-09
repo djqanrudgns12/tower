@@ -68,11 +68,16 @@ describe('입력 검사', () => {
     expect(canonicalJson([1, 'x', null])).toBe('[1,"x",null]');
   });
 
-  it('랭킹 조건: RPC 기본값(8·0)과 범위', () => {
-    const base = 'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=all_time';
-    expect(parseRankingParams(new URLSearchParams(base))).toEqual({ tab: 'single_score', grade: 3, difficulty: 'Normal', period: 'all_time', limit: 8, offset: 0, fresh: false });
+  it('랭킹 조건: RPC 기본값(8·0), 학년/난이도 전체(0·all), 시즌/주간/명예점 거부', () => {
+    const base = 'p_tab=single_score&p_grade=3&p_difficulty=Normal';
+    expect(parseRankingParams(new URLSearchParams(base))).toEqual({ tab: 'single_score', grade: 3, difficulty: 'Normal', limit: 8, offset: 0, fresh: false });
+    expect(parseRankingParams(new URLSearchParams(`${base}&p_period=all_time`))).toEqual({ tab: 'single_score', grade: 3, difficulty: 'Normal', limit: 8, offset: 0, fresh: false });
+    expect(parseRankingParams(new URLSearchParams('p_tab=best_wave&p_grade=0&p_difficulty=all'))).toEqual({ tab: 'best_wave', grade: 0, difficulty: 'all', limit: 8, offset: 0, fresh: false });
     expect(parseRankingParams(new URLSearchParams(`${base}&p_fresh=1`))).toMatchObject({ fresh: true });
     expect(parseRankingParams(new URLSearchParams(`${base}&p_limit=100&p_offset=10000`))).toMatchObject({ limit: 100, offset: 10000 });
+    expect(parseRankingParams(new URLSearchParams('p_tab=honor_points&p_grade=0&p_difficulty=all'))).toBeNull();
+    expect(parseRankingParams(new URLSearchParams(`${base}&p_period=weekly`))).toBeNull();
+    expect(parseRankingParams(new URLSearchParams(`${base}&p_period=season1`))).toBeNull();
     expect(parseRankingParams(new URLSearchParams(`${base}&p_limit=101`))).toBeNull();
     expect(parseRankingParams(new URLSearchParams(`${base}&p_limit=0`))).toBeNull();
     expect(parseRankingParams(new URLSearchParams(`${base}&p_offset=-1`))).toBeNull();

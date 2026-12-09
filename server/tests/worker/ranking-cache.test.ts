@@ -11,7 +11,7 @@ let alice: Device;
 let bob: Device;
 const hashOf = async (device: Device) => playerHash(await deriveKeys(TEST_SALT), device.deviceId);
 const SINGLE = 'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=all_time';
-const HONOR = 'p_tab=honor_points&p_grade=0&p_difficulty=Normal&p_period=all_time';
+const UNIFIED = 'p_tab=single_score&p_grade=0&p_difficulty=all&p_period=all_time';
 
 async function playRun(device: Device, overrides: Record<string, unknown> = {}) {
   const runId = crypto.randomUUID();
@@ -52,7 +52,11 @@ describe('랭킹 응답 캐시', () => {
     expect(await rankingCalls(bob)).toBe(0);
   });
 
-  it('제출이 기록되면 그 범위를 지워 새 기록이 바로 보인다', async () => {
+  it('제출이 기록되면 세부 범위와 통합(전체 학년·전체 난이도) 캐시를 함께 지워 새 기록이 바로 보인다', async () => {
+    // 먼저 통합 랭킹 캐시를 채워 둔다.
+    const beforeUnified = await t.call(`/v1/leaderboard?${UNIFIED}`, { token: alice.token });
+    expect(beforeUnified.body.totalCount).toBe(1);
+
     const bobRun = await playRun(bob, { p_pt: 60 });
     const r = await t.call(`/v1/leaderboard?${SINGLE}`, { token: bob.token });
     expect(r.body.totalCount).toBe(2);
@@ -61,20 +65,15 @@ describe('랭킹 응답 캐시', () => {
     // 몰래 바꾼 별명은 다시 읽은 뒤에야 보인다.
     expect((r.body.entries as { nickname: string }[])[0]!.nickname).toBe('몰래바꿈');
     await exec(t.db, "UPDATE standings SET nickname = '솔방울' WHERE kind = 'single_score'");
-  });
 
-  it('명예점 적중에서도 내 runIds는 내 기록에서 읽어 준다(쓰기 없이)', async () => {
-    const first = await t.call(`/v1/leaderboard?${HONOR}`, { token: alice.token });
-    const before = await rankingCalls(alice);
-    const hit = await t.call(`/v1/leaderboard?${HONOR}`, { token: alice.token });
-    expect(hit.body).toEqual(first.body);
-    expect((hit.body.myEntry as { runIds: string[] }).runIds).toHaveLength(1);
-    expect(await rankingCalls(alice)).toBe(before);
+    const afterUnified = await t.call(`/v1/leaderboard?${UNIFIED}`, { token: bob.token });
+    expect(afterUnified.body.totalCount).toBe(2);
+    expect(afterUnified.body.myEntry).toMatchObject({ rank: 2, isMe: true, runIds: [bobRun] });
   });
 });
 
 describe('적중 때 D1 행 수(같은 처리기, 메모리 캐시)', () => {
-  it('점수 탭 적중은 읽기·쓰기 0행, 명예점 적중은 내 기록 읽기만', async () => {
+  it('점수·통합 탭 적중은 읽기·쓰기 0행이고 캐시 열쇠 경로는 v4 통합 형식을 쓴다', async () => {
     const cache = memoryCache();
     const now = Date.now();
     const measure = async (query: string) => {
@@ -85,15 +84,13 @@ describe('적중 때 D1 행 수(같은 처리기, 메모리 캐시)', () => {
     };
     expect((await measure(SINGLE)).rowsWritten).toBeGreaterThan(0);
     expect(await measure(SINGLE)).toMatchObject({ batches: 0, rowsRead: 0, rowsWritten: 0 });
-    await measure(HONOR);
-    const honorHit = await measure(HONOR);
-    expect(honorHit).toMatchObject({ batches: 1, rowsWritten: 0 });
-    expect(honorHit.rowsRead).toBeLessThan(10);
-    expect(cache.keys().every(k => k.includes('/__ranking-cache/v3/season2/'))).toBe(true);
+    await measure(UNIFIED);
+    expect(await measure(UNIFIED)).toMatchObject({ batches: 0, rowsRead: 0, rowsWritten: 0 });
+    expect(cache.keys().every(k => k.includes('/__ranking-cache/v4/'))).toBe(true);
   });
 
   it('캐시 열쇠 경로는 Worker가 응답하지 않는다(밖에서 꺼낼 수 없다)', async () => {
-    const r = await t.call('/__ranking-cache/v3/season2/single_score/all/3/Normal');
+    const r = await t.call('/__ranking-cache/v4/single_score/3/Normal');
     expect(r.status).toBe(404);
   });
 
@@ -115,7 +112,7 @@ describe('적중 때 D1 행 수(같은 처리기, 메모리 캐시)', () => {
     now += 2 * MINUTE;
     await t.direct('/v1/runs/submit', { token: carol.token, now, cache, body: submitBody(carolRun, { p_pt: 55, p_nickname: '새로고침별' }) });
     // 캐시에 옛 목록을 강제로 심어 두고, 제출 직후 p_fresh=1이 이를 덮어쓰는지 확인한다.
-    await cache.put(new Request('http://localhost/__ranking-cache/v3/season2/single_score/all/3/Normal'), new Response(JSON.stringify([])));
+    await cache.put(new Request('http://localhost/__ranking-cache/v4/single_score/3/Normal'), new Response(JSON.stringify([])));
     const carolFresh = await t.direct(`/v1/leaderboard?${SINGLE}&p_fresh=1`, { token: carol.token, now: now + 1000, cache });
     expect((carolFresh.body.entries as Array<{ nickname: string }>).some(e => e.nickname === '새로고침별')).toBe(true);
     await exec(t.db, "UPDATE standings SET nickname = '솔방울' WHERE kind = 'single_score' AND player_hash = ?1", await hashOf(alice));

@@ -41,7 +41,7 @@ describe('요청당 D1 행 수', () => {
     await measure('/v1/runs/start', { token: device.token, body: { p_run_id: second }, now: now + 10_000 });
     keep('POST /v1/runs/submit (최고 기록 못 넘음)', await measure('/v1/runs/submit', { token: device.token, body: submitBody(second, { p_pt: 50, p_ended_at: new Date(now).toISOString() }), now: submitAt + 1000 }));
     const single = 'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=all_time&p_limit=8&p_offset=0';
-    const honor = 'p_tab=honor_points&p_grade=0&p_difficulty=Normal&p_period=all_time&p_limit=8&p_offset=0';
+    const unified = 'p_tab=single_score&p_grade=0&p_difficulty=all&p_period=all_time&p_limit=8&p_offset=0';
     keep('GET /v1/leaderboard 점수 (기기 1)', await measure(`/v1/leaderboard?${single}`, { token: device.token, now: submitAt }));
 
     // 기기 300대가 한 판씩(3학년 Normal 리그) 기록한 뒤
@@ -58,7 +58,7 @@ describe('요청당 D1 행 수', () => {
     for (let i = 0; i < statements.length; i += 50) await t.db.batch(statements.slice(i, i + 50));
     await exec(t.db, 'DELETE FROM rate_limits');
     keep('GET /v1/leaderboard 점수 (기기 301)', await measure(`/v1/leaderboard?${single}`, { token: device.token, now: submitAt }));
-    keep('GET /v1/leaderboard 명예점 전체 학년 (기기 301)', await measure(`/v1/leaderboard?${honor}`, { token: device.token, now: submitAt }));
+    keep('GET /v1/leaderboard 통합 전체 (기기 301)', await measure(`/v1/leaderboard?${unified}`, { token: device.token, now: submitAt }));
 
     console.log('요청당 D1 행 수(로컬 D1 meta)\n' + Object.entries(table).map(([k, v]) => `  ${k}: batch ${v.batches}, 읽기 ${v.rowsRead}, 쓰기 ${v.rowsWritten}`).join('\n'));
 

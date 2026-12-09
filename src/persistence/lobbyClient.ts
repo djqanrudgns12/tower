@@ -6,7 +6,7 @@ import {
   setPublicRecordNotice,
   type ApiEnv,
 } from './auth';
-import type { DifficultyId } from '../contracts/balance';
+import { DIFFICULTY_IDS, type DifficultyId } from '../contracts/balance';
 import {
   cleanPublicNickname,
   cleanPublicSchoolCode,
@@ -14,7 +14,6 @@ import {
   computeHonorPoints,
   isRankableRun,
   kstDateKey,
-  kstIsoWeekKey,
   lobbyVisitResponseSchema,
   myRunsResponseSchema,
   rankingSliceResponseSchema,
@@ -116,6 +115,13 @@ function normalizeDifficultyValue(d: string): DifficultyId {
   return d === 'Easy' || d === 'Normal' || d === 'Hard' || d === 'Crazy' ? d : 'Normal';
 }
 
+const DIFFICULTY_LABEL: Record<DifficultyId, string> = {
+  Easy: '쉬움',
+  Normal: '보통',
+  Hard: '어려움',
+  Crazy: '아주 어려움',
+};
+
 function matchesSchoolFilter(record: RunRecord, schoolCode: string, schoolName: string): boolean {
   if (schoolCode) return cleanPublicSchoolCode(record.schoolCode) === schoolCode;
   if (schoolName) return cleanPublicSchoolName(record.schoolName) === schoolName;
@@ -125,24 +131,17 @@ function matchesSchoolFilter(record: RunRecord, schoolCode: string, schoolName: 
 function formatLocalSecondaryLabel(r: RunRecord, extraTag?: string): string {
   const totalQ = r.correct + r.wrong + r.skipped;
   const acc = totalQ > 0 ? Math.round((r.correct * 100) / totalQ) : 0;
+  const diffLabel = DIFFICULTY_LABEL[normalizeDifficultyValue(r.difficulty)];
   const earlyTag = !extraTag && r.completedWave === 0 ? ' · 조기 종료' : !extraTag && r.endReason === 'QUIT' ? ' · 끝내기' : '';
-  return `${r.grade}학년 · ${r.completedWave}웨이브 · 정답 ${acc}%${extraTag ? ` · ${extraTag}` : earlyTag}`;
+  return `${r.grade}학년 · ${diffLabel} · ${r.completedWave}웨이브 · 정답 ${acc}%${extraTag ? ` · ${extraTag}` : earlyTag}`;
 }
 
-/** 로컬 IndexedDB 기록으로부터 4대 분류 순위표를 계산한다(개발/미설정 환경 폴백 및 오프라인 ‘내 기록’ 탭 겸용). */
+/** 로컬 IndexedDB 기록으로부터 통합 순위표(최고 점수·최고 웨이브·내 기록)를 계산한다(개발/미설정 환경 폴백 및 오프라인 ‘내 기록’ 탭 겸용). */
 export async function buildLocalRanking(
   query: RankingQuery,
   currentNickname: string,
-  now: Date = new Date(),
 ): Promise<RankingResponse> {
-  // 서버와 같은 기간 규칙: 시즌 1은 1.0.0, 누적·주간은 현재 시즌(2.0.0)이다.
-  const balanceVersion = query.period === 'season1' ? '1.0.0' : '2.0.0';
-  const week = query.period === 'weekly' ? kstIsoWeekKey(now) : null;
-  const records = (await listRecords().catch(() => [])).filter(record =>
-    record.balanceVersion === balanceVersion &&
-    (week === null || kstIsoWeekKey(new Date(record.endedAt)) === week) &&
-    record.endReason !== 'ABANDON',
-  );
+  const records = (await listRecords().catch(() => [])).filter(record => record.endReason !== 'ABANDON');
   const cleanNick = currentNickname.trim();
   const filterCode = cleanPublicSchoolCode(query.schoolCode);
   const filterName = filterCode ? '' : cleanPublicSchoolName(query.schoolName);
@@ -150,7 +149,9 @@ export async function buildLocalRanking(
   if (query.tab === 'local_device') {
     const filtered = records.filter(r =>
       (r.completedWave >= 1 || (r.correct + r.wrong + r.skipped >= 1 && r.pt > 0)) &&
-      (query.grade === 'all' || r.grade === query.grade) && matchesSchoolFilter(r, filterCode, filterName),
+      (query.grade === 'all' || r.grade === query.grade) &&
+      (query.difficulty === 'all' || r.difficulty === query.difficulty) &&
+      matchesSchoolFilter(r, filterCode, filterName),
     );
     const sorted = [...filtered].sort((a, b) => b.pt - a.pt || b.completedWave - a.completedWave || a.endedAt.localeCompare(b.endedAt));
     const entries: RankingEntry[] = sorted.slice(query.offset, query.offset + query.limit).map((r, idx) => {
@@ -179,7 +180,7 @@ export async function buildLocalRanking(
           grade: normalizeGradeValue(myTop.grade),
           difficulty: normalizeDifficultyValue(myTop.difficulty),
           primaryValue: myTop.pt,
-          secondaryLabel: `${myTop.grade}학년 · ${myTop.completedWave}웨이브`,
+          secondaryLabel: `${myTop.grade}학년 · ${DIFFICULTY_LABEL[normalizeDifficultyValue(myTop.difficulty)]} · ${myTop.completedWave}웨이브`,
           achievedAtIso: myTop.endedAt,
           ...(cleanPublicSchoolName(myTop.schoolName) ? { schoolName: cleanPublicSchoolName(myTop.schoolName) } : {}),
         }
@@ -188,73 +189,26 @@ export async function buildLocalRanking(
   }
 
   const rankableRecords = records.filter(r => r.completedWave >= 1);
-
-  if (query.tab === 'honor_points') {
-    const byNick = new Map<string, { nickname: string; grade: 3 | 4 | 5 | 6; sum: number; count: number; lastAt: string; schoolName: string }>();
-    for (const r of rankableRecords) {
-      if (query.grade !== 'all' && r.grade !== query.grade) continue;
-      if (!matchesSchoolFilter(r, filterCode, filterName)) continue;
-      const pts = computeHonorPoints(r);
-      if (pts <= 0) continue;
-      const key = r.nickname || '익명 대원';
-      const school = cleanPublicSchoolName(r.schoolName);
-      const prev = byNick.get(key);
-      if (!prev) {
-        byNick.set(key, { nickname: key, grade: normalizeGradeValue(r.grade), sum: pts, count: 1, lastAt: r.endedAt, schoolName: school });
-      } else {
-        prev.sum += pts;
-        prev.count += 1;
-        if (r.endedAt >= prev.lastAt) {
-          prev.lastAt = r.endedAt;
-          if (school) prev.schoolName = school;
-        }
-      }
-    }
-    const ranked = [...byNick.values()].sort((a, b) => b.sum - a.sum || a.count - b.count || a.lastAt.localeCompare(b.lastAt));
-    const allEntries: RankingEntry[] = ranked.map((item, i) => ({
-      rank: i + 1,
-      playerIdHash: `local-${i + 1}`,
-      isMe: cleanNick ? item.nickname === cleanNick : i === 0,
-      nickname: item.nickname,
-      grade: query.grade === 'all' ? item.grade : query.grade,
-      difficulty: 'Normal',
-      primaryValue: item.sum,
-      secondaryLabel: `기록 ${item.count}판 · ${query.grade === 'all' ? '전체 학년' : `${query.grade}학년`}`,
-      achievedAtIso: item.lastAt,
-      ...(item.schoolName ? { schoolName: item.schoolName } : {}),
-    }));
-    const myEntry = (cleanNick ? allEntries.find(e => e.nickname === cleanNick) : allEntries[0]) ?? null;
-    return {
-      source: 'local_fallback',
-      entries: allEntries.slice(query.offset, query.offset + query.limit),
-      totalCount: allEntries.length,
-      myEntry,
-    };
-  }
-
-  const targetGrade = query.grade === 'all' ? 3 : query.grade;
   const league = rankableRecords.filter(
-    r => r.grade === targetGrade && r.difficulty === query.difficulty && matchesSchoolFilter(r, filterCode, filterName),
+    r =>
+      (query.grade === 'all' || r.grade === query.grade) &&
+      (query.difficulty === 'all' || r.difficulty === query.difficulty) &&
+      matchesSchoolFilter(r, filterCode, filterName),
   );
+  const betterLocalRun = (a: RunRecord, b: RunRecord): number =>
+    query.tab === 'single_score'
+      ? b.pt - a.pt || b.completedWave - a.completedWave || b.correct - a.correct || a.endedAt.localeCompare(b.endedAt)
+      : b.completedWave - a.completedWave || b.pt - a.pt || b.correct - a.correct || a.endedAt.localeCompare(b.endedAt);
+
   const byNick = new Map<string, RunRecord>();
   for (const r of league) {
     const key = r.nickname || '익명 대원';
     const prev = byNick.get(key);
-    if (!prev) {
-      byNick.set(key, r);
-      continue;
-    }
-    if (query.tab === 'single_score') {
-      if (r.pt > prev.pt || (r.pt === prev.pt && r.completedWave > prev.completedWave)) byNick.set(key, r);
-    } else if (r.completedWave > prev.completedWave || (r.completedWave === prev.completedWave && r.pt > prev.pt)) {
+    if (!prev || betterLocalRun(r, prev) < 0) {
       byNick.set(key, r);
     }
   }
-  const sorted = [...byNick.values()].sort((a, b) =>
-    query.tab === 'single_score'
-      ? b.pt - a.pt || b.completedWave - a.completedWave || a.endedAt.localeCompare(b.endedAt)
-      : b.completedWave - a.completedWave || b.pt - a.pt || a.endedAt.localeCompare(b.endedAt),
-  );
+  const sorted = [...byNick.values()].sort(betterLocalRun);
   const allEntries: RankingEntry[] = sorted.map((r, i) => {
     const totalQ = r.correct + r.wrong + r.skipped;
     const acc = totalQ > 0 ? Math.round((r.correct * 100) / totalQ) : 0;
@@ -284,6 +238,7 @@ export async function buildLocalRanking(
 function myRunToEntry(item: MyRunItem, rank: number, pending: boolean): RankingEntry {
   const totalQ = item.correct + item.wrong + item.skipped;
   const acc = totalQ > 0 ? Math.round((item.correct * 100) / totalQ) : 0;
+  const diffLabel = DIFFICULTY_LABEL[item.difficulty];
   const tag = pending ? ' · 전송 대기' : item.completedWave === 0 ? ' · 조기 종료' : item.endReason === 'QUIT' ? ' · 끝내기' : '';
   return {
     rank,
@@ -294,7 +249,7 @@ function myRunToEntry(item: MyRunItem, rank: number, pending: boolean): RankingE
     grade: item.grade,
     difficulty: item.difficulty,
     primaryValue: item.pt,
-    secondaryLabel: `${item.grade}학년 · ${item.completedWave}웨이브 · 정답 ${acc}%${tag}`,
+    secondaryLabel: `${item.grade}학년 · ${diffLabel} · ${item.completedWave}웨이브 · 정답 ${acc}%${tag}`,
     achievedAtIso: item.achievedAtIso,
     ...(item.schoolName ? { schoolName: item.schoolName } : {}),
   };
@@ -304,7 +259,8 @@ async function fetchMyRunsRanking(env: ApiEnv, query: RankingQuery, currentNickn
   await drainAbandonedRunStash().catch(() => undefined);
   const params = new URLSearchParams({
     p_grade: String(query.grade === 'all' ? 0 : query.grade),
-    p_period: query.period,
+    p_difficulty: query.difficulty,
+    p_period: 'all_time',
     p_limit: String(query.limit),
     p_offset: String(query.offset),
   });
@@ -319,19 +275,16 @@ async function fetchMyRunsRanking(env: ApiEnv, query: RankingQuery, currentNickn
     return buildLocalRanking(query, currentNickname);
   }
 
-  const serverRuns = parsed.data.runs;
+  const serverRuns = parsed.data.runs.filter(r => query.difficulty === 'all' || r.difficulty === query.difficulty);
   const serverIds = new Set(serverRuns.map(r => r.runId));
-  const balanceVersion = query.period === 'season1' ? '1.0.0' : '2.0.0';
-  const week = query.period === 'weekly' ? kstIsoWeekKey() : null;
   const pendingItems = query.offset === 0
     ? (await listPendingRunSyncs().catch(() => []))
         .map(p => p.record)
         .filter(r =>
           !serverIds.has(r.runId) &&
           isRankableRun(r) &&
-          r.balanceVersion === balanceVersion &&
-          (week === null || kstIsoWeekKey(new Date(r.endedAt)) === week) &&
           (query.grade === 'all' || r.grade === query.grade) &&
+          (query.difficulty === 'all' || r.difficulty === query.difficulty) &&
           matchesSchoolFilter(r, cleanCode, cleanName),
         )
     : [];
@@ -375,6 +328,76 @@ async function fetchMyRunsRanking(env: ApiEnv, query: RankingQuery, currentNickn
   };
 }
 
+function extractSecondaryMetric(label: string): number {
+  const match = /(-?[\d,]+)\s*(?:웨이브|점)/.exec(label);
+  return match ? Number(match[1]!.replaceAll(',', '')) : 0;
+}
+
+function compareMergedEntries(a: RankingEntry, b: RankingEntry): number {
+  return (
+    b.primaryValue - a.primaryValue ||
+    extractSecondaryMetric(b.secondaryLabel) - extractSecondaryMetric(a.secondaryLabel) ||
+    a.achievedAtIso.localeCompare(b.achievedAtIso) ||
+    (a.playerIdHash < b.playerIdHash ? -1 : a.playerIdHash > b.playerIdHash ? 1 : 0)
+  );
+}
+
+/** 구버전 Worker가 p_difficulty=all을 아직 받지 못할 때 4난이도 결과를 안전하게 합쳐 통합 순위를 만든다. */
+function mergeDifficultySlices(
+  slices: readonly z.infer<typeof rankingSliceResponseSchema>[],
+  limit: number,
+  offset: number,
+): RankingResponse {
+  const byPlayer = new Map<string, RankingEntry>();
+  for (const slice of slices) {
+    for (const entry of slice.entries) {
+      const prev = byPlayer.get(entry.playerIdHash);
+      if (!prev || compareMergedEntries(entry, prev) < 0) {
+        byPlayer.set(entry.playerIdHash, entry);
+      }
+    }
+  }
+  const ranked: RankingEntry[] = [...byPlayer.values()]
+    .sort(compareMergedEntries)
+    .map((entry, idx) => ({ ...entry, rank: idx + 1 }));
+  let myEntry = ranked.find(e => e.isMe) ?? null;
+  if (!myEntry) {
+    const myCandidates = slices.map(s => s.myEntry).filter((e): e is RankingEntry => e !== null);
+    if (myCandidates.length > 0) {
+      myCandidates.sort(compareMergedEntries);
+      myEntry = myCandidates[0]!;
+    }
+  }
+  return {
+    source: 'remote',
+    entries: ranked.slice(offset, offset + limit),
+    totalCount: ranked.length,
+    myEntry,
+  };
+}
+
+function buildLeaderboardParams(
+  query: RankingQuery,
+  difficulty: string,
+  limit: number,
+  offset: number,
+): URLSearchParams {
+  const params = new URLSearchParams({
+    p_tab: query.tab,
+    p_grade: String(query.grade === 'all' ? 0 : query.grade),
+    p_difficulty: difficulty,
+    p_period: 'all_time',
+    p_limit: String(limit),
+    p_offset: String(offset),
+  });
+  if (Date.now() - lastSyncedAt < 15_000) params.set('p_fresh', '1');
+  const cleanCode = cleanPublicSchoolCode(query.schoolCode);
+  const cleanName = cleanCode ? '' : cleanPublicSchoolName(query.schoolName);
+  if (cleanCode) params.set('p_school_code', cleanCode);
+  else if (cleanName) params.set('p_school_name', cleanName);
+  return params;
+}
+
 /**
  * 서버 연결 시 원격 조회를 전적으로 사용하며, 미설정 개발 환경에서만 로컬 폴백을 쓴다.
  * 서버가 설정된 상태에서 조회에 실패하면 가짜 로컬 순위표 대신 remote_error를 반환한다.
@@ -389,21 +412,38 @@ export async function fetchRanking(query: RankingQuery, _playerId: string, curre
     return buildLocalRanking(query, currentNickname);
   }
   if (env) {
-    const params = new URLSearchParams({
-      p_tab: query.tab,
-      p_grade: String(query.grade === 'all' ? 0 : query.grade),
-      p_difficulty: query.difficulty,
-      p_period: query.period,
-      p_limit: String(query.limit),
-      p_offset: String(query.offset),
-    });
-    if (Date.now() - lastSyncedAt < 15_000) params.set('p_fresh', '1');
-    const cleanCode = cleanPublicSchoolCode(query.schoolCode);
-    const cleanName = cleanCode ? '' : cleanPublicSchoolName(query.schoolName);
-    if (cleanCode) params.set('p_school_code', cleanCode);
-    else if (cleanName) params.set('p_school_name', cleanName);
-
-    const raw = await callApi<unknown>(env, 'GET', `/v1/leaderboard?${params}`).catch(() => null);
+    const params = buildLeaderboardParams(query, query.difficulty, query.limit, query.offset);
+    let raw: unknown = null;
+    let rejectedInvalidQuery = false;
+    try {
+      raw = await callApi<unknown>(env, 'GET', `/v1/leaderboard?${params}`);
+    } catch (error) {
+      if (error instanceof PermanentRpcError && error.reason === 'INVALID_QUERY' && query.difficulty === 'all') {
+        rejectedInvalidQuery = true;
+      }
+    }
+    if (rejectedInvalidQuery) {
+      const sliceResponses = await Promise.all(
+        DIFFICULTY_IDS.map(diff =>
+          callApi<unknown>(env, 'GET', `/v1/leaderboard?${buildLeaderboardParams(query, diff, 100, 0)}`).catch(() => null),
+        ),
+      );
+      const parsedSlices: z.infer<typeof rankingSliceResponseSchema>[] = [];
+      for (const item of sliceResponses) {
+        const parsed = rankingSliceResponseSchema.safeParse(item);
+        if (!parsed.success) {
+          return {
+            source: 'remote_error',
+            entries: [],
+            totalCount: 0,
+            myEntry: null,
+            error: '서버 랭킹을 불러오지 못했어요.',
+          };
+        }
+        parsedSlices.push(parsed.data);
+      }
+      return mergeDifficultySlices(parsedSlices, query.limit, query.offset);
+    }
     const parsed = rankingSliceResponseSchema.safeParse(raw);
     if (parsed.success) {
       return {

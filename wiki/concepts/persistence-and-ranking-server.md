@@ -30,7 +30,7 @@ sources:
 
 - **IndexedDB 저장소** ([db.ts](../../src/persistence/db.ts)): 최고 기록, 판별 요약(`balanceVersion` 포함), 설정([settings.ts](../../src/persistence/settings.ts): `lightTheme`·`lightGraphics` 포함), 미전송 제출 큐를 영속화한다.
 - **오답 노트** ([reviewNote.ts](../../src/persistence/reviewNote.ts)): 판 도중 틀렸거나 ‘모르겠어요’를 선택한 문항을 누적 기록해 홈 오답 노트에서 복습한다.
-- **항상 서버 랭킹 연동 및 4탭 통합** ([lobbyClient.ts](../../src/persistence/lobbyClient.ts), [lobby.ts](../../src/contracts/lobby.ts)): 동의 모달을 없애고 서버 기록 연동을 기본(Always-On)으로 통일했다. 홈·전체 랭킹 모두 4탭(`최고 점수`·`최고 웨이브`·`랭킹 점수`·`내 기록`)을 제공하며, API 오류 시 가짜 로컬 순위 대신 `remote_error`와 재시도 UI를 표시한다. 오프라인은 `balanceVersion` 기준으로 시즌 1(`1.0.0`)과 시즌 2(`2.0.0`)를 나눠 집계한다(`7d3ef54a`).
+- **항상 서버 랭킹 연동 및 3탭 통합** ([lobbyClient.ts](../../src/persistence/lobbyClient.ts), [lobby.ts](../../src/contracts/lobby.ts)): 동의 모달을 없애고 서버 기록 연동을 기본(Always-On)으로 통일했다. 홈·전체 랭킹 모두 3탭(`최고 점수`·`최고 웨이브`·`내 기록`)과 학년(`전체`·3~6학년)·난이도(`전체`·4단계) 통합 필터를 제공하며(시즌·주간·랭킹 점수 탭 폐지), API 오류 시 가짜 로컬 순위 대신 `remote_error`와 재시도 UI를 표시한다.
 
 ## 2. 기록·랭킹 서버 아키텍처 (`server/` · `DEC-08`)
 
@@ -41,12 +41,11 @@ sources:
   1. `GET /v1/health` (무인증, 상태 확인) · 2. `GET /v1/schools` (무인증, NEIS 학교 검색) · 3. `POST /v1/device` (익명 기기 ID·`Bearer` 토큰 발급) · 4. `POST /v1/lobby-visit` (로비 방문·접속 수) · 5. `POST /v1/runs/start` (판 시작 티켓 발급) · 6. `POST /v1/runs/submit` (`question_keys` 대조 **서버 재채점 `question_regraded_combat_bounded`**) · 7. `GET /v1/leaderboard` (랭킹 조회, 거점 캐시 20초 및 제출 직후 `fresh` 우회) · 8. `GET /v1/my-runs` (내 기기 서버 제출 판 조회).
 - **D1 SQLite 스키마 (12개 테이블)**: [0001_init.sql](../../server/migrations/0001_init.sql)의 `completed_runs`, `standings`, `question_keys`, `approved_run_conditions`, `run_verification_rules` 등에 `0003_school_honor.sql`, [0004_ranking_seasons.sql](../../server/migrations/0004_ranking_seasons.sql)(`ranking_seasons`), `0005_include_abandoned_runs.sql`, `0006_exclude_abandoned_runs.sql`(비정상 이탈 `ABANDON`·0웨이브 미완 판 공개 순위 제외)이 추가되었다. 매일 `19:00 UTC` Cron이 만료 행을 정리한다.
 
-## 3. R6 시즌 2 서버 (2026-11-27 운영 반영)
+## 3. 통합 랭킹 서버 및 승인 규칙
 
-- **시즌 매핑 표 (`ranking_seasons`)**: `1.0.0 → season1`, `2.0.0 → season2`로 연결하고 `submissions_open`으로 신규 제출 개폐를 과거 조회와 분리한다.
-- **2.0.0 승인 조건·검증 규칙**: 3~6학년 공개 은행 × `2.0.0` × `garden_u` 4개 승인 조합과 4난이도 검증 규칙을 `server/seed/question_keys.sql`에 함께 생성한다(기존 `1.0.0` 학년별 맵 4개도 계속 제출·조회 가능).
-- **기간 조회**: 서버는 `weekly`·`season1`·`season2`·`all_time`을 지원한다. `weekly`와 `all_time`(화면 표기 "시즌 2")은 현재 시즌(`season2`), `season1`은 과거 v1 기록을 조회하며 캐시 키에도 시즌이 포함된다.
-- **운영 반영**: 2026-11-27 사용자 승인 뒤 [G5-server.md](../../docs/renewal/r6/tech/G5-server.md) 1~5단계로 운영 D1·Worker·Pages에 반영했다(`1a7fe4eb`). 복구 지점과 버전 ID는 그 문서의 실행 기록에 있다.
+- **승인 조건·검증 규칙**: 3~6학년 공개 은행 × `2.0.0` × `garden_u` 4개 승인 조합과 4난이도 검증 규칙을 `server/seed/question_keys.sql`에 생성하며, `ranking_seasons.submissions_open`으로 버전별 신규 제출 개폐를 제어한다.
+- **통합 누적 조회 (2026-12-09 개편)**: 시즌·주간 구분과 명예점(`honor_points`) 탭을 없애고 `single_score`·`best_wave` 2개 공개 탭과 `GET /v1/my-runs`로 단순화했다. `p_grade=0`(전체 학년)과 `p_difficulty=all`(전체 난이도)을 지원해 모든 활성 승인 기록(`active=1`)에서 기기별 최고 판 1건을 선출·정렬하며, 캐시 키(`/__ranking-cache/v4/`)는 `(tab, grade, difficulty, school)`로 관리한다. 구버전 Worker 과도기에는 클라이언트가 `p_difficulty=all` 422 응답 시 4난이도 병합 폴백으로 무중단 동작한다.
+- **운영 반영 이력**: 2026-11-27 사용자 승인 뒤 [G5-server.md](../../docs/renewal/r6/tech/G5-server.md) 1~5단계로 운영 D1·Worker·Pages에 R6 서버를 반영했다(`1a7fe4eb`). 복구 지점과 버전 ID는 그 문서의 실행 기록에 있다.
 
 ## 4. 수정 시 필수 검증 규칙 (`AGENTS.md`)
 

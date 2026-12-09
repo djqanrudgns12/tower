@@ -91,20 +91,6 @@
   white-space: nowrap;
 }
 
-.seasonTag {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--accent-teal-soft);
-  border: 1px solid var(--teal-border);
-  color: var(--home-tab-active-ink);
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1.25;
-  white-space: nowrap;
-}
-
 .headerActions {
   margin-left: auto;
   display: flex;
@@ -952,7 +938,7 @@
   background: var(--home-track-bg);
   border: 1px solid var(--home-card-border);
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   flex-shrink: 0;
 }
@@ -1163,6 +1149,17 @@
 
 .podiumCard[data-place='1'] .podiumScore {
   color: var(--accent-amber);
+}
+
+.podiumMeta {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--home-text-muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.2;
 }
 
 /* 내 기록 KPI 3칸 */
@@ -1781,9 +1778,6 @@
 }
 
 @media (max-width: 480px) {
-  .seasonTag {
-    display: none;
-  }
   .brandTitle {
     font-size: 16px;
   }
@@ -1799,9 +1793,6 @@
 }
 
 @media (max-width: 359px) {
-  .rankTabRail {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .navLabel {
     display: none;
   }

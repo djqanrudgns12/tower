@@ -1,9 +1,9 @@
 /**
  * 랭킹 응답 캐시(Workers Cache API, 거점별).
- * - 담는 것: 공용 범위(분류·기간·학년·난이도·학교 필터)마다 순위를 매긴 전체 목록 하나. 쪽(limit·offset)은 꺼낼 때 자른다.
+ * - 담는 것: 공용 범위(분류·학년·난이도·학교 필터)마다 순위를 매긴 전체 목록 하나. 쪽(limit·offset)은 꺼낼 때 자른다.
  * - 담지 않는 것: 기기마다 다른 부분(isMe·runIds·myEntry). 요청마다 이 목록에서 내 해시를 찾아 만든다.
- * - 적중하면 속도 제한 칸도 D1도 건드리지 않는다(명예점 탭의 내 runIds만 읽기 전용으로 조회).
- * - 제출이 기록되면 그 판이 바꾸는 범위를 이 거점에서 지운다. 다른 거점은 최대 TTL만큼 늦을 수 있다.
+ * - 적중하면 속도 제한 칸도 D1도 건드리지 않는다.
+ * - 제출이 기록되면 그 판이 바꾸는 범위(해당 학년·전체 학년 × 해당 난이도·전체 난이도)를 이 거점에서 지운다. 다른 거점은 최대 TTL만큼 늦을 수 있다.
  * - workers.dev 주소에서는 Cache API가 아무것도 저장하지 않으므로 늘 빗나가고, 캐시 없는 동작과 같다.
  */
 import type { RankedPlayer, RankingTab } from './ranking';
@@ -16,15 +16,13 @@ export interface CacheLike {
 
 export interface CacheScope {
   tab: RankingTab;
-  season: string;
-  period: string;
   grade: number;
   difficulty: string;
   schoolCode?: string | undefined;
   schoolName?: string | undefined;
 }
 
-const CACHE_PATH = '/__ranking-cache/v3';
+const CACHE_PATH = '/__ranking-cache/v4';
 
 function schoolSegment(scope: CacheScope): string {
   if (scope.schoolCode) return `/${encodeURIComponent(`sc:${scope.schoolCode}`)}`;
@@ -34,8 +32,7 @@ function schoolSegment(scope: CacheScope): string {
 
 /** 공용 범위의 열쇠. 같은 Worker 주소 아래 Worker가 응답하지 않는 경로라 밖에서 꺼낼 수 없다. */
 function keyOf(origin: string, scope: CacheScope): Request {
-  const difficulty = scope.tab === 'honor_points' ? '*' : scope.difficulty;
-  return new Request(`${origin}${CACHE_PATH}/${encodeURIComponent(scope.season)}/${scope.tab}/${encodeURIComponent(scope.period)}/${scope.grade}/${encodeURIComponent(difficulty)}${schoolSegment(scope)}`);
+  return new Request(`${origin}${CACHE_PATH}/${scope.tab}/${scope.grade}/${encodeURIComponent(scope.difficulty)}${schoolSegment(scope)}`);
 }
 
 type Packed = [
@@ -92,19 +89,18 @@ export class RankingCache {
     }
   }
 
-  /** 새 기록 하나가 바꾸는 범위: 점수·웨이브(그 학년·전체 학년, 그 난이도), 명예점(그 학년·전체 학년), 각각 전체·그 주·해당 학교 필터. */
-  async purgeForRun(run: { season: string; grade: number; difficulty: string; weekKey: string; schoolCode?: string; schoolName?: string }): Promise<void> {
+  /** 새 기록 하나가 바꾸는 범위: 점수·웨이브(그 학년·전체 학년 × 그 난이도·전체 난이도) 및 해당 학교 필터. */
+  async purgeForRun(run: { grade: number; difficulty: string; schoolCode?: string; schoolName?: string }): Promise<void> {
     const scopes: CacheScope[] = [];
     const schoolVariants: Array<{ schoolCode?: string; schoolName?: string }> = [{}];
     if (run.schoolCode) schoolVariants.push({ schoolCode: run.schoolCode });
     if (run.schoolName) schoolVariants.push({ schoolName: run.schoolName });
 
-    for (const period of ['all', `week:${run.weekKey}`]) {
-      for (const grade of [run.grade, 0]) {
+    for (const grade of [run.grade, 0]) {
+      for (const difficulty of [run.difficulty, 'all']) {
         for (const sf of schoolVariants) {
-          scopes.push({ season: run.season, tab: 'single_score', period, grade, difficulty: run.difficulty, ...sf });
-          scopes.push({ season: run.season, tab: 'best_wave', period, grade, difficulty: run.difficulty, ...sf });
-          scopes.push({ season: run.season, tab: 'honor_points', period, grade, difficulty: '*', ...sf });
+          scopes.push({ tab: 'single_score', grade, difficulty, ...sf });
+          scopes.push({ tab: 'best_wave', grade, difficulty, ...sf });
         }
       }
     }

@@ -104,7 +104,7 @@ export function buildGuideChapters(balance: Balance = BALANCE): readonly GuideCh
         {
           badge: '보상',
           title: '골드와 점수',
-          body: '골드는 타워를 놓고 키우는 데 쓰고, 점수는 랭킹 점수에 쌓이는 실력 기록이에요.',
+          body: '골드는 타워를 놓고 키우는 데 쓰고, 점수는 랭킹에 올라가는 실력 기록이에요.',
           icon: 'score',
         },
         {

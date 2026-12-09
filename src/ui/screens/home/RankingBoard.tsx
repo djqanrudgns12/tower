@@ -3,8 +3,9 @@ import { DIFFICULTY_IDS, type DifficultyId } from '../../../contracts/balance';
 import {
   HOME_RANKING_TAB_IDS,
   type HomeRankingTabId,
+  type RankingDifficultyFilter,
   type RankingEntry,
-  type RankingPeriod,
+  type RankingGradeFilter,
   type RankingResponse,
   type RankingTabId,
 } from '../../../contracts/lobby';
@@ -34,22 +35,43 @@ const DIFFICULTY_DOT_TONES: Record<DifficultyId, HomeSelectTone> = {
 
 export const TAB_LABELS: Record<RankingTabId, string> = {
   single_score: '최고 점수',
-  honor_points: '랭킹 점수',
   best_wave: '최고 웨이브',
   local_device: '내 기록',
 };
 
-// all_time은 현재 시즌의 누적 순위다. 이전 클라이언트와 같은 기간 키를 쓴다.
-export const PERIOD_LABELS = {
-  all_time: '시즌 2',
-  weekly: '이번 주',
-  season1: '시즌 1',
-} satisfies Record<RankingPeriod, string>;
-export const RANKING_PERIOD_OPTIONS = Object.keys(PERIOD_LABELS) as RankingPeriod[];
-
 export function formatPrimaryMetric(tab: RankingTabId, value: number): string {
   if (tab === 'best_wave') return `${fmtNumber(value)}웨이브`;
   return `${fmtNumber(value)}점`;
+}
+
+function formatSecondarySegment(label: string): string {
+  return label.replace(/(-?\d{4,})(점|웨이브)/g, (_, num: string, unit: string) => `${fmtNumber(Number(num))}${unit}`);
+}
+
+export function formatRankingSubLabel(
+  tab: RankingTabId,
+  entry: RankingEntry,
+  gradeFilter: RankingGradeFilter,
+  difficultyFilter: RankingDifficultyFilter,
+): string {
+  const formatted = formatSecondarySegment(entry.secondaryLabel);
+  if (tab === 'local_device') return formatted;
+  const tags: string[] = [];
+  if (gradeFilter === 'all') tags.push(`${entry.grade}학년`);
+  if (difficultyFilter === 'all') tags.push(DIFFICULTY_COPY[entry.difficulty].label);
+  if (formatted) tags.push(formatted);
+  return tags.join(' · ');
+}
+
+export function formatPodiumMeta(
+  entry: RankingEntry,
+  gradeFilter: RankingGradeFilter,
+  difficultyFilter: RankingDifficultyFilter,
+): string | null {
+  const tags: string[] = [];
+  if (gradeFilter === 'all') tags.push(`${entry.grade}학년`);
+  if (difficultyFilter === 'all') tags.push(DIFFICULTY_COPY[entry.difficulty].label);
+  return tags.length > 0 ? tags.join(' · ') : null;
 }
 
 export function avatarForNickname(nickname: string): string {
@@ -77,9 +99,8 @@ interface Props {
   boardRef: RefObject<HTMLElement | null>;
   onOpenDetailModal(initial: {
     tab: HomeRankingTabId;
-    grade: 3 | 4 | 5 | 6 | 'all';
-    difficulty: DifficultyId;
-    period: RankingPeriod;
+    grade: RankingGradeFilter;
+    difficulty: RankingDifficultyFilter;
   }): void;
 }
 
@@ -95,11 +116,10 @@ export function RankingBoard({
   boardRef,
   onOpenDetailModal,
 }: Props) {
-  const [grade, setGrade] = useState<3 | 4 | 5 | 6 | 'all'>(defaultGrade);
-  const [difficulty, setDifficulty] = useState<DifficultyId>(defaultDifficulty);
-  const [period, setPeriod] = useState<RankingPeriod>('all_time');
+  const [grade, setGrade] = useState<RankingGradeFilter>('all');
+  const [difficulty, setDifficulty] = useState<RankingDifficultyFilter>('all');
   const [syncTick, setSyncTick] = useState(0);
-  const [result, setResult] = useState<{ tab: HomeRankingTabId; period: RankingPeriod; data: RankingResponse } | null>(null);
+  const [result, setResult] = useState<{ key: string; data: RankingResponse } | null>(null);
   const [highlightedMe, setHighlightedMe] = useState(false);
 
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -121,7 +141,7 @@ export function RankingBoard({
     if (refreshTick > 0) void lobbyTelemetryStore.refreshCounts(playerId);
   }, [playerId, refreshTick]);
 
-  // 플레이 허브에서 학년·난이도를 바꾸면 랭킹 기본 필터도 즉시 맞춘다.
+  // 특정 학년·난이도를 보고 있을 때만 플레이 허브 변경에 맞춰 동기화한다(통합 '전체' 선택은 유지).
   const [prevDefaultGrade, setPrevDefaultGrade] = useState(defaultGrade);
   if (prevDefaultGrade !== defaultGrade) {
     setPrevDefaultGrade(defaultGrade);
@@ -130,44 +150,36 @@ export function RankingBoard({
   const [prevDefaultDifficulty, setPrevDefaultDifficulty] = useState(defaultDifficulty);
   if (prevDefaultDifficulty !== defaultDifficulty) {
     setPrevDefaultDifficulty(defaultDifficulty);
-    setDifficulty(defaultDifficulty);
+    if (difficulty !== 'all') setDifficulty(defaultDifficulty);
   }
 
   useEffect(() => () => {
     if (highlightTimerRef.current !== null) clearTimeout(highlightTimerRef.current);
   }, []);
 
-  const showAllGrade = tab === 'local_device' || tab === 'honor_points';
-  const effectiveGrade: 3 | 4 | 5 | 6 | 'all' =
-    !showAllGrade && grade === 'all' ? defaultGrade : grade;
-
-  const gradeList: readonly (3 | 4 | 5 | 6 | 'all')[] = showAllGrade
-    ? ['all', 3, 4, 5, 6]
-    : [3, 4, 5, 6];
-
-  const bankMissing =
-    effectiveGrade !== 'all' && tab !== 'local_device' && !isGradeAvailable(effectiveGrade);
+  const gradeList: readonly RankingGradeFilter[] = ['all', 3, 4, 5, 6];
+  const bankMissing = grade !== 'all' && tab !== 'local_device' && !isGradeAvailable(grade);
+  const queryKey = `${tab}|${grade}|${difficulty}`;
 
   useEffect(() => {
     let active = true;
     void fetchRanking(
       {
         tab,
-        grade: effectiveGrade,
+        grade,
         difficulty,
-        period,
         limit: 100,
         offset: 0,
       },
       playerId,
       currentNickname,
     ).then(res => {
-      if (active) setResult({ tab, period, data: res });
+      if (active) setResult({ key: queryKey, data: res });
     });
     return () => {
       active = false;
     };
-  }, [tab, effectiveGrade, difficulty, period, playerId, currentNickname, refreshTick, syncTick]);
+  }, [tab, grade, difficulty, queryKey, playerId, currentNickname, refreshTick, syncTick]);
 
   const moveTabRoving = (e: KeyboardEvent, idx: number) => {
     let nextIdx = -1;
@@ -183,7 +195,7 @@ export function RankingBoard({
   };
 
   const displayName = currentNickname.trim() || '닉네임 미설정';
-  const data = result?.tab === tab && result.period === period ? result.data : null;
+  const data = result?.key === queryKey ? result.data : null;
   const myEntry = data?.myEntry ?? null;
   const showPodium = tab !== 'local_device' && Boolean(data && data.entries.length >= 3);
   const listEntries: readonly RankingEntry[] = showPodium ? data!.entries.slice(3) : (data?.entries ?? []);
@@ -211,16 +223,14 @@ export function RankingBoard({
     label: g === 'all' ? '전체 학년' : `${g}학년`,
   }));
 
-  const difficultyOptions: HomeSelectOption<DifficultyId>[] = DIFFICULTY_IDS.map(d => ({
-    value: d,
-    label: DIFFICULTY_COPY[d].label,
-    dotTone: DIFFICULTY_DOT_TONES[d],
-  }));
-
-  const periodOptions: HomeSelectOption<RankingPeriod>[] = RANKING_PERIOD_OPTIONS.map(p => ({
-    value: p,
-    label: PERIOD_LABELS[p],
-  }));
+  const difficultyOptions: HomeSelectOption<RankingDifficultyFilter>[] = [
+    { value: 'all', label: '전체 난이도', dotTone: 'slate' },
+    ...DIFFICULTY_IDS.map(d => ({
+      value: d,
+      label: DIFFICULTY_COPY[d].label,
+      dotTone: DIFFICULTY_DOT_TONES[d],
+    })),
+  ];
 
   const localBestScore = tab === 'local_device' && data && data.entries.length > 0
     ? Math.max(...data.entries.map(e => e.primaryValue))
@@ -248,7 +258,13 @@ export function RankingBoard({
   };
 
   const showLiveMeta = telemetry.status === 'live' && telemetry.onlineNow !== null;
-  const scopeLabel = tab === 'local_device' ? '내 기록' : data?.source === 'remote_error' ? '연결 필요' : 'TOP 100';
+  const scopeLabel = tab === 'local_device'
+    ? '내 기록'
+    : data?.source === 'remote_error'
+      ? '연결 필요'
+      : grade === 'all' && difficulty === 'all'
+        ? '통합 TOP 100'
+        : 'TOP 100';
 
   return (
     <aside ref={boardRef} className={css.rankingColLock} aria-label="랭킹">
@@ -266,9 +282,8 @@ export function RankingBoard({
             onClick={() =>
               onOpenDetailModal({
                 tab,
-                grade: effectiveGrade,
+                grade,
                 difficulty,
-                period,
               })
             }
           >
@@ -309,30 +324,19 @@ export function RankingBoard({
               ariaLabel="학년 범위"
               compact
               className={css.rankFilterSelect}
-              value={String(effectiveGrade)}
+              value={String(grade)}
               options={gradeOptions}
               onChange={v => setGrade(v === 'all' ? 'all' : (Number(v) as 3 | 4 | 5 | 6))}
             />
 
-            {(tab === 'single_score' || tab === 'best_wave') && (
-              <HomeSelect<DifficultyId>
-                ariaLabel="난이도 범위"
-                compact
-                className={css.rankFilterSelect}
-                value={difficulty}
-                options={difficultyOptions}
-                onChange={setDifficulty}
-              />
-            )}
-
-            <HomeSelect<RankingPeriod>
-              ariaLabel="집계 기간"
+            <HomeSelect<RankingDifficultyFilter>
+              ariaLabel="난이도 범위"
               compact
               align="end"
               className={css.rankFilterSelect}
-              value={period}
-              options={periodOptions}
-              onChange={setPeriod}
+              value={difficulty}
+              options={difficultyOptions}
+              onChange={setDifficulty}
             />
           </div>
 
@@ -344,7 +348,7 @@ export function RankingBoard({
             )}
             {bankMissing ? (
               <div className={css.emptyShowcase}>
-                <strong>{effectiveGrade}학년 문제은행 준비 중</strong>
+                <strong>{grade}학년 문제은행 준비 중</strong>
                 <p>문제가 공개되면 이 학년 순위표가 열려요.</p>
               </div>
             ) : !data ? (
@@ -386,6 +390,7 @@ export function RankingBoard({
                   <div className={css.podiumGrid} aria-label="상위 3위">
                     {[data.entries[1]!, data.entries[0]!, data.entries[2]!].map((entry, idx) => {
                       const place = idx === 1 ? 1 : idx === 0 ? 2 : 3;
+                      const podiumMeta = formatPodiumMeta(entry, grade, difficulty);
                       return (
                         <div
                           key={`${entry.rank}-${entry.playerIdHash}`}
@@ -414,6 +419,7 @@ export function RankingBoard({
                           <strong className={css.podiumScore}>
                             {formatPrimaryMetric(tab, entry.primaryValue)}
                           </strong>
+                          {podiumMeta && <span className={css.podiumMeta}>{podiumMeta}</span>}
                         </div>
                       );
                     })}
@@ -446,7 +452,9 @@ export function RankingBoard({
                           <span className={css.rankNick}>{entry.nickname}</span>
                           {entry.isMe && <span className={css.meTag}>나</span>}
                         </span>
-                        <span className={css.rankSub}>{entry.secondaryLabel}</span>
+                        <span className={css.rankSub}>
+                          {formatRankingSubLabel(tab, entry, grade, difficulty)}
+                        </span>
                       </div>
                       <strong className={css.rankScore}>
                         {formatPrimaryMetric(tab, entry.primaryValue)}

@@ -11,7 +11,7 @@ import { minimumDurationMs, parseVerificationRules } from './rules';
 import { rankStandings, type RankedPlayer, type StandingRow } from './ranking';
 import type { CacheLike, RankingCache } from './ranking-cache';
 import {
-  existingRunStatement, hasRecentSubmitStatement, insertCompletedRunStatement, leaderboardRowsStatement, myHonorRunIdsStatement, myRunsStatement,
+  existingRunStatement, hasRecentSubmitStatement, insertCompletedRunStatement, leaderboardRowsStatement, myRunsStatement,
   DEVICE_RATE_LIMITS, IP_RATE_LIMITS, rateLimitState, rateLimitStatement, startStatements, submitLookupStatements, VERIFIED_LEVEL,
   visitStatements, type LeaderboardScope, type RateAction, type RateLimit,
 } from './store';
@@ -321,10 +321,8 @@ export async function submitCompletedRun(ctx: Context, hash: string): Promise<Re
   }
   // 새 기록이 바꾸는 랭킹 범위를 이 거점 캐시에서 지운다(제출한 학생이 홈으로 돌아가 바로 보게).
   await ctx.rankingCache?.purgeForRun({
-    season: seasonId,
     grade: row.grade,
     difficulty: row.difficulty,
-    weekKey: row.weekKey,
     ...(row.schoolCode ? { schoolCode: row.schoolCode } : {}),
     ...(row.schoolName ? { schoolName: row.schoolName } : {}),
   });
@@ -332,23 +330,19 @@ export async function submitCompletedRun(ctx: Context, hash: string): Promise<Re
 }
 
 function secondaryLabel(tab: LeaderboardScope['tab'], secondary: number): string {
-  if (tab === 'honor_points') return `기록 ${secondary}판`;
   if (tab === 'best_wave') return `${secondary}점`;
   return `${secondary}웨이브`;
 }
 
-/** GET /v1/leaderboard: get_leaderboard_slice. */
+/** GET /v1/leaderboard: 통합 랭킹 조회(최고 점수·최고 웨이브, 학년/난이도 전체·세부 지원). */
 export async function getLeaderboard(ctx: Context, hash: string): Promise<Response> {
   const params = parseRankingParams(ctx.url.searchParams);
   if (params === null) {
     await limited(ctx, hash, 'ranking');
     throw new HttpError(422, 'INVALID_QUERY');
   }
-  const weekKey = params.period === 'weekly' ? kstIsoWeekKey(new Date(ctx.now)) : null;
   const scope: LeaderboardScope = {
     tab: params.tab,
-    season: params.period === 'season1' ? 'season1' : 'season2',
-    period: weekKey ? `week:${weekKey}` : 'all',
     grade: params.grade,
     difficulty: params.difficulty,
     ...(params.schoolCode ? { schoolCode: params.schoolCode } : params.schoolName ? { schoolName: params.schoolName } : {}),
@@ -360,27 +354,18 @@ export async function getLeaderboard(ctx: Context, hash: string): Promise<Respon
   }
   // 캐시 적중이면 속도 제한 칸을 쓰지 않는다: 적중은 D1 행을 쓰지 않으므로 아낄 것이 없고, 칸을 세면 그것만으로 쓰기 2행이 든다.
   let ranked = bypassCache ? null : (await ctx.rankingCache?.get(scope) ?? null);
-  let myRunRows: SqlRow[] = [];
-  if (ranked) {
-    if (params.tab === 'honor_points' && ranked.some(p => p.hash === hash)) {
-      [myRunRows = []] = await ctx.db.batch([myHonorRunIdsStatement(hash, scope, weekKey)]);
-    }
-  } else {
-    const statements = [leaderboardRowsStatement(scope)];
-    if (params.tab === 'honor_points') statements.push(myHonorRunIdsStatement(hash, scope, weekKey));
-    const [standingRows = [], mine = []] = await limited(ctx, hash, 'ranking', statements);
-    ranked = rankStandings(standingRows as unknown as StandingRow[], params.tab);
-    myRunRows = mine;
+  if (!ranked) {
+    const [standingRows = []] = await limited(ctx, hash, 'ranking', [leaderboardRowsStatement(scope)]);
+    ranked = rankStandings(standingRows as unknown as StandingRow[]);
     await ctx.rankingCache?.put(scope, ranked);
   }
-  const myHonorRunIds = myRunRows.map(r => String(r.run_id));
   const toEntry = (p: RankedPlayer) => {
     const isMe = p.hash === hash;
     return {
       rank: p.rank,
       playerIdHash: p.hash.slice(0, 16),
       isMe,
-      runIds: isMe ? (params.tab === 'honor_points' ? myHonorRunIds : [String(p.runId)]) : [],
+      runIds: isMe && p.runId ? [String(p.runId)] : [],
       nickname: p.nickname,
       grade: p.grade,
       difficulty: p.difficulty,
@@ -405,13 +390,10 @@ export async function getMyRuns(ctx: Context, hash: string): Promise<Response> {
     await limited(ctx, hash, 'myRuns');
     throw new HttpError(422, 'INVALID_QUERY');
   }
-  const weekKey = params.period === 'weekly' ? kstIsoWeekKey(new Date(ctx.now)) : null;
-  const season = params.period === 'season1' ? 'season1' : 'season2';
   const [rows = []] = await limited(ctx, hash, 'myRuns', [
     myRunsStatement(hash, {
-      season,
       grade: params.grade,
-      weekKey,
+      difficulty: params.difficulty,
       limit: params.limit,
       offset: params.offset,
       ...(params.schoolCode ? { schoolCode: params.schoolCode } : params.schoolName ? { schoolName: params.schoolName } : {}),

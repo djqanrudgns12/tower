@@ -7,9 +7,14 @@ async function selectHomeOption(scope: Page | Locator, name: string, value: stri
   await scope.locator(`[role="listbox"][aria-label="${name}"] [role="option"][data-value="${value}"]`).click();
 }
 
-/** 서로 다른 닉네임 count개의 3학년·보통 기록을 이 기기 IndexedDB에 심는다(로컬 랭킹은 닉네임마다 한 줄이라 줄 수 = 닉네임 수). */
-async function seedRecords(page: Page, count: number, season: 1 | 2 = 2) {
-  await page.evaluate(async ({ count, season }) => {
+/** 서로 다른 닉네임 count개의 기록을 이 기기 IndexedDB에 심는다(로컬 랭킹은 닉네임마다 한 줄이라 줄 수 = 닉네임 수). */
+async function seedRecords(
+  page: Page,
+  count: number,
+  opts: { grade?: 3 | 4 | 5 | 6; difficulty?: 'Easy' | 'Normal' | 'Hard' | 'Crazy'; prefix?: string; basePt?: number; idOffset?: number } = {},
+) {
+  const { grade = 3, difficulty = 'Normal', prefix = '도전자', basePt = 25000, idOffset = 0 } = opts;
+  await page.evaluate(async ({ count, grade, difficulty, prefix, basePt, idOffset }) => {
     const req = indexedDB.open('vocabulary-td');
     await new Promise<void>((resolve, reject) => {
       req.onsuccess = () => {
@@ -18,12 +23,12 @@ async function seedRecords(page: Page, count: number, season: 1 | 2 = 2) {
         const store = tx.objectStore('records');
         for (let i = 0; i < count; i++) {
           store.put({
-            runId: `00000000-0000-4000-8000-${String(season * 1000 + i).padStart(12, '0')}`,
-            nickname: i === 13 ? '하하호호' : `시즌${season}도전자${String(i + 1).padStart(3, '0')}`,
-            grade: 3,
-            difficulty: 'Normal',
+            runId: `00000000-0000-4000-8000-${String(idOffset + i).padStart(12, '0')}`,
+            nickname: idOffset === 0 && i === 13 ? '하하호호' : `${prefix}${String(i + 1).padStart(3, '0')}`,
+            grade,
+            difficulty,
             mapId: 'garden_u',
-            pt: 25000 - i * 150,
+            pt: basePt - i * 150,
             completedWave: Math.max(1, 20 - (i % 15)),
             endedAtWave: Math.max(2, 21 - (i % 15)),
             correct: 30,
@@ -32,7 +37,7 @@ async function seedRecords(page: Page, count: number, season: 1 | 2 = 2) {
             endedAt: new Date(Date.now() - i * 3600_000).toISOString(),
             endReason: 'DEFEAT',
             contentMode: 'published',
-            balanceVersion: `${season}.0.0`,
+            balanceVersion: '2.0.0',
             bankVersion: 'pub-test',
           });
         }
@@ -41,7 +46,7 @@ async function seedRecords(page: Page, count: number, season: 1 | 2 = 2) {
       };
       req.onerror = () => reject(req.error);
     });
-  }, { count, season });
+  }, { count, grade, difficulty, prefix, basePt, idOffset });
 }
 
 test.describe('v3 홈 화면 통합 검증', () => {
@@ -118,7 +123,7 @@ test.describe('v3 홈 화면 통합 검증', () => {
     await expect(page.getByRole('button', { name: /오답 노트 \d+개/ })).toHaveCount(0);
   });
 
-  test('오늘의 낱말 · 4탭 랭킹(최고 점수·최고 웨이브·랭킹 점수·내 기록) · 설정 연동', async ({ page }) => {
+  test('오늘의 낱말 · 3탭 통합 랭킹(최고 점수·최고 웨이브·내 기록) · 설정 연동', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     await page.evaluate(() => {
@@ -177,18 +182,22 @@ test.describe('v3 홈 화면 통합 검증', () => {
     }
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // 랭킹 4탭 및 1줄 select 필터 검증
+    // 랭킹 3탭(랭킹 점수 없음) 및 학년·난이도 전체 통합 필터(집계 기간·시즌 배지 없음) 검증
+    await expect(page.locator('header')).not.toContainText('시즌');
     const rankBoard = page.getByRole('complementary', { name: '랭킹', exact: true });
     const tabs = rankBoard.getByRole('tab');
-    await expect(tabs).toHaveCount(4);
-    await expect(tabs).toHaveText(['최고 점수', '최고 웨이브', '랭킹 점수', '내 기록']);
+    await expect(tabs).toHaveCount(3);
+    await expect(tabs).toHaveText(['최고 점수', '최고 웨이브', '내 기록']);
+    await expect(rankBoard.getByRole('combobox', { name: '집계 기간' })).toHaveCount(0);
+    await expect(rankBoard.getByRole('combobox', { name: '학년 범위' })).toHaveAttribute('data-value', 'all');
+    await expect(rankBoard.getByRole('combobox', { name: '난이도 범위' })).toHaveAttribute('data-value', 'all');
 
     await rankBoard.getByRole('tab', { name: '최고 웨이브' }).click();
+    await expect(rankBoard.getByRole('combobox', { name: '학년 범위' })).toBeVisible();
     await expect(rankBoard.getByRole('combobox', { name: '난이도 범위' })).toBeVisible();
-    await rankBoard.getByRole('tab', { name: '랭킹 점수' }).click();
-    await expect(rankBoard.getByRole('combobox', { name: '난이도 범위' })).toHaveCount(0);
     await rankBoard.getByRole('tab', { name: '내 기록' }).click();
-    await expect(rankBoard.getByRole('combobox', { name: '난이도 범위' })).toHaveCount(0);
+    await expect(rankBoard.getByRole('combobox', { name: '학년 범위' })).toBeVisible();
+    await expect(rankBoard.getByRole('combobox', { name: '난이도 범위' })).toBeVisible();
 
     // 설정 모달에서 단축키 배지 끄고 1-Click 진입 확인
     await page.getByRole('button', { name: '설정' }).click();
@@ -206,7 +215,7 @@ test.describe('v3 홈 화면 통합 검증', () => {
     await expect(firstOption.locator('[aria-hidden="true"]')).toHaveCount(0);
   });
 
-  test('1명 희소 안내 · 100명 세로 스크롤 · 좌우 높이 일치 · 내 위치 점프 · 시즌 전환', async ({ page }) => {
+  test('1명 희소 안내 · 100명 세로 스크롤 · 좌우 높이 일치 · 내 위치 점프 · 학년/난이도 통합 및 세분화 필터', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.addInitScript(() => localStorage.setItem('vocabulary-td.settings', JSON.stringify({ shareRecords: false, lastNickname: '하하호호' })));
     await page.goto('/');
@@ -215,8 +224,8 @@ test.describe('v3 홈 화면 통합 검증', () => {
     const soloBoard = page.getByRole('complementary', { name: '랭킹', exact: true });
     await expect(soloBoard.getByRole('button', { name: '내 위치' })).toHaveCount(0);
 
-    await seedRecords(page, 2, 1);
-    await seedRecords(page, 100, 2);
+    await seedRecords(page, 98, { grade: 3, difficulty: 'Normal', prefix: '삼보통', basePt: 25000, idOffset: 0 });
+    await seedRecords(page, 2, { grade: 5, difficulty: 'Hard', prefix: '오어려움', basePt: 30000, idOffset: 1000 });
     await page.reload();
 
     const board = page.getByRole('complementary', { name: '랭킹', exact: true });
@@ -225,6 +234,9 @@ test.describe('v3 홈 화면 통합 검증', () => {
     // 비동기 오늘의 낱말·Top 3 포디움 로딩이 끝난 뒤 좌측 열과 우측 랭킹 패널 높이 1.5px 이내 일치 확인
     await expect(page.getByRole('region', { name: '오늘의 낱말' }).getByRole('button', { name: '랜덤' })).toBeVisible();
     await expect(board.getByLabel('상위 3위')).toBeVisible();
+    // 기본 통합 랭킹(전체 학년·전체 난이도)에서 5학년 어려움 1위와 3학년 보통이 함께 표시된다.
+    await expect(board.getByLabel('상위 3위')).toContainText('오어려움001');
+    await expect(board.getByLabel('상위 3위')).toContainText('5학년 · 어려움');
     const [leftBox, boardBox] = await Promise.all([leftCol.boundingBox(), board.boundingBox()]);
     expect(Math.abs(leftBox!.height - boardBox!.height), '좌우 컬럼 높이 일치').toBeLessThanOrEqual(1.5);
 
@@ -236,20 +248,35 @@ test.describe('v3 홈 화면 통합 검증', () => {
     const scrollTop = (el: Locator) => el.evaluate(n => n.scrollTop);
     expect(await scrollGap(boardList)).toBeGreaterThan(200);
 
-    // '내 위치' 버튼 클릭 시 14위(하하호호) 행으로 자동 스크롤
+    // '내 위치' 버튼 클릭 시 하하호호 행으로 자동 스크롤
     await board.getByRole('button', { name: '내 위치' }).click();
     await expect.poll(() => scrollTop(boardList)).toBeGreaterThan(50);
 
-    // 시즌 1 전환 확인
-    await selectHomeOption(board, '집계 기간', 'season1');
+    // 5학년으로 세분화하면 5학년 기록 2명만 표시된다
+    await selectHomeOption(board, '학년 범위', '5');
     await expect(boardList.getByRole('listitem')).toHaveCount(2);
-    await expect(boardList).toContainText('시즌1도전자001');
+    await expect(boardList).toContainText('오어려움001');
+
+    // 다시 전체 학년 + 보통 난이도로 세분화하면 3학년 보통 98명(포디움 3 + 리스트 95)
+    await selectHomeOption(board, '학년 범위', 'all');
+    await selectHomeOption(board, '난이도 범위', 'Normal');
+    await expect(boardList.getByRole('listitem')).toHaveCount(95);
+    await expect(boardList).not.toContainText('오어려움001');
+
+    // 전체 보기 모달에서도 3탭·전체 학년·전체 난이도 확인
+    await page.locator('#openRankingModalBtn').click();
+    const modal = page.getByRole('dialog', { name: '전체 랭킹 (상위 100위)' });
+    await expect(modal.getByRole('tab')).toHaveText(['최고 점수', '최고 웨이브', '내 기록']);
+    await expect(modal.getByRole('radiogroup', { name: '상세 학년 범위' }).getByRole('radio', { name: '전체 학년' })).toBeChecked();
+    await modal.getByRole('radiogroup', { name: '상세 난이도 범위' }).getByRole('radio', { name: '전체 난이도' }).click();
+    await expect(modal).toContainText('오어려움001');
+    await modal.getByRole('button', { name: '닫기' }).click();
   });
 
   test('시각 · 접근성 · 스타일 감사: 전 뷰포트 가로 넘침 0px, 울트라와이드 축 정렬, 크롬북 무스크롤, axe 위반 0건, §12.8 위반 0건', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await seedRecords(page, 20, 2);
+    await seedRecords(page, 20);
     await page.reload();
 
     await page.getByRole('textbox', { name: '닉네임' }).fill('하하호호');
@@ -326,11 +353,12 @@ test.describe('v3 홈 화면 통합 검증', () => {
 test('밝은 화면(기본) ↔ 어두운 화면 원클릭 헤더 전환 및 설정 연동이 유지된다', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await seedRecords(page, 12, 2);
+  await seedRecords(page, 12);
   await page.reload();
 
   const root = page.locator('html');
   await expect(root).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByRole('complementary', { name: '랭킹', exact: true }).getByLabel('상위 3위')).toBeVisible();
 
   // 헤더 원클릭 토글로 다크모드 즉시 전환
   const headerToggle = page.locator('#themeToggleBtn');
@@ -338,7 +366,9 @@ test('밝은 화면(기본) ↔ 어두운 화면 원클릭 헤더 전환 및 설
   await headerToggle.click();
   await expect(headerToggle).toHaveAttribute('aria-pressed', 'true');
   await expect(root).toHaveAttribute('data-theme', 'dark');
-  expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
+  await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => undefined))));
+  const darkAxe = await new AxeBuilder({ page }).analyze();
+  expect(darkAxe.violations.flatMap(v => v.nodes.map(node => `${v.id}: ${node.target.join(' ')} (${node.failureSummary ?? ''})`))).toEqual([]);
   await page.screenshot({ path: 'test-results/shots/v4-desktop-dark.png' });
 
   await page.setViewportSize({ width: 1920, height: 1080 });

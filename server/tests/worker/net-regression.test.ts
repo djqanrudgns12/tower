@@ -162,7 +162,7 @@ describe('기기별 속도 제한(allow_lobby_rpc)', () => {
     const a = await t.newDevice();
     const b = await t.newDevice();
     const hashA = await hashOf(a);
-    const ranking = '/v1/leaderboard?p_tab=honor_points&p_grade=0&p_difficulty=Normal&p_period=weekly';
+    const ranking = '/v1/leaderboard?p_tab=single_score&p_grade=0&p_difficulty=all';
     await avoidMinuteBoundary();
     expect((await t.call(ranking, { token: a.token })).status).toBe(200);
     await exec(t.db, "UPDATE rate_limits SET minute_calls = minute_limit WHERE subject = ?1 AND action = 'ranking'", hashA);

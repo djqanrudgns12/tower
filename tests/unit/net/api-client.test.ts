@@ -58,42 +58,73 @@ describe('새 서버 연결(VITE_API_BASE)', () => {
     expect(JSON.parse(fetchSpy.mock.calls[0]?.[1].body as string)).toEqual({ p_run_id: '55555555-5555-4555-8555-555555555555' });
   });
 
-  it('랭킹은 GET /v1/leaderboard 쿼리(p_*)로 묻고, 전체 학년은 p_grade=0', async () => {
+  it('랭킹은 GET /v1/leaderboard 쿼리(p_*)로 묻고, 전체 학년은 p_grade=0 · 전체 난이도는 p_difficulty=all', async () => {
     const fetchSpy = vi.fn(async (url: string, init: RequestInit) => { void url; void init; return new Response(JSON.stringify({ entries: [], totalCount: 0, myEntry: null })); });
     vi.stubGlobal('fetch', fetchSpy);
-    const result = await fetchRanking({ tab: 'honor_points', grade: 'all', difficulty: 'Hard', period: 'weekly', limit: 50, offset: 0 }, 'local', '솔방울');
+    const result = await fetchRanking({ tab: 'single_score', grade: 'all', difficulty: 'all', limit: 50, offset: 0 }, 'local', '솔방울');
     expect(result.source).toBe('remote');
     const [url, init] = fetchSpy.mock.calls[0]!;
     const parsed = new URL(url);
     expect(parsed.origin + parsed.pathname).toBe(`${API}/v1/leaderboard`);
-    expect(Object.fromEntries(parsed.searchParams)).toEqual({ p_tab: 'honor_points', p_grade: '0', p_difficulty: 'Hard', p_period: 'weekly', p_limit: '50', p_offset: '0' });
+    expect(Object.fromEntries(parsed.searchParams)).toEqual({ p_tab: 'single_score', p_grade: '0', p_difficulty: 'all', p_period: 'all_time', p_limit: '50', p_offset: '0' });
     expect(init).toMatchObject({ method: 'GET', headers: { Authorization: `Bearer ${TOKEN}` } });
     expect(init.body).toBeUndefined();
   });
 
-  it('서버 랭킹 요청이 429면 가짜 로컬 순위 대신 remote_error를 반환하고, 내 기록 탭은 요청한 시즌의 로컬 기록으로 폴백한다', async () => {
+  it('구버전 서버가 p_difficulty=all에 422 INVALID_QUERY를 주면 4개 난이도를 병합해 통합 랭킹을 반환한다', async () => {
+    const fetchSpy = vi.fn(async (url: string) => {
+      const sp = new URL(url).searchParams;
+      const diff = sp.get('p_difficulty');
+      if (diff === 'all') {
+        return new Response('{"error":"INVALID_QUERY"}', { status: 422 });
+      }
+      if (diff === 'Normal') {
+        const me = { rank: 1, playerIdHash: 'p-me', isMe: true, nickname: '솔방울', grade: 5, difficulty: 'Normal', primaryValue: 1200, secondaryLabel: '10웨이브', achievedAtIso: '2026-12-01T00:00:00.000Z' };
+        return new Response(JSON.stringify({ entries: [me], totalCount: 1, myEntry: me }));
+      }
+      if (diff === 'Hard') {
+        const top = { rank: 1, playerIdHash: 'p-top', isMe: false, nickname: '고수', grade: 6, difficulty: 'Hard', primaryValue: 1800, secondaryLabel: '14웨이브', achievedAtIso: '2026-12-01T00:00:00.000Z' };
+        const meWeak = { rank: 2, playerIdHash: 'p-me', isMe: true, nickname: '솔방울', grade: 5, difficulty: 'Hard', primaryValue: 900, secondaryLabel: '7웨이브', achievedAtIso: '2026-12-01T01:00:00.000Z' };
+        return new Response(JSON.stringify({ entries: [top, meWeak], totalCount: 2, myEntry: meWeak }));
+      }
+      return new Response(JSON.stringify({ entries: [], totalCount: 0, myEntry: null }));
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    const result = await fetchRanking({ tab: 'single_score', grade: 'all', difficulty: 'all', limit: 100, offset: 0 }, 'local', '솔방울');
+    expect(result.source).toBe('remote');
+    expect(result.totalCount).toBe(2);
+    expect(result.entries.map(e => [e.rank, e.nickname, e.difficulty, e.primaryValue])).toEqual([
+      [1, '고수', 'Hard', 1800],
+      [2, '솔방울', 'Normal', 1200],
+    ]);
+    expect(result.myEntry).toMatchObject({ rank: 2, nickname: '솔방울', difficulty: 'Normal', primaryValue: 1200 });
+  });
+
+  it('서버 랭킹 요청이 429면 가짜 로컬 순위 대신 remote_error를 반환하고, 내 기록 탭은 로컬 통합 기록으로 폴백한다', async () => {
     const oldRecord: RunRecord = {
-      runId: 'season-one', nickname: '솔방울', grade: 3, difficulty: 'Normal', mapId: 'garden_u',
+      runId: 'run-normal', nickname: '솔방울', grade: 3, difficulty: 'Normal', mapId: 'garden_u',
       pt: 1000, completedWave: 8, endedAtWave: 9, correct: 20, wrong: 2, skipped: 1,
       endedAt: '2026-10-30T01:00:00Z', endReason: 'DEFEAT', contentMode: 'published',
       balanceVersion: '1.0.0', bankVersion: 'pub-test',
     };
     await addRecord(oldRecord);
-    await addRecord({ ...oldRecord, runId: 'season-two', pt: 500, balanceVersion: '2.0.0' });
+    await addRecord({ ...oldRecord, runId: 'run-hard', difficulty: 'Hard', pt: 500, balanceVersion: '2.0.0' });
     const fetchSpy = vi.fn(async (url: string) => {
       void url;
       return new Response('{"error":"RATE_LIMITED"}', { status: 429, headers: { 'Retry-After': '30' } });
     });
     vi.stubGlobal('fetch', fetchSpy);
-    const serverResult = await fetchRanking({ tab: 'single_score', grade: 3, difficulty: 'Normal', period: 'season1', limit: 8, offset: 0 }, 'local', '솔방울');
+    const serverResult = await fetchRanking({ tab: 'single_score', grade: 3, difficulty: 'Normal', limit: 8, offset: 0 }, 'local', '솔방울');
     expect(serverResult.source).toBe('remote_error');
     expect(serverResult.entries).toEqual([]);
     expect(serverResult.error).toBeTruthy();
-    expect(new URL(fetchSpy.mock.calls[0]![0]).searchParams.get('p_period')).toBe('season1');
 
-    const myRunsResult = await fetchRanking({ tab: 'local_device', grade: 3, difficulty: 'Normal', period: 'season1', limit: 8, offset: 0 }, 'local', '솔방울');
-    expect(myRunsResult.source).toBe('local_fallback');
-    expect(myRunsResult.entries.map(entry => entry.primaryValue)).toEqual([1000]);
+    const myRunsAll = await fetchRanking({ tab: 'local_device', grade: 3, difficulty: 'all', limit: 8, offset: 0 }, 'local', '솔방울');
+    expect(myRunsAll.source).toBe('local_fallback');
+    expect(myRunsAll.entries.map(entry => entry.primaryValue)).toEqual([1000, 500]);
+
+    const myRunsHard = await fetchRanking({ tab: 'local_device', grade: 3, difficulty: 'Hard', limit: 8, offset: 0 }, 'local', '솔방울');
+    expect(myRunsHard.entries.map(entry => entry.primaryValue)).toEqual([500]);
   });
 
   it('토큰을 거부(401)당하면 저장한 토큰을 버리고 다음 요청에서 기기를 새로 받는다', async () => {
