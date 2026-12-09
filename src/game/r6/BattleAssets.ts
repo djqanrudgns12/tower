@@ -23,6 +23,9 @@ export const R6_GATE_FRONT_KEY = 'r6.gate.front';
 export const R6_AURA_KEY = 'r6.map.aura';
 export const R6_MAP_FX_KEY = 'r6.map.fx';
 export const R6_MAP_META_KEY = 'r6.map.v2meta';
+export const R6_VFX_ATLAS_KEY = 'r6.vfx.atlas';
+const TOWER_LRU_GRACE_MS = 30_000;
+const TOWER_VRAM_SOFT_CAP_BYTES = 36 * 1024 * 1024;
 
 export interface MapV2LayerMeta {
   readonly file: string;
@@ -120,6 +123,9 @@ export class R6BattleAssets {
   private readonly baseTowerSheets = new Set<string>();
   private readonly stagedTowerSheets = new Set<string>();
   private readonly failedTowerSheets = new Set<string>();
+  private readonly sheetLastUsed = new Map<string, number>();
+  private readonly sheetVramBytes = new Map<string, number>();
+  private lastKeepNowMs = 0;
   private currentTerrainKey = R6_GROUND_KEY;
   private currentTerrainSpec = '';
   private pendingTerrainSpec = '';
@@ -132,6 +138,7 @@ export class R6BattleAssets {
     scene.load.on('loaderror', (file: Phaser.Loader.File) => {
       if (!file.key.startsWith('r6.sheet.')) return;
       this.stagedTowerSheets.delete(file.key);
+      this.sheetVramBytes.delete(file.key);
       this.failedTowerSheets.add(file.key);
     });
   }
@@ -165,6 +172,7 @@ export class R6BattleAssets {
       load.image(R6_GATE_FRONT_KEY, BASE + 'map/gate-front.webp');
       load.spritesheet(R6_AURA_KEY, BASE + 'map/wave-aura.webp', { frameWidth: 128, frameHeight: 128 });
     }
+    load.image(R6_VFX_ATLAS_KEY, BASE + 'vfx/vfx-atlas.webp');
     load.once(`filecomplete-json-${MANIFEST_KEY}`, (_key: string, _type: string, data: unknown) => {
       const result = r6ManifestSchema.safeParse(data);
       if (!result.success) return;
@@ -393,13 +401,55 @@ export class R6BattleAssets {
     return ready;
   }
 
-  /** 전장에 쓰는 해상도만 적재한다. 그림을 교체한 뒤 사용하지 않는 GPU 텍스처를 정리한다. */
-  keepTowerSheets(keys: ReadonlySet<string>) {
+  /** 다음 진화·공격 단계 시트를 미리 적재 큐에 올려 웨이브 중 첫 프레임 스터터링을 방지한다. */
+  prepareTowerStage(towerId: R6TowerId, stageIndex: number, reduced: boolean) {
+    const { manifest } = this;
+    if (!manifest) return;
+    const forms = manifest.towers[towerId];
+    const form = forms?.[stageIndex];
+    if (!form) return;
+    const { load } = this.scene;
+    let added = false;
+    const now = this.lastKeepNowMs || Date.now();
+    const warm = (id: string) => {
+      const spec = manifest.sheets[id];
+      if (!spec) return;
+      const large = sheetKey(id, true);
+      const high = Boolean(spec.file2x && this.useHighSheets() && !this.failedTowerSheets.has(large));
+      const key = sheetKey(id, high);
+      this.sheetLastUsed.set(key, now);
+      if (this.baseTowerSheets.has(key) || this.stagedTowerSheets.has(key) || this.failedTowerSheets.has(key)) return;
+      this.stagedTowerSheets.add(key);
+      this.loadTowerSheet(key, spec, high);
+      added = true;
+    };
+    warm(form.body);
+    warm(form.head);
+    if (!reduced && 'sheets' in form.attack) {
+      warm(form.attack.sheets[0]);
+      warm(form.attack.sheets[1]);
+    }
+    if (added && !load.isLoading()) load.start();
+  }
+
+  /** 추정 타워 GPU VRAM 사용량(RGBA8888 바이트 합계). */
+  estimatedTowerVramBytes(): number {
+    let total = 0;
+    for (const key of this.baseTowerSheets) total += this.sheetVramBytes.get(key) ?? 0;
+    for (const key of this.stagedTowerSheets) total += this.sheetVramBytes.get(key) ?? 0;
+    return total;
+  }
+
+  /** 전장에 쓰는 해상도만 적재하고 30초 LRU 히스테리시스·36 MiB 소프트 캡으로 GPU 텍스처를 관리한다. */
+  keepTowerSheets(keys: ReadonlySet<string>, nowMs = 0) {
     const { manifest } = this;
     if (!manifest) return;
     const { load, textures } = this.scene;
+    if (nowMs > 0) this.lastKeepNowMs = nowMs;
+    const stamp = nowMs > 0 ? nowMs : this.lastKeepNowMs;
     let added = false;
     for (const key of keys) {
+      if (stamp > 0) this.sheetLastUsed.set(key, stamp);
       if (this.baseTowerSheets.has(key) || this.stagedTowerSheets.has(key) || this.failedTowerSheets.has(key)) continue;
       const [, , id, density] = key.split('.');
       const spec = id && manifest.sheets[id];
@@ -408,10 +458,39 @@ export class R6BattleAssets {
       this.loadTowerSheet(key, spec, density === '2x');
       added = true;
     }
+
+    // 1차: 만료된 미사용 시트(또는 nowMs === 0 즉시 회수 모드) 정리
+    let vram = this.estimatedTowerVramBytes();
     for (const key of this.stagedTowerSheets) {
       if (keys.has(key) || !textures.exists(key)) continue;
+      const last = this.sheetLastUsed.get(key) ?? 0;
+      const expired = nowMs <= 0 || stamp - last >= TOWER_LRU_GRACE_MS;
+      if (!expired && vram <= TOWER_VRAM_SOFT_CAP_BYTES) continue;
       textures.remove(key);
       this.stagedTowerSheets.delete(key);
+      this.sheetLastUsed.delete(key);
+      vram -= this.sheetVramBytes.get(key) ?? 0;
+      this.sheetVramBytes.delete(key);
+    }
+
+    // 2차: 소프트 캡(36 MiB) 초과 시 가장 오래전에 쓰인 미사용 시트 추가 회수
+    while (vram > TOWER_VRAM_SOFT_CAP_BYTES) {
+      let oldestKey: string | null = null;
+      let oldestTime = Infinity;
+      for (const key of this.stagedTowerSheets) {
+        if (keys.has(key) || !textures.exists(key)) continue;
+        const last = this.sheetLastUsed.get(key) ?? 0;
+        if (last < oldestTime) {
+          oldestTime = last;
+          oldestKey = key;
+        }
+      }
+      if (!oldestKey) break;
+      textures.remove(oldestKey);
+      this.stagedTowerSheets.delete(oldestKey);
+      this.sheetLastUsed.delete(oldestKey);
+      vram -= this.sheetVramBytes.get(oldestKey) ?? 0;
+      this.sheetVramBytes.delete(oldestKey);
     }
     if (added && !load.isLoading()) load.start();
   }
@@ -492,8 +571,11 @@ export class R6BattleAssets {
 
   private loadTowerSheet(key: string, spec: R6Sheet, high: boolean) {
     const density = high ? 2 : 1;
+    const w = spec.width * density;
+    const h = spec.height * density;
+    this.sheetVramBytes.set(key, w * h * spec.count * 4);
     this.scene.load.spritesheet(key, BASE + (high ? spec.file2x! : spec.file), {
-      frameWidth: spec.width * density, frameHeight: spec.height * density, endFrame: spec.count - 1,
+      frameWidth: w, frameHeight: h, endFrame: spec.count - 1,
     });
   }
 

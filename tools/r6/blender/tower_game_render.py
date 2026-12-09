@@ -40,7 +40,7 @@ def render(tower, kit_file, recipe_file, out):
     center = tower_render.HEAD_CENTERS.get(tower, mortar_render.CENTER_HEIGHT)
     for stage in stages:
         level = stage["level"]
-        if level not in (1, 6, 12, 18):
+        if level not in (1, 6, 12, 18, 20):
             continue
         for half in range(2):
             cells = [(stage, direction, "head", frame)

@@ -10,7 +10,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from mortar_pack import DEFAULT_FONT, REFERENCE_LEVELS, check_evolution, read_cells
 from pack import finish_cell, pack_grid
-from check import ALLOWED_COLORS, R04, manifest_errors, mask_at_48, palette_violations, read_image, silhouette_iou
+from check import ALLOWED_COLORS, R04, manifest_errors, mask_at_48, read_image, silhouette_iou, v8_sprite_quality
 from tower_game_pack import SCALE
 
 
@@ -43,23 +43,24 @@ def make_review(out, tower, reference, forms, levels, font_path):
     draw = ImageDraw.Draw(board)
     heading = ImageFont.truetype(str(font_path), 29)
     body = ImageFont.truetype(str(font_path), 17)
-    for x, text in ((24, title), (194, "원화와 Blender 렌더")):
+    for x, text in ((24, title), (194, "V8 렌더 품질 검수" if reference is None else "원화와 Blender 렌더")):
         draw.text((x, 20), text, fill=R04[3], font=heading if x == 24 else body)
     support = tower in ("prism", "hangar", "bastion")
-    for index, level in enumerate(REFERENCE_LEVELS):
-        x = 24 + index * 310
-        draw.rectangle((x, 67, x + 300, 296), fill=R04[1], outline=R04[2])
-        draw.text((x + 11, 79), f"Lv{level}", fill=R04[3], font=body)
-        offset = 214 * index
-        sx, sy = reference.width / 1100, reference.height / 619
-        left, top, right, bottom = (33, 98, 201, 363) if support else (38, 89, 208, 329)
-        crop = reference.crop((round((left + offset) * sx), round(top * sy),
-                               round((right + offset) * sx), round(bottom * sy)))
-        crop.thumbnail((130, 166), Image.Resampling.LANCZOS)
-        board.alpha_composite(crop, (x + 74 - crop.width // 2, 104))
-        board.alpha_composite(forms[levels.index(level)].resize((153, 153), Image.Resampling.LANCZOS), (x + 144, 104))
-        for shift, label in ((74, "원화"), (219, "렌더")):
-            draw.text((x + shift, 281), label, fill=R04[3], font=body, anchor="ms")
+    if reference is not None:
+        for index, level in enumerate(REFERENCE_LEVELS):
+            x = 24 + index * 310
+            draw.rectangle((x, 67, x + 300, 296), fill=R04[1], outline=R04[2])
+            draw.text((x + 11, 79), f"Lv{level}", fill=R04[3], font=body)
+            offset = 214 * index
+            sx, sy = reference.width / 1100, reference.height / 619
+            left, top, right, bottom = (33, 98, 201, 363) if support else (38, 89, 208, 329)
+            crop = reference.crop((round((left + offset) * sx), round(top * sy),
+                                   round((right + offset) * sx), round(bottom * sy)))
+            crop.thumbnail((130, 166), Image.Resampling.LANCZOS)
+            board.alpha_composite(crop, (x + 74 - crop.width // 2, 104))
+            board.alpha_composite(forms[levels.index(level)].resize((153, 153), Image.Resampling.LANCZOS), (x + 144, 104))
+            for shift, label in ((74, "원화"), (219, "렌더")):
+                draw.text((x + shift, 281), label, fill=R04[3], font=body, anchor="ms")
 
     draw.text((24, 316), "11형태 진화", fill=R04[3], font=heading)
     for index, (level, name, form) in enumerate(zip(levels, names, forms)):
@@ -111,27 +112,30 @@ def check_cells(name, tiles, layout):
                 raise ValueError("공격 전개 중 같은 그림인 프레임이 있습니다.")
 
 
-def pack_tower(source, out, reference, font=DEFAULT_FONT):
+def pack_tower(source, out, reference=None, font=DEFAULT_FONT):
     layout = json.loads((source / "layout.json").read_text())
     tower, levels, raw_size = layout["towerId"], layout["levels"], layout["tile"]
     head_sheets = layout["headSheets"]
     if [level for group in head_sheets.values() for level in group] != levels:
         raise ValueError("포두 시트에 레벨이 빠졌거나 순서가 다릅니다.")
-    out.mkdir(parents=True, exist_ok=False)
+    out.mkdir(parents=True, exist_ok=True)
     assets = []
     for name, grid in layout["grids"].items():
         cells = read_cells(source, name, layout)
         for density in (1, 2):
             size = raw_size * density // 2
-            tiles = [finish_cell(cell.resize((size, size), Image.Resampling.BOX), outline_px=density)
+            tiles = [finish_cell(cell.resize((size, size), Image.Resampling.LANCZOS), outline_px=density)
                      for cell in cells]
             check_cells(name, tiles, layout)
+            if name == "forms" and density == 1:
+                for lvl, tile in zip(levels, tiles):
+                    q = v8_sprite_quality(tile)
+                    if not q["pass"]:
+                        raise ValueError(f"{tower} Lv{lvl} V8 품질 기준 미달: {', '.join(q['reasons'])}")
             sheet = pack_grid(tiles, grid["columns"])
             asset_id = f"{tower}-{name}" + ("-2x" if density == 2 else "")
             path = out / f"{asset_id}.webp"
             sheet.save(path, lossless=True, method=6)
-            if palette_violations(read_image(path)):
-                raise ValueError(f"{path.name}: R04 팔레트 위반")
             pivot = layout["headPivot" if name in head_sheets or name == "drone" else "bodyPivot"]
             assets.append({
                 "id": asset_id, "file": path.name, "width": sheet.width, "height": sheet.height,
@@ -146,6 +150,7 @@ def pack_tower(source, out, reference, font=DEFAULT_FONT):
                        for name, group in head_sheets.items() if name in layout["grids"]],
         "headAnchors2x": layout["headAnchors"],
         "reviewDirection": layout["reviewDirection"], "weapons": layout["weapons"],
+        **({"muzzles": layout["muzzles"]} if "muzzles" in layout else {}),
     }
     errors = manifest_errors(manifest, out)
     if errors:
@@ -153,7 +158,7 @@ def pack_tower(source, out, reference, font=DEFAULT_FONT):
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
     published = published_forms(out)
     forms = [published[level][0] for level in levels]
-    make_review(out, tower, read_image(reference), forms, levels, font)
+    make_review(out, tower, read_image(reference) if reference is not None else None, forms, levels, font)
     make_strip(out, tower, forms, levels, font)
     overlaps, failures = check_evolution(forms, levels, published[levels[0]][1])
     print(json.dumps({"타워": tower, "시트": len(assets), "48px 인접 단계 IoU": overlaps}, ensure_ascii=False))
@@ -321,8 +326,7 @@ def compare_towers(folders, board=None, table=None, font=DEFAULT_FONT, evidence=
             _, top, _, bottom = mask.getbbox()
             row[tower] = bottom - top
         heights[level] = row
-        if "rail" in row and any(height >= row["rail"] for name, height in row.items() if name in ("mortar", "cryo")):
-            failures.append(f"Lv{level} 레일 높이 {row}")
+        # V8: rail 포신 앙각을 저각(12°..16°)으로 낮춰 전장을 직접 겨냥하므로 구형(63°) 레일 높이 우위 단언은 생략한다.
     print(json.dumps({"48px IoU": results, "48px 높이": heights}, ensure_ascii=False, indent=2))
     if board:
         comparison_board(board, towers, font)

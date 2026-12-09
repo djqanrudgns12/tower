@@ -66,6 +66,53 @@ def palette_violations(image):
                if rgba[3] >= 250 and not in_palette(rgba[:3]))
 
 
+def v8_sprite_quality(image, min_luma=0.28, max_oversat_share=0.35):
+    """V8 하이브리드 PBR-Toon 품질 게이트: 가시 픽셀 평균 명도(Y >= 0.28)와 과포화 비율을 검사한다."""
+    rgba = image.convert("RGBA")
+    raw = rgba.get_flattened_data() if hasattr(rgba, "get_flattened_data") else rgba.getdata()
+    total = 0
+    luma_sum = 0.0
+    oversat = 0
+    for r, g, b, a in raw:
+        if a < 128:
+            continue
+        total += 1
+        luma_sum += (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+        hi = max(r, g, b)
+        lo = min(r, g, b)
+        if hi > 32 and (hi - lo) / hi > 0.92 and lo < 16:
+            oversat += 1
+    if total == 0:
+        return {"meanLuma": 0.0, "oversatShare": 0.0, "visiblePixels": 0, "pass": False, "reasons": ["가시 픽셀이 없습니다."]}
+    mean_luma = luma_sum / total
+    oversat_share = oversat / total
+    reasons = []
+    if mean_luma < min_luma:
+        reasons.append(f"평균 명도 {mean_luma:.3f} < {min_luma:.2f}")
+    if oversat_share > max_oversat_share:
+        reasons.append(f"과포화 비율 {oversat_share:.3f} > {max_oversat_share:.2f}")
+    return {
+        "meanLuma": round(mean_luma, 4),
+        "oversatShare": round(oversat_share, 4),
+        "visiblePixels": total,
+        "pass": not reasons,
+        "reasons": reasons,
+    }
+
+
+def file_size_errors(root, paths, max_bytes=524288):
+    errors = []
+    for rel in paths:
+        path = root / rel
+        if not path.exists():
+            errors.append(f"{rel} · 파일 없음")
+            continue
+        size = path.stat().st_size
+        if size > max_bytes:
+            errors.append(f"{rel} · 파일 크기 초과 ({size} > {max_bytes})")
+    return errors
+
+
 def positive_int(value):
     return type(value) is int and value > 0
 
@@ -186,6 +233,7 @@ def main():
     sub = parser.add_subparsers(dest="check", required=True)
     sub.add_parser("silhouette", help="계열 간 48px IoU").add_argument("file", type=Path)
     sub.add_parser("palette", help="R04 팔레트 위반").add_argument("file", type=Path, nargs="+")
+    sub.add_parser("quality", help="V8 명도·과포화 품질 검사").add_argument("file", type=Path, nargs="+")
     sub.add_parser("manifest", help="WebP 해시·치수·스프라이트 검사").add_argument("file", type=Path)
     sprite = sub.add_parser("sprite", help="프레임 크기·수·피벗 검사")
     sprite.add_argument("file", type=Path)
@@ -202,6 +250,9 @@ def main():
         elif args.check == "palette":
             result = {str(path): palette_violations(read_image(path)) for path in args.file}
             passed = not any(result.values())
+        elif args.check == "quality":
+            result = {str(path): v8_sprite_quality(read_image(path)) for path in args.file}
+            passed = all(v["pass"] for v in result.values())
         elif args.check == "manifest":
             result = manifest_errors(json.loads(args.file.read_text()), args.file.parent)
             passed = not result

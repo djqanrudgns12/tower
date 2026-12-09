@@ -17,9 +17,9 @@ describe('R6 공격 연출 시간과 품질', () => {
     expect([1, 5, 6, 11, 12, 17, 18, 20].map(railLanes)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
   });
 
-  it('프리즘은 충전 뒤 0.12초 간격으로 잇고 움직임을 줄이면 같이 표시한다', () => {
+  it('프리즘은 충전 뒤 55ms 간격으로 고속 연쇄하고 움직임을 줄이면 같이 표시한다', () => {
     const links = [0, 1, 2, 3, 4];
-    expect(links.map(i => prismDelay(i, false))).toEqual([120, 240, 360, 480, 600]);
+    expect(links.map(i => prismDelay(i, false))).toEqual([55, 110, 165, 220, 275]);
     expect(links.map(i => prismDelay(i, true))).toEqual([0, 0, 0, 0, 0]);
   });
 
@@ -39,8 +39,8 @@ describe('R6 공격 연출 시간과 품질', () => {
   });
 
   it('품질·모션 설정에 따라 도형 예산·파티클 상한·종족 색조를 정한다', () => {
-    expect([0, 1, 2, 3].map(vfxGraphicsBudget)).toEqual([400, 200, 100, 100]);
-    expect([0, 1, 2, 3].map(q => vfxParticleCap(q, false))).toEqual([120, 72, 36, 16]);
+    expect([0, 1, 2, 3].map(vfxGraphicsBudget)).toEqual([280, 140, 70, 70]);
+    expect([0, 1, 2, 3].map(q => vfxParticleCap(q, false))).toEqual([160, 96, 48, 16]);
     expect(vfxParticleCap(0, true)).toBe(16);
     expect(speciesKillTint('elf-infantry-t1')).toBe(0x2fb5a3);
     expect(speciesKillTint('machine-boss-t4')).toBe(0xe69f24);

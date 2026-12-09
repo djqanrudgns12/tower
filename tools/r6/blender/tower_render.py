@@ -8,7 +8,10 @@ import bpy
 from mathutils import Matrix, Vector
 
 from mortar_kit import Part, SLOTS
-from mortar_render import CAMERA_RAY, CENTER_HEIGHT, DIRECTIONS, SURFACES, TILE, VIEW, configure, space_parts, toon_materials
+from mortar_render import (
+    CAMERA_RAY, CENTER_HEIGHT, DIRECTIONS, SURFACES, TILE, VIEW,
+    configure, project_offset_1x, space_parts, toon_materials,
+)
 from tower_kit import CRYO_BANKS, CRYO_HEIGHT, RAIL_HEIGHTS, RAIL_PITCH, RAIL_PORTS, TITLES, build_kit
 
 
@@ -39,10 +42,10 @@ def mount_height(tower, stage):
 
 def rail_action(stage, frame, head):
     tier = stage["weaponStage"] - 1
-    # 조준 센서가 붙는 Lv16부터 보강한 상부 받침이 포신을 더 세운다.
-    raised_mount = {16: 13, 20: 6}.get(stage["level"], 0)
+    # V8 직사 저각화: 상부 받침 경사를 1~2°로 절제해 포신이 하늘을 보지 않고 전장을 겨눈다.
+    raised_mount = {16: 2, 20: 1}.get(stage["level"], 0)
     idle = RAIL_PITCH[tier] + raised_mount
-    pitch = math.radians(idle - RAIL_DIP[frame])
+    pitch = math.radians(idle - RAIL_DIP[frame] * 0.35)
     bearing = head @ Matrix.Translation((0, .24, .45)) @ Matrix.Rotation(pitch, 4, "X")
     return bearing @ Matrix.Translation((0, -stage["attack"]["recoil"] * RAIL_KICK[tier][frame], 0))
 
@@ -61,19 +64,36 @@ def cryo_action(stage, frame, head):
     return mounts
 
 
+def extract_muzzles(tower, stages, head_pivot):
+    width, vertical = PROPORTIONS[tower]
+    pivot = Matrix.Translation((0, 0, HEAD_HEIGHT))
+    sizing = pivot @ Matrix.Diagonal((width, width, vertical, 1)) @ pivot.inverted()
+    head_center = HEAD_CENTERS[tower]
+    all_muzzles = []
+    for stage in stages:
+        tier = stage["weaponStage"] - 1
+        dirs = []
+        for direction in range(DIRECTIONS):
+            yaw = Matrix.Rotation(direction * math.tau / DIRECTIONS, 4, "Z")
+            head = Matrix.Translation((0, 0, HEAD_HEIGHT)) @ yaw
+            if tower == "rail":
+                recoil = rail_action(stage, 0, head)
+                ports = RAIL_PORTS[tier]
+                pts = []
+                for x, tip, z in ports:
+                    local = Vector((x * 1.49, tip + 0.04, z) if tier == 3 else (x, tip + 0.04, z))
+                    pts.append(project_offset_1x(sizing @ recoil @ local, head_pivot, head_center))
+                dirs.append(pts)
+            else:
+                top_z = CRYO_BANKS[tier][-1][0] + 0.15
+                dirs.append([project_offset_1x(sizing @ head @ Vector((0, 0, top_z)), head_pivot, head_center)])
+        all_muzzles.append(dirs)
+    return all_muzzles
+
+
 def rail_effect(group, materials, stage, recoil, frame):
-    tier = stage["weaponStage"] - 1
-    flash = RAIL_FLASHES[tier].get(frame)
-    if flash is None:
-        return
-    x, tip, z = RAIL_PORTS[tier][flash]
-    p = Part(group)
-    flare = .24 if frame % 2 else .15
-    for dx, dz, color in ((flare, 0, "teal"), (0, flare, "silver")):
-        obj = p.rod("포구 십자 섬광", (x - dx, tip + .078, z - dz), (x + dx, tip + .078, z + dz),
-                    .046, color, steps=4)
-        obj.data.materials.append(materials[color])
-        obj.matrix_world = recoil @ obj.matrix_basis
+    # V8 런타임 다층 2D VFX가 총구 섬광·트레이서·충격파를 전담하므로 3D 십자 막대는 생략한다.
+    return
 
 
 def assemble(tower, kit, materials, stage, group, tile, direction=0, layer="form", frame=0):
@@ -170,6 +190,7 @@ def render(tower, stages, out, kit_file, palette, linear, forms_only=False):
     head_center = HEAD_CENTERS[tower]
     width, vertical = PROPORTIONS[tower]
     mount_offset = RAIL_MAST_SHIFT * width if tower == "rail" else 0
+    head_pivot = project(HEAD_HEIGHT, head_center)
     tiers = [stage for stage in stages if stage["level"] in (1, 6, 12, 18)]
     head_groups = {"heads": stages[:6], "heads-armored": stages[6:]}
     specs = {"forms": ([(stage, review, "form", 0) for stage in stages], 6)}
@@ -183,10 +204,11 @@ def render(tower, stages, out, kit_file, palette, linear, forms_only=False):
         })
     layout = {
         "towerId": tower, "tile": TILE, "levels": [stage["level"] for stage in stages],
-        "bodyPivot": project(0, ground_center), "headPivot": project(HEAD_HEIGHT, head_center),
+        "bodyPivot": project(0, ground_center), "headPivot": head_pivot,
         "headAnchors": [project(vertical * mount_height(tower, stage), ground_center, mount_offset) for stage in stages],
         "headSheets": {name: [stage["level"] for stage in group] for name, group in head_groups.items()},
         "directions": DIRECTIONS, "reviewDirection": review,
+        "muzzles": extract_muzzles(tower, stages, head_pivot),
         "weapons": [{"stage": stage["weaponStage"], "level": stage["level"], "attack": stage["attack"]}
                     for stage in tiers],
         "grids": {name: batch(kit, materials, out / f"{name}.png", cells, cols, partial(assemble, tower),

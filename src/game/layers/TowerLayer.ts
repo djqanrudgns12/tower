@@ -7,9 +7,11 @@ import { formBranch, type FormId } from '../../domain/towers';
 import type { RunState } from '../../domain/types';
 import { PALETTE } from '../art';
 import { ASSETS, CELL_PX, towerBodyArt, weaponMountOffset, type AssetSpec } from '../assets';
-import { HANGAR_FLIGHT, type R6BattleAssets } from '../r6/BattleAssets';
+import { HANGAR_FLIGHT, R6_VFX_ATLAS_KEY, type R6BattleAssets } from '../r6/BattleAssets';
+import type { R6CombatVfx } from '../r6/CombatVfx';
 import { headDirection, R6_COLORS } from '../r6/manifest';
-import { R6TowerPlayback } from '../r6/TowerPlayback';
+import { R6_MAP_SQUASH } from '../r6/mapProjection';
+import { R6TowerPlayback, type EnemyPosLookup } from '../r6/TowerPlayback';
 import { flyerLift, topFit, WIND_SPIN, windSpinStep } from './cues';
 import { DEPTH, fieldPosition, FIXED_WEAPON, toWorld, type LayerContext } from './shared';
 
@@ -23,6 +25,7 @@ interface TowerView { body: Phaser.GameObjects.Image; weapon: Phaser.GameObjects
 type Strike = Extract<DomainEvent, { type: 'strike' }>;
 interface DroneFlight {
   image: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Image | null;
   shots: Phaser.GameObjects.Graphics;
   start: number;
   fps: number;
@@ -31,6 +34,8 @@ interface DroneFlight {
   target: { x: number; y: number };
   facing: number;
   goal: { x: number; y: number };
+  lastBurst: number;
+  lastTrailAt: number;
 }
 
 /** 알파 경계 상자를 잴 때 이보다 옅은 픽셀(가장자리 잔여 알파)은 무시한다. */
@@ -48,15 +53,26 @@ export class TowerLayer {
 
   private readonly r6: R6TowerPlayback | null;
   private readonly flights = new Map<number, DroneFlight>();
+  private readonly r6TowerMap = new Map<number, RunState['towers'][number]>();
+  private readonly tmpMuzzle = { x: 0, y: 0 };
 
-  constructor(c: LayerContext, private readonly assets: R6BattleAssets | null = null) {
+  constructor(
+    c: LayerContext,
+    private readonly assets: R6BattleAssets | null = null,
+    private readonly r6Vfx: R6CombatVfx | null = null,
+  ) {
     this.c = c;
-    this.r6 = assets ? new R6TowerPlayback(c, assets) : null;
+    this.r6 = assets ? new R6TowerPlayback(c, assets, {
+      onDeploy: (x, y, type) => this.r6Vfx?.onDeploy(x, y, type),
+    }) : null;
   }
 
   /** 발사체·즉발 효과의 시작점도 무기와 같이 올린다(EffectLayer가 읽는다). */
   weaponLift(towerId: number): number { return this.r6?.weaponLift(towerId) ?? this.towers.get(towerId)?.shotLift ?? 0; }
   weaponOffset(towerId: number): number { return this.r6?.weaponOffset(towerId) ?? 0; }
+  muzzleWorldPos(towerId: number, out: { x: number; y: number }, barrelIndex = 0): boolean {
+    return this.r6?.muzzleWorldPos(towerId, out, barrelIndex) ?? false;
+  }
 
   onFire(e: Extract<DomainEvent, { type: 'fire' }>) {
     const t = this.towers.get(e.towerId);
@@ -93,7 +109,9 @@ export class TowerLayer {
       const from = fieldPosition(this.c, e.fromX, e.fromY);
       const to = fieldPosition(this.c, first.x, first.y);
       const g = scene.add.graphics().setDepth(DEPTH.projectiles).setName('r6:vfx:drone-burst');
-      this.droneBurst(g, from.x, from.y - CELL_PX * .32 - this.weaponLift(e.towerId), to.x, to.y - 12);
+      const sx = this.r6?.muzzleWorldPos(e.towerId, this.tmpMuzzle, 0) ? this.tmpMuzzle.x : from.x;
+      const sy = this.r6?.muzzleWorldPos(e.towerId, this.tmpMuzzle, 0) ? this.tmpMuzzle.y : from.y - CELL_PX * .32 - this.weaponLift(e.towerId);
+      this.droneBurst(g, sx, sy, to.x, to.y - 12);
       scene.tweens.add({ targets: g, alpha: 0, duration: 100, onComplete: () => g.destroy() });
       return false;
     }
@@ -107,35 +125,50 @@ export class TowerLayer {
       active.goal = target;
       return true;
     }
-    const tower = bridge.controller.state.towers.find(value => value.id === e.towerId);
+    const tower = this.r6TowerMap.get(e.towerId) ?? bridge.controller.state.towers.find(value => value.id === e.towerId);
     if (!tower) return false;
     const { stage, weapon } = evolutionAt(tower.level);
     const form = manifest?.towers.hangar?.[stage];
     if (!form) return false;
     const size = form.scale / 2.6;
     const name = `r6:tower:${tower.id}:drone`;
-    const image = scene.add.image(0, 0, key, weapon * 8).setDepth(DEPTH.projectiles).setName(name)
+    const image = scene.add.image(0, 0, key, weapon * 8).setDepth(DEPTH.projectiles + 2).setName(name)
       .setOrigin(art.pivot[0] / art.width, art.pivot[1] / art.height)
-      .setDisplaySize(art.width * size, art.height * size).setVisible(false);
-    const shots = scene.add.graphics().setDepth(DEPTH.projectiles - 1).setName(name + ':shots');
-    this.flights.set(e.towerId, { image, shots, start: scene.time.now, fps: form.attack.fps,
-      weapon, targetId: first.enemyId, target: { ...target }, goal: target, facing: 0 });
+      .setDisplaySize(art.width * size, art.height * size).setVisible(true);
+    const hasShadow = scene.textures.exists(R6_VFX_ATLAS_KEY) && scene.textures.get(R6_VFX_ATLAS_KEY).has('tower_shadow');
+    const shadow = hasShadow
+      ? scene.add.image(0, 0, R6_VFX_ATLAS_KEY, 'tower_shadow').setDepth(DEPTH.overlay + 0.8).setVisible(true)
+      : null;
+    const shots = scene.add.graphics().setDepth(DEPTH.projectiles + 1).setName(name + ':shots');
+    this.flights.set(e.towerId, {
+      image, shadow, shots, start: scene.time.now, fps: form.attack.fps,
+      weapon, targetId: first.enemyId, target: { ...target }, goal: target, facing: 0,
+      lastBurst: -1, lastTrailAt: -Infinity,
+    });
     return false;
   }
 
-  private syncR6(s: RunState, time: number) {
-    const sheets = this.r6!.sync(s, time);
+  private syncR6(s: RunState, time: number, delta: number, enemyPosOf?: EnemyPosLookup, ambientTint?: number) {
+    const sheets = this.r6!.sync(s, time, delta, enemyPosOf, ambientTint);
     const projection = this.assets?.manifest?.projection;
     if (!projection) return;
     const { bridge } = this.c;
-    const flightTexture = !bridge.reducedMotion && s.towers.some(tower => String(tower.type) === 'hangar')
+    this.r6TowerMap.clear();
+    let hasHangar = false;
+    for (let i = 0; i < s.towers.length; i++) {
+      const t = s.towers[i]!;
+      this.r6TowerMap.set(t.id, t);
+      if (String(t.type) === 'hangar') hasHangar = true;
+    }
+    const flightTexture = !bridge.reducedMotion && hasHangar
       ? this.assets?.towerTexture(HANGAR_FLIGHT, sheets) : undefined;
     for (const [id, flight] of this.flights) {
-      const { image, shots } = flight;
-      const tower = s.towers.find(value => value.id === id);
+      const { image, shadow, shots } = flight;
+      const tower = this.r6TowerMap.get(id);
       const frame = (time - flight.start) * flight.fps / 1000;
       if (!tower || bridge.reducedMotion || frame >= 7) {
         image.destroy();
+        shadow?.destroy();
         shots.destroy();
         this.flights.delete(id);
         continue;
@@ -145,38 +178,130 @@ export class TowerLayer {
         image.setTexture(flightTexture, image.frame.name).setDisplaySize(displayWidth, displayHeight);
       }
       sheets.add(image.texture.key);
-      if (frame < 1.9) continue;
-      const progress = Phaser.Math.Clamp((frame - 1.9) / 5.1, 0, 1);
-      const enemy = progress < .72 ? s.enemies.find(value => value.id === flight.targetId) : undefined;
-      if (enemy) {
-        const point = positionAt(bridge.controller.ctx.path, enemy.progress);
-        const target = fieldPosition(this.c, point.x, point.y);
-        target.y -= flyerLift(enemy, s.tick) * CELL_PX;
-        flight.goal = target;
+
+      // t=0ms부터 즉시 4단계 비행: LAUNCH(0..0.18) -> CRUISE(0.18..0.44) -> STRAFE(0.44..0.76) -> DOCK(0.76..1.0)
+      const progress = Phaser.Math.Clamp(frame / 7, 0, 1);
+      if (progress < 0.76) {
+        const ePos = enemyPosOf?.(flight.targetId);
+        if (ePos) {
+          flight.goal.x = ePos.x;
+          flight.goal.y = ePos.y - ePos.lift;
+        } else {
+          const enemy = s.enemies.find(value => value.id === flight.targetId);
+          if (enemy) {
+            const point = positionAt(bridge.controller.ctx.path, enemy.progress);
+            const target = fieldPosition(this.c, point.x, point.y);
+            target.y -= flyerLift(enemy, s.tick) * CELL_PX;
+            flight.goal = target;
+          }
+        }
+        flight.target.x = Phaser.Math.Linear(flight.target.x, flight.goal.x, 0.28);
+        flight.target.y = Phaser.Math.Linear(flight.target.y, flight.goal.y, 0.28);
       }
-      if (progress < .72) {
-        flight.target.x = Phaser.Math.Linear(flight.target.x, flight.goal.x, .28);
-        flight.target.y = Phaser.Math.Linear(flight.target.y, flight.goal.y, .28);
-      }
+
       const foot = fieldPosition(this.c, tower.x, tower.y);
-      const fromX = foot.x - 4;
-      const fromY = foot.y - CELL_PX * .32 - this.weaponLift(id) + 9;
+      const hasMuzzle = this.r6!.muzzleWorldPos(id, this.tmpMuzzle, 0);
+      const deckX = hasMuzzle ? this.tmpMuzzle.x : foot.x - 4;
+      const deckY = hasMuzzle ? this.tmpMuzzle.y : foot.y - CELL_PX * .32 - this.weaponLift(id) + 6;
       const { x: targetX, y: groundY } = flight.target;
       const targetY = groundY - 12;
-      const reach = Math.min(1, progress / .30, (1 - progress) / .29);
-      const spread = reach ** 2 * (3 - 2 * reach);
-      const orbit = Phaser.Math.Clamp((progress - .30) / .41, 0, 1) * Math.PI * 2;
-      const x = Phaser.Math.Linear(fromX, targetX, spread) + Math.sin(orbit) * 20 * spread;
-      const y = Phaser.Math.Linear(fromY, targetY - 14, spread) - (12 + Math.cos(orbit) * 7 * spread) * Math.sin(progress * Math.PI);
-      const dx = image.visible ? x - image.x : targetX - fromX;
-      const dy = image.visible ? y - image.y : targetY - fromY;
-      if (Math.hypot(dx, dy) >= .25) flight.facing = Math.round(headDirection(dx, dy, projection) / 2) % 8;
-      image.setPosition(x, y).setFrame(flight.weapon * 8 + flight.facing).setVisible(true);
+
+      let x: number;
+      let y: number;
+      let gx: number;
+      let gy: number;
+      let scaleFactor: number;
+      let altitude: number;
+
+      if (progress < 0.18) {
+        // LAUNCH: 갑판에서 수직 상승하며 크기 전개
+        const p = progress / 0.18;
+        const ease = 1 - (1 - p) * (1 - p);
+        x = deckX;
+        y = deckY - ease * 18;
+        gx = foot.x;
+        gy = foot.y;
+        scaleFactor = 0.62 + 0.38 * ease;
+        altitude = 12 + ease * 18;
+      } else if (progress < 0.44) {
+        // CRUISE: 표적 상공으로 가속 호를 그리며 순항
+        const p = (progress - 0.18) / 0.26;
+        const s0 = p * p * (3 - 2 * p);
+        x = Phaser.Math.Linear(deckX, targetX, s0);
+        y = Phaser.Math.Linear(deckY - 18, targetY - 22, s0) - Math.sin(p * Math.PI) * 10;
+        gx = Phaser.Math.Linear(foot.x, targetX, s0);
+        gy = Phaser.Math.Linear(foot.y, groundY, s0);
+        scaleFactor = 1;
+        altitude = 30;
+        if (time - flight.lastTrailAt >= 55) {
+          flight.lastTrailAt = time;
+          this.r6Vfx?.onDroneTrail(x, y + 3);
+        }
+      } else if (progress < 0.76) {
+        // STRAFE: 표적 상공 뱅크 선회 + 3회 레이저 일제 사격
+        const p = (progress - 0.44) / 0.32;
+        const orbit = p * Math.PI * 2;
+        x = targetX + Math.sin(orbit) * 20;
+        y = targetY - 22 - Math.cos(orbit) * 8 * R6_MAP_SQUASH;
+        gx = targetX + Math.sin(orbit) * 20;
+        gy = groundY + Math.cos(orbit) * 8 * R6_MAP_SQUASH;
+        scaleFactor = 1.04;
+        altitude = 32;
+        if (time - flight.lastTrailAt >= 65) {
+          flight.lastTrailAt = time;
+          this.r6Vfx?.onDroneTrail(x, y + 3);
+        }
+      } else {
+        // DOCK: 감속하며 모함 갑판으로 귀환 착륙
+        const p = (progress - 0.76) / 0.24;
+        const ease = p * p * (3 - 2 * p);
+        const exitX = targetX;
+        const exitY = targetY - 22;
+        x = Phaser.Math.Linear(exitX, deckX, ease);
+        y = Phaser.Math.Linear(exitY, deckY, ease) - Math.sin((1 - ease) * Math.PI * 0.5) * 14 * (1 - ease);
+        gx = Phaser.Math.Linear(targetX, foot.x, ease);
+        gy = Phaser.Math.Linear(groundY, foot.y, ease);
+        scaleFactor = 1 - 0.35 * ease;
+        altitude = Phaser.Math.Linear(30, 8, ease);
+      }
+
+      const art = this.assets!.manifest!.sheets[HANGAR_FLIGHT]!;
+      const form = this.assets!.manifest!.towers.hangar?.[evolutionAt(tower.level).stage];
+      const baseSize = (form?.scale ?? 0.6) / 2.6;
+      const dx = x - image.x;
+      const dy = y - image.y;
+      if (progress < 0.18 && Math.hypot(targetX - deckX, targetY - deckY) > 1) {
+        flight.facing = Math.round(headDirection(targetX - deckX, targetY - deckY, projection) / 2) % 8;
+      } else if (Math.hypot(dx, dy) >= 0.25) {
+        flight.facing = Math.round(headDirection(dx, dy, projection) / 2) % 8;
+      }
+      image.setPosition(x, y)
+        .setDisplaySize(art.width * baseSize * scaleFactor, art.height * baseSize * scaleFactor)
+        .setFrame(flight.weapon * 8 + flight.facing)
+        .setVisible(true);
+
+      if (shadow) {
+        const shScale = Math.max(0.24, 0.42 - altitude * 0.004) * scaleFactor;
+        shadow.setPosition(gx, gy)
+          .setDisplaySize(44 * shScale, 26 * shScale)
+          .setAlpha(Math.max(0.18, 0.38 - altitude * 0.004))
+          .setVisible(bridge.controller.renderQuality.current <= 2);
+      }
+
       shots.clear();
-      const volley = (progress - .33) * 8;
-      if (volley >= 0 && volley < 3 && volley % 1 < .48) this.droneBurst(shots, x, y, targetX, targetY);
+      if (progress >= 0.44 && progress < 0.76) {
+        const volley = (progress - 0.44) / 0.32 * 3;
+        const burstIdx = Math.floor(volley);
+        if (burstIdx !== flight.lastBurst && burstIdx >= 0 && burstIdx < 3) {
+          flight.lastBurst = burstIdx;
+          this.r6Vfx?.onDroneLaser(x, y, targetX, targetY);
+        }
+        if (volley >= 0 && volley < 3 && volley % 1 < 0.48) {
+          this.droneBurst(shots, x, y, targetX, targetY);
+        }
+      }
     }
-    this.assets?.keepTowerSheets(sheets);
+    this.assets?.keepTowerSheets(sheets, time);
   }
 
   private droneBurst(g: Phaser.GameObjects.Graphics, x: number, y: number, tx: number, ty: number) {
@@ -195,8 +320,8 @@ export class TowerLayer {
     v.spinBoost = WIND_SPIN.boost;
   }
 
-  sync(s: RunState, time: number) {
-    if (this.r6) { this.syncR6(s, time); return; }
+  sync(s: RunState, time: number, delta = 16.67, enemyPosOf?: EnemyPosLookup, ambientTint?: number) {
+    if (this.r6) { this.syncR6(s, time, delta, enemyPosOf, ambientTint); return; }
     const { scene, bridge } = this.c;
     const seen = new Set<number>();
     for (const t of s.towers) {

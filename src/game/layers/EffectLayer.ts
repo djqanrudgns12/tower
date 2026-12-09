@@ -41,6 +41,10 @@ export class EffectLayer {
     this.callouts = c.scene.add.container(0, 0).setDepth(DEPTH.fx + 5);
   }
 
+  get combatVfx(): R6CombatVfx | null {
+    return this.r6Vfx;
+  }
+
   /** lift는 떠 있는 비행 적의 몸 높이(EnemyLayer.liftOf)다. 맞은 자리를 몸에 맞춘다. */
   onHit(e: Extract<DomainEvent, { type: 'hit' }>, lift = 0) {
     if (this.r6Vfx) {
@@ -70,6 +74,10 @@ export class EffectLayer {
 
   /** 화상 연기: 적 그림 위치에 작은 불씨. */
   onBurn(at: { x: number; y: number }) {
+    if (this.r6Vfx) {
+      this.r6Vfx.onBurn(at.x, at.y);
+      return;
+    }
     this.fx(ASSETS.projectile.puff, at.x, at.y - CELL_PX * 0.3, 0.3, 0xf08a3c);
   }
 
@@ -111,9 +119,15 @@ export class EffectLayer {
    * 번개는 타워→대상 순서로 이어지는 짧은 선, 화염은 맞은 자리의 불꽃, 근접은 맞은 자리의 섬광이다.
    * `lift`는 진화형 본체에 맞춰 올라간 무기 높이(TowerLayer.weaponLift)다.
    */
-  onStrike(e: Extract<DomainEvent, { type: 'strike' }>, lift = 0, enemyLift: (enemyId: number) => number = () => 0, mountX = 0) {
+  onStrike(
+    e: Extract<DomainEvent, { type: 'strike' }>,
+    lift = 0,
+    enemyLift: (enemyId: number) => number = () => 0,
+    mountX = 0,
+    muzzleOf?: (towerId: number, out: { x: number; y: number }, barrelIndex?: number) => boolean,
+  ) {
     if (this.r6Vfx) {
-      this.r6Vfx.strike(e, lift, enemyLift, mountX);
+      this.r6Vfx.strike(e, lift, enemyLift, mountX, muzzleOf);
       return;
     }
     const { scene, bridge } = this.c;
@@ -276,9 +290,16 @@ export class EffectLayer {
   }
 
   /** 단일 대상은 대상의 현재 위치를 향해 그리지만 도착 틱은 바꾸지 않는다(PRD §20.3). */
-  syncShots(s: RunState, alpha: number, progressOf: (enemyId: number, alpha: number) => number | null, liftOf: (towerId: number) => number = () => 0, enemyLift: (enemyId: number) => number = () => 0) {
+  syncShots(
+    s: RunState,
+    alpha: number,
+    progressOf: (enemyId: number, alpha: number) => number | null,
+    liftOf: (towerId: number) => number = () => 0,
+    enemyLift: (enemyId: number) => number = () => 0,
+    muzzleOf?: (towerId: number, out: { x: number; y: number }, barrelIndex?: number) => boolean,
+  ) {
     if (this.r6Vfx) {
-      this.r6Vfx.sync(s, alpha, liftOf);
+      this.r6Vfx.sync(s, alpha, liftOf, muzzleOf);
       return;
     }
     const { scene, bridge } = this.c;

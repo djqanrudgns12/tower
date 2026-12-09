@@ -193,6 +193,11 @@ export class EnemyLayer {
     return v ? { x: v.x, y: v.y } : null;
   }
 
+  /** 현재 그려진 적의 보간 월드 좌표와 비행 높이(읽기 전용, 제로 할당). */
+  enemyPosOf(enemyId: number): Readonly<{ x: number; y: number; lift: number }> | null {
+    return this.enemies.get(enemyId) ?? null;
+  }
+
   /** 지금 그려진 모든 적의 발밑 Y와 바운딩 박스. GroundLayer가 빈 칸 윤곽 표시 여부에 쓴다. */
   activeFootprints(): readonly EnemyFootprint[] {
     return this.footprints;

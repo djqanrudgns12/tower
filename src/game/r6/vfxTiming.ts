@@ -9,7 +9,16 @@ export type R6BiomeAmbient = 'meadow' | 'river' | 'ochre' | 'snow';
 const WEAPON_STAGE_SCALES = [1.0, 1.12, 1.25, 1.4] as const;
 
 export const railLanes = (level: number) => evolutionAt(level).weapon + 1;
-export const prismDelay = (index: number, reduced: boolean) => reduced ? 0 : 120 + index * 120;
+export const prismDelay = (index: number, reduced: boolean) => (reduced ? 0 : 55 + index * 55);
+
+/** 바이옴·주야간에 맞춘 타워 공통 환경 색조(V6/V7 광원과 통일). */
+export function towerAmbientTint(biome: R6BiomeAmbient, lightTheme: boolean): number {
+  if (!lightTheme) return 0xe6eef8;
+  if (biome === 'river') return 0xf4fbfc;
+  if (biome === 'ochre') return 0xfff6eb;
+  if (biome === 'snow') return 0xf2f7ff;
+  return 0xfffcf5;
+}
 
 /** 무기 단계(I~IV)에 맞춘 VFX 크기 배수. */
 export function weaponStageScale(level: number): number {
@@ -43,17 +52,17 @@ export function fragmentCount(kind: 'rail' | 'kill', quality: number, reduced: b
 
 /** 품질 단계별 Graphics 계층 도형 호출 예산. */
 export function vfxGraphicsBudget(quality: number): number {
-  if (quality <= 0) return 400;
-  if (quality === 1) return 200;
-  return 100;
+  if (quality <= 0) return 280;
+  if (quality === 1) return 140;
+  return 70;
 }
 
 /** 품질·접근성 설정에 따른 풀링 Image 파티클 동시 활성 상한. */
 export function vfxParticleCap(quality: number, reduced: boolean): number {
   if (reduced || quality >= 3) return 16;
-  if (quality === 2) return 36;
-  if (quality === 1) return 72;
-  return 120;
+  if (quality === 2) return 48;
+  if (quality === 1) return 96;
+  return 160;
 }
 
 export const SPECIES_KILL_TINTS: Readonly<Record<string, number>> = {

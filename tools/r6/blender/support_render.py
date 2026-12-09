@@ -11,7 +11,10 @@ import bastion_kit
 import hangar_kit
 import prism_kit
 from mortar_kit import SLOTS
-from mortar_render import CAMERA_RAY, CENTER_HEIGHT, DIRECTIONS, SURFACES, TILE, VIEW, batch, configure, space_parts, toon_materials
+from mortar_render import (
+    CAMERA_RAY, CENTER_HEIGHT, DIRECTIONS, SURFACES, TILE, VIEW,
+    batch, configure, project_offset_1x, space_parts, toon_materials,
+)
 
 
 KITS = {
@@ -136,6 +139,29 @@ def assemble(tower, kit, materials, stage, group, tile, direction=0, layer="form
                 copy_part(part, group, materials, finish, world, mounts[mount], accent)
 
 
+def extract_muzzles(tower, stages, head_pivot):
+    all_muzzles = []
+    for stage in stages:
+        tier = stage["weaponStage"]
+        sizing = proportions(tower, stage["level"])
+        pivot = Matrix.Translation((0, 0, CENTER_HEIGHT))
+        sizing = pivot @ sizing @ pivot.inverted()
+        dirs = []
+        for direction in range(DIRECTIONS):
+            yaw = Matrix.Rotation(direction * math.tau / DIRECTIONS, 4, "Z")
+            mounts = mounts_for(tower, tier, 0, yaw, "head")
+            if tower == "prism":
+                pt = sizing @ mounts["charge"][0] @ Vector((0, 0, 0.28))
+            elif tower == "hangar":
+                fleet = mounts["fleet"]
+                pt = sizing @ fleet[0] @ Vector((0, 0, 0.12)) if fleet else Vector((0, 0, CENTER_HEIGHT))
+            else:
+                pt = sizing @ mounts["dish"][0] @ Vector((0, 0.25, 0.34))
+            dirs.append([project_offset_1x(pt, head_pivot, CENTER_HEIGHT)])
+        all_muzzles.append(dirs)
+    return all_muzzles
+
+
 def save_kit(tower, stage, path, palette, linear):
     build, title, review, center = KITS[tower]
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -144,9 +170,15 @@ def save_kit(tower, stage, path, palette, linear):
     if tower == "prism":
         charged = materials["amber"].copy()
         charged.name = "R04 · amber-charge"
-        ramp = charged.node_tree.nodes.get("Color Ramp").color_ramp
-        for element in list(ramp.elements)[:-1]:
-            element.color = ramp.elements[-1].color
+        # 다면체 입체 음영을 잃지 않도록 B-Spline 5스톱 램프를 유지하고 명도와 발광 강도만 상향한다.
+        ramp_node = charged.node_tree.nodes.get("Color Ramp")
+        if ramp_node:
+            for element in ramp_node.color_ramp.elements:
+                r, g, b, a = element.color
+                element.color = (min(1.0, r * 1.28 + 0.05), min(1.0, g * 1.32 + 0.06), min(1.0, b * 1.45 + 0.04), a)
+        for node in charged.node_tree.nodes:
+            if node.type == "EMISSION":
+                node.inputs["Strength"].default_value = 1.42
         materials["amber-charge"] = charged
     for material in materials.values():
         material.use_fake_user = True
@@ -207,6 +239,7 @@ def render(tower, stages, out, kit_file, palette, linear, forms_only=False):
         "bodyPivot": project((0, 0, 0), center), "headPivot": pivot, "headAnchors": anchors,
         "headSheets": {name: [stage["level"] for stage in group] for name, group in head_groups.items()},
         "directions": DIRECTIONS, "reviewDirection": review,
+        "muzzles": extract_muzzles(tower, stages, pivot),
         "weapons": [{"stage": stage["weaponStage"], "level": stage["level"], "attack": stage["attack"]}
                     for stage in tiers],
         "grids": {name: batch(kit, materials, out / f"{name}.png", cells, cols, partial(assemble, tower), z)

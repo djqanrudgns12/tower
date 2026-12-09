@@ -21,8 +21,8 @@ PIVOT_Z = 2.85
 CAMERA_RAY = Vector((6, -8, 6)).normalized()
 LIGHT_RAY = Vector((-0.45, -0.65, 0.75)).normalized()
 PALETTE = {
-    "carbon": (18, 22, 27), "slate": (29, 36, 44), "line": (74, 85, 99),
-    "silver": (184, 192, 200), "amber": (230, 159, 36), "teal": (47, 181, 163),
+    "carbon": (26, 33, 44), "slate": (78, 92, 112), "line": (128, 142, 162),
+    "silver": (216, 222, 230), "amber": (242, 174, 48), "teal": (56, 200, 180),
 }
 SURFACES = {"steel": "line", "alloy": "line", "ceramic": "silver", "gold-trim": "silver"}
 

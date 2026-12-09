@@ -9,7 +9,7 @@ from support_mesh import arc, octahedron
 TITLES = {"rail": "레일 포탑", "cryo": "냉각 중계탑"}
 RAIL_HEIGHTS = (2.28, 2.63, 2.91, 3.07)
 CRYO_HEIGHT = 1.57
-RAIL_PITCH = (47, 53, 57, 63)
+RAIL_PITCH = (12, 14, 15, 16)
 RAIL_PORTS = (
     ((0, 1.98, .13),),
     ((-.29, 2.10, .13), (.29, 2.10, .13)),
@@ -54,9 +54,9 @@ def rail_base(kit):
         p.plate("옆 갑판 체결 띠", (-2.11, .32, .65), (.22, .97, .13), "silver", .067)
     with kit.part("base", "gilded-rails") as p:
         for sign in (-1, 1):
-            p.plates("기단 외곽 경사 레일", (sign * .87, -.04, 0), [(.03, .88, 1.59, .20),
-                     (.23, .90, 1.77, .22), (.51, .59, 1.03, .13)], "line", .036)
-            p.plate("경사 레일 테", (sign * 1.24, -.01, .21), (.19, 1.41, .09), "amber", .05)
+            p.plates("기단 외곽 경사 레일", (sign * 1.50, -.08, 0), [(.04, 1.12, 1.94, .22),
+                     (.28, 1.16, 2.08, .24), (.66, .82, 1.32, .16)], "line", .036)
+            p.plate("경사 레일 테", (sign * 1.94, -.04, .28), (.26, 1.68, .12), "amber", .05)
     for index, (name, top, w, d) in enumerate(zip(
         ("steel-neck", "alloy-neck", "ceramic-mast", "tapered-spire"), RAIL_HEIGHTS,
         (.93, 1.05, 1.37, 1.60), (.86, 1.05, 1.24, 1.12),
@@ -186,9 +186,9 @@ def rail_upgrades(kit):
             p.rod("마스트 격자 가로대", (x, -1.37, h), (x + .30, -1.37, h + .17), .041, "silver", steps=5)
         p.plate("틸 추적기 센서", (.85, -1.51, 1.68), (.33, .22, .20), "teal", .036)
     with kit.part("marking", "crown-inductor", "recoil") as p:
-        acceleration_ring(p, 2.62, "amber")
-        p.rod("표적 지시등 받침", (.59, -.67, .48), (.59, -.67, .94), .081, "slate")
-        p.plate("표적 지시등", (.59, -.67, .95), (.26, .28, .22), "teal", .08)
+        acceleration_ring(p, 2.74, "amber", radius=.78)
+        p.rod("표적 지시등 받침", (.62, -.67, .48), (.62, -.67, 1.32), .105, "slate")
+        p.plate("표적 지시등", (.62, -.67, 1.38), (.38, .38, .32), "teal", .08)
 
 
 def cryo_base(kit):

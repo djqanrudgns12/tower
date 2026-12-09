@@ -3,7 +3,7 @@ import { assetManifestSchema } from '../contracts/assetManifest';
 import { ENEMY_KINDS, TOWER_IDS } from '../contracts/balance';
 import { MAPS } from '../content';
 import type { DomainEvent } from '../domain/events';
-import { isR6Tower } from '../domain/r6Towers';
+import { evolutionAt, isR6Tower } from '../domain/r6Towers';
 import { positionAt } from '../domain/geometry';
 import { drawSprites } from './art';
 import { applyManifest, ASSETS, CELL_PX, entriesForMap, WORLD_H, WORLD_W } from './assets';
@@ -21,6 +21,7 @@ import { R6BattleAssets, R6_GROUND_KEY } from './r6/BattleAssets';
 import { resolveRunGrade } from './r6/mapPhase';
 import { isR6Battlefield } from './r6/manifest';
 import { projectField, r6Overview, R6_MAP_SCALE } from './r6/mapProjection';
+import { r6BiomeAmbientKind, towerAmbientTint } from './r6/vfxTiming';
 
 /**
  * 전장 장면: 층(지면·타워·적·효과·입력/선택 표시)을 만들고 카메라·미니맵과 사건 전달만 맡는다.
@@ -43,6 +44,12 @@ export class BattleScene extends Phaser.Scene {
   private cameraKey = '';
   private layoutKey = '';
   private lastLightTheme = true;
+  private readonly enemyPosLookup = (id: number) => this.enemyLayer.enemyPosOf(id);
+  private readonly enemyProgressLookup = (id: number, a: number) => this.enemyLayer.progressOf(id, a);
+  private readonly enemyLiftLookup = (id: number) => this.enemyLayer.liftOf(id);
+  private readonly towerLiftLookup = (id: number) => this.towerLayer.weaponLift(id);
+  private readonly towerMuzzleLookup = (id: number, out: { x: number; y: number }, barrel = 0) =>
+    this.towerLayer.muzzleWorldPos(id, out, barrel);
 
   constructor() { super('battle'); }
 
@@ -86,9 +93,10 @@ export class BattleScene extends Phaser.Scene {
     this.inputLayer = new InputLayer(c, p => Boolean(this.miniCam?.visible && p.x >= this.miniCam.x && p.y <= this.miniCam.y + this.miniCam.height));
     this.enemyLayer = new EnemyLayer(c, this.r6Assets);
     this.effects = new EffectLayer(c, Boolean(this.r6Assets));
-    this.towerLayer = new TowerLayer(c, this.r6Assets);
+    this.towerLayer = new TowerLayer(c, this.r6Assets, this.effects.combatVfx);
     if (!this.r6Assets || c.projected) this.ambient = new AmbientLayer(c);
     this.r6Assets?.prepareWave(this.bridge.controller.ctx, this.bridge.controller.state);
+    this.warmTowerStages();
     this.miniFrame = this.add.graphics().setDepth(DEPTH.ui + 1);
     this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H).setRoundPixels(false);
     this.cameras.main.ignore(this.miniFrame);
@@ -98,6 +106,21 @@ export class BattleScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.DESTROY, () => this.offEvents?.());
     this.resizeToHost();
     this.ground.applyMood(true);
+  }
+
+  private warmTowerStages() {
+    if (!this.r6Assets) return;
+    const { state } = this.bridge.controller;
+    const reduced = this.bridge.reducedMotion;
+    for (const tower of state.towers) {
+      if (!isR6Tower(tower.type)) continue;
+      const curStage = evolutionAt(tower.level).stage;
+      this.r6Assets.prepareTowerStage(tower.type, curStage, reduced);
+      if (tower.level < 20) {
+        const nextStage = evolutionAt(Math.min(20, tower.level + 2)).stage;
+        if (nextStage !== curStage) this.r6Assets.prepareTowerStage(tower.type, nextStage, reduced);
+      }
+    }
   }
 
   private publishIcons() {
@@ -199,7 +222,12 @@ export class BattleScene extends Phaser.Scene {
         this.towerLayer.onFire(e);
       } else if (e.type === 'strike') {
         this.towerLayer.onStrike(e);
-        this.effects.onStrike(e, this.towerLayer.weaponLift(e.towerId), enemyLift, this.towerLayer.weaponOffset(e.towerId));
+        this.effects.onStrike(e, this.towerLayer.weaponLift(e.towerId), this.enemyLiftLookup, this.towerLayer.weaponOffset(e.towerId), this.towerMuzzleLookup);
+      } else if (e.type === 'towerStage') {
+        const tower = state.towers.find(t => t.id === e.towerId);
+        if (tower && isR6Tower(tower.type) && tower.level < 20) {
+          this.r6Assets?.prepareTowerStage(tower.type, evolutionAt(Math.min(20, tower.level + 2)).stage, this.bridge.reducedMotion);
+        }
       } else if (e.type === 'towerUnlocked' && isR6Tower(e.tower)) {
         this.r6Assets?.towerUnlocked(e.tower, () => this.publishIcons());
       } else if (e.type === 'hazardPlaced') {
@@ -214,6 +242,7 @@ export class BattleScene extends Phaser.Scene {
       } else if (e.type === 'phase') {
         if (e.phase === 'PREP_QUIZ') this.ground.applyMood(false);
         if (e.phase === 'PREP_QUIZ' || e.phase === 'BATTLE') this.r6Assets?.prepareWave(this.bridge.controller.ctx, state);
+        if (e.phase === 'PREP_QUIZ' || e.phase === 'BUILD') this.warmTowerStages();
       }
     }
   };
@@ -230,13 +259,16 @@ export class BattleScene extends Phaser.Scene {
     const s = controller.state;
     const alpha = controller.alpha;
     this.enemyLayer.advance(s);
-    this.towerLayer.sync(s, time);
+    this.enemyLayer.sync(s, time, alpha, delta);
+    const ambientTint = this.r6Assets
+      ? towerAmbientTint(r6BiomeAmbientKind(controller.ctx.map.id, resolveRunGrade(controller)), this.bridge.lightTheme)
+      : undefined;
+    this.towerLayer.sync(s, time, delta, this.enemyPosLookup, ambientTint);
     this.ambient?.update(delta, controller.renderQuality.current >= 2);
     this.ground.syncAtmosphere(time, delta, s.phase);
-    this.enemyLayer.sync(s, time, alpha, delta);
     this.ground.syncPads(s, delta, this.enemyLayer.activeFootprints());
     this.effects.syncHazards(s, alpha);
-    this.effects.syncShots(s, alpha, (id, a) => this.enemyLayer.progressOf(id, a), id => this.towerLayer.weaponLift(id), id => this.enemyLayer.liftOf(id));
+    this.effects.syncShots(s, alpha, this.enemyProgressLookup, this.towerLiftLookup, this.enemyLiftLookup, this.towerMuzzleLookup);
     this.inputLayer.draw(s);
     const v = this.cameras.main.worldView;
     if (this.miniCam?.visible) this.miniFrame.clear().lineStyle(6, 0xf5ebd4, 1).strokeRect(v.x, v.y, v.width, v.height);

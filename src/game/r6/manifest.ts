@@ -77,6 +77,15 @@ const sheet = z.strictObject({
   file2x: path('.webp').optional(), artifactHash: hash.optional(), artifactHash2x: hash.optional(),
 }).refine(s => s.pivot[0] < s.width && s.pivot[1] < s.height && (!s.artifactHash2x || s.file2x));
 const frameIndex = z.int().min(0).max(255);
+const muzzlePoint = z.tuple([z.number(), z.number()]);
+const muzzles16 = z.array(z.array(muzzlePoint).min(1).max(4)).length(16);
+const proceduralAttack = z.strictObject({
+  mode: z.literal('procedural'),
+  fps: z.int().min(1).max(60),
+  recoilPx: z.number().min(0).max(24),
+  recoverMs: z.number().min(60).max(600),
+  pitchKick: z.number().min(0).max(0.25).optional(),
+});
 const directionalAttack = z.strictObject({
   fps: z.int().min(1).max(60),
   sheets: z.tuple([key, key]),
@@ -89,10 +98,11 @@ const legacyAttack = z.strictObject({
     sheet: key, direction: z.int().min(0).max(15), first: frameIndex, count: z.int().min(1).max(30),
   }).optional(),
 });
-const attack = z.union([directionalAttack, legacyAttack]);
+const attack = z.union([directionalAttack, proceduralAttack, legacyAttack]);
 const towerForm = z.strictObject({
   body: key, bodyFrame: frameIndex, head: key,
   mount: pivot, scale: z.number().positive().max(3), attack,
+  muzzles: muzzles16.optional(),
 });
 const forms = z.array(towerForm).length(11);
 const sheets = z.record(key, sheet);
@@ -100,10 +110,11 @@ const towerReferences = (tower: TowerFormArt[], catalog: Record<string, R6Sheet>
   const body = catalog[form.body];
   const head = catalog[form.head];
   const { attack } = form;
-  const clip = 'clip' in attack && attack.clip;
   const hasAttack = 'sheets' in attack
     ? attack.sheets[0] !== attack.sheets[1] && attack.sheets.every(id => catalog[id]?.count === attack.frames * 8)
-    : !clip || clip.first + clip.count <= (catalog[clip.sheet]?.count ?? 0);
+    : 'mode' in attack
+      ? true
+      : !attack.clip || attack.clip.first + attack.clip.count <= (catalog[attack.clip.sheet]?.count ?? 0);
   return body && head?.count === 16 && form.bodyFrame < body.count &&
     form.mount[0] < body.width && form.mount[1] < body.height && hasAttack;
 });
@@ -115,6 +126,11 @@ export const towerPackPath = (id: R6TowerId) => `towers/${id}/pack.json`;
 const rig = z.strictObject({
   file: path('.json'), scale: z.number().positive().max(8),
   walk: key, hit: key.optional(), fall: key.optional(),
+  stridePx: z.number().positive().max(200).optional(),
+  archetype: z.enum(['biped', 'quadruped', 'flying', 'wheeled', 'swarm', 'crystal']).optional(),
+  fallStyle: z.enum(['elf', 'human', 'machine', 'insect', 'stone']).optional(),
+  bossSkillStyle: z.enum(['stance', 'charge', 'rally', 'summon']).optional(),
+  bossEnter: key.optional(),
 });
 const actor = z.strictObject({ rig: key, skin: z.string().min(1) });
 export const monsterPackSchema = z.strictObject({

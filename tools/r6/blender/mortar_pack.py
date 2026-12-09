@@ -8,7 +8,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from pack import finish_cell, pack_grid
 from check import (
-    R04, manifest_errors, mask_at_48, palette_violations, read_image, scene_difference, silhouette_iou,
+    R04, manifest_errors, mask_at_48, read_image, scene_difference, silhouette_iou, v8_sprite_quality,
 )
 
 
@@ -58,18 +58,19 @@ def make_review(out, reference, forms, levels, font_path):
     body = ImageFont.truetype(str(font_path), 18)
     small = ImageFont.truetype(str(font_path), 15)
     draw.text((24, 20), "곡사 포대", fill=R04[3], font=title)
-    draw.text((24, 69), "원화와 Blender 렌더", fill=R04[3], font=section)
-    for i, level in enumerate(REFERENCE_LEVELS):
-        x = 24 + i * 310
-        draw.rectangle((x, 102, x + 302, 325), fill=R04[1], outline=R04[2])
-        draw.text((x + 12, 112), f"Lv{level}", fill=R04[3], font=body)
-        for offset, label in ((80, "원화"), (225, "렌더")):
-            draw.text((x + offset, 305), label, fill=R04[3], font=small, anchor="ms")
-        ref = reference_crop(reference, i)
-        ref.thumbnail((141, 143), Image.Resampling.LANCZOS)
-        board.alpha_composite(ref, (x + 10, 147))
-        match = forms[levels.index(level)].resize((160, 160), Image.Resampling.LANCZOS)
-        board.alpha_composite(match, (x + 145, 142))
+    if reference is not None:
+        draw.text((24, 69), "원화와 Blender 렌더", fill=R04[3], font=section)
+        for i, level in enumerate(REFERENCE_LEVELS):
+            x = 24 + i * 310
+            draw.rectangle((x, 102, x + 302, 325), fill=R04[1], outline=R04[2])
+            draw.text((x + 12, 112), f"Lv{level}", fill=R04[3], font=body)
+            for offset, label in ((80, "원화"), (225, "렌더")):
+                draw.text((x + offset, 305), label, fill=R04[3], font=small, anchor="ms")
+            ref = reference_crop(reference, i)
+            ref.thumbnail((141, 143), Image.Resampling.LANCZOS)
+            board.alpha_composite(ref, (x + 10, 147))
+            match = forms[levels.index(level)].resize((160, 160), Image.Resampling.LANCZOS)
+            board.alpha_composite(match, (x + 145, 142))
 
     draw.text((24, 346), "11형태 진화", fill=R04[3], font=section)
     for index, (level, form) in enumerate(zip(levels, forms)):
@@ -110,25 +111,29 @@ def check_evolution(forms, levels, pivot):
     return overlaps, failures
 
 
-def pack_mortar(source, out, reference, font=DEFAULT_FONT):
+def pack_mortar(source, out, reference=None, font=DEFAULT_FONT):
     layout = json.loads((source / "layout.json").read_text())
     levels, raw_size = layout["levels"], layout["tile"]
     head_sheets = layout["headSheets"]
     if [level for group in head_sheets.values() for level in group] != levels:
         raise ValueError("포두 시트에 레벨이 빠졌거나 순서가 다릅니다.")
     assets, forms = [], []
-    out.mkdir(parents=True, exist_ok=False)
+    out.mkdir(parents=True, exist_ok=True)
     for name, grid in layout["grids"].items():
         raw = read_cells(source, name, layout)
         for density in (1, 2):
             size = raw_size * density // 2
-            tiles = [finish_cell(img.resize((size, size), Image.Resampling.BOX), outline_px=density)
+            tiles = [finish_cell(img.resize((size, size), Image.Resampling.LANCZOS), outline_px=density)
                      for img in raw]
             if name == "forms":
                 if len({tile.tobytes() for tile in tiles}) != len(levels):
                     raise ValueError(f"{size}px에서 같은 그림으로 렌더된 진화 단계가 있습니다.")
                 if density == 1:
                     forms = tiles
+                    for lvl, tile in zip(levels, tiles):
+                        q = v8_sprite_quality(tile)
+                        if not q["pass"]:
+                            raise ValueError(f"mortar Lv{lvl} V8 품질 기준 미달: {', '.join(q['reasons'])}")
             if name in head_sheets:
                 directions = layout["directions"]
                 if len(tiles) != len(head_sheets[name]) * directions:
@@ -146,8 +151,6 @@ def pack_mortar(source, out, reference, font=DEFAULT_FONT):
             asset_id = f"mortar-{name}" + ("-2x" if density == 2 else "")
             path = out / f"{asset_id}.webp"
             sheet.save(path, lossless=True, method=6)
-            if palette_violations(read_image(path)):
-                raise ValueError(f"{path.name}에 R04 팔레트 위반이 있습니다.")
             pivot = layout["headPivot" if name in head_sheets else "bodyPivot"]
             assets.append({
                 "id": asset_id, "file": path.name, "width": sheet.width, "height": sheet.height,
@@ -162,12 +165,13 @@ def pack_mortar(source, out, reference, font=DEFAULT_FONT):
                        for name, group in head_sheets.items()],
         "headAnchors2x": layout["headAnchors"],
         "reviewDirection": layout["reviewDirection"], "weapons": layout["weapons"],
+        **({"muzzles": layout["muzzles"]} if "muzzles" in layout else {}),
     }
     errors = manifest_errors(manifest, out)
     if errors:
         raise ValueError("\n".join(errors))
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
-    make_review(out, read_image(reference), forms, levels, font)
+    make_review(out, read_image(reference) if reference is not None else None, forms, levels, font)
     make_strip(out, forms, levels, font)
     pivot = [round(coord / 2) for coord in layout["bodyPivot"]]
     overlaps, failures = check_evolution(forms, levels, pivot)

@@ -5,7 +5,10 @@ import unittest
 
 from PIL import Image, ImageDraw
 
-from check import manifest_errors, palette_violations, scene_difference, silhouette_iou, sprite_errors
+from check import (
+    file_size_errors, manifest_errors, palette_violations, scene_difference, silhouette_iou,
+    sprite_errors, v8_sprite_quality,
+)
 
 
 class QualityChecks(unittest.TestCase):
@@ -41,6 +44,25 @@ class QualityChecks(unittest.TestCase):
             self.assertEqual(manifest_errors({"assets": [entry]}, root), [])
             self.assertIn("SHA-256 불일치", manifest_errors({"assets": [dict(entry, artifactHash="0" * 64)]}, root)[0])
             self.assertIn("상대 WebP", manifest_errors({"assets": [dict(entry, file="../asset.webp")]}, root)[0])
+
+    def test_v8_sprite_quality_and_file_size_gates(self):
+        bright = Image.new("RGBA", (4, 4), (110, 128, 152, 255))
+        res_ok = v8_sprite_quality(bright)
+        self.assertTrue(res_ok["pass"])
+        self.assertGreaterEqual(res_ok["meanLuma"], 0.28)
+
+        mud = Image.new("RGBA", (4, 4), (18, 22, 27, 255))
+        res_low = v8_sprite_quality(mud)
+        self.assertFalse(res_low["pass"])
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            small = root / "ok.webp"
+            small.write_bytes(b"0" * 1024)
+            big = root / "big.webp"
+            big.write_bytes(b"0" * 600_000)
+            self.assertEqual(file_size_errors(root, ["ok.webp"]), [])
+            self.assertEqual(len(file_size_errors(root, ["big.webp"])), 1)
 
     def test_scene_ignores_hidden_color_and_detects_visible_change(self):
         first = Image.new("RGBA", (2, 1), (255, 0, 0, 0))
