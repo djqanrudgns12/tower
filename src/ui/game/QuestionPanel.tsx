@@ -1,7 +1,7 @@
 import { BattleIcon } from './BattleIcon';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { OptionId } from '../../contracts/questions';
-import type { QuestionView } from '../../application/view';
+import type { LastCorrectReview, QuestionView } from '../../application/view';
 import { DEFAULTS } from '../../content';
 import { LineIcon } from '../icons/LineIcon';
 import { Button, Card } from '../kit';
@@ -26,6 +26,10 @@ interface Props {
   variant: 'seam' | 'wide' | 'narrow';
   keepTwoColumns?: boolean;
   showKeyHints?: boolean;
+  /** 문항 숫자 단축키(1~4)가 현재 활성 상태인지(전장 초점 중에는 false). */
+  hotkeyActive?: boolean;
+  /** 직전 정답 1건의 뜻·해설(선택 열람용, null이면 단추 숨김). */
+  lastCorrectReview?: LastCorrectReview | null;
   /** 2×2 배치에 필요한 칸 최소 너비(계약 layout.optionGrid). */
   twoByTwoMinPx?: number;
   onAnswer(choice: OptionId): void;
@@ -50,6 +54,8 @@ export function QuestionPanel({
   variant,
   keepTwoColumns = false,
   showKeyHints = true,
+  hotkeyActive = true,
+  lastCorrectReview = null,
   twoByTwoMinPx = GRID.twoByTwoMinCellWidthPx,
   onAnswer,
   onSkip,
@@ -61,15 +67,22 @@ export function QuestionPanel({
   const explainRef = useRef<HTMLDivElement>(null);
   const nextBtnRef = useRef<HTMLButtonElement>(null);
   const firstOptionRef = useRef<HTMLButtonElement>(null);
+  const reviewBtnRef = useRef<HTMLButtonElement>(null);
   const hadQuestionFocusRef = useRef(false);
   const prevEncounterIdRef = useRef<number | null>(null);
   const prevMissedRef = useRef(false);
   const prevCanNextRef = useRef(false);
   const [columns, setColumns] = useState<{ key: string; cols: 1 | 2 }>({ key: '', cols: 2 });
+  const [reviewOpenFor, setReviewOpenFor] = useState<number | null>(null);
   const armed = useRef<string | null>(null);
-  const keyReady = useRef(false);
+  const heldKeysRef = useRef<Set<string>>(new Set());
+  const blockedKeysRef = useRef<Set<string>>(new Set());
   const answered = question.chosen !== null;
   const fb = question.feedback;
+  const prevCorrectReview = lastCorrectReview && lastCorrectReview.encounterId !== question.encounterId
+    ? lastCorrectReview
+    : null;
+  const reviewOpen = prevCorrectReview !== null && reviewOpenFor === question.encounterId;
   const isInsidePanel = useCallback((node: EventTarget | null) => {
     const panelEl = optionsRef.current?.closest('section');
     return Boolean(panelEl && node instanceof Node && panelEl.contains(node));
@@ -118,7 +131,8 @@ export function QuestionPanel({
   }, [isInsidePanel]);
 
   useEffect(() => {
-    keyReady.current = false;
+    // 직전 문항에서 꾹 누른 채 넘어온 키만 차단해 마우스·터치 뒤 첫 숫자키 입력은 즉시 받는다(WP-B2).
+    blockedKeysRef.current = new Set(heldKeysRef.current);
     armed.current = null;
     const prevId = prevEncounterIdRef.current;
     prevEncounterIdRef.current = question.encounterId;
@@ -126,17 +140,26 @@ export function QuestionPanel({
       const active = document.activeElement;
       const onField = Boolean((active as HTMLElement | null)?.closest('[data-keyscope="field"]'));
       const onDialog = Boolean(document.querySelector('[role="dialog"]'));
-      if (!onField && !onDialog && (hadQuestionFocusRef.current || active === document.body || active === document.documentElement)) {
+      if (!onField && !onDialog && (hadQuestionFocusRef.current || active === document.body || active === document.documentElement || isInsidePanel(active))) {
         requestAnimationFrame(() => firstOptionRef.current?.focus({ preventScroll: true }));
       }
     }
-  }, [question.encounterId, answered]);
+  }, [question.encounterId, answered, isInsidePanel]);
 
   useEffect(() => {
+    const keyId = (e: KeyboardEvent) => e.code || e.key;
     const down = (e: KeyboardEvent) => {
+      const id = keyId(e);
+      if (!e.repeat) heldKeysRef.current.add(id);
       if (e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'Escape' && reviewOpen) {
+        e.preventDefault();
+        setReviewOpenFor(null);
+        requestAnimationFrame(() => reviewBtnRef.current?.focus({ preventScroll: true }));
+        return;
+      }
       if ((e.target as HTMLElement | null)?.closest('input, textarea, [contenteditable], [data-keyscope="field"], [role="dialog"]')) return;
-      if (!keyReady.current) return;
+      if (blockedKeysRef.current.has(id)) return;
       const index = ['1', '2', '3', '4'].indexOf(e.key);
       if (index >= 0 && !answered) {
         e.preventDefault();
@@ -146,16 +169,24 @@ export function QuestionPanel({
         handleNext();
       }
     };
-    const up = () => {
-      keyReady.current = true;
+    const up = (e: KeyboardEvent) => {
+      const id = keyId(e);
+      heldKeysRef.current.delete(id);
+      blockedKeysRef.current.delete(id);
+    };
+    const blur = () => {
+      heldKeysRef.current.clear();
+      blockedKeysRef.current.clear();
     };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
+    window.addEventListener('blur', blur);
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', blur);
     };
-  }, [question, answered, fb?.canNext, handleAnswer, handleNext]);
+  }, [question, answered, fb?.canNext, reviewOpen, handleAnswer, handleNext]);
 
   const stateOf = (id: OptionId) => {
     if (!answered) return undefined;
@@ -181,9 +212,15 @@ export function QuestionPanel({
     const active = document.activeElement;
     const lostOrInside = !active || active === document.body || active === document.documentElement || isInsidePanel(active);
     if (missed && !prevMissedRef.current && !canNext && lostOrInside) {
-      requestAnimationFrame(() => explainRef.current?.focus({ preventScroll: true }));
+      requestAnimationFrame(() => {
+        explainRef.current?.focus({ preventScroll: true });
+        explainRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      });
     } else if (missed && canNext && !prevCanNextRef.current && (active === explainRef.current || lostOrInside)) {
-      requestAnimationFrame(() => nextBtnRef.current?.focus({ preventScroll: true }));
+      requestAnimationFrame(() => {
+        nextBtnRef.current?.focus({ preventScroll: true });
+        nextBtnRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      });
     }
     prevMissedRef.current = missed;
     prevCanNextRef.current = missed && canNext;
@@ -191,6 +228,7 @@ export function QuestionPanel({
   // 오답 이유는 해설 칸 맨 위 한 줄(옛 문제판 B3). 해설·이유는 읽는 글이라 글자 크기 설정을 따른다(--read-font).
   const explain = missed ? (
     <div ref={explainRef} tabIndex={-1} role="region" aria-label="문제 해설" className={css.explainBox}>
+      <p className="sr-only" role="status">오답 해설이 열렸어요.</p>
       <div className={css.explainText} tabIndex={0} data-content>
         <p className="sr-only">{answerLine(fb.correctText)}</p>
         {fb.chosenRationale && (
@@ -200,6 +238,9 @@ export function QuestionPanel({
           </p>
         )}
         <p className={css.explain} data-explain>{fb.explanation}</p>
+        {phase.tone !== 'prep' && (
+          <p className={css.battleMoveNote}>전투 중 해설을 읽는 동안에도 적은 계속 다가와요.</p>
+        )}
       </div>
       <Button ref={nextBtnRef} variant="primary" block disabled={!fb.canNext} onClick={handleNext}>
         {fb.canNext ? '다음 문제' : readLock(fb.secondsLeft)}
@@ -221,11 +262,23 @@ export function QuestionPanel({
   const panelClass = variant === 'seam' ? css.seam : variant === 'wide' ? css.wide : css.narrow;
 
   return (
-    <Card as="section" float className={`${css.panel} ${panelClass}`} aria-label="어휘 문제">
+    <Card
+      as="section"
+      float
+      className={`${css.panel} ${panelClass}`}
+      data-hotkey-muted={(showKeyHints && !hotkeyActive) || undefined}
+      aria-label="어휘 문제"
+    >
       {fb?.result === 'correct' && <span key={question.encounterId} className={css.correctPulse} aria-hidden="true" />}
       <div className={css.main} data-content>
+        {showKeyHints && !hotkeyActive && (
+          <span className="sr-only">전장에 초점이 있어 숫자키는 타워 고르기에 쓰여요.</span>
+        )}
         <p className={css.stem}>
           <span className={css.tag} data-tone={phase.tone}>{phase.text}</span>
+          {(question.wrapup || phase.text === '마무리') && (
+            <span className={css.wrapupHint}>방어 성공 · 풀면 다음 웨이브</span>
+          )}
           {prep && (
             <span className={css.dots} role="img" aria-label={question.label}>
               {Array.from({ length: prep.target }, (_, i) => (
@@ -253,6 +306,17 @@ export function QuestionPanel({
             </span>
           )}
           <Stem text={question.stem} />
+          {prevCorrectReview && (
+            <button
+              ref={reviewBtnRef}
+              type="button"
+              className={css.recentCorrectBtn}
+              aria-expanded={reviewOpen}
+              onClick={() => setReviewOpenFor(cur => (cur === question.encounterId ? null : question.encounterId))}
+            >
+              직전 정답 뜻
+            </button>
+          )}
         </p>
         <div ref={optionsRef} className={css.options} data-cols={cols} role="group" aria-label="보기">
           {question.options.map((o, i) => {
@@ -277,7 +341,11 @@ export function QuestionPanel({
                   handleAnswer(o.id);
                 }}
               >
-                {showKeyHints && <span className={css.num} aria-hidden="true">{i + 1}</span>}
+                {showKeyHints && (
+                  <span className={css.num} data-active={hotkeyActive || undefined} aria-hidden="true">
+                    {i + 1}
+                  </span>
+                )}
                 <span data-option-text className={css.optionText}>{o.text}</span>
                 <span className={css.seal}>
                   {state === 'correct' && <LineIcon name="hud/check" size={24} />}
@@ -317,6 +385,24 @@ export function QuestionPanel({
           </>
         )}
       </div>
+      {reviewOpen && prevCorrectReview && (
+        <div className={css.recentCorrectCard} role="region" aria-label="방금 맞힌 낱말 해설" data-content>
+          <div className={css.recentCorrectHead}>
+            <strong>{prevCorrectReview.lemma} · {prevCorrectReview.answerText}</strong>
+            <button
+              type="button"
+              className={css.recentCorrectClose}
+              onClick={() => {
+                setReviewOpenFor(null);
+                requestAnimationFrame(() => reviewBtnRef.current?.focus({ preventScroll: true }));
+              }}
+            >
+              닫기
+            </button>
+          </div>
+          <p className={css.recentCorrectBody}>{prevCorrectReview.explanation}</p>
+        </div>
+      )}
     </Card>
   );
 }

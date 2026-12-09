@@ -611,6 +611,8 @@ export function GameScreen({
     if (!r.ok) showFlash(commandErrorText(r.error));
     else {
       setFlash(null);
+      setLastBuilt(null);
+      clear();
       setCoachDone(d => markCoachDone(d, 'start'));
     }
   };
@@ -779,6 +781,8 @@ export function GameScreen({
         keepTwoColumns={fitBattle}
         twoByTwoMinPx={DEFAULTS.layout.optionGrid.twoByTwoMinCellWidthPx}
         showKeyHints={showKeyHints}
+        hotkeyActive={!fieldFocused && !paused && !evolveOpen && !recruitOpen}
+        lastCorrectReview={view.lastCorrectReview}
         onAnswer={onAnswer}
         onSkip={onSkip}
         onNext={onNext}
@@ -821,7 +825,17 @@ export function GameScreen({
         onBlur={() => setFieldFocused(false)}
       />
       <p id="field-keys" className="sr-only">{FIELD_KEY_HINT}</p>
-      <p className="sr-only" aria-live="polite">{keyboardSlotId ? slotDescription(controller.ctx, view, keyboardSlotId) : ''}</p>
+      <p className="sr-only" aria-live="polite">
+        {keyboardSlotId
+          ? `${slotDescription(controller.ctx, view, keyboardSlotId)} · ${
+              occupied.has(keyboardSlotId)
+                ? '엔터로 강화·되돌리기 메뉴 열기'
+                : armed
+                  ? '엔터로 바로 설치'
+                  : '엔터로 타워 고르기'
+            }`
+          : ''}
+      </p>
       <div data-overlay>
         <FieldOverlay
           balance={b}

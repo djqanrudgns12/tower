@@ -798,3 +798,38 @@ for (const [w, h] of [[390, 844], [560, 900]] as const) {
     await expect(panel.locator('[data-stake] [data-shown]')).toHaveText(seen);
   });
 }
+
+test('WP-B3: 전투 시작 시 되돌리기 칩이 즉시 닫히고, WAVE_WRAPUP에서는 방어 성공·마무리 문제를 안내한다', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await newGame(page);
+  await finishPrep(page);
+
+  // 길 옆 8번 받침(garden_u-s08)에 설치해 되돌리기 칩이 열린 상태로 전투 시작
+  const s08 = garden.slots.find(s => s.id === 'garden_u-s08')!;
+  await page.getByRole('listbox', { name: '타워 칸' }).getByRole('option', { name: /레일 포탑/ }).click();
+  await tapCell(page, s08.x, s08.y);
+  await towerCount(page, 1);
+  await expect(page.getByRole('button', { name: /^설치 되돌리기/ })).toBeVisible();
+
+  await page.getByRole('button', { name: '전투 시작' }).click();
+  await expect(battleTag(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^설치 되돌리기/ })).toHaveCount(0);
+
+  // WAVE_WRAPUP 국면에서 HUD·문제 카드 다음 행동 안내 확인
+  await openQaScene(page, 'recruit-fixture', s => {
+    s.config.balanceVersion = '2.0.0';
+    s.config.availableTowers = ['rail', 'mortar', 'cryo', 'prism', 'hangar', 'bastion'] as unknown as typeof s.config.availableTowers;
+    s.owned = ['rail', 'mortar', 'cryo', 'prism'] as unknown as typeof s.owned;
+    s.draft = null;
+    s.phase = 'WAVE_WRAPUP';
+    s.wave = 1;
+    s.completedWave = 1;
+    s.enemies = [];
+    s.battle = null;
+    s.quiz.feedback = null;
+    Object.assign(s.quiz.current!, { phase: 'battle', wrapup: true, answer: null });
+  });
+  await expect(page.getByRole('status', { name: '방어 성공 · 마무리 문제를 풀면 다음 웨이브' })).toBeVisible();
+  const panel = page.getByRole('region', { name: '어휘 문제' });
+  await expect(panel.getByText('방어 성공 · 풀면 다음 웨이브')).toBeVisible();
+});

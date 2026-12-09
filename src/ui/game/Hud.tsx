@@ -157,11 +157,24 @@ export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, r
           </span>
         )}
         {!phone && (
-          <span className={css.stat} role="img" aria-label={`남은 적 ${remaining}마리`} title="남은 적">
-            <LineIcon name="hud/enemies" size={16} />
-            <span className={css.metricLabel} aria-hidden="true">남은 적</span>
-            <strong>{fmtNumber(remaining)}</strong>
-          </span>
+          view.phase === 'WAVE_WRAPUP' ? (
+            <span
+              className={`${css.stat} ${css.wrapup}`}
+              role="status"
+              aria-label="방어 성공 · 마무리 문제를 풀면 다음 웨이브"
+              title="방어 성공 · 마무리 문제를 풀면 다음 웨이브"
+            >
+              <LineIcon name="hud/check" size={16} />
+              <span className={css.metricLabel} aria-hidden="true">방어 성공</span>
+              <strong>마무리 문제</strong>
+            </span>
+          ) : (
+            <span className={css.stat} role="img" aria-label={`남은 적 ${remaining}마리`} title="남은 적">
+              <LineIcon name="hud/enemies" size={16} />
+              <span className={css.metricLabel} aria-hidden="true">남은 적</span>
+              <strong>{fmtNumber(remaining)}</strong>
+            </span>
+          )
         )}
         {flames}
         {!phone && relics}

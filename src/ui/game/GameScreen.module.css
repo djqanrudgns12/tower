@@ -143,6 +143,22 @@
   z-index: 4;
   width: max-content;
   max-width: 90%;
+  pointer-events: none;
+}
+
+/* 세로 스택(.modeS)에서는 타워 줄을 덮지 않도록 문제 카드 위 독립 행에 배치한다(WP-B1). */
+.modeS .questionWrap {
+  display: grid;
+  gap: var(--s2);
+}
+
+.modeS .questionWrap > .coach {
+  position: static;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  width: 100%;
+  max-width: 100%;
 }
 
 /* 준비 바·연습 끝·판 끝: 문제 카드와 같은 종이 카드, 같은 수직선. */
@@ -280,7 +296,7 @@
   z-index: 4;
 }
 
-/* 코치 한 문장(첫 판·연습 판): 지금 할 조작 옆에 뜬 종이 쪽지. */
+/* 코치 한 문장(첫 판·연습 판): 지금 할 조작 옆에 뜬 종이 쪽지. 비대화형이라 터치를 가로채지 않는다. */
 .coach {
   margin: 0;
   padding: var(--s2) var(--s3);
@@ -291,6 +307,7 @@
   font-weight: 700;
   line-height: 1.4;
   box-shadow: var(--float);
+  pointer-events: none;
 }
 
 .coachField {

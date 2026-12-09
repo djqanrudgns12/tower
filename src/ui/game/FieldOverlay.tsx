@@ -82,7 +82,9 @@ export function FieldOverlay(p: Props) {
   const pillarRect = p.pillar ? rectOf(p.pillar.slotId) : null;
   // 작은 고르기 메뉴나 도구 묶음이 열린 동안에는 되돌리기 칩을 따로 띄우지 않아 전장 위 말풍선 겹침을 막는다.
   const undoTower = p.undo && p.undo.undoable && !p.slotId && !p.tower ? p.undo : null;
+  const undoSlot = undoTower ? slotOf(undoTower.slotId) : null;
   const undoRect = undoTower ? rectOf(undoTower.slotId) : null;
+  const undoPlace = resolveUndoPlace(undoSlot, p.map.pathCells, p.map.gridHeight);
   const activePopover = menuSlot !== null || toolSlot !== null;
 
   return (
@@ -151,7 +153,7 @@ export function FieldOverlay(p: Props) {
           cell={undoRect}
           boxW={p.boxW}
           boxH={p.boxH}
-          place="above"
+          place={undoPlace}
           avoidTopLeft={p.avoidTopLeft}
           avoidBottom={p.avoidBottom}
         >
@@ -231,6 +233,21 @@ export function TowerTools(p: Pick<Props, 'balance' | 'gold' | 'onUpgrade' | 'on
       )}
     </div>
   );
+}
+
+/** 설치 직후 되돌리기 칩이 인접 적 이동 경로(pathCells)나 상단 경계를 가리지 않도록 안전 방향(위·아래·옆)을 고른다. */
+export function resolveUndoPlace(
+  slot: { x: number; y: number } | null,
+  pathCells: ReadonlyArray<readonly [number, number]>,
+  gridHeight: number,
+): 'above' | 'below' | 'side' {
+  if (!slot) return 'above';
+  const onPath = new Set(pathCells.map(([px, py]) => `${px},${py}`));
+  const aboveBlocked = slot.y <= 0 || onPath.has(`${slot.x},${slot.y - 1}`);
+  if (!aboveBlocked) return 'above';
+  const belowBlocked = slot.y + 1 >= gridHeight || onPath.has(`${slot.x},${slot.y + 1}`);
+  if (!belowBlocked) return 'below';
+  return 'side';
 }
 
 /**

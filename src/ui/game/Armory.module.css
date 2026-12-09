@@ -239,15 +239,18 @@
   display: inline-grid;
   place-items: center;
   border-radius: var(--radius-xs, 6px);
-  border: 1px solid var(--border-hairline);
+  border: 1px dashed var(--border-hairline);
   background: var(--bg-pressed);
   color: var(--text-muted);
+  opacity: 0.48;
   font: 700 var(--fs-caption)/1 var(--font-num, var(--font-display));
 }
 .hotkey[data-active] {
-  border-color: var(--border-strong);
-  background: var(--bg-panel);
-  color: var(--text-strong);
+  opacity: 1;
+  border-style: solid;
+  border-color: var(--accent-teal);
+  background: var(--accent-teal-dim);
+  color: var(--accent-teal);
 }
 .hotkey::before {
   content: attr(data-key);

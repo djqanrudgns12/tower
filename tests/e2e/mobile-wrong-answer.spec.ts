@@ -96,4 +96,80 @@ test.describe('모바일 오답 진행 레이아웃 및 포커스 복원', () =>
       await expect(panel.getByRole('group', { name: '보기' }).getByRole('button').first()).toBeFocused();
     }
   });
+
+  test('360×800 밝음·기본 및 어두움·아주 크게 연습: 연습 안내가 타워 4버튼 중앙 터치를 가로채지 않고 실제 탭 선택이 된다', async ({ page }) => {
+    const combos = [
+      { lightTheme: true, fontScale: 'base' },
+      { lightTheme: false, fontScale: 'xlarge' },
+    ] as const;
+
+    for (const combo of combos) {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goto('/');
+      await page.evaluate((settings) => {
+        indexedDB.deleteDatabase('vocabulary-td');
+        localStorage.setItem('vocabulary-td.settings', JSON.stringify({ ...settings, soundOn: false }));
+      }, combo);
+      await page.reload();
+
+      await page.getByRole('button', { name: '처음이라면 연습부터' }).click();
+      const panel = page.getByRole('region', { name: '어휘 문제' });
+      await expect(panel).toBeVisible({ timeout: 15_000 });
+
+      const coach = page.locator('[role="status"]').filter({ hasText: '골드를 받아요' });
+      await expect(coach).toBeVisible();
+      const options = page.getByRole('listbox', { name: '타워 칸' }).getByRole('option');
+      const optionCount = await options.count();
+      expect(optionCount).toBeGreaterThanOrEqual(1);
+
+      const coachBox = (await coach.boundingBox())!;
+      for (let i = 0; i < optionCount; i++) {
+        const box = (await options.nth(i).boundingBox())!;
+        const overlap = !(
+          box.x + box.width <= coachBox.x
+          || coachBox.x + coachBox.width <= box.x
+          || box.y + box.height <= coachBox.y
+          || coachBox.y + coachBox.height <= box.y
+        );
+        expect(overlap, `${combo.lightTheme ? '밝음' : '어두움'}·${combo.fontScale} 연습 안내와 타워 ${i} 비겹침`).toBe(false);
+      }
+
+      // 각 타워 버튼 정중앙 좌표의 hit test 대상이 타워 버튼 자신(role=option)이어야 한다.
+      for (let i = 0; i < optionCount; i++) {
+        const box = (await options.nth(i).boundingBox())!;
+        const cx = box.x + box.width / 2;
+        const cy = box.y + box.height / 2;
+        const hitInfo = await page.evaluate(({ x, y }) => {
+          const el = document.elementFromPoint(x, y);
+          const opt = el?.closest('[role="option"]');
+          return {
+            tag: el?.tagName ?? null,
+            role: opt?.getAttribute('role') ?? null,
+            label: opt?.getAttribute('aria-label') ?? null,
+          };
+        }, { x: cx, y: cy });
+        expect(hitInfo.role, `타워 ${i} 중앙 hit test`).toBe('option');
+      }
+
+      // 준비 문제 완료 후 실제 중앙 클릭으로 첫 번째 타워 설치 선택(aria-selected=true) 검증
+      for (let step = 0; step < 3; step++) {
+        if (await page.getByRole('button', { name: '전투 시작' }).isVisible().catch(() => false)) break;
+        const firstOpt = panel.getByRole('group', { name: '보기' }).getByRole('button').first();
+        if (await firstOpt.isEnabled({ timeout: 500 }).catch(() => false)) {
+          await firstOpt.click();
+        }
+        const nextBtn = panel.getByRole('button', { name: '다음 문제' });
+        if (await nextBtn.isVisible({ timeout: 500 }).catch(() => false)) {
+          await expect(nextBtn).toBeEnabled({ timeout: 6000 });
+          await nextBtn.click();
+        }
+        await page.waitForTimeout(1050);
+      }
+
+      const firstTower = options.first();
+      const firstBox = (await firstTower.boundingBox())!;
+      await page.mouse.click(firstBox.x + firstBox.width / 2, firstBox.y + firstBox.height / 2);
+      await expect(firstTower).toHaveAttribute('aria-selected', 'true');
+    }
+  });
 });

@@ -318,6 +318,18 @@
   font-size: var(--fs-caption);
   font-weight: 800;
   color: var(--quiz-ink);
+  transition: opacity var(--t-ui), border-color var(--t-ui), background-color var(--t-ui);
+}
+
+.num[data-active='true'] {
+  border-color: var(--quiz-teal);
+  color: var(--quiz-teal);
+}
+
+.panel[data-hotkey-muted='true'] .num {
+  opacity: 0.42;
+  border-style: dashed;
+  color: var(--quiz-ink-muted);
 }
 
 .optionText {
@@ -519,6 +531,82 @@
   font-weight: 400;
   line-height: 1.45;
   color: var(--ink);
+}
+
+.battleMoveNote {
+  margin: 0;
+  font-size: var(--fs-1);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.wrapupHint {
+  display: inline-block;
+  margin-right: var(--s2);
+  font-size: var(--fs-1);
+  font-weight: 700;
+  color: var(--quiz-teal);
+  vertical-align: 0.08em;
+}
+
+.recentCorrectBtn {
+  display: inline-flex;
+  align-items: center;
+  margin-left: var(--s2);
+  padding: 2px 8px;
+  min-height: 24px;
+  border-radius: var(--radius-xs, 6px);
+  border: 1px solid var(--teal-border, var(--quiz-border));
+  background: var(--quiz-teal-bg);
+  color: var(--quiz-teal);
+  font-size: var(--fs-1);
+  font-weight: 700;
+  line-height: 1.2;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.recentCorrectCard {
+  position: absolute;
+  inset: 8px;
+  z-index: 8;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-card, 12px);
+  border: 2px solid var(--quiz-teal);
+  background: var(--quiz-bg);
+  color: var(--quiz-ink);
+  box-shadow: var(--popover-shadow, var(--ceramic-shadow));
+  overflow: auto;
+}
+
+.recentCorrectHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  font-size: var(--fs-2);
+}
+
+.recentCorrectClose {
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-xs, 6px);
+  border: 1px solid var(--quiz-border);
+  background: var(--quiz-card-sunk);
+  color: var(--quiz-ink);
+  font-size: var(--fs-1);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.recentCorrectBody {
+  margin: 0;
+  font-size: var(--read-font);
+  line-height: 1.4;
 }
 
 .narrow .explainBox {
