@@ -35,6 +35,15 @@ const HARD_META_ALL_ELEMENTARY = [
 ];
 const GRADE_ABS_READING_LOAD: Record<number, number> = { 3: 98, 4: 112, 5: 126, 6: 140 };
 const GRADE_BATTLE_READING_LOAD: Record<number, number> = { 3: 70, 4: 80, 5: 90, 6: 100 };
+const UNSAFE_CHILD_TOPICS = ['독버섯', '유독 버섯', '독초', '음주', '흡연', '마약', '도박', '자살', '자해'];
+const FISH_OPTION_LEXICON = new Set([
+  '멸치', '고등어', '갈치', '삼치', '꽁치', '정어리', '전어', '빙어', '명태', '조기',
+  '광어', '우럭', '연어', '참치', '대구', '붕어', '잉어', '송어', '가자미', '방어',
+]);
+const NON_FISH_SEAFOOD_LEXICON = new Set([
+  '전복', '미역', '문어', '성게', '오징어', '소라', '굴', '조개', '김', '다시마',
+  '해삼', '멍게', '게', '새우', '낙지',
+]);
 const STEM_STOPWORDS = new Set([
   '다음', '문장', '문장에', '문장의', '문장에서', '밑줄', '낱말', '낱말과', '낱말의', '알맞은', '고르세요', '빈칸', '빈칸에',
   '들어갈', '비슷한', '반대', '바르게', '사용한', '뜻으로', '뜻을', '말로', '가장', '것을', '것은', '무엇일까요',
@@ -229,4 +238,47 @@ export function lintGradeBasisUnit(unit: string, curriculumCodes: Set<string> | 
   if (/^stdict:\S.*$/u.test(value)) return [];
   if (/^rubric_inferred\(L=[0-6],\s*T=[0-9]\)$/u.test(value)) return [];
   return ['학년 근거는 정본 성취기준 코드·krdict:·stdict:·rubric_inferred(L=…,T=…) 형식이어야 한다'];
+}
+
+/**
+ * 베타 QA(V5 PRD §5.4) 추가 의미 품질 검사: 아동 안전 소재, 보기 상위 범주 소거 위험, 인용·조사 경계, 해설 문맥 단절을 점검한다.
+ * 기존 6,583개 게시 은행 회귀를 깨지 않도록 기존 `lintQuestion`/`lintBatchStrict`와 분리해 신규·교정 초안 게이트에서 함께 사용한다.
+ */
+export function lintSemanticQuality(q: LintInput): string[] {
+  const issues: string[] = [];
+  const texts = q.options.map(o => o.text.normalize('NFC').trim());
+  const stem = q.stem.normalize('NFC');
+  const explanation = q.explanation.normalize('NFC');
+  const combined = [stem, explanation, ...texts, ...Object.values(q.distractorRationales)].join(' ');
+
+  for (const topic of UNSAFE_CHILD_TOPICS) {
+    if (combined.includes(topic)) {
+      issues.push(`아동 안전에 부적절한 소재가 포함됐다(${topic})`);
+    }
+  }
+
+  if (/(?:물고기|생선)/.test(stem)) {
+    const fishCount = texts.filter(t => FISH_OPTION_LEXICON.has(t)).length;
+    const nonFishSeafoodCount = texts.filter(t => NON_FISH_SEAFOOD_LEXICON.has(t)).length;
+    if (fishCount === 1 && nonFishSeafoodCount >= 1) {
+      issues.push('보기 상위 범주 불일치로 분류 소거가 가능하다');
+    }
+  }
+
+  const singleOpen = (stem.match(/‘/g) ?? []).length;
+  const singleClose = (stem.match(/’/g) ?? []).length;
+  const doubleOpen = (stem.match(/“/g) ?? []).length;
+  const doubleClose = (stem.match(/”/g) ?? []).length;
+  if (singleOpen !== singleClose || doubleOpen !== doubleClose) {
+    issues.push('지문의 여는 따옴표와 닫는 따옴표 짝이 맞지 않는다');
+  }
+  if (/[가-힣]\s+‘[가-힣]+다’[와과]\s+뜻이\s+반대/.test(stem)) {
+    issues.push('인용 경계와 반의어 조사가 부자연스럽게 결합됐다');
+  }
+
+  if (/(?:^|\s)[가-힣]+\s+꼭을\s+뜻하는/.test(explanation)) {
+    issues.push('해설의 수식어와 조사 결합이 부자연스럽다');
+  }
+
+  return issues;
 }

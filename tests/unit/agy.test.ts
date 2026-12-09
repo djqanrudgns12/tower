@@ -4,7 +4,7 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error 독립 실행 MJS 도구에는 별도 선언 파일이 없다.
-import { agyArgs, agyCall, parseAgyOutput, reserveAgyCall } from '../../tools/orchestrate/agy.mjs';
+import { AGY_MODEL, agyArgs, agyCall, parseAgyOutput, reserveAgyCall } from '../../tools/orchestrate/agy.mjs';
 // @ts-expect-error 독립 실행 MJS 도구에는 별도 선언 파일이 없다.
 import { antigravityRespond, measuredAgyCall } from '../../tools/orchestrate/review.mjs';
 // @ts-expect-error 독립 실행 MJS 도구에는 별도 선언 파일이 없다.
@@ -26,7 +26,8 @@ describe('봉인 폴더만 읽는 agy 직접 호출', () => {
     const args = agyArgs({ cwd, prompt: '입력', timeoutSec: 20 });
     expect(args).not.toContain('--dangerously-skip-permissions');
     expect(args.slice(args.indexOf('--mode'), args.indexOf('--mode') + 2)).toEqual(['--mode', 'plan']);
-    expect(args.slice(args.indexOf('--model'), args.indexOf('--model') + 2)).toEqual(['--model', 'gemini-4-argon-high']);
+    expect(AGY_MODEL).toBe('Orchestrator (Argon)');
+    expect(args.slice(args.indexOf('--model'), args.indexOf('--model') + 2)).toEqual(['--model', AGY_MODEL]);
     expect(JSON.parse(args[args.indexOf('--settings') + 1])).toEqual({ permissions: { allow: [`read_file(${fs.realpathSync(cwd)})`] } });
     expect(args.slice(0, 6)).toEqual(['-p', '입력', '--output-format', 'json', '--print-timeout', '20s']);
     expect(args).toContain('--disable-slash-commands');
@@ -229,7 +230,7 @@ describe('봉인 폴더만 읽는 agy 직접 호출', () => {
     expect(await produceAuthor(request, { agyCall: agy })).toBe('{"items":[]}');
     expect(agy).toHaveBeenCalledTimes(4);
     for (const call of agy.mock.calls as unknown as [Record<string, unknown>][]) {
-      expect(call[0]).toMatchObject({ root, cwd, prompt: '입력', model: 'gemini-4-argon-high', timeoutSec: 1200, argonPerHour: 7 });
+      expect(call[0]).toMatchObject({ root, cwd, prompt: '입력', model: AGY_MODEL, timeoutSec: 1200, argonPerHour: 7 });
     }
   });
 });

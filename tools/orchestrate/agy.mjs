@@ -5,7 +5,7 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 
-export const AGY_MODEL = 'gemini-4-argon-high';
+export const AGY_MODEL = 'Orchestrator (Argon)';
 const BRAIN = path.join(os.homedir(), '.gemini/antigravity-cli/brain');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
