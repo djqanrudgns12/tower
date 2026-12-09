@@ -36,23 +36,31 @@ def _srgb_to_lstar(rgb: np.ndarray) -> np.ndarray:
     return np.where(y > 0.008856, 116.0 * np.cbrt(y) - 16.0, 903.3 * y)
 
 
-def detect_edge_smear(img_path: Path, margin: int = 48, min_run: int = 8, mad_thresh: float = 1.15, min_std: float = 4.0) -> list[dict]:
-    """상·하·좌·우 가장자리에서 색상 변화가 있는 줄무늬가 연속 N행/열 이상 수직/수평 복제(smear)된 구간을 찾는다."""
+def detect_edge_smear(
+    img_path: Path,
+    margin: int = 48,
+    min_run: int = 8,
+    jump_thresh: float = 1.65,
+    ortho4_thresh: float = 2.0,
+    aniso_ratio: float = 1.8,
+) -> list[dict]:
+    """상·하·좌·우 가장자리에서 4행/4열 직교 변화량 이방성이 높은 줄 복제(smear) 구간을 찾는다."""
     with Image.open(img_path).convert("RGB") as im:
         arr = np.asarray(im, dtype=np.float32)
     h, w, _ = arr.shape
     findings: list[dict] = []
 
-    def scan(diffs: np.ndarray, stds: np.ndarray, edge_name: str, base_idx: int):
+    def scan(diffs1: np.ndarray, jumps4: np.ndarray, orthos4: np.ndarray, edge_name: str, base_idx: int):
         run_start = None
         run_mads: list[float] = []
-        for idx, (val, st) in enumerate(zip(diffs, stds)):
-            if val < mad_thresh and st >= min_std:
+        for idx, (d1, j4, o4) in enumerate(zip(diffs1, jumps4, orthos4)):
+            ratio = float(o4) / max(float(j4), 0.05)
+            if j4 < jump_thresh and o4 >= ortho4_thresh and ratio >= aniso_ratio:
                 if run_start is None:
                     run_start = idx
-                    run_mads = [float(val)]
+                    run_mads = [float(d1)]
                 else:
-                    run_mads.append(float(val))
+                    run_mads.append(float(d1))
             else:
                 if run_start is not None and len(run_mads) >= min_run:
                     findings.append({
@@ -71,22 +79,30 @@ def detect_edge_smear(img_path: Path, margin: int = 48, min_run: int = 8, mad_th
                 "min_mad": round(min(run_mads), 4),
             })
 
-    # 상단 / 하단 행 차이 및 행 내부 표준편차
-    top_diffs = np.mean(np.abs(arr[1 : margin + 1] - arr[:margin]), axis=(1, 2))
-    top_stds = np.std(arr[:margin], axis=(1, 2))
-    bot_start = max(0, h - margin - 1)
-    bot_diffs = np.mean(np.abs(arr[bot_start + 1 : h] - arr[bot_start : h - 1]), axis=(1, 2))
-    bot_stds = np.std(arr[bot_start : h - 1], axis=(1, 2))
-    left_diffs = np.mean(np.abs(arr[:, 1 : margin + 1] - arr[:, :margin]), axis=(0, 2))
-    left_stds = np.std(arr[:, :margin], axis=(0, 2))
-    right_start = max(0, w - margin - 1)
-    right_diffs = np.mean(np.abs(arr[:, right_start + 1 : w] - arr[:, right_start : w - 1]), axis=(0, 2))
-    right_stds = np.std(arr[:, right_start : w - 1], axis=(0, 2))
+    # 행 방향 smear 검사 (세로 4행 점프 차분 vs 가로 4열 직교 차분 — WebP 4x4 블록 아티팩트 배제)
+    top_d1 = np.mean(np.abs(arr[1 : margin + 1] - arr[:margin]), axis=(1, 2))
+    top_j4 = np.mean(np.abs(arr[4 : margin + 4] - arr[:margin]), axis=(1, 2))
+    top_o4 = np.mean(np.abs(arr[:margin, 4:] - arr[:margin, :-4]), axis=(1, 2))
 
-    scan(top_diffs, top_stds, "top", 0)
-    scan(bot_diffs, bot_stds, "bottom", bot_start)
-    scan(left_diffs, left_stds, "left", 0)
-    scan(right_diffs, right_stds, "right", right_start)
+    bs = max(0, h - margin - 1)
+    bot_d1 = np.mean(np.abs(arr[bs + 1 : h] - arr[bs : h - 1]), axis=(1, 2))
+    bot_j4 = np.mean(np.abs(arr[bs + 1 : h] - arr[max(0, bs - 3) : h - 4]), axis=(1, 2))
+    bot_o4 = np.mean(np.abs(arr[bs : h - 1, 4:] - arr[bs : h - 1, :-4]), axis=(1, 2))
+
+    # 열 방향 smear 검사 (가로 4열 점프 차분 vs 세로 4행 직교 차분)
+    left_d1 = np.mean(np.abs(arr[:, 1 : margin + 1] - arr[:, :margin]), axis=(0, 2))
+    left_j4 = np.mean(np.abs(arr[:, 4 : margin + 4] - arr[:, :margin]), axis=(0, 2))
+    left_o4 = np.mean(np.abs(arr[4:, :margin] - arr[:-4, :margin]), axis=(0, 2))
+
+    rs = max(0, w - margin - 1)
+    right_d1 = np.mean(np.abs(arr[:, rs + 1 : w] - arr[:, rs : w - 1]), axis=(0, 2))
+    right_j4 = np.mean(np.abs(arr[:, rs + 1 : w] - arr[:, max(0, rs - 3) : w - 4]), axis=(0, 2))
+    right_o4 = np.mean(np.abs(arr[4:, rs : w - 1] - arr[:-4, rs : w - 1]), axis=(0, 2))
+
+    scan(top_d1, top_j4, top_o4, "top", 0)
+    scan(bot_d1, bot_j4, bot_o4, "bottom", bs)
+    scan(left_d1, left_j4, left_o4, "left", 0)
+    scan(right_d1, right_j4, right_o4, "right", rs)
     return findings
 
 

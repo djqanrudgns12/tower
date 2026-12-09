@@ -222,6 +222,9 @@ def pack(source: Path, out: Path, v7: bool = False, pilot: str | None = None):
                 with Image.open(idle_path) as idle, Image.open(sel_path) as selected:
                     if idle.size != selected.size:
                         raise ValueError(f"두 설치대{suffix} 프레임 크기가 다릅니다.")
+                    if v7:
+                        selected = selected.copy()
+                        selected.putalpha(idle.getchannel("A"))
                     sheet = Image.new("RGBA", (idle.width * 2, idle.height))
                     sheet.paste(idle, (0, 0))
                     sheet.paste(selected, (idle.width, 0))
@@ -233,6 +236,12 @@ def pack(source: Path, out: Path, v7: bool = False, pilot: str | None = None):
 
     # 3) 4대 학년 바이옴 × 주간/다크 2× + 1×
     terrain_meta = dict(prev_meta.get("terrains", {})) if pilot else {}
+    road_samples = dict(prev_meta.get("roadSamples", {})) if pilot else {}
+    road_mask_arr = None
+    if v7 and (guides_dir / "mask-road-2x.png").exists():
+        with Image.open(guides_dir / "mask-road-2x.png").convert("L") as rm_img:
+            if rm_img.size == high_size:
+                road_mask_arr = np.asarray(rm_img) > 128
     for biome in target_biomes:
         for theme in ("day", "dark"):
             v3_master = None if v7 else master_dir / f"{biome}-{theme}-master.png"
@@ -243,6 +252,11 @@ def pack(source: Path, out: Path, v7: bool = False, pilot: str | None = None):
                 with Image.open(high_src).convert("RGB") as loaded:
                     assert loaded.size == high_size, f"{high_src.name} 크기 불일치: {loaded.size} != {high_size}"
                     high_img = loaded.copy()
+            if road_mask_arr is not None:
+                arr_rgb = np.asarray(high_img, dtype=np.float32)[road_mask_arr]
+                mean_rgb = [int(round(v)) for v in np.mean(arr_rgb, axis=0)]
+                hex_rgb = "#{:02X}{:02X}{:02X}".format(*mean_rgb)
+                road_samples[f"{biome}-{theme}"] = {"meanRgb": mean_rgb, "hex": hex_rgb}
             f2x = f"{biome}-{theme}-2x.webp"
             b2x = encode_cwebp(high_img, out / f2x, quality=90 if v7 else 92)
             if v7 and b2x > V7_MAX_2X_BYTES:
@@ -275,11 +289,12 @@ def pack(source: Path, out: Path, v7: bool = False, pilot: str | None = None):
     # 5) 고밀도 활성 세트 VRAM ≤ 12 MiB 수학 검증 (POT 밉맵 4/3 계수 포함)
     pot_mip = lambda b: (b * 4 + 2) // 3
     fx_vram = pot_mip(fx_atlas["vramBytes"]) if fx_atlas else aura["vramBytes"]
+    pad_vram_entry = pad_meta.get("meadow-pads-2x.webp") or next(iter(pad_meta.values()))
     high_vram = (
         high_size[0] * high_size[1] * 4
         + pot_mip(gate_back["vramBytes"])
         + pot_mip(gate_front["vramBytes"])
-        + pot_mip(pad_meta["meadow-pads-2x.webp"]["vramBytes"])
+        + pot_mip(pad_vram_entry["vramBytes"])
         + fx_vram
     )
     if high_vram > VRAM_BUDGET_BYTES:
@@ -310,6 +325,7 @@ def pack(source: Path, out: Path, v7: bool = False, pilot: str | None = None):
         "aura": aura,
         **({"fxAtlas": fx_atlas} if fx_atlas else {}),
         **({"biomePads": biome_pads} if any(biome_pads.values()) else {}),
+        **({"roadSamples": road_samples} if road_samples else {}),
         **spots,
         "pads": pad_meta,
         "terrains": terrain_meta,

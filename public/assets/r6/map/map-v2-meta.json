@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "overview": {
     "x": 135,
     "y": 43,
@@ -11,7 +11,7 @@
     15.7,
     7.5
   ],
-  "highVramMiB": 11.147,
+  "highVramMiB": 11.078,
   "gateBack": {
     "file": "gate-back.webp",
     "potSize": [
@@ -19,32 +19,32 @@
       256
     ],
     "contentSize": [
-      239,
-      183
+      223,
+      129
     ],
-    "worldX": 651.239,
-    "worldY": 421.333,
-    "displayW": 89.416,
-    "displayH": 88.856,
-    "bytes": 15570,
+    "worldX": 651.489,
+    "worldY": 423.947,
+    "displayW": 91.25,
+    "displayH": 91.228,
+    "bytes": 17650,
     "vramBytes": 262144
   },
   "gateFront": {
     "file": "gate-front.webp",
     "potSize": [
-      128,
+      256,
       256
     ],
     "contentSize": [
-      125,
-      213
+      132,
+      172
     ],
-    "worldX": 658.923,
-    "worldY": 420.639,
-    "displayW": 44.708,
-    "displayH": 88.856,
-    "bytes": 9358,
-    "vramBytes": 131072
+    "worldX": 658.262,
+    "worldY": 421.808,
+    "displayW": 91.25,
+    "displayH": 91.228,
+    "bytes": 12038,
+    "vramBytes": 262144
   },
   "aura": {
     "file": "wave-aura.webp",
@@ -55,6 +55,138 @@
     "bytes": 10224,
     "vramBytes": 262144
   },
+  "fxAtlas": {
+    "file": "map-fx-atlas.webp",
+    "size": [
+      256,
+      256
+    ],
+    "bytes": 5414,
+    "vramBytes": 262144,
+    "frames": {
+      "cloud_soft": [
+        2,
+        2,
+        128,
+        64
+      ],
+      "contact_shadow": [
+        134,
+        2,
+        64,
+        32
+      ],
+      "water_shimmer": [
+        134,
+        38,
+        64,
+        32
+      ],
+      "splash_puff": [
+        202,
+        2,
+        32,
+        32
+      ],
+      "seed_mote": [
+        202,
+        38,
+        32,
+        32
+      ],
+      "lantern_glow": [
+        2,
+        74,
+        64,
+        64
+      ],
+      "portal_veil": [
+        70,
+        74,
+        64,
+        64
+      ],
+      "firefly_mist": [
+        138,
+        74,
+        32,
+        32
+      ],
+      "dust_wisp": [
+        174,
+        74,
+        32,
+        32
+      ],
+      "snow_flake": [
+        138,
+        110,
+        32,
+        32
+      ]
+    }
+  },
+  "roadSamples": {
+    "meadow-day": {
+      "meanRgb": [
+        189,
+        194,
+        186
+      ],
+      "hex": "#BDC2BA"
+    },
+    "meadow-dark": {
+      "meanRgb": [
+        58,
+        72,
+        85
+      ],
+      "hex": "#3A4855"
+    }
+  },
+  "lanternSpots": [
+    [
+      1.55,
+      0.55
+    ],
+    [
+      5.0,
+      2.38
+    ],
+    [
+      10.25,
+      2.38
+    ],
+    [
+      7.45,
+      4.38
+    ],
+    [
+      7.2,
+      6.38
+    ],
+    [
+      13.45,
+      6.45
+    ]
+  ],
+  "waterSpots": [
+    {
+      "x": 4.95,
+      "y": 9.85,
+      "kind": "waterfall"
+    },
+    {
+      "x": 5.85,
+      "y": 10.2,
+      "kind": "stream"
+    },
+    {
+      "x": 6.95,
+      "y": 10.55,
+      "kind": "stream"
+    }
+  ],
   "pads": {
     "meadow-pads.webp": {
       "size": [
@@ -90,40 +222,40 @@
       "1x": {
         "file": "meadow-day-1x.webp",
         "size": [
-          1492,
-          934
+          1440,
+          896
         ],
-        "bytes": 212326,
-        "vramBytes": 5574112
+        "bytes": 84936,
+        "vramBytes": 5160960
       },
       "2x": {
         "file": "meadow-day-2x.webp",
         "size": [
-          2090,
-          1308
+          2048,
+          1274
         ],
-        "bytes": 381688,
-        "vramBytes": 10934880
+        "bytes": 151970,
+        "vramBytes": 10436608
       }
     },
     "meadow-dark": {
       "1x": {
         "file": "meadow-dark-1x.webp",
         "size": [
-          1492,
-          934
+          1440,
+          896
         ],
-        "bytes": 155928,
-        "vramBytes": 5574112
+        "bytes": 59038,
+        "vramBytes": 5160960
       },
       "2x": {
         "file": "meadow-dark-2x.webp",
         "size": [
-          2090,
-          1308
+          2048,
+          1274
         ],
-        "bytes": 288846,
-        "vramBytes": 10934880
+        "bytes": 108524,
+        "vramBytes": 10436608
       }
     },
     "river-day": {
