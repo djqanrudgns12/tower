@@ -9,6 +9,8 @@ from statistics import median
 from PIL import Image, ImageChops, ImageCms, ImageColor, ImageDraw, ImageOps
 
 from contrast import (
+    DARK_OUTLINE_HEX,
+    DARK_OUTLINE_RGB,
     INTERIOR_DELTA_E_LIMIT,
     OUTLINE_EFFECTIVE_ALPHA,
     OUTLINE_HEX,
@@ -27,6 +29,7 @@ BOSS_LIMIT = .70
 CONTRAST_LIMIT = 1.5
 # 초원 고원 맵 규격의 지형 바탕색과 길 표면색을 사용한다.
 BACKGROUNDS = {"terrain": "#1D242C", "path": "#4A5563"}
+V3_BACKGROUNDS = {"meadow": "#768B56", "river": "#6F898E", "ochre": "#B38E5D", "snow": "#C8D5E0"}
 
 
 def luminance(rgb):
@@ -35,9 +38,9 @@ def luminance(rgb):
     return sum(value * weight for value, weight in zip(linear, (.2126, .7152, .0722)))
 
 
-def ground_contrast(icon, mask):
+def ground_contrast(icon, mask, backgrounds=BACKGROUNDS):
     scores = {}
-    for name, color in BACKGROUNDS.items():
+    for name, color in backgrounds.items():
         background = ImageColor.getrgb(color)
         ground = luminance(background)
         composite = Image.alpha_composite(Image.new("RGBA", icon.size, color), icon)
@@ -113,8 +116,9 @@ def review(packs, out):
 
 
 def review_images(images, out):
-    masks, icons, outlined_icons, species_ids, evolution, cross = {}, {}, {}, {}, [], []
+    masks, icons, outlined_icons, dark_outlined_icons, species_ids, evolution, cross = {}, {}, {}, {}, {}, [], []
     boss_pairs, contrast, raw_contrast, interior_delta_e = {}, {}, {}, {}
+    v3_contrast, v3_raw_contrast, v3_interior_delta_e = {}, {}, {}
     for species, paths in images.items():
         ids = tuple(paths)
         species_ids[species] = ids
@@ -125,12 +129,17 @@ def review_images(images, out):
             if not masks[actor].getbbox():
                 raise ValueError(f"{actor} · 32px 실루엣에 보이는 화소가 없습니다.")
             raw_contrast[actor] = ground_contrast(icons[actor], masks[actor])
+            v3_raw_contrast[actor] = ground_contrast(icons[actor], masks[actor], V3_BACKGROUNDS)
             padded_raw = Image.new("RGBA", (SIZE + 2, SIZE + 2))
             padded_raw.paste(icons[actor], (1, 1))
             outlined = apply_outer_outline(icons[actor], pad=1)
             outlined_icons[actor] = outlined
             contrast[actor] = ground_contrast(outlined, silhouette(outlined))
             interior_delta_e[actor] = round(interior_color_delta_e(padded_raw, outlined), 3)
+            dark_outlined = apply_outer_outline(icons[actor], rgb=DARK_OUTLINE_RGB, alpha=0.58, pad=1, neighbors=4)
+            dark_outlined_icons[actor] = dark_outlined
+            v3_contrast[actor] = ground_contrast(dark_outlined, silhouette(dark_outlined), V3_BACKGROUNDS)
+            v3_interior_delta_e[actor] = round(interior_color_delta_e(padded_raw, dark_outlined), 3)
         bosses = [actor for actor in ids if actor.startswith(f"{species}-boss-")]
         regulars = [actor for actor in ids if actor not in bosses]
         pairs = [overlap(boss, regular, masks, BOSS_LIMIT) for boss, regular in product(bosses, regulars)]
@@ -193,6 +202,18 @@ def review_images(images, out):
         },
         "crossSpeciesColor": {"size": SIZE, "background": BACKGROUNDS["path"], "deltaELimit": COLOR_LIMIT,
                               "method": "mean-CIE76-on-shared-alpha128", **color_groups},
+    })
+    write_json(out / "silhouettes-v3.json", {
+        "contrastLimit": CONTRAST_LIMIT,
+        "contrastBackgrounds": V3_BACKGROUNDS,
+        "groundContrast": v3_contrast,
+        "groundContrastRaw": v3_raw_contrast,
+        "outlineSpec": {"color": DARK_OUTLINE_HEX, "widthPx": 1, "effectiveAlpha": 0.58, "neighbors": 4},
+        "interiorColorDeltaE": {
+            "limit": INTERIOR_DELTA_E_LIMIT,
+            "max": round(max(v3_interior_delta_e.values(), default=0.0), 3),
+            "actors": v3_interior_delta_e,
+        },
     })
     print(f"32px 실루엣 · 단계 {len(evolution)}쌍 · 종족 간 {sum(g['comparisons'] for g in cross)}쌍 · 기준 초과 {failures}쌍")
     print(f"32px 보스와 일반 · {sum(map(len, boss_pairs.values()))}쌍 · 재검수 {boss_failures}쌍")

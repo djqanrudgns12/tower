@@ -128,7 +128,7 @@ def process_actor(folder, canonical, first_targets, *, publish_review=True):
         config = {k: v for k, v in placement.items() if k not in ("fitKey", "fitScores", "artReview", "whiteMark")}
         placement["fitKey"] = digest(inputs, config)
         save(placement_path, placement)
-    work = CACHE / species / entry / skin / placement["fitKey"]
+    work = CACHE / species / entry / skin / (placement["fitKey"] + "-v6")
     if not (work / "report.json").exists():
         cut(clean_sheet, clean_assembly, guide, work, species, entry, skin, placement_path)
     report = read_json(work / "report.json")
@@ -190,7 +190,10 @@ def pack_species(species, items, *, sync_source=True):
         return None
     # 변경된 개체만 절단·정렬하고, 아틀라스는 달라진 종족만 다시 묶는다.
     key = digest([(m, r, w.name) for m, r, w in accepted],
-                 *(HERE / f for f in ("monsters.py", "rigs.py", "pilot.py", "slot_plan.py", "check-runtime.mjs")))
+                 *(HERE / f for f in (
+                     "monsters.py", "rigs.py", "pilot.py", "slot_plan.py",
+                     "mesh_weights.py", "relight.py", "cut_parts.py", "check-runtime.mjs",
+                 )))
     if species == "insect":
         key = digest(key, HERE / "swarm.py")
     cache = CACHE / species / "packs" / key
@@ -214,13 +217,25 @@ def pack_species(species, items, *, sync_source=True):
                 shutil.copytree(single / entry / skin, source / entry / skin)
             config["rigs"] = profiles
             write_json(source / "species.json", config)
-            prepare(source, work, available=available)
-            if species == "insect" and profiles.get("special", {}).get("variant") == "swarm":
-                path = work / "rigs/insect-special.json"
-                rig = read_json(path)
-                animate_swarm(rig)
-                write_json(path, rig)
-            export(work, "spine-cli", rig_cache=CACHE / species / "rigs", atlas_budget=ATLAS_BUDGET)
+            last_error = None
+            for caps in ((5.0, 4.5), (5.0, 4.0), (5.0, 3.5), (4.5, 3.5), (4.0, 3.0)):
+                shutil.rmtree(work, ignore_errors=True)
+                prepare(source, work, available=available, hd_caps=caps)
+                if species == "insect" and profiles.get("special", {}).get("variant") == "swarm":
+                    path = work / "rigs/insect-special.json"
+                    rig = read_json(path)
+                    animate_swarm(rig)
+                    write_json(path, rig)
+                try:
+                    export(work, "spine-cli", rig_cache=CACHE / species / "rigs", atlas_budget=ATLAS_BUDGET)
+                    last_error = None
+                    break
+                except ValueError as err:
+                    if "초과" not in str(err):
+                        raise
+                    last_error = err
+            if last_error is not None:
+                raise last_error
             subprocess.run(["node", HERE / "check-runtime.mjs", work], check=True)
             shutil.copyfile(source / "species.json", work / "species.json")
             work.rename(cache)
@@ -303,7 +318,7 @@ def published_work(row):
     species, entry, skin = (row[k] for k in ("species", "entry", "skin"))
     folder = SOURCE / species / entry / skin
     placement = folder / "placement.json"
-    work = CACHE / species / entry / skin / read_json(placement)["fitKey"]
+    work = CACHE / species / entry / skin / (read_json(placement)["fitKey"] + "-v6")
     if not (work / "report.json").exists():
         # 다른 제작자가 원본을 교체하는 중이면 지난 판의 캐시에 새 원화를 섞지 않는다.
         guide = SOURCE / "_guides" / read_json(folder / "parts.json")["guide"]

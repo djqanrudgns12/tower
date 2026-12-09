@@ -1,9 +1,48 @@
-"""Spine 4.3 원화 무절단 프로시저럴 가중치 메시 빌더 및 예산 감사기 (Stage 2b, WP-C2-06)."""
+"""Spine 4.3 원화 무절단 프로시저럴 가중치 메시 빌더 및 예산 감사기 (Stage 2b, WP-C2-06 / WP-M3)."""
 
 import math
 
 
+def _strip_perimeter_grid(width, height, x, y, scale_x, scale_y, rows):
+    """cols=1 세로 스트립에서 Spine 외곽 hull 순서를 만족하도록 좌(위→아래)·우(아래→위) 정점을 생성한다."""
+    w = width * scale_x
+    h = height * scale_y
+    left = x - w / 2
+    right = x + w / 2
+    bottom = y - h / 2
+    top = y + h / 2
+
+    uvs = []
+    coords = []
+    # 0..rows: 왼쪽 변 (위 -> 아래)
+    for r in range(rows + 1):
+        v = r / rows
+        wy = top - v * h
+        uvs.extend([0.0, round(v, 5)])
+        coords.append((round(left, 4), round(wy, 4)))
+    # rows+1..2*rows+1: 오른쪽 변 (아래 -> 위)
+    for r in range(rows, -1, -1):
+        v = r / rows
+        wy = top - v * h
+        uvs.extend([1.0, round(v, 5)])
+        coords.append((round(right, 4), round(wy, 4)))
+
+    triangles = []
+    total = 2 * (rows + 1)
+    for r in range(rows):
+        l0 = r
+        l1 = r + 1
+        r1 = total - 1 - (r + 1)
+        r0 = total - 1 - r
+        triangles.extend([l0, l1, r1, l0, r1, r0])
+
+    hull = total
+    return uvs, coords, triangles, hull
+
+
 def _quad_grid(width, height, x, y, scale_x, scale_y, rows, cols):
+    if cols == 1:
+        return _strip_perimeter_grid(width, height, x, y, scale_x, scale_y, rows)
     w = width * scale_x
     h = height * scale_y
     left = x - w / 2
@@ -31,18 +70,44 @@ def _quad_grid(width, height, x, y, scale_x, scale_y, rows, cols):
     return uvs, coords, triangles, hull
 
 
-def build_two_bone_limb_mesh(path, width, height, x, y, scale_x, scale_y, prox_idx, dist_idx, rows=3, cols=1):
-    """다리·팔 2본 관절 굽힘용 가중치 메시(정점 ≤ 16, 본 2개 보간)를 생성한다."""
+def _row_of_vertex(index, rows, cols):
+    if cols == 1:
+        return index if index <= rows else (2 * rows + 1 - index)
+    return index // (cols + 1)
+
+
+def build_two_bone_limb_mesh(
+    path,
+    width,
+    height,
+    x,
+    y,
+    scale_x,
+    scale_y,
+    prox_idx,
+    dist_idx,
+    rows=3,
+    cols=1,
+    dist_offset=(0.0, 0.0),
+):
+    """다리·팔 2본 관절 굽힘용 가중치 메시(정점 ≤ 8..16, 본 2개 보간)를 생성한다."""
     uvs, coords, triangles, hull = _quad_grid(width, height, x, y, scale_x, scale_y, rows, cols)
+    dx, dy = dist_offset
     vertices = []
-    stride = cols + 1
-    for r in range(rows + 1):
-        # 상단(r=0)은 근위 본 88%, 하단(r=rows)은 원위 본 88%
-        dist_w = round(0.12 + 0.76 * (r / rows), 4)
-        prox_w = round(1.0 - dist_w, 4)
-        for c in range(stride):
-            wx, wy = coords[r * stride + c]
-            vertices.extend([2, prox_idx, wx, wy, prox_w, dist_idx, wx, wy, dist_w])
+    for idx, (wx, wy) in enumerate(coords):
+        r = _row_of_vertex(idx, rows, cols)
+        if r == 0:
+            vertices.extend([1, prox_idx, round(wx, 4), round(wy, 4), 1.0])
+        elif r == rows:
+            vertices.extend([1, dist_idx, round(wx - dx, 4), round(wy - dy, 4), 1.0])
+        else:
+            dist_w = round(r / rows, 4)
+            prox_w = round(1.0 - dist_w, 4)
+            vertices.extend([
+                2,
+                prox_idx, round(wx, 4), round(wy, 4), prox_w,
+                dist_idx, round(wx - dx, 4), round(wy - dy, 4), dist_w,
+            ])
     return {
         "type": "mesh",
         "path": path,
@@ -55,18 +120,51 @@ def build_two_bone_limb_mesh(path, width, height, x, y, scale_x, scale_y, prox_i
     }
 
 
-def build_soft_mesh(path, width, height, x, y, scale_x, scale_y, base_idx, tip_idx, rows=4, cols=2):
+def build_soft_mesh(
+    path,
+    width,
+    height,
+    x,
+    y,
+    scale_x,
+    scale_y,
+    base_idx,
+    tip_idx,
+    rows=4,
+    cols=1,
+    dist_offset=(0.0, 0.0),
+    horizontal=False,
+):
     """날개·망토·촉수 연성 슬롯용 가중치 메시(정점 ≤ 24, 본 2개 보간)를 생성한다."""
     uvs, coords, triangles, hull = _quad_grid(width, height, x, y, scale_x, scale_y, rows, cols)
+    dx, dy = dist_offset
+    dist_len = math.hypot(dx, dy)
+    if dist_len > 1e-4:
+        ux, uy = dx / dist_len, dy / dist_len
+        projs = [wx * ux + wy * uy for wx, wy in coords]
+        min_p, max_p = min(projs), max(projs)
+        span = max_p - min_p
+    else:
+        projs, min_p, span = [], 0.0, 0.0
     vertices = []
-    stride = cols + 1
-    for r in range(rows + 1):
-        t = r / rows
-        tip_w = round(0.1 + 0.85 * math.sin(t * math.pi / 2), 4)
-        base_w = round(1.0 - tip_w, 4)
-        for c in range(stride):
-            wx, wy = coords[r * stride + c]
-            vertices.extend([2, base_idx, wx, wy, base_w, tip_idx, wx, wy, tip_w])
+    for idx, (wx, wy) in enumerate(coords):
+        if span > 1e-4:
+            t = max(0.0, min(1.0, (projs[idx] - min_p) / span))
+        elif horizontal:
+            u = uvs[idx * 2]
+            t = u
+        else:
+            t = _row_of_vertex(idx, rows, cols) / rows
+        tip_w = round(0.92 * math.sin(t * math.pi / 2), 4)
+        if tip_w <= 1e-4:
+            vertices.extend([1, base_idx, round(wx, 4), round(wy, 4), 1.0])
+        else:
+            base_w = round(1.0 - tip_w, 4)
+            vertices.extend([
+                2,
+                base_idx, round(wx, 4), round(wy, 4), base_w,
+                tip_idx, round(wx - dx, 4), round(wy - dy, 4), tip_w,
+            ])
     return {
         "type": "mesh",
         "path": path,

@@ -6,12 +6,14 @@ from PIL import Image
 # R04 은회(#B8C0C8): 8방향 뒤쪽 패스(패스당 불투명도 0.25) 3중첩 시 실효 불투명도 약 0.58.
 OUTLINE_RGB = (184, 192, 200)
 OUTLINE_HEX = "#B8C0C8"
+DARK_OUTLINE_RGB = (18, 22, 27)
+DARK_OUTLINE_HEX = "#12161B"
 OUTLINE_PASS_ALPHA = 0.25
 OUTLINE_EFFECTIVE_ALPHA = 0.58
 INTERIOR_DELTA_E_LIMIT = 3.0
 
 
-def apply_outer_outline(image, rgb=OUTLINE_RGB, alpha=OUTLINE_EFFECTIVE_ALPHA, pad=1):
+def apply_outer_outline(image, rgb=OUTLINE_RGB, alpha=OUTLINE_EFFECTIVE_ALPHA, pad=1, neighbors=8):
     """원본 내부 색과 알파를 보존하고 실루엣 바깥 1px에만 저불투명도 테두리를 둔다."""
     src = image.convert("RGBA")
     if pad > 0:
@@ -21,11 +23,14 @@ def apply_outer_outline(image, rgb=OUTLINE_RGB, alpha=OUTLINE_EFFECTIVE_ALPHA, p
     arr = np.asarray(src, dtype=np.float32)
     src_a = arr[:, :, 3] / 255.0
     padded = np.pad(src_a, 1, mode="constant", constant_values=0.0)
-    dilated = np.maximum.reduce([
-        padded[:-2, :-2], padded[:-2, 1:-1], padded[:-2, 2:],
+    taps = [
+        padded[:-2, 1:-1],
         padded[1:-1, :-2], padded[1:-1, 1:-1], padded[1:-1, 2:],
-        padded[2:, :-2], padded[2:, 1:-1], padded[2:, 2:],
-    ])
+        padded[2:, 1:-1],
+    ]
+    if neighbors != 4:
+        taps.extend([padded[:-2, :-2], padded[:-2, 2:], padded[2:, :-2], padded[2:, 2:]])
+    dilated = np.maximum.reduce(taps)
     out_a = (dilated * alpha)[:, :, None]
     a_col = src_a[:, :, None]
     final_a = a_col + out_a * (1.0 - a_col)

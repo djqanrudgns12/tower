@@ -42,16 +42,13 @@ function sample(skeleton, clip, phase) {
       };
     } else {
       const vertices = [];
-      attachment.computeWorldVertices(slot, 0, attachment.worldVerticesLength, vertices, 0, 2);
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      for (let i = 0; i < vertices.length; i += 2) {
-        if (vertices[i] < minX) minX = vertices[i];
-        if (vertices[i] > maxX) maxX = vertices[i];
-        if (vertices[i + 1] < minY) minY = vertices[i + 1];
-        if (vertices[i + 1] > maxY) maxY = vertices[i + 1];
-      }
+      attachment.computeWorldVertices(skeleton, slot, 0, attachment.worldVerticesLength, vertices, 0, 2);
       slots[attachment.name] = {
-        vertices: [[minX, maxY], [maxX, maxY], [minX, minY]],
+        mesh: {
+          verts: vertices,
+          uvs: Array.from(attachment.regionUVs),
+          tris: Array.from(attachment.triangles),
+        },
         box: [region.x, region.y, region.x + region.width, region.y + region.height],
       };
     }

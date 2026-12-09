@@ -17,9 +17,10 @@ from part_guides import CANVAS, SHEET, guide_data
 from parts import extract, suggest_pivot
 from pilot import write_json
 from review import ground_contrast, review, review_images, silhouette
-from rig_audit import MIN_JOINT_PIXELS, hinge_pixels, measure, overlap_pixels, rasterize
-from rigs import VARIANTS, bake_grounded_foot_keys, estimate_foot_slip_px, layout
+from rig_audit import MIN_JOINT_PIXELS, hinge_pixels, joint_pairs, measure, overlap_pixels, rasterize, rasterize_mesh
+from rigs import VARIANTS, bake_grounded_foot_keys, estimate_foot_slip_px, layout, world_bones
 from mesh_weights import audit_mesh_budget, build_soft_mesh, build_two_bone_limb_mesh, parse_weighted_vertex_stats
+from relight import relight_part
 from sample import generate
 from swarm import animate_swarm
 from white_key import clean
@@ -357,6 +358,248 @@ class MonsterPipelineTest(unittest.TestCase):
         omitted = {"body": {"rotate": [{"time": 0}, {"time": 0.5, "value": 1.0}, {"time": 1.0}], "translate": [{"time": 0}, {"time": 1.0}]}}
         self.assertEqual(estimate_foot_slip_px(omitted), 0.0)
         self.assertEqual(parse_weighted_vertex_stats([2, 0, 0, 0, 0.5, 1, 0, 0, 0.5], 6), (2, 2))
+
+    def test_rig_poses_and_check_runtime_support_mesh_attachments(self):
+        import json
+        import subprocess
+        from hashlib import sha256
+
+        here = Path(__file__).resolve().parent
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            export_dir = root / "export"
+            sp_dir = export_dir / "machine"
+            sp_dir.mkdir(parents=True)
+            atlas_img = Image.new("RGBA", (32, 32), (80, 90, 100, 255))
+            atlas_path = sp_dir / "machine.webp"
+            atlas_img.save(atlas_path, lossless=True)
+            atlas_text = (
+                "machine.webp\n"
+                "size:32,32\n"
+                "filter:MipMapLinearLinear,Linear\n"
+                "qa-leg\n"
+                "bounds:0,0,24,24\n"
+            )
+            (sp_dir / "machine.atlas").write_text(atlas_text, encoding="utf-8")
+            (export_dir / "atlas-report.json").write_text(json.dumps({
+                "width": 32, "height": 32,
+                "bytes": atlas_path.stat().st_size,
+                "sha256": sha256(atlas_path.read_bytes()).hexdigest(),
+            }), encoding="utf-8")
+
+            mesh = build_two_bone_limb_mesh("qa-leg", 24, 24, 0, -4, 1 / 3, 1 / 3, 1, 2)
+            rig = {
+                "skeleton": {"spine": "4.3.26"},
+                "bones": [
+                    {"name": "root"},
+                    {"name": "body", "parent": "root", "x": 0, "y": 16},
+                    {"name": "leg-near", "parent": "body", "x": 0, "y": -4},
+                    {"name": "leg-knee-near", "parent": "leg-near", "x": 0, "y": -6},
+                ],
+                "slots": [{"name": "leg-near", "bone": "leg-near", "attachment": "leg-near"}],
+                "skins": [{"name": "T1", "attachments": {"leg-near": {"leg-near": mesh}}}],
+                "animations": {
+                    "walk": {"bones": {"leg-near": {"rotate": [{"time": 0, "value": 10}, {"time": 0.45, "value": -10}, {"time": 0.9, "value": 10}]}}},
+                    "hit": {"bones": {"body": {"rotate": [{"time": 0, "value": 0}, {"time": 0.1, "value": 10}, {"time": 0.24, "value": 0}]}}},
+                    "fall": {"bones": {"body": {"rotate": [{"time": 0, "value": 0}, {"time": 0.4, "value": 45}]}}},
+                },
+            }
+            (root / "rigs").mkdir()
+            write_json(root / "rigs/machine-infantry.json", rig)
+            write_json(sp_dir / "machine-infantry.json", rig)
+            write_json(root / "manifest-fragment.json", {
+                "atlases": {"machine": "machine/machine.atlas"},
+                "rigs": {"machine-infantry": {"file": "machine/machine-infantry.json", "scale": 1, "walk": "walk", "hit": "hit", "fall": "fall"}},
+                "species": {"machine": {"atlas": "machine", "entities": {"machine-infantry-t1": {"rig": "machine-infantry", "skin": "T1"}}}},
+            })
+            subprocess.run(["node", str(here / "check-runtime.mjs"), str(root)], check=True)
+            catalog = root / "catalog.json"
+            write_json(catalog, {
+                "atlas": "machine/machine.atlas",
+                "rigs": {"machine-infantry": {"file": "machine/machine-infantry.json", "scale": 1, "walk": "walk", "hit": "hit", "fall": "fall"}},
+                "entities": {"machine-infantry-t1": {"rig": "machine-infantry", "skin": "T1"}},
+            })
+            out = subprocess.check_output(["node", str(here / "rig-poses.mjs"), str(catalog), str(sp_dir.parent)], text=True)
+            parsed = json.loads(out)
+            self.assertEqual(len(parsed["actors"]["machine-infantry-t1"]["poses"]), 33)
+
+    def test_v6_out_of_phase_legs_weighted_bind_and_relight(self):
+        # (a) 모든 다리형 layout()에서 near/far 다리가 역위상(이중 반전 없음)이며 보스 스킬/사망 클립이 생성된다
+        for species in ("elf", "human", "machine", "stone", "insect"):
+            for family, variant in (("infantry", "biped"), ("runner", "quadruped"), ("armored", "quadruped"), ("special", "swarm"), ("boss", "biped")):
+                _, _, _, clips = layout(family, {"variant": variant}, species=species, entry=f"{species}-{family}")
+                walk_bones = clips["walk"]["bones"]
+                if variant == "biped":
+                    self.assertNotEqual(
+                        walk_bones["leg-near"]["rotate"][0]["value"],
+                        walk_bones["leg-far"]["rotate"][0]["value"],
+                        f"{species}-{family} biped legs in-phase",
+                    )
+                elif variant == "quadruped":
+                    vals = [walk_bones[n]["rotate"][0]["value"] for n in ("leg-fore-near", "leg-fore-far", "leg-hind-near", "leg-hind-far")]
+                    self.assertGreater(len(set(vals)), 2, f"{species}-{family} quadruped gait collapsed: {vals}")
+                elif variant == "swarm":
+                    self.assertNotEqual(
+                        walk_bones["swarm-leg-1-near"]["rotate"][0]["value"],
+                        walk_bones["swarm-leg-1-far"]["rotate"][0]["value"],
+                    )
+                self.assertLessEqual(estimate_foot_slip_px(walk_bones), 1.5)
+                if family == "boss":
+                    self.assertIn("boss-skill", clips)
+                    self.assertIn("boss-enter", clips)
+
+        # (b) 양 끝단(r=0 골반, r=rows 발목) 1본 락 + 중간 행 dist_offset 바인드 오차 0을 검증한다
+        dx, dy = 2.5, -7.5
+        mesh = build_two_bone_limb_mesh("leg-near", 12, 24, 1.0, -5.0, 0.5, 0.5, 1, 2, dist_offset=(dx, dy))
+        self.assertEqual(mesh["hull"], 8)
+        verts = mesh["vertices"]
+        # vertex 0 (r=0) -> 1본 prox_idx=1 락
+        self.assertEqual(verts[0], 1)
+        self.assertEqual(verts[1], 1)
+        self.assertEqual(verts[4], 1.0)
+        # vertex 1 (r=1) -> 2본 (prox_idx=1, dist_idx=2)
+        self.assertEqual(verts[5], 2)
+        wx1, wy1, w0 = verts[7], verts[8], verts[9]
+        lx1, ly1, w1 = verts[11], verts[12], verts[13]
+        self.assertAlmostEqual(w0 + w1, 1.0, places=3)
+        self.assertAlmostEqual(lx1 + dx, wx1, places=3)
+        self.assertAlmostEqual(ly1 + dy, wy1, places=3)
+        # vertex 3 (r=3 == rows) -> 1본 dist_idx=2 락
+        # v0(5), v1(9), v2(9) -> v3 offset = 5 + 9 + 9 = 23
+        self.assertEqual(verts[23], 1)
+        self.assertEqual(verts[24], 2)
+        self.assertEqual(verts[27], 1.0)
+
+        # (c) relight_part가 알파 채널 100% 보존 및 내부 색상 Delta E <= 3.0을 유지한다
+        sample = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+        d = ImageDraw.Draw(sample)
+        d.rectangle((6, 6, 25, 25), fill=(110, 140, 170, 255))
+        d.rectangle((6, 6, 25, 8), fill=(12, 14, 16, 255))
+        relit = relight_part(sample, "elf")
+        self.assertEqual(sample.getchannel("A").tobytes(), relit.getchannel("A").tobytes())
+        self.assertLessEqual(interior_color_delta_e(sample, relit), 3.0)
+
+        # (d) build_soft_mesh 방향 투영이 왼쪽으로 뻗는 날개에서도 팁/뿌리를 뒤집지 않는다
+        wing_mesh = build_soft_mesh("wing-near", 30, 12, -10.0, 4.0, 1 / 3, 1 / 3, 1, 2, dist_offset=(-10.0, 4.0))
+        wv = wing_mesh["vertices"]
+        parsed_tips = []
+        i = 0
+        while i < len(wv):
+            cnt = int(wv[i])
+            i += 1
+            tip_weight = 0.0
+            base_x = wv[i + 1]
+            for j in range(cnt):
+                bidx = int(wv[i + j * 4])
+                wgt = wv[i + j * 4 + 3]
+                if bidx == 2:
+                    tip_weight = wgt
+            parsed_tips.append((base_x, tip_weight))
+            i += cnt * 4
+        self.assertEqual(min(w for x, w in parsed_tips if x > -6.0), 0.0)
+        self.assertGreater(max(w for x, w in parsed_tips if x < -14.0), 0.8)
+
+        # (e) review_images가 silhouettes.json과 함께 silhouettes-v3.json을 생성한다
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            img = root / "elf-infantry-t1.png"
+            Image.new("RGBA", (32, 48), "#4A5563").save(img)
+            with redirect_stdout(StringIO()):
+                review_images({"elf": {"elf-infantry-t1": img}}, root)
+            v3 = read_json(root / "silhouettes-v3.json")
+            self.assertEqual(v3["outlineSpec"]["neighbors"], 4)
+            self.assertEqual(v3["outlineSpec"]["color"], "#12161B")
+            self.assertEqual(set(v3["contrastBackgrounds"]), {"meadow", "river", "ochre", "snow"})
+
+        # (f) compose_rig 가상 무릎/발목 바인드 유지, HD 스케일 불변, 메시/예산 검증 및 joint_pairs 가상본 우회
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            tex = root / "parts"
+            tex.mkdir()
+            entry_dir = src / "boss-t2" / "T2"
+            hd_dir = entry_dir / "hd"
+            hd_dir.mkdir(parents=True)
+            _, bones_layout, slots_layout, _ = layout("boss", {"variant": "biped"}, species="human", entry="boss-t2")
+            pts = world_bones(bones_layout)
+            for s in slots_layout:
+                if s.name in ("shadow", "armor", "mark", "gear"):
+                    continue
+                layer = Image.new("RGBA", CANVAS)
+                px = round(CANVAS[0] / 2 + pts[s.bone][0] * 3)
+                py = round(CANVAS[1] * 0.8 - pts[s.bone][1] * 3)
+                ImageDraw.Draw(layer).rectangle((px - 8, py - 8, px + 8, py + 8), fill=(90, 120, 150, 255))
+                layer.save(entry_dir / f"{s.name}.png")
+                if s.name == "head":
+                    Image.new("RGBA", (28, 28), (120, 140, 160, 255)).save(hd_dir / "head.png")
+            rig, _, binding = compose_rig(
+                src, tex, CANVAS, (CANVAS[0] // 2, round(CANVAS[1] * 0.8)), 3,
+                "human-boss-t2", "boss", "boss-t2", ("T2",), {"variant": "biped"}, species="human",
+            )
+            bone_map = {b["name"]: b for b in rig["bones"]}
+            self.assertIn("leg-knee-near", bone_map)
+            self.assertEqual(bone_map["leg-foot-near"]["parent"], "leg-knee-near")
+            self.assertEqual(rig["skins"][0]["attachments"]["leg-near"]["leg-near"]["type"], "mesh")
+            head_att = rig["skins"][0]["attachments"]["head"]["head"]
+            self.assertAlmostEqual(head_att["width"] * head_att["scaleX"], 17 / 3, places=4)
+            self.assertEqual(audit_mesh_budget(rig, is_boss=True), [])
+            self.assertIn("boss-skill", rig["animations"])
+            self.assertIn("boss-enter", rig["animations"])
+
+            synthetic_actor = {
+                "slots": {"leg-near": "leg-near", "leg-foot-near": "leg-foot-near"},
+                "parents": {"leg-near": "body", "leg-knee-near": "leg-near", "leg-foot-near": "leg-knee-near"},
+                "poses": [{"slots": {"leg-near": {}, "leg-foot-near": {}}}],
+            }
+            self.assertEqual(list(joint_pairs(synthetic_actor)), [("leg-near", "leg-foot-near", "leg-foot-near")])
+
+        # (g) rasterize_mesh가 변형된 삼각형 메시의 알파 픽셀을 정확히 복원한다
+        alpha = Image.new("L", (16, 16), 255)
+        lx, ly, mask = rasterize_mesh(alpha, {
+            "verts": [0.0, 4.0, 0.0, 0.0, 4.0, 0.0, 4.0, 4.0],
+            "uvs": [0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0],
+            "tris": [0, 1, 2, 0, 2, 3],
+        })
+        self.assertGreaterEqual(int(mask.sum()), 120)
+        self.assertEqual(lx, 0)
+        self.assertEqual(ly, -12)
+
+        # (h) 발목 피벗이 고관절보다 위/수평(fy - ly < 4)인 상향 부속지는 가상 무릎 없이 강체 2본을 유지한다
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            tex = root / "parts"
+            tex.mkdir()
+            entry_dir = src / "runner" / "T1"
+            entry_dir.mkdir(parents=True)
+            _, bones_layout, slots_layout, _ = layout("runner", {"variant": "quadruped"}, species="insect")
+            pts = world_bones(bones_layout)
+            for s in slots_layout:
+                if s.name in ("shadow", "armor", "mark", "gear"):
+                    continue
+                layer = Image.new("RGBA", CANVAS)
+                px = round(CANVAS[0] / 2 + pts[s.bone][0] * 3)
+                py = round(CANVAS[1] * 0.8 - pts[s.bone][1] * 3)
+                ImageDraw.Draw(layer).rectangle((px - 6, py - 6, px + 6, py + 6), fill=(90, 120, 150, 255))
+                layer.save(entry_dir / f"{s.name}.png")
+            cx, cy = CANVAS[0] // 2, round(CANVAS[1] * 0.8)
+            upward_pivots = {
+                name: [round(cx + x * 3, 2), round(cy - y * 3, 2)]
+                for name, (x, y) in pts.items() if name != "root"
+            }
+            # 앞다리 한쪽만 발목을 고관절 위로 올려 상향 부속지를 모사
+            upward_pivots["leg-fore-foot-far"] = [upward_pivots["leg-fore-far"][0] - 4.0, upward_pivots["leg-fore-far"][1] - 3.0]
+            rig_up, _, _ = compose_rig(
+                src, tex, CANVAS, (cx, cy), 3,
+                "insect-runner", "runner", "runner", ("T1",),
+                {"variant": "quadruped", "pivots": upward_pivots}, species="insect",
+            )
+            bone_map_up = {b["name"]: b for b in rig_up["bones"]}
+            self.assertNotIn("leg-fore-knee-far", bone_map_up)
+            self.assertEqual(bone_map_up["leg-fore-foot-far"]["parent"], "leg-fore-far")
+            self.assertNotEqual(rig_up["skins"][0]["attachments"]["leg-fore-far"]["leg-fore-far"].get("type"), "mesh")
+            self.assertIn("leg-fore-knee-near", bone_map_up)
+            self.assertEqual(bone_map_up["leg-fore-foot-near"]["parent"], "leg-fore-knee-near")
 
 
 if __name__ == "__main__":

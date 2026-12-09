@@ -228,6 +228,27 @@ def orient_parts(pieces, rotations):
     return pieces
 
 
+def slot_target_ppu(entry, name, scale=1):
+    """보스·핵심 식별 슬롯에 대해 원본 시트 해상도 한도 내 목표 ppu를 반환한다."""
+    if entry.startswith("boss-"):
+        return 5.0
+    if name in ("head", "gear", "gear-rear", "mark", "armor") or scale >= 1.35:
+        return 4.5
+    return 3.0
+
+
+def _hd_crop(part, target, target_ppu):
+    x1, y1, x2, y2 = target
+    scale = min((x2 - x1) / part.width, (y2 - y1) / part.height)
+    width, height = [max(1, round(size * scale)) for size in part.size]
+    k = min(target_ppu / PIXELS_PER_UNIT, part.width / max(1, width), part.height / max(1, height))
+    if k <= 1.02:
+        return None
+    hd = part.resize((max(1, round(width * k)), max(1, round(height * k))), RESAMPLE)
+    bbox = hd.getbbox()
+    return hd.crop(bbox) if bbox else None
+
+
 def place(part, target):
     x1, y1, x2, y2 = target
     scale = min((x2 - x1) / part.width, (y2 - y1) / part.height)
@@ -238,7 +259,7 @@ def place(part, target):
     return layer
 
 
-def assemble(pieces, guide, reference, placement, issues):
+def assemble(pieces, guide, reference, placement, issues, *, hd_spec=None):
     targets, pivots = estimate_targets(guide, pieces, reference)
     manual_targets, manual_pivots = placement.get("targets", {}), placement.get("pivots", {})
     if set(manual_targets) - pieces.keys() or set(manual_pivots) - (guide["pivots"].keys() - {"root"}):
@@ -261,6 +282,10 @@ def assemble(pieces, guide, reference, placement, issues):
         layer = place(part, target)
         layers[name] = layer
         details[name] = {"sourceBox": box, "targetBox": target, "placedBox": layer.getbbox()}
+        if hd_spec is not None:
+            hd = _hd_crop(part, target, slot_target_ppu(hd_spec["entry"], name, hd_spec["scale"]))
+            if hd is not None:
+                hd_spec["out"][name] = hd
         bone = guide["slots"][name]["bone"]
         if name == bone and bone not in manual_pivots:
             pivots[bone] = suggest_pivot(layer, pivots[bone], 3 * PIXELS_PER_UNIT)
@@ -268,7 +293,12 @@ def assemble(pieces, guide, reference, placement, issues):
     _, _, slots, _ = layout(guide["family"], {"variant": guide["variant"]})
     if view.get("rearGear"):
         valid_box(view["rearGear"], CANVAS)
-        layers["gear-rear"] = place(pieces["gear"][0][0].transpose(Image.Transpose.FLIP_LEFT_RIGHT), view["rearGear"])
+        rear_src = pieces["gear"][0][0].transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        layers["gear-rear"] = place(rear_src, view["rearGear"])
+        if hd_spec is not None:
+            hd = _hd_crop(rear_src, view["rearGear"], slot_target_ppu(hd_spec["entry"], "gear-rear", hd_spec["scale"]))
+            if hd is not None:
+                hd_spec["out"]["gear-rear"] = hd
     for slot in draw_plan(slots, view):
         if slot.part in layers and slot.part != "shadow":
             preview.alpha_composite(layers[slot.part])
@@ -316,7 +346,11 @@ def cut(sheet, reference_path, guide_path, out, species, entry, skin, placement_
     for name, slot in intended.items():
         if slot.required and name not in pieces:
             issues.append({"code": "missing_slot", "slot": name, "blocking": True})
-    layers, details, pivots, preview, iou = assemble(pieces, guide, reference, placement, issues)
+    hd_layers = {}
+    layers, details, pivots, preview, iou = assemble(
+        pieces, guide, reference, placement, issues,
+        hd_spec={"entry": entry, "scale": profile.get("scale", 1), "out": hd_layers},
+    )
     profile["pivots"] = pivots
     if placement.get("view"):
         profile["views"] = {skin: placement["view"]}
@@ -338,6 +372,11 @@ def cut(sheet, reference_path, guide_path, out, species, entry, skin, placement_
             folder.mkdir(parents=True)
             for name, layer in layers.items():
                 layer.save(folder / f"{name}.png")
+            if hd_layers:
+                hd_folder = folder / "hd"
+                hd_folder.mkdir()
+                for name, hd in hd_layers.items():
+                    hd.save(hd_folder / f"{name}.png")
             write_json(stage / "species.json", {"species": species, "canvas": CANVAS, "root": ROOT,
                                                 "pixelsPerUnit": PIXELS_PER_UNIT, "rigs": {entry: profile}})
     print(f"{species}/{entry}/{skin} · 슬롯 {len(layers)}개 · 실루엣 IoU {iou:.3f} · {out / 'report.json'}")

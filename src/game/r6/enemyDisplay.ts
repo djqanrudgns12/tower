@@ -1,9 +1,14 @@
 import type Phaser from 'phaser';
 import type { SpineGameObject } from '@esotericsoftware/spine-phaser-v4';
+import type { Enemy } from '../../domain/types';
 import { R6_COLORS } from './manifest';
+import type { MapBiome } from './mapPhase';
 
+const TINT_MODE_MULTIPLY = 0 as Phaser.TintModes;
 const TINT_MODE_FILL = 1 as Phaser.TintModes;
 const TINT_MODE_ADD = 2 as Phaser.TintModes;
+
+const DARK_SPECIES_PREFIXES = ['machine-', 'stone-', 'insect-'] as const;
 
 const HIGH_CONTRAST_ENTITIES = new Set([
   'elf-runner-t1', 'elf-runner-t2', 'elf-special-t2',
@@ -31,20 +36,16 @@ export interface OutlineStyle {
 export function r6OutlineStyle(entityId: string | undefined, quality: number, lightGround = false): OutlineStyle {
   if (quality >= 2) return { enabled: false, color: R6_COLORS.silver, alpha: 0 };
   if (lightGround) {
-    // V2 밝은 석판 도로(#ECF1F5) 위에서는 어두운 카본(#12161B) 1px 실루엣이 보스·저대비 개체 윤곽을 가장 또렷하게 세운다.
-    if (entityId && HIGH_CONTRAST_ENTITIES.has(entityId)) {
-      if (entityId.includes('-boss-')) {
-        return { enabled: true, color: R6_COLORS.carbon, alpha: 0.34 };
-      }
+    // V3 밝은 지형(#768B56/#6F898E/#B38E5D/#C8D5E0) 위에서는 이미 어두운 종족(기계·바위·곤충)과 고대비 일반 개체의
+    // 아웃라인을 꺼서 드로우콜을 절감하고, 보스·밝은 개체(요정·인간 밝은 계열)에만 4방위 카본 테두리를 둔다.
+    const isBoss = Boolean(entityId?.includes('-boss-'));
+    if (isBoss) {
+      return { enabled: true, color: R6_COLORS.carbon, alpha: 0.36 };
+    }
+    if (entityId && (HIGH_CONTRAST_ENTITIES.has(entityId) || DARK_SPECIES_PREFIXES.some(p => entityId.startsWith(p)))) {
       return { enabled: false, color: R6_COLORS.carbon, alpha: 0 };
     }
-    if (entityId && MID_CONTRAST_ENTITIES.has(entityId)) {
-      if (entityId.includes('-boss-')) {
-        return { enabled: true, color: R6_COLORS.carbon, alpha: 0.40 };
-      }
-      return { enabled: true, color: R6_COLORS.carbon, alpha: 0.24 };
-    }
-    return { enabled: true, color: R6_COLORS.carbon, alpha: 0.44 };
+    return { enabled: true, color: R6_COLORS.carbon, alpha: 0.28 };
   }
   if (entityId && HIGH_CONTRAST_ENTITIES.has(entityId)) {
     if (entityId.includes('-boss-')) {
@@ -184,6 +185,75 @@ export function r6FlyerShadowSpec(cells: number, lift: number, cellPx: number): 
   };
 }
 
+export interface HitFlashSpec {
+  tint: number;
+  knockPx: number;
+}
+
+/** V3 4종 바이옴별 적 전신 4~6% 환경광 틴트(0-추가패스 MULTIPLY용). */
+export function r6BiomeAmbientTint(biome: MapBiome, lightGround: boolean): number {
+  if (!lightGround) return 0xffffff;
+  switch (biome) {
+    case 'meadow': return 0xf8f9f0;
+    case 'river': return 0xf2f7fb;
+    case 'ochre': return 0xfbf4e9;
+    case 'snow': return 0xf4f8fc;
+  }
+}
+
+/** 상태이상(빙결 > 화상 > 방어파괴/기절) > 바이옴 환경광 우선순위로 0-추가패스 틴트를 고른다. */
+export function r6EnemyBodyTint(
+  enemy: Pick<Enemy, 'slows' | 'burns' | 'shreds' | 'vulns' | 'stunUntilTick'>,
+  biome: MapBiome,
+  lightGround: boolean,
+  colorblind: boolean,
+  tick: number,
+): number | null {
+  if (enemy.slows.some(s => s.untilTick > tick)) {
+    return colorblind ? 0x99d9ff : 0x9bd7ff;
+  }
+  if (enemy.burns.some(b => b.expiresTick > tick)) {
+    return colorblind ? 0xffcb85 : 0xffc594;
+  }
+  if (
+    enemy.stunUntilTick > tick
+    || enemy.shreds.some(s => s.untilTick > tick)
+    || enemy.vulns.some(v => v.untilTick > tick)
+  ) {
+    return colorblind ? 0xf6e896 : 0xf4d6a8;
+  }
+  const ambient = r6BiomeAmbientTint(biome, lightGround);
+  return ambient === 0xffffff ? null : ambient;
+}
+
+/** 공격 타워 종류에 따른 피격 점멸(ADD) 색상 및 넉백 px. */
+export function r6HitFlashSpec(towerType?: string): HitFlashSpec {
+  if (towerType === 'cannon' || towerType === 'mortar') {
+    return { tint: 0x543618, knockPx: 3.2 };
+  }
+  if (towerType === 'frost') {
+    return { tint: 0x20485e, knockPx: 1.6 };
+  }
+  if (towerType === 'lightning' || towerType === 'rail') {
+    return { tint: 0x465460, knockPx: 2.4 };
+  }
+  if (towerType === 'magic' || towerType === 'prism') {
+    return { tint: 0x462a5c, knockPx: 2.0 };
+  }
+  return { tint: 0x404040, knockPx: 2.0 };
+}
+
+/** 코너 방향 전환 각도에서 ±0.08 rad 이내 뱅킹 기울기를 산출한다. */
+export function r6CornerBankRad(prevDx: number, prevDy: number, dx: number, dy: number): number {
+  const len0 = Math.hypot(prevDx, prevDy);
+  const len1 = Math.hypot(dx, dy);
+  if (len0 < 0.05 || len1 < 0.05) return 0;
+  const cross = (prevDx * dy - prevDy * dx) / (len0 * len1);
+  const dot = (prevDx * dx + prevDy * dy) / (len0 * len1);
+  const raw = Math.atan2(cross, dot) * 0.14;
+  return Math.max(-0.08, Math.min(0.08, raw));
+}
+
 export const R6_OUTLINE_COLOR = R6_COLORS.silver;
 export const R6_OUTLINE_PASS_ALPHA = 0.25;
 export const R6_OUTLINE_CARDINAL_ALPHA = 0.45;
@@ -249,7 +319,10 @@ function ensureRenderMeshCounter(backend: SpineMeshBackend): void {
 
 export interface SilhouetteOutlineOptions {
   entityId?: string | undefined;
+  getEntityId?: (() => string | undefined) | undefined;
   getHitFlash?: (() => number) | undefined;
+  getHitFlashTint?: (() => number) | undefined;
+  getBodyTint?: (() => number | null) | undefined;
   isFalling?: (() => boolean) | undefined;
   isLightGround?: (() => boolean) | undefined;
 }
@@ -286,17 +359,20 @@ export function attachR6SilhouetteOutline(
       ensureRenderMeshCounter(backend);
     }
     const hitFlash = options?.getHitFlash?.() ?? 0;
+    const hitTint = options?.getHitFlashTint?.() ?? 0x404040;
+    const bodyTint = options?.getBodyTint?.() ?? null;
+    const entityId = options?.getEntityId ? options.getEntityId() : options?.entityId;
     const falling = Boolean(options?.isFalling?.());
     const style = falling
       ? { enabled: false, color: R6_OUTLINE_COLOR, alpha: 0 }
-      : r6OutlineStyle(options?.entityId, quality, Boolean(options?.isLightGround?.()));
+      : r6OutlineStyle(entityId, quality, Boolean(options?.isLightGround?.()));
 
     if (
       capturingOutline
       || src.alpha <= 0.01
       || !backend
       || backend.type !== 'phaser'
-      || (!style.enabled && hitFlash <= 0)
+      || (!style.enabled && hitFlash <= 0 && bodyTint === null)
     ) {
       baseRender.call(this, renderer, src, drawingContext, parentMatrix, renderStep, displayList, displayListIndex);
       return;
@@ -358,9 +434,13 @@ export function attachR6SilhouetteOutline(
         mesh.x = item.x;
         mesh.y = item.y;
         if (hitFlash > 0) {
-          mesh.setTint(0x404040);
-          mesh.setTint2(0x404040);
+          mesh.setTint(hitTint);
+          mesh.setTint2(hitTint);
           mesh.setTintMode(TINT_MODE_ADD);
+        } else if (bodyTint !== null) {
+          mesh.setTint(bodyTint);
+          mesh.setTint2(0x000000);
+          mesh.setTintMode(TINT_MODE_MULTIPLY);
         } else {
           mesh.setTint(item.tint);
           mesh.setTint2(item.tint2);

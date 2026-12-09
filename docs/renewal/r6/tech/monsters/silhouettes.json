@@ -41,13 +41,13 @@
     {
       "first": "machine-armored-t1",
       "second": "machine-armored-t2",
-      "iou": 0.7184801381692574,
+      "iou": 0.7145299145299145,
       "pass": true
     },
     {
       "first": "machine-armored-t2",
       "second": "machine-armored-t3",
-      "iou": 0.6518771331058021,
+      "iou": 0.6486486486486487,
       "pass": true
     },
     {
@@ -107,19 +107,19 @@
     {
       "first": "stone-infantry-t3",
       "second": "stone-infantry-t4",
-      "iou": 0.7654867256637168,
+      "iou": 0.7764705882352941,
       "pass": true
     },
     {
       "first": "stone-runner-t1",
       "second": "stone-runner-t2",
-      "iou": 0.6565874730021598,
+      "iou": 0.6543478260869565,
       "pass": true
     },
     {
       "first": "stone-runner-t2",
       "second": "stone-runner-t3",
-      "iou": 0.6453744493392071,
+      "iou": 0.6503340757238307,
       "pass": true
     },
     {
@@ -161,7 +161,7 @@
     {
       "first": "stone-special-t3",
       "second": "stone-special-t4",
-      "iou": 0.63016157989228,
+      "iou": 0.6049180327868853,
       "pass": true
     },
     {
@@ -239,13 +239,13 @@
     {
       "first": "elf-special-t1",
       "second": "elf-special-t2",
-      "iou": 0.6350515463917525,
+      "iou": 0.6270161290322581,
       "pass": true
     },
     {
       "first": "elf-special-t2",
       "second": "elf-special-t3",
-      "iou": 0.4962264150943396,
+      "iou": 0.49168207024029575,
       "pass": true
     },
     {
@@ -329,13 +329,13 @@
     {
       "first": "human-special-t1",
       "second": "human-special-t2",
-      "iou": 0.5625,
+      "iou": 0.553314121037464,
       "pass": true
     },
     {
       "first": "human-special-t2",
       "second": "human-special-t3",
-      "iou": 0.6372282608695652,
+      "iou": 0.6480218281036835,
       "pass": true
     },
     {
@@ -419,13 +419,13 @@
     {
       "first": "insect-special-t1",
       "second": "insect-special-t2",
-      "iou": 0.4779874213836478,
+      "iou": 0.49122807017543857,
       "pass": true
     },
     {
       "first": "insect-special-t2",
       "second": "insect-special-t3",
-      "iou": 0.5914634146341463,
+      "iou": 0.6041237113402061,
       "pass": true
     },
     {
@@ -437,13 +437,13 @@
     {
       "first": "insect-boss-t1",
       "second": "insect-boss-t2",
-      "iou": 0.5230769230769231,
+      "iou": 0.5096322241681261,
       "pass": true
     },
     {
       "first": "insect-boss-t2",
       "second": "insect-boss-t3",
-      "iou": 0.6671802773497689,
+      "iou": 0.6150306748466258,
       "pass": true
     },
     {
@@ -492,6 +492,12 @@
           "pass": false
         },
         {
+          "first": "machine-armored-t1",
+          "second": "stone-infantry-t4",
+          "iou": 0.6268861454046639,
+          "pass": false
+        },
+        {
           "first": "machine-boss-t3",
           "second": "stone-boss-t3",
           "iou": 0.626099706744868,
@@ -528,6 +534,12 @@
           "pass": false
         },
         {
+          "first": "machine-armored-t1",
+          "second": "stone-special-t4",
+          "iou": 0.6149162861491628,
+          "pass": false
+        },
+        {
           "first": "machine-boss-t4",
           "second": "stone-infantry-t2",
           "iou": 0.6130952380952381,
@@ -536,19 +548,13 @@
         {
           "first": "machine-armored-t2",
           "second": "stone-special-t1",
-          "iou": 0.61082910321489,
+          "iou": 0.610738255033557,
           "pass": false
         },
         {
           "first": "machine-armored-t1",
           "second": "stone-boss-t4",
           "iou": 0.6101949025487257,
-          "pass": false
-        },
-        {
-          "first": "machine-armored-t1",
-          "second": "stone-infantry-t4",
-          "iou": 0.6095890410958904,
           "pass": false
         },
         {
@@ -600,21 +606,9 @@
           "pass": false
         },
         {
-          "first": "machine-armored-t4",
-          "second": "stone-special-t4",
-          "iou": 0.6,
-          "pass": false
-        },
-        {
-          "first": "machine-armored-t1",
-          "second": "stone-special-t4",
-          "iou": 0.5993537964458805,
-          "pass": false
-        },
-        {
           "first": "machine-armored-t2",
           "second": "stone-boss-t2",
-          "iou": 0.5992779783393501,
+          "iou": 0.5992844364937389,
           "pass": false
         },
         {
@@ -627,6 +621,12 @@
           "first": "machine-armored-t1",
           "second": "stone-infantry-t1",
           "iou": 0.5956834532374101,
+          "pass": false
+        },
+        {
+          "first": "machine-armored-t2",
+          "second": "stone-runner-t4",
+          "iou": 0.5951612903225807,
           "pass": false
         },
         {
@@ -648,6 +648,18 @@
           "pass": false
         },
         {
+          "first": "machine-armored-t4",
+          "second": "stone-special-t4",
+          "iou": 0.5932475884244373,
+          "pass": false
+        },
+        {
+          "first": "machine-armored-t3",
+          "second": "stone-special-t4",
+          "iou": 0.5932203389830508,
+          "pass": false
+        },
+        {
           "first": "machine-boss-t2",
           "second": "stone-boss-t4",
           "iou": 0.5930735930735931,
@@ -657,12 +669,6 @@
           "first": "machine-armored-t3",
           "second": "stone-infantry-t3",
           "iou": 0.5927536231884057,
-          "pass": false
-        },
-        {
-          "first": "machine-armored-t2",
-          "second": "stone-runner-t4",
-          "iou": 0.5925324675324676,
           "pass": false
         },
         {
@@ -714,6 +720,12 @@
           "pass": false
         },
         {
+          "first": "machine-armored-t3",
+          "second": "stone-infantry-t4",
+          "iou": 0.5876712328767123,
+          "pass": false
+        },
+        {
           "first": "machine-infantry-t2",
           "second": "stone-boss-t1",
           "iou": 0.5875486381322957,
@@ -726,27 +738,21 @@
           "pass": false
         },
         {
-          "first": "machine-armored-t3",
-          "second": "stone-special-t4",
-          "iou": 0.586490939044481,
-          "pass": false
-        },
-        {
           "first": "machine-boss-t2",
           "second": "stone-infantry-t3",
           "iou": 0.5857338820301783,
           "pass": false
         },
         {
-          "first": "machine-infantry-t2",
-          "second": "stone-boss-t4",
-          "iou": 0.5850091407678245,
+          "first": "machine-boss-t2",
+          "second": "stone-infantry-t4",
+          "iou": 0.5853976531942634,
           "pass": false
         },
         {
-          "first": "machine-armored-t2",
-          "second": "stone-special-t4",
-          "iou": 0.5845323741007195,
+          "first": "machine-infantry-t2",
+          "second": "stone-boss-t4",
+          "iou": 0.5850091407678245,
           "pass": false
         },
         {
@@ -786,6 +792,12 @@
           "pass": false
         },
         {
+          "first": "machine-armored-t2",
+          "second": "stone-special-t4",
+          "iou": 0.5789473684210527,
+          "pass": false
+        },
+        {
           "first": "machine-armored-t4",
           "second": "stone-runner-t4",
           "iou": 0.5789473684210527,
@@ -798,9 +810,21 @@
           "pass": false
         },
         {
+          "first": "machine-armored-t2",
+          "second": "stone-boss-t4",
+          "iou": 0.5769854132901134,
+          "pass": false
+        },
+        {
           "first": "machine-armored-t4",
           "second": "stone-infantry-t3",
           "iou": 0.5761194029850746,
+          "pass": false
+        },
+        {
+          "first": "machine-armored-t2",
+          "second": "stone-boss-t1",
+          "iou": 0.576068376068376,
           "pass": false
         },
         {
@@ -817,18 +841,6 @@
         },
         {
           "first": "machine-boss-t2",
-          "second": "stone-infantry-t4",
-          "iou": 0.5751633986928104,
-          "pass": false
-        },
-        {
-          "first": "machine-armored-t2",
-          "second": "stone-boss-t4",
-          "iou": 0.5742251223491027,
-          "pass": false
-        },
-        {
-          "first": "machine-boss-t2",
           "second": "stone-armored-t1",
           "iou": 0.5740072202166066,
           "pass": false
@@ -840,27 +852,15 @@
           "pass": false
         },
         {
+          "first": "machine-boss-t4",
+          "second": "stone-infantry-t4",
+          "iou": 0.5728021978021978,
+          "pass": false
+        },
+        {
           "first": "machine-armored-t3",
           "second": "stone-infantry-t1",
           "iou": 0.5726744186046512,
-          "pass": false
-        },
-        {
-          "first": "machine-armored-t3",
-          "second": "stone-infantry-t4",
-          "iou": 0.5704514363885089,
-          "pass": false
-        },
-        {
-          "first": "machine-armored-t2",
-          "second": "stone-boss-t1",
-          "iou": 0.570446735395189,
-          "pass": false
-        },
-        {
-          "first": "machine-armored-t2",
-          "second": "stone-infantry-t2",
-          "iou": 0.5703245749613601,
           "pass": false
         },
         {
@@ -900,12 +900,6 @@
           "pass": false
         },
         {
-          "first": "machine-boss-t4",
-          "second": "stone-infantry-t4",
-          "iou": 0.5619834710743802,
-          "pass": false
-        },
-        {
           "first": "machine-runner-t4",
           "second": "stone-boss-t1",
           "iou": 0.5619546247818499,
@@ -915,6 +909,12 @@
           "first": "machine-armored-t3",
           "second": "stone-boss-t1",
           "iou": 0.5611285266457681,
+          "pass": false
+        },
+        {
+          "first": "machine-armored-t2",
+          "second": "stone-infantry-t2",
+          "iou": 0.5609756097560976,
           "pass": false
         },
         {
@@ -960,6 +960,12 @@
           "pass": false
         },
         {
+          "first": "machine-armored-t4",
+          "second": "stone-infantry-t4",
+          "iou": 0.5521557719054242,
+          "pass": false
+        },
+        {
           "first": "machine-boss-t4",
           "second": "stone-special-t2",
           "iou": 0.5520361990950227,
@@ -982,14 +988,14 @@
       "max": {
         "first": "machine-armored-t2",
         "second": "elf-boss-t2",
-        "iou": 0.6666666666666666,
+        "iou": 0.6690909090909091,
         "pass": false
       },
       "failures": [
         {
           "first": "machine-armored-t2",
           "second": "elf-boss-t2",
-          "iou": 0.6666666666666666,
+          "iou": 0.6690909090909091,
           "pass": false
         },
         {
@@ -1012,14 +1018,20 @@
         },
         {
           "first": "machine-armored-t3",
+          "second": "elf-special-t2",
+          "iou": 0.6397188049209139,
+          "pass": false
+        },
+        {
+          "first": "machine-armored-t3",
           "second": "elf-boss-t2",
           "iou": 0.636963696369637,
           "pass": false
         },
         {
-          "first": "machine-armored-t3",
+          "first": "machine-armored-t2",
           "second": "elf-special-t2",
-          "iou": 0.6179577464788732,
+          "iou": 0.6177024482109228,
           "pass": false
         },
         {
@@ -1029,9 +1041,9 @@
           "pass": false
         },
         {
-          "first": "machine-armored-t2",
+          "first": "machine-armored-t4",
           "second": "elf-special-t2",
-          "iou": 0.6158301158301158,
+          "iou": 0.6152450090744102,
           "pass": false
         },
         {
@@ -1044,12 +1056,6 @@
           "first": "machine-infantry-t4",
           "second": "elf-boss-t3",
           "iou": 0.6089743589743589,
-          "pass": false
-        },
-        {
-          "first": "machine-armored-t4",
-          "second": "elf-special-t2",
-          "iou": 0.6014625228519196,
           "pass": false
         },
         {
@@ -1071,6 +1077,12 @@
           "pass": false
         },
         {
+          "first": "machine-armored-t2",
+          "second": "elf-boss-t3",
+          "iou": 0.5965583173996176,
+          "pass": false
+        },
+        {
           "first": "machine-infantry-t3",
           "second": "elf-boss-t3",
           "iou": 0.5957446808510638,
@@ -1078,14 +1090,20 @@
         },
         {
           "first": "machine-armored-t2",
-          "second": "elf-boss-t3",
-          "iou": 0.5934489402697495,
+          "second": "elf-special-t1",
+          "iou": 0.5917602996254682,
           "pass": false
         },
         {
           "first": "machine-infantry-t4",
           "second": "elf-armored-t2",
           "iou": 0.5899280575539568,
+          "pass": false
+        },
+        {
+          "first": "machine-armored-t1",
+          "second": "elf-special-t2",
+          "iou": 0.5894039735099338,
           "pass": false
         },
         {
@@ -1101,12 +1119,6 @@
           "pass": false
         },
         {
-          "first": "machine-armored-t1",
-          "second": "elf-special-t2",
-          "iou": 0.5845896147403685,
-          "pass": false
-        },
-        {
           "first": "machine-infantry-t3",
           "second": "elf-armored-t4",
           "iou": 0.5842956120092379,
@@ -1119,21 +1131,9 @@
           "pass": false
         },
         {
-          "first": "machine-armored-t2",
-          "second": "elf-special-t4",
-          "iou": 0.5822784810126582,
-          "pass": false
-        },
-        {
           "first": "machine-armored-t4",
           "second": "elf-boss-t3",
           "iou": 0.5802919708029197,
-          "pass": false
-        },
-        {
-          "first": "machine-armored-t2",
-          "second": "elf-special-t1",
-          "iou": 0.5797373358348968,
           "pass": false
         },
         {
@@ -1161,6 +1161,12 @@
           "pass": false
         },
         {
+          "first": "machine-armored-t2",
+          "second": "elf-special-t4",
+          "iou": 0.5726141078838174,
+          "pass": false
+        },
+        {
           "first": "machine-infantry-t4",
           "second": "elf-special-t1",
           "iou": 0.5705521472392638,
@@ -1185,15 +1191,21 @@
           "pass": false
         },
         {
+          "first": "machine-armored-t2",
+          "second": "elf-armored-t4",
+          "iou": 0.563894523326572,
+          "pass": false
+        },
+        {
           "first": "machine-boss-t3",
           "second": "elf-boss-t2",
           "iou": 0.5638126009693053,
           "pass": false
         },
         {
-          "first": "machine-infantry-t4",
+          "first": "machine-runner-t3",
           "second": "elf-special-t2",
-          "iou": 0.5635245901639344,
+          "iou": 0.5621414913957935,
           "pass": false
         },
         {
@@ -1206,12 +1218,6 @@
           "first": "machine-infantry-t2",
           "second": "elf-boss-t3",
           "iou": 0.5610278372591007,
-          "pass": false
-        },
-        {
-          "first": "machine-armored-t2",
-          "second": "elf-armored-t4",
-          "iou": 0.5603271983640081,
           "pass": false
         },
         {
@@ -1233,6 +1239,12 @@
           "pass": false
         },
         {
+          "first": "machine-infantry-t4",
+          "second": "elf-special-t2",
+          "iou": 0.5571142284569138,
+          "pass": false
+        },
+        {
           "first": "machine-boss-t1",
           "second": "elf-special-t4",
           "iou": 0.5555555555555556,
@@ -1242,6 +1254,12 @@
           "first": "machine-infantry-t3",
           "second": "elf-infantry-t4",
           "iou": 0.5552763819095478,
+          "pass": false
+        },
+        {
+          "first": "machine-runner-t4",
+          "second": "elf-special-t2",
+          "iou": 0.5551401869158878,
           "pass": false
         },
         {
@@ -1320,15 +1338,21 @@
           "pass": false
         },
         {
-          "first": "machine-boss-t4",
-          "second": "human-special-t2",
-          "iou": 0.6513629842180775,
-          "pass": false
-        },
-        {
           "first": "machine-infantry-t2",
           "second": "human-boss-t3",
           "iou": 0.6503340757238307,
+          "pass": false
+        },
+        {
+          "first": "machine-boss-t4",
+          "second": "human-special-t2",
+          "iou": 0.6485714285714286,
+          "pass": false
+        },
+        {
+          "first": "machine-armored-t2",
+          "second": "human-armored-t4",
+          "iou": 0.6479400749063671,
           "pass": false
         },
         {
@@ -1351,20 +1375,8 @@
         },
         {
           "first": "machine-armored-t2",
-          "second": "human-armored-t4",
-          "iou": 0.6421845574387948,
-          "pass": false
-        },
-        {
-          "first": "machine-armored-t2",
           "second": "human-armored-t3",
-          "iou": 0.6410748560460653,
-          "pass": false
-        },
-        {
-          "first": "machine-armored-t2",
-          "second": "human-runner-t4",
-          "iou": 0.6353790613718412,
+          "iou": 0.6438095238095238,
           "pass": false
         },
         {
@@ -1400,7 +1412,7 @@
         {
           "first": "machine-armored-t2",
           "second": "human-armored-t2",
-          "iou": 0.625242718446602,
+          "iou": 0.625,
           "pass": false
         },
         {
@@ -1419,6 +1431,12 @@
           "first": "machine-armored-t4",
           "second": "human-special-t3",
           "iou": 0.6207430340557275,
+          "pass": false
+        },
+        {
+          "first": "machine-armored-t2",
+          "second": "human-runner-t4",
+          "iou": 0.6205673758865248,
           "pass": false
         },
         {
@@ -1478,7 +1496,7 @@
         {
           "first": "machine-armored-t2",
           "second": "human-boss-t3",
-          "iou": 0.6042065009560229,
+          "iou": 0.6041666666666666,
           "pass": false
         },
         {
@@ -1500,15 +1518,15 @@
           "pass": false
         },
         {
-          "first": "machine-boss-t2",
-          "second": "human-boss-t2",
-          "iou": 0.6002994011976048,
+          "first": "machine-armored-t2",
+          "second": "human-armored-t1",
+          "iou": 0.6016949152542372,
           "pass": false
         },
         {
-          "first": "machine-armored-t2",
-          "second": "human-armored-t1",
-          "iou": 0.5989761092150171,
+          "first": "machine-boss-t2",
+          "second": "human-boss-t2",
+          "iou": 0.6002994011976048,
           "pass": false
         },
         {
@@ -1602,12 +1620,6 @@
           "pass": false
         },
         {
-          "first": "machine-armored-t3",
-          "second": "human-special-t2",
-          "iou": 0.5807327001356852,
-          "pass": false
-        },
-        {
           "first": "machine-runner-t4",
           "second": "human-armored-t1",
           "iou": 0.5800344234079173,
@@ -1617,12 +1629,6 @@
           "first": "machine-armored-t1",
           "second": "human-armored-t4",
           "iou": 0.5797101449275363,
-          "pass": false
-        },
-        {
-          "first": "machine-armored-t2",
-          "second": "human-boss-t1",
-          "iou": 0.5795454545454546,
           "pass": false
         },
         {
@@ -1656,6 +1662,12 @@
           "pass": false
         },
         {
+          "first": "machine-armored-t3",
+          "second": "human-special-t2",
+          "iou": 0.5762483130904184,
+          "pass": false
+        },
+        {
           "first": "machine-runner-t4",
           "second": "human-armored-t2",
           "iou": 0.5761078998073218,
@@ -1683,6 +1695,12 @@
           "first": "machine-infantry-t1",
           "second": "human-infantry-t4",
           "iou": 0.5706371191135734,
+          "pass": false
+        },
+        {
+          "first": "machine-armored-t2",
+          "second": "human-boss-t1",
+          "iou": 0.5679702048417132,
           "pass": false
         },
         {
@@ -1746,12 +1764,6 @@
           "pass": false
         },
         {
-          "first": "machine-armored-t4",
-          "second": "human-special-t2",
-          "iou": 0.5605006954102921,
-          "pass": false
-        },
-        {
           "first": "machine-runner-t3",
           "second": "human-armored-t2",
           "iou": 0.5592233009708738,
@@ -1761,12 +1773,6 @@
           "first": "machine-armored-t1",
           "second": "human-special-t4",
           "iou": 0.5587392550143266,
-          "pass": false
-        },
-        {
-          "first": "machine-armored-t1",
-          "second": "human-special-t2",
-          "iou": 0.5581699346405229,
           "pass": false
         },
         {
@@ -1785,12 +1791,6 @@
           "first": "machine-boss-t3",
           "second": "human-armored-t1",
           "iou": 0.5571205007824727,
-          "pass": false
-        },
-        {
-          "first": "machine-boss-t2",
-          "second": "human-special-t2",
-          "iou": 0.556687898089172,
           "pass": false
         },
         {
@@ -1818,9 +1818,27 @@
           "pass": false
         },
         {
+          "first": "machine-boss-t2",
+          "second": "human-special-t2",
+          "iou": 0.5525982256020279,
+          "pass": false
+        },
+        {
+          "first": "machine-armored-t1",
+          "second": "human-special-t2",
+          "iou": 0.551948051948052,
+          "pass": false
+        },
+        {
+          "first": "machine-armored-t4",
+          "second": "human-special-t2",
+          "iou": 0.5517241379310345,
+          "pass": false
+        },
+        {
           "first": "machine-armored-t2",
           "second": "human-special-t3",
-          "iou": 0.5531587057010786,
+          "iou": 0.5511450381679389,
           "pass": false
         },
         {
@@ -2027,7 +2045,7 @@
         {
           "first": "machine-boss-t4",
           "second": "insect-boss-t2",
-          "iou": 0.6028708133971292,
+          "iou": 0.6026272577996716,
           "pass": false
         },
         {
@@ -2091,12 +2109,6 @@
           "pass": false
         },
         {
-          "first": "machine-boss-t3",
-          "second": "insect-boss-t2",
-          "iou": 0.5818759936406995,
-          "pass": false
-        },
-        {
           "first": "machine-armored-t4",
           "second": "insect-special-t4",
           "iou": 0.5788643533123028,
@@ -2152,8 +2164,8 @@
         },
         {
           "first": "machine-armored-t2",
-          "second": "insect-armored-t1",
-          "iou": 0.5678627145085804,
+          "second": "insect-boss-t3",
+          "iou": 0.5694864048338368,
           "pass": false
         },
         {
@@ -2164,8 +2176,8 @@
         },
         {
           "first": "machine-armored-t2",
-          "second": "insect-boss-t3",
-          "iou": 0.5668693009118541,
+          "second": "insect-armored-t1",
+          "iou": 0.5656877897990726,
           "pass": false
         },
         {
@@ -2193,9 +2205,9 @@
           "pass": false
         },
         {
-          "first": "machine-boss-t2",
-          "second": "insect-boss-t2",
-          "iou": 0.5616835994194485,
+          "first": "machine-armored-t2",
+          "second": "insect-boss-t4",
+          "iou": 0.5616,
           "pass": false
         },
         {
@@ -2235,6 +2247,12 @@
           "pass": false
         },
         {
+          "first": "machine-boss-t3",
+          "second": "insect-boss-t2",
+          "iou": 0.5555555555555556,
+          "pass": false
+        },
+        {
           "first": "machine-armored-t3",
           "second": "insect-runner-t2",
           "iou": 0.5550239234449761,
@@ -2247,27 +2265,21 @@
           "pass": false
         },
         {
-          "first": "machine-armored-t2",
-          "second": "insect-boss-t4",
-          "iou": 0.5537720706260032,
-          "pass": false
-        },
-        {
           "first": "machine-boss-t2",
           "second": "insect-special-t1",
           "iou": 0.5528120713305898,
           "pass": false
         },
         {
-          "first": "machine-armored-t4",
-          "second": "insect-armored-t4",
-          "iou": 0.5523076923076923,
+          "first": "machine-armored-t2",
+          "second": "insect-armored-t3",
+          "iou": 0.552547770700637,
           "pass": false
         },
         {
-          "first": "machine-armored-t2",
-          "second": "insect-armored-t3",
-          "iou": 0.5521669341894061,
+          "first": "machine-armored-t4",
+          "second": "insect-armored-t4",
+          "iou": 0.5523076923076923,
           "pass": false
         },
         {
@@ -2310,9 +2322,21 @@
           "pass": false
         },
         {
+          "first": "stone-special-t1",
+          "second": "elf-special-t2",
+          "iou": 0.6201413427561837,
+          "pass": false
+        },
+        {
           "first": "stone-runner-t2",
           "second": "elf-runner-t2",
-          "iou": 0.6124721603563474,
+          "iou": 0.6171171171171171,
+          "pass": false
+        },
+        {
+          "first": "stone-runner-t4",
+          "second": "elf-special-t2",
+          "iou": 0.6115843270868825,
           "pass": false
         },
         {
@@ -2322,15 +2346,9 @@
           "pass": false
         },
         {
-          "first": "stone-special-t1",
-          "second": "elf-special-t2",
-          "iou": 0.6039076376554174,
-          "pass": false
-        },
-        {
           "first": "stone-runner-t2",
           "second": "elf-runner-t3",
-          "iou": 0.6023529411764705,
+          "iou": 0.6071428571428571,
           "pass": false
         },
         {
@@ -2340,9 +2358,9 @@
           "pass": false
         },
         {
-          "first": "stone-runner-t4",
+          "first": "stone-special-t3",
           "second": "elf-special-t2",
-          "iou": 0.5958904109589042,
+          "iou": 0.5963636363636363,
           "pass": false
         },
         {
@@ -2354,13 +2372,7 @@
         {
           "first": "stone-boss-t2",
           "second": "elf-special-t2",
-          "iou": 0.5882352941176471,
-          "pass": false
-        },
-        {
-          "first": "stone-special-t3",
-          "second": "elf-special-t2",
-          "iou": 0.5824175824175825,
+          "iou": 0.5906542056074766,
           "pass": false
         },
         {
@@ -2388,18 +2400,6 @@
           "pass": false
         },
         {
-          "first": "stone-special-t4",
-          "second": "elf-special-t1",
-          "iou": 0.5733082706766918,
-          "pass": false
-        },
-        {
-          "first": "stone-special-t4",
-          "second": "elf-boss-t2",
-          "iou": 0.5684575389948007,
-          "pass": false
-        },
-        {
           "first": "stone-boss-t1",
           "second": "elf-special-t1",
           "iou": 0.5675675675675675,
@@ -2408,7 +2408,7 @@
         {
           "first": "stone-boss-t1",
           "second": "elf-special-t2",
-          "iou": 0.5670289855072463,
+          "iou": 0.5668449197860963,
           "pass": false
         },
         {
@@ -2424,12 +2424,6 @@
           "pass": false
         },
         {
-          "first": "stone-special-t4",
-          "second": "elf-special-t2",
-          "iou": 0.5639097744360902,
-          "pass": false
-        },
-        {
           "first": "stone-boss-t2",
           "second": "elf-armored-t4",
           "iou": 0.5635245901639344,
@@ -2439,6 +2433,18 @@
           "first": "stone-runner-t3",
           "second": "elf-runner-t2",
           "iou": 0.5603271983640081,
+          "pass": false
+        },
+        {
+          "first": "stone-infantry-t2",
+          "second": "elf-special-t2",
+          "iou": 0.5596184419713831,
+          "pass": false
+        },
+        {
+          "first": "stone-special-t4",
+          "second": "elf-special-t2",
+          "iou": 0.5595238095238095,
           "pass": false
         },
         {
@@ -2462,18 +2468,12 @@
       ],
       "comparisons": 400,
       "max": {
-        "first": "stone-special-t4",
-        "second": "human-special-t1",
-        "iou": 0.705078125,
+        "first": "stone-armored-t3",
+        "second": "human-special-t3",
+        "iou": 0.7002724795640327,
         "pass": false
       },
       "failures": [
-        {
-          "first": "stone-special-t4",
-          "second": "human-special-t1",
-          "iou": 0.705078125,
-          "pass": false
-        },
         {
           "first": "stone-armored-t3",
           "second": "human-special-t3",
@@ -2489,7 +2489,7 @@
         {
           "first": "stone-armored-t3",
           "second": "human-special-t2",
-          "iou": 0.6853503184713375,
+          "iou": 0.682741116751269,
           "pass": false
         },
         {
@@ -2529,12 +2529,6 @@
           "pass": false
         },
         {
-          "first": "stone-infantry-t3",
-          "second": "human-special-t2",
-          "iou": 0.663013698630137,
-          "pass": false
-        },
-        {
           "first": "stone-boss-t4",
           "second": "human-armored-t1",
           "iou": 0.662847790507365,
@@ -2544,6 +2538,12 @@
           "first": "stone-boss-t2",
           "second": "human-armored-t4",
           "iou": 0.660952380952381,
+          "pass": false
+        },
+        {
+          "first": "stone-infantry-t3",
+          "second": "human-special-t2",
+          "iou": 0.660300136425648,
           "pass": false
         },
         {
@@ -2565,6 +2565,18 @@
           "pass": false
         },
         {
+          "first": "stone-special-t4",
+          "second": "human-special-t4",
+          "iou": 0.6534810126582279,
+          "pass": false
+        },
+        {
+          "first": "stone-special-t4",
+          "second": "human-special-t1",
+          "iou": 0.6503496503496503,
+          "pass": false
+        },
+        {
           "first": "stone-boss-t4",
           "second": "human-boss-t4",
           "iou": 0.6434782608695652,
@@ -2580,18 +2592,6 @@
           "first": "stone-boss-t3",
           "second": "human-boss-t2",
           "iou": 0.6392215568862275,
-          "pass": false
-        },
-        {
-          "first": "stone-special-t4",
-          "second": "human-special-t4",
-          "iou": 0.6369747899159663,
-          "pass": false
-        },
-        {
-          "first": "stone-special-t4",
-          "second": "human-armored-t4",
-          "iou": 0.6358490566037736,
           "pass": false
         },
         {
@@ -2619,27 +2619,27 @@
           "pass": false
         },
         {
+          "first": "stone-infantry-t4",
+          "second": "human-special-t2",
+          "iou": 0.6267515923566879,
+          "pass": false
+        },
+        {
           "first": "stone-infantry-t2",
           "second": "human-special-t2",
-          "iou": 0.6260053619302949,
-          "pass": false
-        },
-        {
-          "first": "stone-special-t4",
-          "second": "human-boss-t3",
-          "iou": 0.6257309941520468,
-          "pass": false
-        },
-        {
-          "first": "stone-boss-t3",
-          "second": "human-special-t2",
-          "iou": 0.625,
+          "iou": 0.6256684491978609,
           "pass": false
         },
         {
           "first": "stone-boss-t2",
           "second": "human-boss-t4",
           "iou": 0.624765478424015,
+          "pass": false
+        },
+        {
+          "first": "stone-boss-t3",
+          "second": "human-special-t2",
+          "iou": 0.6246753246753247,
           "pass": false
         },
         {
@@ -2691,12 +2691,6 @@
           "pass": false
         },
         {
-          "first": "stone-infantry-t4",
-          "second": "human-special-t2",
-          "iou": 0.617157490396927,
-          "pass": false
-        },
-        {
           "first": "stone-boss-t2",
           "second": "human-armored-t2",
           "iou": 0.6158301158301158,
@@ -2706,6 +2700,18 @@
           "first": "stone-infantry-t2",
           "second": "human-special-t4",
           "iou": 0.6142649199417758,
+          "pass": false
+        },
+        {
+          "first": "stone-infantry-t4",
+          "second": "human-special-t3",
+          "iou": 0.6137281292059219,
+          "pass": false
+        },
+        {
+          "first": "stone-special-t4",
+          "second": "human-armored-t4",
+          "iou": 0.6116838487972509,
           "pass": false
         },
         {
@@ -2724,6 +2730,12 @@
           "first": "stone-armored-t3",
           "second": "human-special-t4",
           "iou": 0.6103038309114928,
+          "pass": false
+        },
+        {
+          "first": "stone-boss-t4",
+          "second": "human-special-t2",
+          "iou": 0.6091160220994475,
           "pass": false
         },
         {
@@ -2751,12 +2763,6 @@
           "pass": false
         },
         {
-          "first": "stone-boss-t4",
-          "second": "human-special-t2",
-          "iou": 0.607192254495159,
-          "pass": false
-        },
-        {
           "first": "stone-armored-t4",
           "second": "human-special-t1",
           "iou": 0.6071428571428571,
@@ -2777,19 +2783,19 @@
         {
           "first": "stone-armored-t2",
           "second": "human-special-t2",
-          "iou": 0.6059523809523809,
+          "iou": 0.6057007125890737,
+          "pass": false
+        },
+        {
+          "first": "stone-special-t4",
+          "second": "human-boss-t3",
+          "iou": 0.6017699115044248,
           "pass": false
         },
         {
           "first": "stone-boss-t2",
           "second": "human-infantry-t2",
           "iou": 0.6016771488469602,
-          "pass": false
-        },
-        {
-          "first": "stone-infantry-t4",
-          "second": "human-special-t3",
-          "iou": 0.5989232839838493,
           "pass": false
         },
         {
@@ -2811,21 +2817,15 @@
           "pass": false
         },
         {
-          "first": "stone-armored-t4",
-          "second": "human-special-t2",
-          "iou": 0.5979381443298969,
-          "pass": false
-        },
-        {
-          "first": "stone-special-t4",
-          "second": "human-armored-t3",
-          "iou": 0.5947467166979362,
-          "pass": false
-        },
-        {
           "first": "stone-runner-t4",
           "second": "human-special-t3",
           "iou": 0.5939306358381503,
+          "pass": false
+        },
+        {
+          "first": "stone-armored-t4",
+          "second": "human-special-t2",
+          "iou": 0.5935897435897436,
           "pass": false
         },
         {
@@ -2837,7 +2837,7 @@
         {
           "first": "stone-armored-t1",
           "second": "human-special-t2",
-          "iou": 0.5920745920745921,
+          "iou": 0.5918604651162791,
           "pass": false
         },
         {
@@ -2877,6 +2877,12 @@
           "pass": false
         },
         {
+          "first": "stone-special-t4",
+          "second": "human-special-t3",
+          "iou": 0.584070796460177,
+          "pass": false
+        },
+        {
           "first": "stone-armored-t3",
           "second": "human-runner-t4",
           "iou": 0.5828729281767956,
@@ -2891,19 +2897,13 @@
         {
           "first": "stone-special-t3",
           "second": "human-special-t2",
-          "iou": 0.5811965811965812,
+          "iou": 0.5809659090909091,
           "pass": false
         },
         {
           "first": "stone-boss-t1",
           "second": "human-special-t2",
-          "iou": 0.578125,
-          "pass": false
-        },
-        {
-          "first": "stone-infantry-t1",
-          "second": "human-special-t2",
-          "iou": 0.5770750988142292,
+          "iou": 0.5779036827195467,
           "pass": false
         },
         {
@@ -2919,27 +2919,27 @@
           "pass": false
         },
         {
-          "first": "stone-runner-t4",
-          "second": "human-special-t2",
-          "iou": 0.5748663101604278,
-          "pass": false
-        },
-        {
           "first": "stone-special-t1",
           "second": "human-special-t3",
           "iou": 0.5747800586510264,
           "pass": false
         },
         {
-          "first": "stone-special-t4",
-          "second": "human-armored-t1",
-          "iou": 0.5743243243243243,
-          "pass": false
-        },
-        {
           "first": "stone-boss-t1",
           "second": "human-boss-t3",
           "iou": 0.573502722323049,
+          "pass": false
+        },
+        {
+          "first": "stone-runner-t4",
+          "second": "human-special-t2",
+          "iou": 0.5725699067909454,
+          "pass": false
+        },
+        {
+          "first": "stone-special-t4",
+          "second": "human-armored-t1",
+          "iou": 0.5721003134796239,
           "pass": false
         },
         {
@@ -2955,9 +2955,9 @@
           "pass": false
         },
         {
-          "first": "stone-runner-t2",
-          "second": "human-special-t1",
-          "iou": 0.5685884691848907,
+          "first": "stone-infantry-t1",
+          "second": "human-special-t2",
+          "iou": 0.5686274509803921,
           "pass": false
         },
         {
@@ -2979,12 +2979,6 @@
           "pass": false
         },
         {
-          "first": "stone-special-t4",
-          "second": "human-special-t3",
-          "iou": 0.5671875,
-          "pass": false
-        },
-        {
           "first": "stone-infantry-t1",
           "second": "human-runner-t4",
           "iou": 0.5668202764976958,
@@ -2994,6 +2988,12 @@
           "first": "stone-armored-t2",
           "second": "human-armored-t1",
           "iou": 0.56640625,
+          "pass": false
+        },
+        {
+          "first": "stone-infantry-t4",
+          "second": "human-special-t4",
+          "iou": 0.5662650602409639,
           "pass": false
         },
         {
@@ -3027,6 +3027,12 @@
           "pass": false
         },
         {
+          "first": "stone-special-t4",
+          "second": "human-armored-t3",
+          "iou": 0.5583756345177665,
+          "pass": false
+        },
+        {
           "first": "stone-armored-t2",
           "second": "human-special-t4",
           "iou": 0.55819774718398,
@@ -3051,9 +3057,9 @@
           "pass": false
         },
         {
-          "first": "stone-special-t4",
-          "second": "human-runner-t4",
-          "iou": 0.5561312607944733,
+          "first": "stone-runner-t2",
+          "second": "human-special-t1",
+          "iou": 0.5566600397614314,
           "pass": false
         },
         {
@@ -3093,12 +3099,6 @@
           "pass": false
         },
         {
-          "first": "stone-special-t4",
-          "second": "human-special-t2",
-          "iou": 0.553314121037464,
-          "pass": false
-        },
-        {
           "first": "stone-infantry-t2",
           "second": "human-special-t1",
           "iou": 0.5531587057010786,
@@ -3108,12 +3108,6 @@
           "first": "stone-infantry-t1",
           "second": "human-special-t4",
           "iou": 0.5525568181818182,
-          "pass": false
-        },
-        {
-          "first": "stone-infantry-t4",
-          "second": "human-special-t4",
-          "iou": 0.5515394912985274,
           "pass": false
         },
         {
@@ -3228,6 +3222,18 @@
           "pass": false
         },
         {
+          "first": "stone-infantry-t4",
+          "second": "insect-armored-t1",
+          "iou": 0.6519337016574586,
+          "pass": false
+        },
+        {
+          "first": "stone-infantry-t4",
+          "second": "insect-boss-t3",
+          "iou": 0.6513513513513514,
+          "pass": false
+        },
+        {
           "first": "stone-boss-t4",
           "second": "insect-boss-t3",
           "iou": 0.649331352154532,
@@ -3255,18 +3261,6 @@
           "first": "stone-infantry-t3",
           "second": "insect-boss-t3",
           "iou": 0.6458923512747875,
-          "pass": false
-        },
-        {
-          "first": "stone-infantry-t4",
-          "second": "insect-armored-t1",
-          "iou": 0.6412742382271468,
-          "pass": false
-        },
-        {
-          "first": "stone-infantry-t4",
-          "second": "insect-boss-t3",
-          "iou": 0.6409214092140921,
           "pass": false
         },
         {
@@ -3378,12 +3372,6 @@
           "pass": false
         },
         {
-          "first": "stone-infantry-t3",
-          "second": "insect-boss-t2",
-          "iou": 0.6181818181818182,
-          "pass": false
-        },
-        {
           "first": "stone-infantry-t2",
           "second": "insect-special-t4",
           "iou": 0.6177777777777778,
@@ -3426,21 +3414,9 @@
           "pass": false
         },
         {
-          "first": "stone-boss-t3",
-          "second": "insect-boss-t2",
-          "iou": 0.6111111111111112,
-          "pass": false
-        },
-        {
           "first": "stone-infantry-t1",
           "second": "insect-boss-t3",
           "iou": 0.6104078762306611,
-          "pass": false
-        },
-        {
-          "first": "stone-armored-t3",
-          "second": "insect-boss-t2",
-          "iou": 0.6101231190150479,
           "pass": false
         },
         {
@@ -3453,12 +3429,6 @@
           "first": "stone-boss-t1",
           "second": "insect-special-t1",
           "iou": 0.6078740157480315,
-          "pass": false
-        },
-        {
-          "first": "stone-boss-t4",
-          "second": "insect-boss-t2",
-          "iou": 0.6075949367088608,
           "pass": false
         },
         {
@@ -3492,6 +3462,18 @@
           "pass": false
         },
         {
+          "first": "stone-boss-t1",
+          "second": "insect-boss-t2",
+          "iou": 0.6,
+          "pass": false
+        },
+        {
+          "first": "stone-infantry-t4",
+          "second": "insect-boss-t4",
+          "iou": 0.5986206896551725,
+          "pass": false
+        },
+        {
           "first": "stone-infantry-t2",
           "second": "insect-boss-t4",
           "iou": 0.5982532751091703,
@@ -3504,9 +3486,9 @@
           "pass": false
         },
         {
-          "first": "stone-boss-t1",
+          "first": "stone-armored-t3",
           "second": "insect-boss-t2",
-          "iou": 0.5950413223140496,
+          "iou": 0.5944444444444444,
           "pass": false
         },
         {
@@ -3528,21 +3510,21 @@
           "pass": false
         },
         {
-          "first": "stone-infantry-t2",
+          "first": "stone-boss-t3",
           "second": "insect-boss-t2",
-          "iou": 0.5901639344262295,
-          "pass": false
-        },
-        {
-          "first": "stone-infantry-t4",
-          "second": "insect-boss-t4",
-          "iou": 0.590027700831025,
+          "iou": 0.5919881305637982,
           "pass": false
         },
         {
           "first": "stone-armored-t1",
           "second": "insect-boss-t4",
           "iou": 0.5895806861499364,
+          "pass": false
+        },
+        {
+          "first": "stone-infantry-t3",
+          "second": "insect-boss-t2",
+          "iou": 0.5886850152905199,
           "pass": false
         },
         {
@@ -3564,6 +3546,12 @@
           "pass": false
         },
         {
+          "first": "stone-infantry-t4",
+          "second": "insect-armored-t3",
+          "iou": 0.5863013698630137,
+          "pass": false
+        },
+        {
           "first": "stone-boss-t4",
           "second": "insect-armored-t1",
           "iou": 0.5847953216374269,
@@ -3576,9 +3564,21 @@
           "pass": false
         },
         {
+          "first": "stone-runner-t1",
+          "second": "insect-special-t2",
+          "iou": 0.5833333333333334,
+          "pass": false
+        },
+        {
           "first": "stone-infantry-t4",
-          "second": "insect-boss-t2",
-          "iou": 0.5843971631205673,
+          "second": "insect-special-t4",
+          "iou": 0.5816186556927297,
+          "pass": false
+        },
+        {
+          "first": "stone-runner-t3",
+          "second": "insect-special-t2",
+          "iou": 0.5813008130081301,
           "pass": false
         },
         {
@@ -3606,15 +3606,15 @@
           "pass": false
         },
         {
-          "first": "stone-infantry-t2",
-          "second": "insect-armored-t3",
-          "iou": 0.5761494252873564,
+          "first": "stone-boss-t4",
+          "second": "insect-boss-t2",
+          "iou": 0.5766773162939297,
           "pass": false
         },
         {
-          "first": "stone-infantry-t4",
+          "first": "stone-infantry-t2",
           "second": "insect-armored-t3",
-          "iou": 0.5755494505494505,
+          "iou": 0.5761494252873564,
           "pass": false
         },
         {
@@ -3648,15 +3648,15 @@
           "pass": false
         },
         {
-          "first": "stone-boss-t2",
-          "second": "insect-special-t4",
-          "iou": 0.5718954248366013,
+          "first": "stone-infantry-t4",
+          "second": "insect-special-t1",
+          "iou": 0.5723771580345286,
           "pass": false
         },
         {
-          "first": "stone-special-t4",
+          "first": "stone-boss-t2",
           "second": "insect-special-t4",
-          "iou": 0.5714285714285714,
+          "iou": 0.5718954248366013,
           "pass": false
         },
         {
@@ -3666,15 +3666,15 @@
           "pass": false
         },
         {
-          "first": "stone-infantry-t4",
-          "second": "insect-special-t4",
-          "iou": 0.5708390646492435,
-          "pass": false
-        },
-        {
           "first": "stone-runner-t1",
           "second": "insect-special-t4",
           "iou": 0.569023569023569,
+          "pass": false
+        },
+        {
+          "first": "stone-infantry-t2",
+          "second": "insect-boss-t2",
+          "iou": 0.56797583081571,
           "pass": false
         },
         {
@@ -3720,9 +3720,9 @@
           "pass": false
         },
         {
-          "first": "stone-special-t4",
-          "second": "insect-boss-t4",
-          "iou": 0.5633116883116883,
+          "first": "stone-special-t3",
+          "second": "insect-special-t2",
+          "iou": 0.5630712979890311,
           "pass": false
         },
         {
@@ -3732,27 +3732,15 @@
           "pass": false
         },
         {
-          "first": "stone-infantry-t4",
-          "second": "insect-special-t1",
-          "iou": 0.5619174434087882,
-          "pass": false
-        },
-        {
           "first": "stone-boss-t1",
           "second": "insect-special-t4",
           "iou": 0.5615141955835962,
           "pass": false
         },
         {
-          "first": "stone-armored-t2",
-          "second": "insect-boss-t2",
-          "iou": 0.5603112840466926,
-          "pass": false
-        },
-        {
-          "first": "stone-runner-t1",
-          "second": "insect-special-t2",
-          "iou": 0.5592233009708738,
+          "first": "stone-infantry-t4",
+          "second": "insect-armored-t4",
+          "iou": 0.5604838709677419,
           "pass": false
         },
         {
@@ -3787,6 +3775,12 @@
         },
         {
           "first": "stone-runner-t4",
+          "second": "insect-special-t2",
+          "iou": 0.5564924114671164,
+          "pass": false
+        },
+        {
+          "first": "stone-runner-t4",
           "second": "insect-runner-t2",
           "iou": 0.5559055118110237,
           "pass": false
@@ -3807,12 +3801,6 @@
           "first": "stone-boss-t3",
           "second": "insect-special-t4",
           "iou": 0.5544827586206896,
-          "pass": false
-        },
-        {
-          "first": "stone-runner-t4",
-          "second": "insect-special-t2",
-          "iou": 0.5544388609715243,
           "pass": false
         },
         {
@@ -3923,7 +3911,7 @@
         {
           "first": "elf-special-t2",
           "second": "human-armored-t3",
-          "iou": 0.6550308008213552,
+          "iou": 0.659919028340081,
           "pass": false
         },
         {
@@ -3976,8 +3964,14 @@
         },
         {
           "first": "elf-special-t2",
+          "second": "human-armored-t1",
+          "iou": 0.6311030741410488,
+          "pass": false
+        },
+        {
+          "first": "elf-special-t2",
           "second": "human-armored-t2",
-          "iou": 0.6314699792960663,
+          "iou": 0.6300813008130082,
           "pass": false
         },
         {
@@ -3988,8 +3982,8 @@
         },
         {
           "first": "elf-special-t2",
-          "second": "human-boss-t3",
-          "iou": 0.6288659793814433,
+          "second": "human-armored-t4",
+          "iou": 0.6284046692607004,
           "pass": false
         },
         {
@@ -4011,6 +4005,12 @@
           "pass": false
         },
         {
+          "first": "elf-special-t2",
+          "second": "human-boss-t3",
+          "iou": 0.6209677419354839,
+          "pass": false
+        },
+        {
           "first": "elf-infantry-t2",
           "second": "human-infantry-t4",
           "iou": 0.6198083067092651,
@@ -4020,18 +4020,6 @@
           "first": "elf-armored-t2",
           "second": "human-armored-t3",
           "iou": 0.6192660550458715,
-          "pass": false
-        },
-        {
-          "first": "elf-special-t2",
-          "second": "human-armored-t1",
-          "iou": 0.6174863387978142,
-          "pass": false
-        },
-        {
-          "first": "elf-special-t2",
-          "second": "human-armored-t4",
-          "iou": 0.6168958742632613,
           "pass": false
         },
         {
@@ -4107,6 +4095,18 @@
           "pass": false
         },
         {
+          "first": "elf-special-t2",
+          "second": "human-runner-t1",
+          "iou": 0.5975609756097561,
+          "pass": false
+        },
+        {
+          "first": "elf-special-t2",
+          "second": "human-runner-t4",
+          "iou": 0.5952380952380952,
+          "pass": false
+        },
+        {
           "first": "elf-boss-t3",
           "second": "human-armored-t2",
           "iou": 0.5942622950819673,
@@ -4128,12 +4128,6 @@
           "first": "elf-armored-t1",
           "second": "human-infantry-t4",
           "iou": 0.5888888888888889,
-          "pass": false
-        },
-        {
-          "first": "elf-special-t2",
-          "second": "human-runner-t1",
-          "iou": 0.588477366255144,
           "pass": false
         },
         {
@@ -4191,12 +4185,6 @@
           "pass": false
         },
         {
-          "first": "elf-special-t2",
-          "second": "human-runner-t4",
-          "iou": 0.578268876611418,
-          "pass": false
-        },
-        {
           "first": "elf-special-t4",
           "second": "human-armored-t3",
           "iou": 0.5767543859649122,
@@ -4246,8 +4234,14 @@
         },
         {
           "first": "elf-special-t2",
+          "second": "human-special-t3",
+          "iou": 0.5668276972624798,
+          "pass": false
+        },
+        {
+          "first": "elf-special-t2",
           "second": "human-boss-t1",
-          "iou": 0.5668662674650699,
+          "iou": 0.5666666666666667,
           "pass": false
         },
         {
@@ -4311,12 +4305,6 @@
           "pass": false
         },
         {
-          "first": "elf-special-t2",
-          "second": "human-special-t3",
-          "iou": 0.5542949756888168,
-          "pass": false
-        },
-        {
           "first": "elf-boss-t3",
           "second": "human-runner-t4",
           "iou": 0.5541284403669725,
@@ -4374,6 +4362,18 @@
           "pass": false
         },
         {
+          "first": "elf-special-t2",
+          "second": "insect-armored-t3",
+          "iou": 0.6322241681260946,
+          "pass": false
+        },
+        {
+          "first": "elf-special-t2",
+          "second": "insect-armored-t4",
+          "iou": 0.6289198606271778,
+          "pass": false
+        },
+        {
           "first": "elf-infantry-t1",
           "second": "insect-infantry-t3",
           "iou": 0.6198083067092651,
@@ -4393,8 +4393,8 @@
         },
         {
           "first": "elf-special-t2",
-          "second": "insect-armored-t3",
-          "iou": 0.6133567662565905,
+          "second": "insect-special-t4",
+          "iou": 0.6121739130434782,
           "pass": false
         },
         {
@@ -4411,8 +4411,8 @@
         },
         {
           "first": "elf-special-t2",
-          "second": "insect-armored-t4",
-          "iou": 0.6017391304347826,
+          "second": "insect-armored-t1",
+          "iou": 0.6006600660066007,
           "pass": false
         },
         {
@@ -4422,15 +4422,15 @@
           "pass": false
         },
         {
-          "first": "elf-special-t2",
-          "second": "insect-special-t4",
-          "iou": 0.5961538461538461,
-          "pass": false
-        },
-        {
           "first": "elf-infantry-t1",
           "second": "insect-infantry-t2",
           "iou": 0.5906432748538012,
+          "pass": false
+        },
+        {
+          "first": "elf-special-t2",
+          "second": "insect-armored-t2",
+          "iou": 0.5884543761638734,
           "pass": false
         },
         {
@@ -4458,18 +4458,6 @@
           "pass": false
         },
         {
-          "first": "elf-special-t2",
-          "second": "insect-armored-t1",
-          "iou": 0.5749588138385503,
-          "pass": false
-        },
-        {
-          "first": "elf-boss-t2",
-          "second": "insect-boss-t2",
-          "iou": 0.5702614379084967,
-          "pass": false
-        },
-        {
           "first": "elf-infantry-t3",
           "second": "insect-infantry-t1",
           "iou": 0.5692771084337349,
@@ -4479,6 +4467,12 @@
           "first": "elf-armored-t4",
           "second": "insect-infantry-t3",
           "iou": 0.5630252100840336,
+          "pass": false
+        },
+        {
+          "first": "elf-special-t2",
+          "second": "insect-special-t3",
+          "iou": 0.5614035087719298,
           "pass": false
         },
         {
@@ -4503,12 +4497,6 @@
           "first": "elf-boss-t2",
           "second": "insect-special-t1",
           "iou": 0.557427258805513,
-          "pass": false
-        },
-        {
-          "first": "elf-special-t2",
-          "second": "insect-armored-t2",
-          "iou": 0.5565862708719852,
           "pass": false
         },
         {
@@ -4538,22 +4526,22 @@
       ],
       "comparisons": 400,
       "max": {
-        "first": "human-special-t2",
-        "second": "insect-special-t4",
-        "iou": 0.6969253294289898,
+        "first": "human-armored-t1",
+        "second": "insect-armored-t4",
+        "iou": 0.6820428336079077,
         "pass": false
       },
       "failures": [
         {
-          "first": "human-special-t2",
-          "second": "insect-special-t4",
-          "iou": 0.6969253294289898,
-          "pass": false
-        },
-        {
           "first": "human-armored-t1",
           "second": "insect-armored-t4",
           "iou": 0.6820428336079077,
+          "pass": false
+        },
+        {
+          "first": "human-special-t2",
+          "second": "insect-special-t4",
+          "iou": 0.6816208393632417,
           "pass": false
         },
         {
@@ -4601,7 +4589,7 @@
         {
           "first": "human-special-t2",
           "second": "insect-armored-t1",
-          "iou": 0.6465753424657534,
+          "iou": 0.6484268125854993,
           "pass": false
         },
         {
@@ -4613,19 +4601,13 @@
         {
           "first": "human-special-t2",
           "second": "insect-armored-t3",
-          "iou": 0.6417489421720733,
+          "iou": 0.6390449438202247,
           "pass": false
         },
         {
           "first": "human-boss-t2",
           "second": "insect-boss-t3",
           "iou": 0.6387195121951219,
-          "pass": false
-        },
-        {
-          "first": "human-special-t2",
-          "second": "insect-boss-t2",
-          "iou": 0.6340057636887608,
           "pass": false
         },
         {
@@ -4672,8 +4654,14 @@
         },
         {
           "first": "human-special-t2",
-          "second": "insect-armored-t4",
-          "iou": 0.6141078838174274,
+          "second": "insect-boss-t2",
+          "iou": 0.6151603498542274,
+          "pass": false
+        },
+        {
+          "first": "human-armored-t1",
+          "second": "insect-boss-t2",
+          "iou": 0.6144781144781145,
           "pass": false
         },
         {
@@ -4683,15 +4671,15 @@
           "pass": false
         },
         {
-          "first": "human-armored-t1",
-          "second": "insect-boss-t2",
-          "iou": 0.6091205211726385,
+          "first": "human-special-t2",
+          "second": "insect-armored-t4",
+          "iou": 0.609353507565337,
           "pass": false
         },
         {
           "first": "human-special-t2",
           "second": "insect-special-t1",
-          "iou": 0.6059379217273954,
+          "iou": 0.6056527590847914,
           "pass": false
         },
         {
@@ -4719,21 +4707,9 @@
           "pass": false
         },
         {
-          "first": "human-special-t2",
-          "second": "insect-armored-t2",
-          "iou": 0.5979381443298969,
-          "pass": false
-        },
-        {
           "first": "human-armored-t2",
           "second": "insect-runner-t3",
           "iou": 0.596039603960396,
-          "pass": false
-        },
-        {
-          "first": "human-special-t2",
-          "second": "insect-boss-t4",
-          "iou": 0.5937072503419972,
           "pass": false
         },
         {
@@ -4744,20 +4720,14 @@
         },
         {
           "first": "human-special-t3",
-          "second": "insect-boss-t2",
-          "iou": 0.5900900900900901,
-          "pass": false
-        },
-        {
-          "first": "human-special-t3",
           "second": "insect-armored-t3",
           "iou": 0.5897810218978102,
           "pass": false
         },
         {
           "first": "human-special-t2",
-          "second": "insect-boss-t3",
-          "iou": 0.5886157826649417,
+          "second": "insect-boss-t4",
+          "iou": 0.5891156462585034,
           "pass": false
         },
         {
@@ -4779,9 +4749,21 @@
           "pass": false
         },
         {
+          "first": "human-special-t2",
+          "second": "insect-boss-t3",
+          "iou": 0.586340206185567,
+          "pass": false
+        },
+        {
           "first": "human-special-t3",
           "second": "insect-special-t1",
           "iou": 0.5860597439544808,
+          "pass": false
+        },
+        {
+          "first": "human-special-t2",
+          "second": "insect-armored-t2",
+          "iou": 0.5860058309037901,
           "pass": false
         },
         {
@@ -4809,12 +4791,6 @@
           "pass": false
         },
         {
-          "first": "human-special-t4",
-          "second": "insect-boss-t2",
-          "iou": 0.5821812596006144,
-          "pass": false
-        },
-        {
           "first": "human-runner-t1",
           "second": "insect-armored-t4",
           "iou": 0.5821678321678322,
@@ -4824,6 +4800,12 @@
           "first": "human-infantry-t2",
           "second": "insect-infantry-t4",
           "iou": 0.5816831683168316,
+          "pass": false
+        },
+        {
+          "first": "human-special-t4",
+          "second": "insect-boss-t2",
+          "iou": 0.5813586097946287,
           "pass": false
         },
         {
@@ -4869,12 +4851,6 @@
           "pass": false
         },
         {
-          "first": "human-boss-t2",
-          "second": "insect-boss-t2",
-          "iou": 0.5771704180064309,
-          "pass": false
-        },
-        {
           "first": "human-armored-t4",
           "second": "insect-boss-t4",
           "iou": 0.5768595041322314,
@@ -4884,6 +4860,12 @@
           "first": "human-infantry-t4",
           "second": "insect-infantry-t2",
           "iou": 0.5767045454545454,
+          "pass": false
+        },
+        {
+          "first": "human-special-t3",
+          "second": "insect-boss-t2",
+          "iou": 0.5749235474006116,
           "pass": false
         },
         {
@@ -4929,6 +4911,12 @@
           "pass": false
         },
         {
+          "first": "human-special-t1",
+          "second": "insect-boss-t2",
+          "iou": 0.5652173913043478,
+          "pass": false
+        },
+        {
           "first": "human-armored-t3",
           "second": "insect-runner-t3",
           "iou": 0.5635673624288425,
@@ -4971,12 +4959,6 @@
           "pass": false
         },
         {
-          "first": "human-runner-t2",
-          "second": "insect-boss-t2",
-          "iou": 0.5583203732503889,
-          "pass": false
-        },
-        {
           "first": "human-boss-t4",
           "second": "insect-armored-t3",
           "iou": 0.5575657894736842,
@@ -4989,33 +4971,21 @@
           "pass": false
         },
         {
-          "first": "human-boss-t4",
-          "second": "insect-boss-t2",
-          "iou": 0.5568760611205433,
-          "pass": false
-        },
-        {
           "first": "human-runner-t1",
           "second": "insect-armored-t1",
           "iou": 0.5562913907284768,
           "pass": false
         },
         {
-          "first": "human-special-t1",
+          "first": "human-boss-t4",
           "second": "insect-boss-t2",
-          "iou": 0.5561139028475712,
+          "iou": 0.5551663747810858,
           "pass": false
         },
         {
           "first": "human-armored-t4",
           "second": "insect-armored-t2",
           "iou": 0.5551601423487544,
-          "pass": false
-        },
-        {
-          "first": "human-special-t2",
-          "second": "insect-runner-t1",
-          "iou": 0.5548872180451128,
           "pass": false
         },
         {
@@ -5047,24 +5017,30 @@
           "second": "insect-boss-t3",
           "iou": 0.5503875968992248,
           "pass": false
+        },
+        {
+          "first": "human-special-t1",
+          "second": "insect-special-t2",
+          "iou": 0.5500945179584121,
+          "pass": false
         }
       ]
     }
   ],
-  "failures": 741,
+  "failures": 737,
   "bossLimit": 0.7,
   "bossVsRegular": {
     "machine": [
       {
-        "first": "machine-boss-t1",
-        "second": "machine-armored-t2",
-        "iou": 0.6068376068376068,
-        "pass": true
-      },
-      {
         "first": "machine-boss-t2",
         "second": "machine-armored-t1",
         "iou": 0.6016949152542372,
+        "pass": true
+      },
+      {
+        "first": "machine-boss-t1",
+        "second": "machine-armored-t2",
+        "iou": 0.5966386554621849,
         "pass": true
       },
       {
@@ -5129,12 +5105,6 @@
       },
       {
         "first": "machine-boss-t3",
-        "second": "machine-armored-t2",
-        "iou": 0.5500821018062397,
-        "pass": true
-      },
-      {
-        "first": "machine-boss-t3",
         "second": "machine-armored-t4",
         "iou": 0.5480314960629922,
         "pass": true
@@ -5146,6 +5116,12 @@
         "pass": true
       },
       {
+        "first": "machine-boss-t3",
+        "second": "machine-armored-t2",
+        "iou": 0.5454545454545454,
+        "pass": true
+      },
+      {
         "first": "machine-boss-t4",
         "second": "machine-runner-t3",
         "iou": 0.5436241610738255,
@@ -5154,7 +5130,7 @@
       {
         "first": "machine-boss-t4",
         "second": "machine-armored-t2",
-        "iou": 0.5362318840579711,
+        "iou": 0.5318471337579618,
         "pass": true
       },
       {
@@ -5200,6 +5176,12 @@
         "pass": true
       },
       {
+        "first": "machine-boss-t2",
+        "second": "machine-armored-t2",
+        "iou": 0.5124450951683748,
+        "pass": true
+      },
+      {
         "first": "machine-boss-t1",
         "second": "machine-armored-t1",
         "iou": 0.5105263157894737,
@@ -5209,12 +5191,6 @@
         "first": "machine-boss-t1",
         "second": "machine-infantry-t1",
         "iou": 0.5088607594936709,
-        "pass": true
-      },
-      {
-        "first": "machine-boss-t2",
-        "second": "machine-armored-t2",
-        "iou": 0.5029325513196481,
         "pass": true
       },
       {
@@ -5461,14 +5437,14 @@
       },
       {
         "first": "stone-boss-t3",
-        "second": "stone-armored-t2",
-        "iou": 0.650375939849624,
+        "second": "stone-infantry-t4",
+        "iou": 0.651595744680851,
         "pass": true
       },
       {
         "first": "stone-boss-t3",
-        "second": "stone-infantry-t4",
-        "iou": 0.6435246995994659,
+        "second": "stone-armored-t2",
+        "iou": 0.650375939849624,
         "pass": true
       },
       {
@@ -5514,15 +5490,15 @@
         "pass": true
       },
       {
-        "first": "stone-boss-t2",
-        "second": "stone-special-t4",
-        "iou": 0.6018181818181818,
+        "first": "stone-boss-t4",
+        "second": "stone-infantry-t4",
+        "iou": 0.598893499308437,
         "pass": true
       },
       {
-        "first": "stone-boss-t4",
-        "second": "stone-infantry-t4",
-        "iou": 0.5880721220527045,
+        "first": "stone-boss-t2",
+        "second": "stone-special-t4",
+        "iou": 0.5973154362416108,
         "pass": true
       },
       {
@@ -5563,6 +5539,12 @@
       },
       {
         "first": "stone-boss-t3",
+        "second": "stone-special-t4",
+        "iou": 0.5492371705963939,
+        "pass": true
+      },
+      {
+        "first": "stone-boss-t3",
         "second": "stone-armored-t4",
         "iou": 0.5487179487179488,
         "pass": true
@@ -5586,15 +5568,15 @@
         "pass": true
       },
       {
-        "first": "stone-boss-t4",
-        "second": "stone-special-t4",
-        "iou": 0.5409309791332263,
-        "pass": true
-      },
-      {
         "first": "stone-boss-t2",
         "second": "stone-special-t3",
         "iou": 0.5318791946308725,
+        "pass": true
+      },
+      {
+        "first": "stone-boss-t4",
+        "second": "stone-special-t4",
+        "iou": 0.5296735905044511,
         "pass": true
       },
       {
@@ -5605,8 +5587,8 @@
       },
       {
         "first": "stone-boss-t1",
-        "second": "stone-special-t4",
-        "iou": 0.5251677852348994,
+        "second": "stone-infantry-t4",
+        "iou": 0.5262430939226519,
         "pass": true
       },
       {
@@ -5622,18 +5604,6 @@
         "pass": true
       },
       {
-        "first": "stone-boss-t1",
-        "second": "stone-infantry-t4",
-        "iou": 0.5131396957123098,
-        "pass": true
-      },
-      {
-        "first": "stone-boss-t3",
-        "second": "stone-special-t4",
-        "iou": 0.5115606936416185,
-        "pass": true
-      },
-      {
         "first": "stone-boss-t2",
         "second": "stone-runner-t4",
         "iou": 0.5115562403697997,
@@ -5643,6 +5613,18 @@
         "first": "stone-boss-t2",
         "second": "stone-armored-t3",
         "iou": 0.5114093959731544,
+        "pass": true
+      },
+      {
+        "first": "stone-boss-t2",
+        "second": "stone-infantry-t4",
+        "iou": 0.5084033613445378,
+        "pass": true
+      },
+      {
+        "first": "stone-boss-t1",
+        "second": "stone-special-t4",
+        "iou": 0.5076923076923077,
         "pass": true
       },
       {
@@ -5661,12 +5643,6 @@
         "first": "stone-boss-t2",
         "second": "stone-infantry-t1",
         "iou": 0.5015015015015015,
-        "pass": true
-      },
-      {
-        "first": "stone-boss-t2",
-        "second": "stone-infantry-t4",
-        "iou": 0.49929676511954996,
         "pass": true
       },
       {
@@ -5780,7 +5756,7 @@
       {
         "first": "stone-boss-t2",
         "second": "stone-runner-t2",
-        "iou": 0.3788927335640138,
+        "iou": 0.3780487804878049,
         "pass": true
       },
       {
@@ -5796,12 +5772,6 @@
         "pass": true
       },
       {
-        "first": "stone-boss-t3",
-        "second": "stone-runner-t2",
-        "iou": 0.3606789250353607,
-        "pass": true
-      },
-      {
         "first": "stone-boss-t1",
         "second": "stone-runner-t1",
         "iou": 0.36,
@@ -5814,15 +5784,21 @@
         "pass": true
       },
       {
+        "first": "stone-boss-t3",
+        "second": "stone-runner-t2",
+        "iou": 0.35410764872521244,
+        "pass": true
+      },
+      {
         "first": "stone-boss-t1",
         "second": "stone-runner-t2",
-        "iou": 0.32636655948553056,
+        "iou": 0.32524271844660196,
         "pass": true
       },
       {
         "first": "stone-boss-t4",
         "second": "stone-runner-t2",
-        "iou": 0.3192771084337349,
+        "iou": 0.3181818181818182,
         "pass": true
       }
     ],
@@ -5830,7 +5806,7 @@
       {
         "first": "elf-boss-t3",
         "second": "elf-special-t2",
-        "iou": 0.6483050847457628,
+        "iou": 0.6534446764091858,
         "pass": true
       },
       {
@@ -5942,6 +5918,12 @@
         "pass": true
       },
       {
+        "first": "elf-boss-t2",
+        "second": "elf-special-t2",
+        "iou": 0.5060240963855421,
+        "pass": true
+      },
+      {
         "first": "elf-boss-t3",
         "second": "elf-infantry-t1",
         "iou": 0.5046082949308756,
@@ -5957,12 +5939,6 @@
         "first": "elf-boss-t2",
         "second": "elf-special-t4",
         "iou": 0.5,
-        "pass": true
-      },
-      {
-        "first": "elf-boss-t2",
-        "second": "elf-special-t2",
-        "iou": 0.4947916666666667,
         "pass": true
       },
       {
@@ -5986,7 +5962,7 @@
       {
         "first": "elf-boss-t1",
         "second": "elf-special-t2",
-        "iou": 0.46697038724373574,
+        "iou": 0.4622222222222222,
         "pass": true
       },
       {
@@ -6014,15 +5990,15 @@
         "pass": true
       },
       {
-        "first": "elf-boss-t3",
-        "second": "elf-infantry-t2",
-        "iou": 0.42757009345794394,
+        "first": "elf-boss-t4",
+        "second": "elf-special-t2",
+        "iou": 0.42783505154639173,
         "pass": true
       },
       {
-        "first": "elf-boss-t4",
-        "second": "elf-special-t2",
-        "iou": 0.4258289703315881,
+        "first": "elf-boss-t3",
+        "second": "elf-infantry-t2",
+        "iou": 0.42757009345794394,
         "pass": true
       },
       {
@@ -6394,6 +6370,12 @@
         "pass": true
       },
       {
+        "first": "human-boss-t2",
+        "second": "human-special-t2",
+        "iou": 0.5332428765264586,
+        "pass": true
+      },
+      {
         "first": "human-boss-t1",
         "second": "human-special-t3",
         "iou": 0.532051282051282,
@@ -6402,13 +6384,7 @@
       {
         "first": "human-boss-t4",
         "second": "human-special-t2",
-        "iou": 0.531700288184438,
-        "pass": true
-      },
-      {
-        "first": "human-boss-t2",
-        "second": "human-special-t2",
-        "iou": 0.53125,
+        "iou": 0.5316091954022989,
         "pass": true
       },
       {
@@ -6436,6 +6412,12 @@
         "pass": true
       },
       {
+        "first": "human-boss-t3",
+        "second": "human-special-t2",
+        "iou": 0.5057971014492754,
+        "pass": true
+      },
+      {
         "first": "human-boss-t4",
         "second": "human-special-t3",
         "iou": 0.5038051750380518,
@@ -6445,12 +6427,6 @@
         "first": "human-boss-t2",
         "second": "human-special-t4",
         "iou": 0.5022026431718062,
-        "pass": true
-      },
-      {
-        "first": "human-boss-t3",
-        "second": "human-special-t2",
-        "iou": 0.4992764109985528,
         "pass": true
       },
       {
@@ -6492,7 +6468,7 @@
       {
         "first": "human-boss-t1",
         "second": "human-special-t2",
-        "iou": 0.474964234620887,
+        "iou": 0.46875,
         "pass": true
       },
       {
@@ -6602,7 +6578,7 @@
       {
         "first": "insect-boss-t2",
         "second": "insect-special-t4",
-        "iou": 0.6498371335504886,
+        "iou": 0.6427378964941569,
         "pass": true
       },
       {
@@ -6630,12 +6606,6 @@
         "pass": true
       },
       {
-        "first": "insect-boss-t2",
-        "second": "insect-armored-t3",
-        "iou": 0.6184419713831478,
-        "pass": true
-      },
-      {
         "first": "insect-boss-t3",
         "second": "insect-special-t4",
         "iou": 0.6090116279069767,
@@ -6649,14 +6619,26 @@
       },
       {
         "first": "insect-boss-t2",
+        "second": "insect-armored-t3",
+        "iou": 0.5951612903225807,
+        "pass": true
+      },
+      {
+        "first": "insect-boss-t2",
         "second": "insect-armored-t1",
-        "iou": 0.6024279210925645,
+        "iou": 0.5897832817337462,
         "pass": true
       },
       {
         "first": "insect-boss-t3",
         "second": "insect-runner-t3",
         "iou": 0.5748031496062992,
+        "pass": true
+      },
+      {
+        "first": "insect-boss-t2",
+        "second": "insect-armored-t2",
+        "iou": 0.5716753022452504,
         "pass": true
       },
       {
@@ -6672,15 +6654,15 @@
         "pass": true
       },
       {
-        "first": "insect-boss-t2",
-        "second": "insect-armored-t4",
-        "iou": 0.5564024390243902,
-        "pass": true
-      },
-      {
         "first": "insect-boss-t4",
         "second": "insect-special-t1",
         "iou": 0.5557163531114327,
+        "pass": true
+      },
+      {
+        "first": "insect-boss-t2",
+        "second": "insect-armored-t4",
+        "iou": 0.554858934169279,
         "pass": true
       },
       {
@@ -6697,20 +6679,8 @@
       },
       {
         "first": "insect-boss-t2",
-        "second": "insect-armored-t2",
-        "iou": 0.5495049504950495,
-        "pass": true
-      },
-      {
-        "first": "insect-boss-t2",
-        "second": "insect-special-t1",
-        "iou": 0.5398230088495575,
-        "pass": true
-      },
-      {
-        "first": "insect-boss-t2",
         "second": "insect-runner-t1",
-        "iou": 0.5363321799307958,
+        "iou": 0.5366726296958855,
         "pass": true
       },
       {
@@ -6739,8 +6709,14 @@
       },
       {
         "first": "insect-boss-t2",
+        "second": "insect-special-t1",
+        "iou": 0.5217391304347826,
+        "pass": true
+      },
+      {
+        "first": "insect-boss-t2",
         "second": "insect-runner-t2",
-        "iou": 0.5176848874598071,
+        "iou": 0.512396694214876,
         "pass": true
       },
       {
@@ -6759,12 +6735,6 @@
         "first": "insect-boss-t3",
         "second": "insect-armored-t2",
         "iou": 0.5058309037900874,
-        "pass": true
-      },
-      {
-        "first": "insect-boss-t2",
-        "second": "insect-runner-t3",
-        "iou": 0.5,
         "pass": true
       },
       {
@@ -6788,13 +6758,7 @@
       {
         "first": "insect-boss-t2",
         "second": "insect-runner-t4",
-        "iou": 0.48006644518272423,
-        "pass": true
-      },
-      {
-        "first": "insect-boss-t3",
-        "second": "insect-special-t2",
-        "iou": 0.4773413897280967,
+        "iou": 0.47855917667238423,
         "pass": true
       },
       {
@@ -6804,15 +6768,27 @@
         "pass": true
       },
       {
+        "first": "insect-boss-t2",
+        "second": "insect-special-t3",
+        "iou": 0.4716981132075472,
+        "pass": true
+      },
+      {
         "first": "insect-boss-t3",
         "second": "insect-runner-t4",
         "iou": 0.4701492537313433,
         "pass": true
       },
       {
+        "first": "insect-boss-t2",
+        "second": "insect-runner-t3",
+        "iou": 0.46901172529313234,
+        "pass": true
+      },
+      {
         "first": "insect-boss-t4",
         "second": "insect-special-t2",
-        "iou": 0.46869983948635635,
+        "iou": 0.46537842190016104,
         "pass": true
       },
       {
@@ -6822,21 +6798,27 @@
         "pass": true
       },
       {
-        "first": "insect-boss-t2",
-        "second": "insect-special-t2",
-        "iou": 0.46115702479338844,
-        "pass": true
-      },
-      {
         "first": "insect-boss-t1",
         "second": "insect-runner-t3",
         "iou": 0.4602888086642599,
         "pass": true
       },
       {
+        "first": "insect-boss-t3",
+        "second": "insect-special-t2",
+        "iou": 0.4587706146926537,
+        "pass": true
+      },
+      {
         "first": "insect-boss-t1",
         "second": "insect-runner-t2",
         "iou": 0.45532646048109965,
+        "pass": true
+      },
+      {
+        "first": "insect-boss-t2",
+        "second": "insect-special-t2",
+        "iou": 0.452991452991453,
         "pass": true
       },
       {
@@ -6852,12 +6834,6 @@
         "pass": true
       },
       {
-        "first": "insect-boss-t2",
-        "second": "insect-special-t3",
-        "iou": 0.4469820554649266,
-        "pass": true
-      },
-      {
         "first": "insect-boss-t4",
         "second": "insect-special-t3",
         "iou": 0.438871473354232,
@@ -6867,12 +6843,6 @@
         "first": "insect-boss-t1",
         "second": "insect-special-t3",
         "iou": 0.4337568058076225,
-        "pass": true
-      },
-      {
-        "first": "insect-boss-t1",
-        "second": "insect-special-t2",
-        "iou": 0.4335154826958106,
         "pass": true
       },
       {
@@ -6942,6 +6912,12 @@
         "pass": true
       },
       {
+        "first": "insect-boss-t1",
+        "second": "insect-special-t2",
+        "iou": 0.38898756660746003,
+        "pass": true
+      },
+      {
         "first": "insect-boss-t3",
         "second": "insect-infantry-t1",
         "iou": 0.3744,
@@ -6949,14 +6925,8 @@
       },
       {
         "first": "insect-boss-t2",
-        "second": "insect-infantry-t4",
-        "iou": 0.3739424703891709,
-        "pass": true
-      },
-      {
-        "first": "insect-boss-t2",
         "second": "insect-infantry-t1",
-        "iou": 0.3734290843806104,
+        "iou": 0.373134328358209,
         "pass": true
       },
       {
@@ -6967,14 +6937,20 @@
       },
       {
         "first": "insect-boss-t2",
-        "second": "insect-infantry-t2",
-        "iou": 0.36347517730496454,
+        "second": "insect-infantry-t4",
+        "iou": 0.3617391304347826,
         "pass": true
       },
       {
         "first": "insect-boss-t2",
         "second": "insect-infantry-t3",
-        "iou": 0.3505535055350554,
+        "iou": 0.35714285714285715,
+        "pass": true
+      },
+      {
+        "first": "insect-boss-t2",
+        "second": "insect-infantry-t2",
+        "iou": 0.3553113553113553,
         "pass": true
       },
       {
@@ -7084,12 +7060,12 @@
     },
     "machine-armored-t2": {
       "terrain": {
-        "median": 2.422,
-        "lowShare": 0.16
+        "median": 2.46,
+        "lowShare": 0.163
       },
       "path": {
-        "median": 1.411,
-        "lowShare": 0.602
+        "median": 1.385,
+        "lowShare": 0.647
       }
     },
     "machine-armored-t3": {
@@ -7224,12 +7200,12 @@
     },
     "stone-infantry-t4": {
       "terrain": {
-        "median": 1.816,
-        "lowShare": 0.349
+        "median": 1.775,
+        "lowShare": 0.34
       },
       "path": {
-        "median": 1.445,
-        "lowShare": 0.547
+        "median": 1.431,
+        "lowShare": 0.568
       }
     },
     "stone-runner-t1": {
@@ -7244,12 +7220,12 @@
     },
     "stone-runner-t2": {
       "terrain": {
-        "median": 2.254,
-        "lowShare": 0.184
+        "median": 2.257,
+        "lowShare": 0.183
       },
       "path": {
-        "median": 1.414,
-        "lowShare": 0.566
+        "median": 1.407,
+        "lowShare": 0.565
       }
     },
     "stone-runner-t3": {
@@ -7344,12 +7320,12 @@
     },
     "stone-special-t4": {
       "terrain": {
-        "median": 2.607,
-        "lowShare": 0.194
+        "median": 2.586,
+        "lowShare": 0.189
       },
       "path": {
-        "median": 1.527,
-        "lowShare": 0.475
+        "median": 1.549,
+        "lowShare": 0.465
       }
     },
     "stone-boss-t1": {
@@ -7524,12 +7500,12 @@
     },
     "elf-special-t2": {
       "terrain": {
-        "median": 3.274,
-        "lowShare": 0.13
+        "median": 3.378,
+        "lowShare": 0.113
       },
       "path": {
-        "median": 1.82,
-        "lowShare": 0.292
+        "median": 1.887,
+        "lowShare": 0.287
       }
     },
     "elf-special-t3": {
@@ -7724,12 +7700,12 @@
     },
     "human-special-t2": {
       "terrain": {
-        "median": 2.589,
-        "lowShare": 0.293
+        "median": 2.619,
+        "lowShare": 0.295
       },
       "path": {
-        "median": 1.789,
-        "lowShare": 0.326
+        "median": 1.79,
+        "lowShare": 0.303
       }
     },
     "human-special-t3": {
@@ -7924,22 +7900,22 @@
     },
     "insect-special-t2": {
       "terrain": {
-        "median": 1.962,
+        "median": 1.953,
         "lowShare": 0.297
       },
       "path": {
-        "median": 1.412,
-        "lowShare": 0.598
+        "median": 1.407,
+        "lowShare": 0.594
       }
     },
     "insect-special-t3": {
       "terrain": {
-        "median": 2.092,
-        "lowShare": 0.27
+        "median": 2.095,
+        "lowShare": 0.272
       },
       "path": {
-        "median": 1.538,
-        "lowShare": 0.473
+        "median": 1.537,
+        "lowShare": 0.467
       }
     },
     "insect-special-t4": {
@@ -7964,12 +7940,12 @@
     },
     "insect-boss-t2": {
       "terrain": {
-        "median": 1.744,
-        "lowShare": 0.414
+        "median": 1.803,
+        "lowShare": 0.392
       },
       "path": {
-        "median": 1.606,
-        "lowShare": 0.421
+        "median": 1.609,
+        "lowShare": 0.406
       }
     },
     "insect-boss-t3": {
@@ -8086,12 +8062,12 @@
     },
     "machine-armored-t2": {
       "terrain": {
-        "median": 1.953,
-        "lowShare": 0.282
+        "median": 1.92,
+        "lowShare": 0.29
       },
       "path": {
-        "median": 1.336,
-        "lowShare": 0.738
+        "median": 1.337,
+        "lowShare": 0.778
       }
     },
     "machine-armored-t3": {
@@ -8226,12 +8202,12 @@
     },
     "stone-infantry-t4": {
       "terrain": {
-        "median": 1.457,
-        "lowShare": 0.525
+        "median": 1.497,
+        "lowShare": 0.5
       },
       "path": {
-        "median": 1.41,
-        "lowShare": 0.583
+        "median": 1.399,
+        "lowShare": 0.598
       }
     },
     "stone-runner-t1": {
@@ -8246,12 +8222,12 @@
     },
     "stone-runner-t2": {
       "terrain": {
-        "median": 1.815,
-        "lowShare": 0.319
+        "median": 1.825,
+        "lowShare": 0.322
       },
       "path": {
-        "median": 1.377,
-        "lowShare": 0.655
+        "median": 1.35,
+        "lowShare": 0.658
       }
     },
     "stone-runner-t3": {
@@ -8346,12 +8322,12 @@
     },
     "stone-special-t4": {
       "terrain": {
-        "median": 2.145,
-        "lowShare": 0.32
+        "median": 2.127,
+        "lowShare": 0.281
       },
       "path": {
-        "median": 1.466,
-        "lowShare": 0.541
+        "median": 1.449,
+        "lowShare": 0.544
       }
     },
     "stone-boss-t1": {
@@ -8526,12 +8502,12 @@
     },
     "elf-special-t2": {
       "terrain": {
-        "median": 2.989,
-        "lowShare": 0.218
+        "median": 3.184,
+        "lowShare": 0.211
       },
       "path": {
-        "median": 1.725,
-        "lowShare": 0.365
+        "median": 1.748,
+        "lowShare": 0.355
       }
     },
     "elf-special-t3": {
@@ -8726,12 +8702,12 @@
     },
     "human-special-t2": {
       "terrain": {
-        "median": 1.913,
-        "lowShare": 0.4
+        "median": 1.884,
+        "lowShare": 0.411
       },
       "path": {
-        "median": 1.714,
-        "lowShare": 0.322
+        "median": 1.715,
+        "lowShare": 0.3
       }
     },
     "human-special-t3": {
@@ -8926,22 +8902,22 @@
     },
     "insect-special-t2": {
       "terrain": {
-        "median": 1.528,
-        "lowShare": 0.456
+        "median": 1.534,
+        "lowShare": 0.46
       },
       "path": {
-        "median": 1.338,
-        "lowShare": 0.726
+        "median": 1.332,
+        "lowShare": 0.722
       }
     },
     "insect-special-t3": {
       "terrain": {
-        "median": 1.679,
+        "median": 1.712,
         "lowShare": 0.417
       },
       "path": {
-        "median": 1.493,
-        "lowShare": 0.517
+        "median": 1.496,
+        "lowShare": 0.509
       }
     },
     "insect-special-t4": {
@@ -8966,12 +8942,12 @@
     },
     "insect-boss-t2": {
       "terrain": {
-        "median": 1.362,
-        "lowShare": 0.587
+        "median": 1.385,
+        "lowShare": 0.559
       },
       "path": {
-        "median": 1.548,
-        "lowShare": 0.455
+        "median": 1.539,
+        "lowShare": 0.469
       }
     },
     "insect-boss-t3": {
@@ -9014,7 +8990,7 @@
       "machine-runner-t3": 1.51,
       "machine-runner-t4": 1.438,
       "machine-armored-t1": 0.802,
-      "machine-armored-t2": 0.959,
+      "machine-armored-t2": 1.165,
       "machine-armored-t3": 0.977,
       "machine-armored-t4": 1.602,
       "machine-special-t1": 1.393,
@@ -9028,9 +9004,9 @@
       "stone-infantry-t1": 1.351,
       "stone-infantry-t2": 1.254,
       "stone-infantry-t3": 1.122,
-      "stone-infantry-t4": 1.145,
+      "stone-infantry-t4": 1.076,
       "stone-runner-t1": 1.049,
-      "stone-runner-t2": 1.405,
+      "stone-runner-t2": 1.472,
       "stone-runner-t3": 1.04,
       "stone-runner-t4": 1.027,
       "stone-armored-t1": 0.886,
@@ -9040,7 +9016,7 @@
       "stone-special-t1": 0.74,
       "stone-special-t2": 1.394,
       "stone-special-t3": 0.775,
-      "stone-special-t4": 1.249,
+      "stone-special-t4": 1.054,
       "stone-boss-t1": 1.119,
       "stone-boss-t2": 1.385,
       "stone-boss-t3": 0.953,
@@ -9058,7 +9034,7 @@
       "elf-armored-t3": 1.341,
       "elf-armored-t4": 1.192,
       "elf-special-t1": 1.282,
-      "elf-special-t2": 1.169,
+      "elf-special-t2": 1.305,
       "elf-special-t3": 1.84,
       "elf-special-t4": 1.861,
       "elf-boss-t1": 2.286,
@@ -9078,7 +9054,7 @@
       "human-armored-t3": 1.035,
       "human-armored-t4": 0.954,
       "human-special-t1": 0.854,
-      "human-special-t2": 1.039,
+      "human-special-t2": 0.96,
       "human-special-t3": 1.696,
       "human-special-t4": 1.067,
       "human-boss-t1": 1.551,
@@ -9098,11 +9074,11 @@
       "insect-armored-t3": 1.194,
       "insect-armored-t4": 0.917,
       "insect-special-t1": 1.225,
-      "insect-special-t2": 1.356,
-      "insect-special-t3": 1.322,
+      "insect-special-t2": 1.299,
+      "insect-special-t3": 1.31,
       "insect-special-t4": 1.026,
       "insect-boss-t1": 2.014,
-      "insect-boss-t2": 1.368,
+      "insect-boss-t2": 1.217,
       "insect-boss-t3": 1.127,
       "insect-boss-t4": 1.068
     }
@@ -9144,6 +9120,12 @@
         "deltaE": 37.475
       },
       {
+        "first": "machine-armored-t1",
+        "second": "stone-special-t4",
+        "iou": 0.6149162861491628,
+        "deltaE": 21.754
+      },
+      {
         "first": "machine-boss-t4",
         "second": "stone-infantry-t2",
         "iou": 0.6130952380952381,
@@ -9152,8 +9134,8 @@
       {
         "first": "machine-armored-t2",
         "second": "stone-special-t1",
-        "iou": 0.61082910321489,
-        "deltaE": 35.142
+        "iou": 0.610738255033557,
+        "deltaE": 34.337
       },
       {
         "first": "machine-armored-t1",
@@ -9174,22 +9156,10 @@
         "deltaE": 19.103
       },
       {
-        "first": "machine-armored-t4",
-        "second": "stone-special-t4",
-        "iou": 0.6,
-        "deltaE": 21.143
-      },
-      {
-        "first": "machine-armored-t1",
-        "second": "stone-special-t4",
-        "iou": 0.5993537964458805,
-        "deltaE": 20.791
-      },
-      {
         "first": "machine-armored-t2",
         "second": "stone-boss-t2",
-        "iou": 0.5992779783393501,
-        "deltaE": 19.569
+        "iou": 0.5992844364937389,
+        "deltaE": 18.185
       },
       {
         "first": "machine-boss-t4",
@@ -9198,16 +9168,28 @@
         "deltaE": 16.634
       },
       {
+        "first": "machine-armored-t2",
+        "second": "stone-runner-t4",
+        "iou": 0.5951612903225807,
+        "deltaE": 20.279
+      },
+      {
         "first": "machine-infantry-t2",
         "second": "stone-boss-t2",
         "iou": 0.5951417004048583,
         "deltaE": 18.587
       },
       {
-        "first": "machine-armored-t2",
-        "second": "stone-runner-t4",
-        "iou": 0.5925324675324676,
-        "deltaE": 21.464
+        "first": "machine-armored-t4",
+        "second": "stone-special-t4",
+        "iou": 0.5932475884244373,
+        "deltaE": 21.424
+      },
+      {
+        "first": "machine-armored-t3",
+        "second": "stone-special-t4",
+        "iou": 0.5932203389830508,
+        "deltaE": 20.829
       },
       {
         "first": "machine-infantry-t4",
@@ -9228,18 +9210,6 @@
         "deltaE": 16.198
       },
       {
-        "first": "machine-armored-t3",
-        "second": "stone-special-t4",
-        "iou": 0.586490939044481,
-        "deltaE": 20.477
-      },
-      {
-        "first": "machine-armored-t2",
-        "second": "stone-special-t4",
-        "iou": 0.5845323741007195,
-        "deltaE": 20.735
-      },
-      {
         "first": "machine-infantry-t3",
         "second": "stone-boss-t1",
         "iou": 0.5822306238185255,
@@ -9258,6 +9228,12 @@
         "deltaE": 17.849
       },
       {
+        "first": "machine-armored-t2",
+        "second": "stone-special-t4",
+        "iou": 0.5789473684210527,
+        "deltaE": 20.755
+      },
+      {
         "first": "machine-armored-t4",
         "second": "stone-runner-t4",
         "iou": 0.5789473684210527,
@@ -9271,27 +9247,21 @@
       },
       {
         "first": "machine-armored-t2",
-        "second": "stone-boss-t4",
-        "iou": 0.5742251223491027,
-        "deltaE": 16.087
+        "second": "stone-boss-t1",
+        "iou": 0.576068376068376,
+        "deltaE": 15.789
       },
       {
-        "first": "machine-armored-t2",
-        "second": "stone-boss-t1",
-        "iou": 0.570446735395189,
-        "deltaE": 17.209
+        "first": "machine-boss-t4",
+        "second": "stone-infantry-t4",
+        "iou": 0.5728021978021978,
+        "deltaE": 20.076
       },
       {
         "first": "machine-boss-t4",
         "second": "stone-armored-t4",
         "iou": 0.5625879043600562,
         "deltaE": 19.378
-      },
-      {
-        "first": "machine-boss-t4",
-        "second": "stone-infantry-t4",
-        "iou": 0.5619834710743802,
-        "deltaE": 20.558
       },
       {
         "first": "machine-runner-t4",
@@ -9350,8 +9320,8 @@
       {
         "first": "machine-armored-t2",
         "second": "elf-boss-t2",
-        "iou": 0.6666666666666666,
-        "deltaE": 15.922
+        "iou": 0.6690909090909091,
+        "deltaE": 15.533
       },
       {
         "first": "machine-infantry-t4",
@@ -9362,8 +9332,14 @@
       {
         "first": "machine-armored-t3",
         "second": "elf-special-t2",
-        "iou": 0.6179577464788732,
-        "deltaE": 29.532
+        "iou": 0.6397188049209139,
+        "deltaE": 30.572
+      },
+      {
+        "first": "machine-armored-t2",
+        "second": "elf-special-t2",
+        "iou": 0.6177024482109228,
+        "deltaE": 30.444
       },
       {
         "first": "machine-infantry-t4",
@@ -9372,10 +9348,10 @@
         "deltaE": 19.799
       },
       {
-        "first": "machine-armored-t2",
+        "first": "machine-armored-t4",
         "second": "elf-special-t2",
-        "iou": 0.6158301158301158,
-        "deltaE": 29.639
+        "iou": 0.6152450090744102,
+        "deltaE": 29.769
       },
       {
         "first": "machine-boss-t1",
@@ -9388,12 +9364,6 @@
         "second": "elf-boss-t3",
         "iou": 0.6089743589743589,
         "deltaE": 26.691
-      },
-      {
-        "first": "machine-armored-t4",
-        "second": "elf-special-t2",
-        "iou": 0.6014625228519196,
-        "deltaE": 28.574
       },
       {
         "first": "machine-infantry-t4",
@@ -9414,6 +9384,12 @@
         "deltaE": 20.824
       },
       {
+        "first": "machine-armored-t2",
+        "second": "elf-boss-t3",
+        "iou": 0.5965583173996176,
+        "deltaE": 25.704
+      },
+      {
         "first": "machine-infantry-t3",
         "second": "elf-boss-t3",
         "iou": 0.5957446808510638,
@@ -9421,9 +9397,9 @@
       },
       {
         "first": "machine-armored-t2",
-        "second": "elf-boss-t3",
-        "iou": 0.5934489402697495,
-        "deltaE": 26.325
+        "second": "elf-special-t1",
+        "iou": 0.5917602996254682,
+        "deltaE": 20.774
       },
       {
         "first": "machine-infantry-t4",
@@ -9433,15 +9409,15 @@
       },
       {
         "first": "machine-armored-t1",
-        "second": "elf-special-t3",
-        "iou": 0.5876460767946577,
-        "deltaE": 23.552
+        "second": "elf-special-t2",
+        "iou": 0.5894039735099338,
+        "deltaE": 32.502
       },
       {
         "first": "machine-armored-t1",
-        "second": "elf-special-t2",
-        "iou": 0.5845896147403685,
-        "deltaE": 31.428
+        "second": "elf-special-t3",
+        "iou": 0.5876460767946577,
+        "deltaE": 23.552
       },
       {
         "first": "machine-infantry-t3",
@@ -9456,22 +9432,10 @@
         "deltaE": 17.683
       },
       {
-        "first": "machine-armored-t2",
-        "second": "elf-special-t4",
-        "iou": 0.5822784810126582,
-        "deltaE": 20.735
-      },
-      {
         "first": "machine-armored-t4",
         "second": "elf-boss-t3",
         "iou": 0.5802919708029197,
         "deltaE": 23.24
-      },
-      {
-        "first": "machine-armored-t2",
-        "second": "elf-special-t1",
-        "iou": 0.5797373358348968,
-        "deltaE": 23.022
       },
       {
         "first": "machine-infantry-t2",
@@ -9490,6 +9454,12 @@
         "second": "elf-armored-t2",
         "iou": 0.5738916256157636,
         "deltaE": 23.876
+      },
+      {
+        "first": "machine-armored-t2",
+        "second": "elf-special-t4",
+        "iou": 0.5726141078838174,
+        "deltaE": 19.434
       },
       {
         "first": "machine-infantry-t4",
@@ -9516,10 +9486,16 @@
         "deltaE": 19.699
       },
       {
-        "first": "machine-infantry-t4",
+        "first": "machine-armored-t2",
+        "second": "elf-armored-t4",
+        "iou": 0.563894523326572,
+        "deltaE": 22.13
+      },
+      {
+        "first": "machine-runner-t3",
         "second": "elf-special-t2",
-        "iou": 0.5635245901639344,
-        "deltaE": 35.065
+        "iou": 0.5621414913957935,
+        "deltaE": 33.998
       },
       {
         "first": "machine-armored-t3",
@@ -9532,12 +9508,6 @@
         "second": "elf-boss-t3",
         "iou": 0.5610278372591007,
         "deltaE": 26.141
-      },
-      {
-        "first": "machine-armored-t2",
-        "second": "elf-armored-t4",
-        "iou": 0.5603271983640081,
-        "deltaE": 22.469
       },
       {
         "first": "machine-infantry-t3",
@@ -9558,6 +9528,12 @@
         "deltaE": 21.582
       },
       {
+        "first": "machine-infantry-t4",
+        "second": "elf-special-t2",
+        "iou": 0.5571142284569138,
+        "deltaE": 37.38
+      },
+      {
         "first": "machine-boss-t1",
         "second": "elf-special-t4",
         "iou": 0.5555555555555556,
@@ -9568,6 +9544,12 @@
         "second": "elf-infantry-t4",
         "iou": 0.5552763819095478,
         "deltaE": 16.486
+      },
+      {
+        "first": "machine-runner-t4",
+        "second": "elf-special-t2",
+        "iou": 0.5551401869158878,
+        "deltaE": 31.624
       },
       {
         "first": "machine-boss-t1",
@@ -9624,16 +9606,22 @@
         "deltaE": 17.215
       },
       {
-        "first": "machine-boss-t4",
-        "second": "human-special-t2",
-        "iou": 0.6513629842180775,
-        "deltaE": 24.31
-      },
-      {
         "first": "machine-infantry-t2",
         "second": "human-boss-t3",
         "iou": 0.6503340757238307,
         "deltaE": 16.382
+      },
+      {
+        "first": "machine-boss-t4",
+        "second": "human-special-t2",
+        "iou": 0.6485714285714286,
+        "deltaE": 23.835
+      },
+      {
+        "first": "machine-armored-t2",
+        "second": "human-armored-t4",
+        "iou": 0.6479400749063671,
+        "deltaE": 26.237
       },
       {
         "first": "machine-armored-t3",
@@ -9655,21 +9643,9 @@
       },
       {
         "first": "machine-armored-t2",
-        "second": "human-armored-t4",
-        "iou": 0.6421845574387948,
-        "deltaE": 27.552
-      },
-      {
-        "first": "machine-armored-t2",
         "second": "human-armored-t3",
-        "iou": 0.6410748560460653,
-        "deltaE": 33.759
-      },
-      {
-        "first": "machine-armored-t2",
-        "second": "human-runner-t4",
-        "iou": 0.6353790613718412,
-        "deltaE": 15.683
+        "iou": 0.6438095238095238,
+        "deltaE": 31.756
       },
       {
         "first": "machine-armored-t4",
@@ -9698,8 +9674,8 @@
       {
         "first": "machine-armored-t2",
         "second": "human-armored-t2",
-        "iou": 0.625242718446602,
-        "deltaE": 29.551
+        "iou": 0.625,
+        "deltaE": 28.435
       },
       {
         "first": "machine-infantry-t2",
@@ -9718,6 +9694,12 @@
         "second": "human-special-t3",
         "iou": 0.6207430340557275,
         "deltaE": 15.799
+      },
+      {
+        "first": "machine-armored-t2",
+        "second": "human-runner-t4",
+        "iou": 0.6205673758865248,
+        "deltaE": 15.213
       },
       {
         "first": "machine-runner-t3",
@@ -9770,8 +9752,8 @@
       {
         "first": "machine-armored-t2",
         "second": "human-boss-t3",
-        "iou": 0.6042065009560229,
-        "deltaE": 15.964
+        "iou": 0.6041666666666666,
+        "deltaE": 15.329
       },
       {
         "first": "machine-infantry-t2",
@@ -9786,16 +9768,16 @@
         "deltaE": 31.5
       },
       {
+        "first": "machine-armored-t2",
+        "second": "human-armored-t1",
+        "iou": 0.6016949152542372,
+        "deltaE": 24.677
+      },
+      {
         "first": "machine-boss-t2",
         "second": "human-boss-t2",
         "iou": 0.6002994011976048,
         "deltaE": 18.461
-      },
-      {
-        "first": "machine-armored-t2",
-        "second": "human-armored-t1",
-        "iou": 0.5989761092150171,
-        "deltaE": 25.626
       },
       {
         "first": "machine-boss-t1",
@@ -9888,12 +9870,6 @@
         "deltaE": 17.218
       },
       {
-        "first": "machine-armored-t3",
-        "second": "human-special-t2",
-        "iou": 0.5807327001356852,
-        "deltaE": 25.558
-      },
-      {
         "first": "machine-runner-t4",
         "second": "human-armored-t1",
         "iou": 0.5800344234079173,
@@ -9904,12 +9880,6 @@
         "second": "human-armored-t4",
         "iou": 0.5797101449275363,
         "deltaE": 33.127
-      },
-      {
-        "first": "machine-armored-t2",
-        "second": "human-boss-t1",
-        "iou": 0.5795454545454546,
-        "deltaE": 24.805
       },
       {
         "first": "machine-infantry-t3",
@@ -9942,6 +9912,12 @@
         "deltaE": 17.686
       },
       {
+        "first": "machine-armored-t3",
+        "second": "human-special-t2",
+        "iou": 0.5762483130904184,
+        "deltaE": 25.079
+      },
+      {
         "first": "machine-runner-t4",
         "second": "human-armored-t2",
         "iou": 0.5761078998073218,
@@ -9970,6 +9946,12 @@
         "second": "human-infantry-t4",
         "iou": 0.5706371191135734,
         "deltaE": 30.758
+      },
+      {
+        "first": "machine-armored-t2",
+        "second": "human-boss-t1",
+        "iou": 0.5679702048417132,
+        "deltaE": 24.12
       },
       {
         "first": "machine-boss-t3",
@@ -10032,12 +10014,6 @@
         "deltaE": 35.231
       },
       {
-        "first": "machine-armored-t4",
-        "second": "human-special-t2",
-        "iou": 0.5605006954102921,
-        "deltaE": 24.785
-      },
-      {
         "first": "machine-runner-t3",
         "second": "human-armored-t2",
         "iou": 0.5592233009708738,
@@ -10048,12 +10024,6 @@
         "second": "human-special-t4",
         "iou": 0.5587392550143266,
         "deltaE": 25.007
-      },
-      {
-        "first": "machine-armored-t1",
-        "second": "human-special-t2",
-        "iou": 0.5581699346405229,
-        "deltaE": 26.694
       },
       {
         "first": "machine-infantry-t4",
@@ -10072,12 +10042,6 @@
         "second": "human-armored-t1",
         "iou": 0.5571205007824727,
         "deltaE": 30.45
-      },
-      {
-        "first": "machine-boss-t2",
-        "second": "human-special-t2",
-        "iou": 0.556687898089172,
-        "deltaE": 24.943
       },
       {
         "first": "machine-armored-t4",
@@ -10104,10 +10068,28 @@
         "deltaE": 34.376
       },
       {
+        "first": "machine-boss-t2",
+        "second": "human-special-t2",
+        "iou": 0.5525982256020279,
+        "deltaE": 24.87
+      },
+      {
+        "first": "machine-armored-t1",
+        "second": "human-special-t2",
+        "iou": 0.551948051948052,
+        "deltaE": 26.308
+      },
+      {
+        "first": "machine-armored-t4",
+        "second": "human-special-t2",
+        "iou": 0.5517241379310345,
+        "deltaE": 24.662
+      },
+      {
         "first": "machine-armored-t2",
         "second": "human-special-t3",
-        "iou": 0.5531587057010786,
-        "deltaE": 18.299
+        "iou": 0.5511450381679389,
+        "deltaE": 16.923
       },
       {
         "first": "machine-infantry-t4",
@@ -10256,8 +10238,8 @@
       {
         "first": "machine-boss-t4",
         "second": "insect-boss-t2",
-        "iou": 0.6028708133971292,
-        "deltaE": 20.158
+        "iou": 0.6026272577996716,
+        "deltaE": 19.259
       },
       {
         "first": "machine-runner-t4",
@@ -10300,12 +10282,6 @@
         "second": "insect-special-t1",
         "iou": 0.5852187028657617,
         "deltaE": 28.42
-      },
-      {
-        "first": "machine-boss-t3",
-        "second": "insect-boss-t2",
-        "iou": 0.5818759936406995,
-        "deltaE": 17.471
       },
       {
         "first": "machine-armored-t4",
@@ -10351,9 +10327,9 @@
       },
       {
         "first": "machine-armored-t2",
-        "second": "insect-armored-t1",
-        "iou": 0.5678627145085804,
-        "deltaE": 19.196
+        "second": "insect-boss-t3",
+        "iou": 0.5694864048338368,
+        "deltaE": 18.986
       },
       {
         "first": "machine-armored-t3",
@@ -10363,9 +10339,9 @@
       },
       {
         "first": "machine-armored-t2",
-        "second": "insect-boss-t3",
-        "iou": 0.5668693009118541,
-        "deltaE": 20.467
+        "second": "insect-armored-t1",
+        "iou": 0.5656877897990726,
+        "deltaE": 19.862
       },
       {
         "first": "machine-runner-t3",
@@ -10392,10 +10368,10 @@
         "deltaE": 16.414
       },
       {
-        "first": "machine-boss-t2",
-        "second": "insect-boss-t2",
-        "iou": 0.5616835994194485,
-        "deltaE": 15.364
+        "first": "machine-armored-t2",
+        "second": "insect-boss-t4",
+        "iou": 0.5616,
+        "deltaE": 16.805
       },
       {
         "first": "machine-runner-t4",
@@ -10416,6 +10392,12 @@
         "deltaE": 15.686
       },
       {
+        "first": "machine-boss-t3",
+        "second": "insect-boss-t2",
+        "iou": 0.5555555555555556,
+        "deltaE": 17.956
+      },
+      {
         "first": "machine-armored-t3",
         "second": "insect-runner-t2",
         "iou": 0.5550239234449761,
@@ -10428,12 +10410,6 @@
         "deltaE": 22.26
       },
       {
-        "first": "machine-armored-t2",
-        "second": "insect-boss-t4",
-        "iou": 0.5537720706260032,
-        "deltaE": 17.716
-      },
-      {
         "first": "machine-boss-t2",
         "second": "insect-special-t1",
         "iou": 0.5528120713305898,
@@ -10442,8 +10418,8 @@
       {
         "first": "machine-armored-t2",
         "second": "insect-armored-t3",
-        "iou": 0.5521669341894061,
-        "deltaE": 19.885
+        "iou": 0.552547770700637,
+        "deltaE": 17.088
       },
       {
         "first": "machine-special-t2",
@@ -10464,22 +10440,28 @@
         "deltaE": 21.401
       },
       {
-        "first": "stone-runner-t2",
-        "second": "elf-runner-t2",
-        "iou": 0.6124721603563474,
-        "deltaE": 29.033
-      },
-      {
         "first": "stone-special-t1",
         "second": "elf-special-t2",
-        "iou": 0.6039076376554174,
-        "deltaE": 23.277
+        "iou": 0.6201413427561837,
+        "deltaE": 22.735
+      },
+      {
+        "first": "stone-runner-t2",
+        "second": "elf-runner-t2",
+        "iou": 0.6171171171171171,
+        "deltaE": 29.337
+      },
+      {
+        "first": "stone-runner-t4",
+        "second": "elf-special-t2",
+        "iou": 0.6115843270868825,
+        "deltaE": 25.336
       },
       {
         "first": "stone-runner-t2",
         "second": "elf-runner-t3",
-        "iou": 0.6023529411764705,
-        "deltaE": 17.212
+        "iou": 0.6071428571428571,
+        "deltaE": 17.156
       },
       {
         "first": "stone-boss-t1",
@@ -10488,10 +10470,10 @@
         "deltaE": 24.775
       },
       {
-        "first": "stone-runner-t4",
+        "first": "stone-special-t3",
         "second": "elf-special-t2",
-        "iou": 0.5958904109589042,
-        "deltaE": 24.298
+        "iou": 0.5963636363636363,
+        "deltaE": 23.366
       },
       {
         "first": "stone-boss-t2",
@@ -10502,14 +10484,8 @@
       {
         "first": "stone-boss-t2",
         "second": "elf-special-t2",
-        "iou": 0.5882352941176471,
-        "deltaE": 25.809
-      },
-      {
-        "first": "stone-special-t3",
-        "second": "elf-special-t2",
-        "iou": 0.5824175824175825,
-        "deltaE": 22.437
+        "iou": 0.5906542056074766,
+        "deltaE": 26.716
       },
       {
         "first": "stone-boss-t2",
@@ -10530,18 +10506,6 @@
         "deltaE": 20.113
       },
       {
-        "first": "stone-special-t4",
-        "second": "elf-special-t1",
-        "iou": 0.5733082706766918,
-        "deltaE": 23.229
-      },
-      {
-        "first": "stone-special-t4",
-        "second": "elf-boss-t2",
-        "iou": 0.5684575389948007,
-        "deltaE": 21.543
-      },
-      {
         "first": "stone-boss-t1",
         "second": "elf-special-t1",
         "iou": 0.5675675675675675,
@@ -10550,20 +10514,14 @@
       {
         "first": "stone-boss-t1",
         "second": "elf-special-t2",
-        "iou": 0.5670289855072463,
-        "deltaE": 30.384
+        "iou": 0.5668449197860963,
+        "deltaE": 32.052
       },
       {
         "first": "stone-boss-t1",
         "second": "elf-armored-t4",
         "iou": 0.5663366336633663,
         "deltaE": 21.318
-      },
-      {
-        "first": "stone-special-t4",
-        "second": "elf-special-t2",
-        "iou": 0.5639097744360902,
-        "deltaE": 23.816
       },
       {
         "first": "stone-boss-t2",
@@ -10578,16 +10536,22 @@
         "deltaE": 30.464
       },
       {
+        "first": "stone-infantry-t2",
+        "second": "elf-special-t2",
+        "iou": 0.5596184419713831,
+        "deltaE": 30.644
+      },
+      {
+        "first": "stone-special-t4",
+        "second": "elf-special-t2",
+        "iou": 0.5595238095238095,
+        "deltaE": 23.955
+      },
+      {
         "first": "stone-boss-t3",
         "second": "elf-boss-t4",
         "iou": 0.552710843373494,
         "deltaE": 15.147
-      },
-      {
-        "first": "stone-special-t4",
-        "second": "human-special-t1",
-        "iou": 0.705078125,
-        "deltaE": 20.938
       },
       {
         "first": "stone-armored-t3",
@@ -10604,8 +10568,8 @@
       {
         "first": "stone-armored-t3",
         "second": "human-special-t2",
-        "iou": 0.6853503184713375,
-        "deltaE": 22.184
+        "iou": 0.682741116751269,
+        "deltaE": 21.937
       },
       {
         "first": "stone-boss-t1",
@@ -10644,12 +10608,6 @@
         "deltaE": 20.009
       },
       {
-        "first": "stone-infantry-t3",
-        "second": "human-special-t2",
-        "iou": 0.663013698630137,
-        "deltaE": 25.183
-      },
-      {
         "first": "stone-boss-t4",
         "second": "human-armored-t1",
         "iou": 0.662847790507365,
@@ -10660,6 +10618,12 @@
         "second": "human-armored-t4",
         "iou": 0.660952380952381,
         "deltaE": 31.689
+      },
+      {
+        "first": "stone-infantry-t3",
+        "second": "human-special-t2",
+        "iou": 0.660300136425648,
+        "deltaE": 24.914
       },
       {
         "first": "stone-infantry-t2",
@@ -10680,6 +10644,18 @@
         "deltaE": 36.89
       },
       {
+        "first": "stone-special-t4",
+        "second": "human-special-t4",
+        "iou": 0.6534810126582279,
+        "deltaE": 24.417
+      },
+      {
+        "first": "stone-special-t4",
+        "second": "human-special-t1",
+        "iou": 0.6503496503496503,
+        "deltaE": 21.364
+      },
+      {
         "first": "stone-boss-t4",
         "second": "human-boss-t4",
         "iou": 0.6434782608695652,
@@ -10696,18 +10672,6 @@
         "second": "human-boss-t2",
         "iou": 0.6392215568862275,
         "deltaE": 16.267
-      },
-      {
-        "first": "stone-special-t4",
-        "second": "human-special-t4",
-        "iou": 0.6369747899159663,
-        "deltaE": 23.839
-      },
-      {
-        "first": "stone-special-t4",
-        "second": "human-armored-t4",
-        "iou": 0.6358490566037736,
-        "deltaE": 30.272
       },
       {
         "first": "stone-boss-t1",
@@ -10734,28 +10698,28 @@
         "deltaE": 17.472
       },
       {
+        "first": "stone-infantry-t4",
+        "second": "human-special-t2",
+        "iou": 0.6267515923566879,
+        "deltaE": 25.42
+      },
+      {
         "first": "stone-infantry-t2",
         "second": "human-special-t2",
-        "iou": 0.6260053619302949,
-        "deltaE": 25.216
-      },
-      {
-        "first": "stone-special-t4",
-        "second": "human-boss-t3",
-        "iou": 0.6257309941520468,
-        "deltaE": 21.077
-      },
-      {
-        "first": "stone-boss-t3",
-        "second": "human-special-t2",
-        "iou": 0.625,
-        "deltaE": 23.64
+        "iou": 0.6256684491978609,
+        "deltaE": 24.654
       },
       {
         "first": "stone-boss-t2",
         "second": "human-boss-t4",
         "iou": 0.624765478424015,
         "deltaE": 31.279
+      },
+      {
+        "first": "stone-boss-t3",
+        "second": "human-special-t2",
+        "iou": 0.6246753246753247,
+        "deltaE": 23.484
       },
       {
         "first": "stone-boss-t4",
@@ -10806,12 +10770,6 @@
         "deltaE": 19.046
       },
       {
-        "first": "stone-infantry-t4",
-        "second": "human-special-t2",
-        "iou": 0.617157490396927,
-        "deltaE": 26.185
-      },
-      {
         "first": "stone-boss-t2",
         "second": "human-armored-t2",
         "iou": 0.6158301158301158,
@@ -10822,6 +10780,18 @@
         "second": "human-special-t4",
         "iou": 0.6142649199417758,
         "deltaE": 22.19
+      },
+      {
+        "first": "stone-infantry-t4",
+        "second": "human-special-t3",
+        "iou": 0.6137281292059219,
+        "deltaE": 18.86
+      },
+      {
+        "first": "stone-special-t4",
+        "second": "human-armored-t4",
+        "iou": 0.6116838487972509,
+        "deltaE": 30.363
       },
       {
         "first": "stone-infantry-t3",
@@ -10840,6 +10810,12 @@
         "second": "human-special-t4",
         "iou": 0.6103038309114928,
         "deltaE": 20.897
+      },
+      {
+        "first": "stone-boss-t4",
+        "second": "human-special-t2",
+        "iou": 0.6091160220994475,
+        "deltaE": 26.479
       },
       {
         "first": "stone-armored-t4",
@@ -10866,12 +10842,6 @@
         "deltaE": 24.755
       },
       {
-        "first": "stone-boss-t4",
-        "second": "human-special-t2",
-        "iou": 0.607192254495159,
-        "deltaE": 26.706
-      },
-      {
         "first": "stone-armored-t4",
         "second": "human-special-t1",
         "iou": 0.6071428571428571,
@@ -10892,20 +10862,20 @@
       {
         "first": "stone-armored-t2",
         "second": "human-special-t2",
-        "iou": 0.6059523809523809,
-        "deltaE": 22.628
+        "iou": 0.6057007125890737,
+        "deltaE": 22.5
+      },
+      {
+        "first": "stone-special-t4",
+        "second": "human-boss-t3",
+        "iou": 0.6017699115044248,
+        "deltaE": 21.88
       },
       {
         "first": "stone-boss-t2",
         "second": "human-infantry-t2",
         "iou": 0.6016771488469602,
         "deltaE": 23.25
-      },
-      {
-        "first": "stone-infantry-t4",
-        "second": "human-special-t3",
-        "iou": 0.5989232839838493,
-        "deltaE": 19.236
       },
       {
         "first": "stone-infantry-t2",
@@ -10926,22 +10896,16 @@
         "deltaE": 29.651
       },
       {
-        "first": "stone-armored-t4",
-        "second": "human-special-t2",
-        "iou": 0.5979381443298969,
-        "deltaE": 24.233
-      },
-      {
-        "first": "stone-special-t4",
-        "second": "human-armored-t3",
-        "iou": 0.5947467166979362,
-        "deltaE": 33.933
-      },
-      {
         "first": "stone-runner-t4",
         "second": "human-special-t3",
         "iou": 0.5939306358381503,
         "deltaE": 22.024
+      },
+      {
+        "first": "stone-armored-t4",
+        "second": "human-special-t2",
+        "iou": 0.5935897435897436,
+        "deltaE": 23.91
       },
       {
         "first": "stone-boss-t4",
@@ -10952,8 +10916,8 @@
       {
         "first": "stone-armored-t1",
         "second": "human-special-t2",
-        "iou": 0.5920745920745921,
-        "deltaE": 22.667
+        "iou": 0.5918604651162791,
+        "deltaE": 22.418
       },
       {
         "first": "stone-boss-t2",
@@ -10992,6 +10956,12 @@
         "deltaE": 25.518
       },
       {
+        "first": "stone-special-t4",
+        "second": "human-special-t3",
+        "iou": 0.584070796460177,
+        "deltaE": 22.951
+      },
+      {
         "first": "stone-armored-t3",
         "second": "human-armored-t1",
         "iou": 0.581989247311828,
@@ -11000,20 +10970,14 @@
       {
         "first": "stone-special-t3",
         "second": "human-special-t2",
-        "iou": 0.5811965811965812,
-        "deltaE": 21.609
+        "iou": 0.5809659090909091,
+        "deltaE": 21.678
       },
       {
         "first": "stone-boss-t1",
         "second": "human-special-t2",
-        "iou": 0.578125,
-        "deltaE": 26.415
-      },
-      {
-        "first": "stone-infantry-t1",
-        "second": "human-special-t2",
-        "iou": 0.5770750988142292,
-        "deltaE": 23.209
+        "iou": 0.5779036827195467,
+        "deltaE": 26.099
       },
       {
         "first": "stone-boss-t4",
@@ -11028,22 +10992,10 @@
         "deltaE": 25.753
       },
       {
-        "first": "stone-runner-t4",
-        "second": "human-special-t2",
-        "iou": 0.5748663101604278,
-        "deltaE": 25.035
-      },
-      {
         "first": "stone-special-t1",
         "second": "human-special-t3",
         "iou": 0.5747800586510264,
         "deltaE": 34.644
-      },
-      {
-        "first": "stone-special-t4",
-        "second": "human-armored-t1",
-        "iou": 0.5743243243243243,
-        "deltaE": 29.02
       },
       {
         "first": "stone-boss-t1",
@@ -11052,16 +11004,28 @@
         "deltaE": 16.871
       },
       {
+        "first": "stone-runner-t4",
+        "second": "human-special-t2",
+        "iou": 0.5725699067909454,
+        "deltaE": 24.49
+      },
+      {
+        "first": "stone-special-t4",
+        "second": "human-armored-t1",
+        "iou": 0.5721003134796239,
+        "deltaE": 28.56
+      },
+      {
         "first": "stone-infantry-t2",
         "second": "human-runner-t1",
         "iou": 0.5693069306930693,
         "deltaE": 19.986
       },
       {
-        "first": "stone-runner-t2",
-        "second": "human-special-t1",
-        "iou": 0.5685884691848907,
-        "deltaE": 16.664
+        "first": "stone-infantry-t1",
+        "second": "human-special-t2",
+        "iou": 0.5686274509803921,
+        "deltaE": 22.927
       },
       {
         "first": "stone-runner-t4",
@@ -11082,16 +11046,16 @@
         "deltaE": 18.948
       },
       {
-        "first": "stone-special-t4",
-        "second": "human-special-t3",
-        "iou": 0.5671875,
-        "deltaE": 22.19
-      },
-      {
         "first": "stone-armored-t2",
         "second": "human-armored-t1",
         "iou": 0.56640625,
         "deltaE": 26.817
+      },
+      {
+        "first": "stone-infantry-t4",
+        "second": "human-special-t4",
+        "iou": 0.5662650602409639,
+        "deltaE": 24.684
       },
       {
         "first": "stone-boss-t1",
@@ -11118,6 +11082,12 @@
         "deltaE": 30.791
       },
       {
+        "first": "stone-special-t4",
+        "second": "human-armored-t3",
+        "iou": 0.5583756345177665,
+        "deltaE": 32.673
+      },
+      {
         "first": "stone-armored-t2",
         "second": "human-special-t4",
         "iou": 0.55819774718398,
@@ -11142,10 +11112,10 @@
         "deltaE": 20.731
       },
       {
-        "first": "stone-special-t4",
-        "second": "human-runner-t4",
-        "iou": 0.5561312607944733,
-        "deltaE": 20.046
+        "first": "stone-runner-t2",
+        "second": "human-special-t1",
+        "iou": 0.5566600397614314,
+        "deltaE": 16.774
       },
       {
         "first": "stone-special-t3",
@@ -11184,12 +11154,6 @@
         "deltaE": 25.513
       },
       {
-        "first": "stone-special-t4",
-        "second": "human-special-t2",
-        "iou": 0.553314121037464,
-        "deltaE": 25.284
-      },
-      {
         "first": "stone-infantry-t2",
         "second": "human-special-t1",
         "iou": 0.5531587057010786,
@@ -11200,12 +11164,6 @@
         "second": "human-special-t4",
         "iou": 0.5525568181818182,
         "deltaE": 21.554
-      },
-      {
-        "first": "stone-infantry-t4",
-        "second": "human-special-t4",
-        "iou": 0.5515394912985274,
-        "deltaE": 24.897
       },
       {
         "first": "stone-boss-t1",
@@ -11283,7 +11241,7 @@
         "first": "stone-special-t3",
         "second": "insect-special-t3",
         "iou": 0.6596153846153846,
-        "deltaE": 18.703
+        "deltaE": 18.808
       },
       {
         "first": "stone-armored-t3",
@@ -11302,6 +11260,18 @@
         "second": "insect-armored-t4",
         "iou": 0.6533996683250415,
         "deltaE": 20.96
+      },
+      {
+        "first": "stone-infantry-t4",
+        "second": "insect-armored-t1",
+        "iou": 0.6519337016574586,
+        "deltaE": 17.572
+      },
+      {
+        "first": "stone-infantry-t4",
+        "second": "insect-boss-t3",
+        "iou": 0.6513513513513514,
+        "deltaE": 17.212
       },
       {
         "first": "stone-boss-t4",
@@ -11326,18 +11296,6 @@
         "second": "insect-boss-t3",
         "iou": 0.6458923512747875,
         "deltaE": 18.285
-      },
-      {
-        "first": "stone-infantry-t4",
-        "second": "insect-armored-t1",
-        "iou": 0.6412742382271468,
-        "deltaE": 17.806
-      },
-      {
-        "first": "stone-infantry-t4",
-        "second": "insect-boss-t3",
-        "iou": 0.6409214092140921,
-        "deltaE": 17.47
       },
       {
         "first": "stone-infantry-t3",
@@ -11448,12 +11406,6 @@
         "deltaE": 29.157
       },
       {
-        "first": "stone-infantry-t3",
-        "second": "insect-boss-t2",
-        "iou": 0.6181818181818182,
-        "deltaE": 16.397
-      },
-      {
         "first": "stone-infantry-t2",
         "second": "insect-special-t4",
         "iou": 0.6177777777777778,
@@ -11490,22 +11442,10 @@
         "deltaE": 25.762
       },
       {
-        "first": "stone-boss-t3",
-        "second": "insect-boss-t2",
-        "iou": 0.6111111111111112,
-        "deltaE": 17.525
-      },
-      {
         "first": "stone-infantry-t1",
         "second": "insect-boss-t3",
         "iou": 0.6104078762306611,
         "deltaE": 17.169
-      },
-      {
-        "first": "stone-armored-t3",
-        "second": "insect-boss-t2",
-        "iou": 0.6101231190150479,
-        "deltaE": 16.947
       },
       {
         "first": "stone-special-t1",
@@ -11518,12 +11458,6 @@
         "second": "insect-special-t1",
         "iou": 0.6078740157480315,
         "deltaE": 29.538
-      },
-      {
-        "first": "stone-boss-t4",
-        "second": "insect-boss-t2",
-        "iou": 0.6075949367088608,
-        "deltaE": 17.316
       },
       {
         "first": "stone-special-t2",
@@ -11550,6 +11484,18 @@
         "deltaE": 18.597
       },
       {
+        "first": "stone-boss-t1",
+        "second": "insect-boss-t2",
+        "iou": 0.6,
+        "deltaE": 17.064
+      },
+      {
+        "first": "stone-infantry-t4",
+        "second": "insect-boss-t4",
+        "iou": 0.5986206896551725,
+        "deltaE": 18.121
+      },
+      {
         "first": "stone-infantry-t2",
         "second": "insect-boss-t4",
         "iou": 0.5982532751091703,
@@ -11562,10 +11508,10 @@
         "deltaE": 19.076
       },
       {
-        "first": "stone-boss-t1",
+        "first": "stone-armored-t3",
         "second": "insect-boss-t2",
-        "iou": 0.5950413223140496,
-        "deltaE": 17.321
+        "iou": 0.5944444444444444,
+        "deltaE": 17.268
       },
       {
         "first": "stone-special-t1",
@@ -11586,22 +11532,22 @@
         "deltaE": 23.488
       },
       {
-        "first": "stone-infantry-t2",
+        "first": "stone-boss-t3",
         "second": "insect-boss-t2",
-        "iou": 0.5901639344262295,
-        "deltaE": 18.193
-      },
-      {
-        "first": "stone-infantry-t4",
-        "second": "insect-boss-t4",
-        "iou": 0.590027700831025,
-        "deltaE": 17.931
+        "iou": 0.5919881305637982,
+        "deltaE": 17.804
       },
       {
         "first": "stone-armored-t1",
         "second": "insect-boss-t4",
         "iou": 0.5895806861499364,
         "deltaE": 15.298
+      },
+      {
+        "first": "stone-infantry-t3",
+        "second": "insect-boss-t2",
+        "iou": 0.5886850152905199,
+        "deltaE": 17.073
       },
       {
         "first": "stone-armored-t2",
@@ -11622,6 +11568,12 @@
         "deltaE": 37.748
       },
       {
+        "first": "stone-infantry-t4",
+        "second": "insect-armored-t3",
+        "iou": 0.5863013698630137,
+        "deltaE": 16.527
+      },
+      {
         "first": "stone-boss-t4",
         "second": "insect-armored-t1",
         "iou": 0.5847953216374269,
@@ -11634,10 +11586,16 @@
         "deltaE": 17.815
       },
       {
+        "first": "stone-runner-t1",
+        "second": "insect-special-t2",
+        "iou": 0.5833333333333334,
+        "deltaE": 16.468
+      },
+      {
         "first": "stone-infantry-t4",
-        "second": "insect-boss-t2",
-        "iou": 0.5843971631205673,
-        "deltaE": 16.887
+        "second": "insect-special-t4",
+        "iou": 0.5816186556927297,
+        "deltaE": 21.136
       },
       {
         "first": "stone-armored-t2",
@@ -11664,22 +11622,22 @@
         "deltaE": 19.169
       },
       {
+        "first": "stone-boss-t4",
+        "second": "insect-boss-t2",
+        "iou": 0.5766773162939297,
+        "deltaE": 17.044
+      },
+      {
         "first": "stone-infantry-t2",
         "second": "insect-armored-t3",
         "iou": 0.5761494252873564,
         "deltaE": 19.685
       },
       {
-        "first": "stone-infantry-t4",
-        "second": "insect-armored-t3",
-        "iou": 0.5755494505494505,
-        "deltaE": 16.905
-      },
-      {
         "first": "stone-runner-t3",
         "second": "insect-special-t3",
         "iou": 0.5751503006012024,
-        "deltaE": 16.964
+        "deltaE": 17.231
       },
       {
         "first": "stone-infantry-t1",
@@ -11700,16 +11658,16 @@
         "deltaE": 21.588
       },
       {
+        "first": "stone-infantry-t4",
+        "second": "insect-special-t1",
+        "iou": 0.5723771580345286,
+        "deltaE": 30.234
+      },
+      {
         "first": "stone-boss-t2",
         "second": "insect-special-t4",
         "iou": 0.5718954248366013,
         "deltaE": 22.01
-      },
-      {
-        "first": "stone-special-t4",
-        "second": "insect-special-t4",
-        "iou": 0.5714285714285714,
-        "deltaE": 20.399
       },
       {
         "first": "stone-special-t2",
@@ -11718,16 +11676,16 @@
         "deltaE": 19.732
       },
       {
-        "first": "stone-infantry-t4",
-        "second": "insect-special-t4",
-        "iou": 0.5708390646492435,
-        "deltaE": 21.43
-      },
-      {
         "first": "stone-runner-t1",
         "second": "insect-special-t4",
         "iou": 0.569023569023569,
         "deltaE": 18.075
+      },
+      {
+        "first": "stone-infantry-t2",
+        "second": "insect-boss-t2",
+        "iou": 0.56797583081571,
+        "deltaE": 18.925
       },
       {
         "first": "stone-armored-t1",
@@ -11760,10 +11718,10 @@
         "deltaE": 30.079
       },
       {
-        "first": "stone-special-t4",
-        "second": "insect-boss-t4",
-        "iou": 0.5633116883116883,
-        "deltaE": 23.298
+        "first": "stone-special-t3",
+        "second": "insect-special-t2",
+        "iou": 0.5630712979890311,
+        "deltaE": 18.372
       },
       {
         "first": "stone-boss-t1",
@@ -11772,28 +11730,10 @@
         "deltaE": 18.038
       },
       {
-        "first": "stone-infantry-t4",
-        "second": "insect-special-t1",
-        "iou": 0.5619174434087882,
-        "deltaE": 30.288
-      },
-      {
         "first": "stone-boss-t1",
         "second": "insect-special-t4",
         "iou": 0.5615141955835962,
         "deltaE": 20.434
-      },
-      {
-        "first": "stone-armored-t2",
-        "second": "insect-boss-t2",
-        "iou": 0.5603112840466926,
-        "deltaE": 18.476
-      },
-      {
-        "first": "stone-runner-t1",
-        "second": "insect-special-t2",
-        "iou": 0.5592233009708738,
-        "deltaE": 16.807
       },
       {
         "first": "stone-runner-t3",
@@ -11827,6 +11767,12 @@
       },
       {
         "first": "stone-runner-t4",
+        "second": "insect-special-t2",
+        "iou": 0.5564924114671164,
+        "deltaE": 15.559
+      },
+      {
+        "first": "stone-runner-t4",
         "second": "insect-runner-t2",
         "iou": 0.5559055118110237,
         "deltaE": 26.088
@@ -11850,12 +11796,6 @@
         "deltaE": 20.447
       },
       {
-        "first": "stone-runner-t4",
-        "second": "insect-special-t2",
-        "iou": 0.5544388609715243,
-        "deltaE": 16.5
-      },
-      {
         "first": "stone-infantry-t1",
         "second": "insect-armored-t3",
         "iou": 0.5531609195402298,
@@ -11865,7 +11805,7 @@
         "first": "stone-runner-t1",
         "second": "insect-special-t3",
         "iou": 0.5529865125240848,
-        "deltaE": 18.847
+        "deltaE": 18.861
       },
       {
         "first": "stone-boss-t3",
@@ -11948,8 +11888,8 @@
       {
         "first": "elf-special-t2",
         "second": "human-armored-t3",
-        "iou": 0.6550308008213552,
-        "deltaE": 38.382
+        "iou": 0.659919028340081,
+        "deltaE": 38.495
       },
       {
         "first": "elf-armored-t2",
@@ -12001,9 +11941,15 @@
       },
       {
         "first": "elf-special-t2",
+        "second": "human-armored-t1",
+        "iou": 0.6311030741410488,
+        "deltaE": 35.083
+      },
+      {
+        "first": "elf-special-t2",
         "second": "human-armored-t2",
-        "iou": 0.6314699792960663,
-        "deltaE": 34.981
+        "iou": 0.6300813008130082,
+        "deltaE": 34.873
       },
       {
         "first": "elf-boss-t2",
@@ -12013,9 +11959,9 @@
       },
       {
         "first": "elf-special-t2",
-        "second": "human-boss-t3",
-        "iou": 0.6288659793814433,
-        "deltaE": 28.28
+        "second": "human-armored-t4",
+        "iou": 0.6284046692607004,
+        "deltaE": 37.186
       },
       {
         "first": "elf-armored-t1",
@@ -12036,6 +11982,12 @@
         "deltaE": 25.336
       },
       {
+        "first": "elf-special-t2",
+        "second": "human-boss-t3",
+        "iou": 0.6209677419354839,
+        "deltaE": 30.253
+      },
+      {
         "first": "elf-infantry-t2",
         "second": "human-infantry-t4",
         "iou": 0.6198083067092651,
@@ -12046,18 +11998,6 @@
         "second": "human-armored-t3",
         "iou": 0.6192660550458715,
         "deltaE": 34.768
-      },
-      {
-        "first": "elf-special-t2",
-        "second": "human-armored-t1",
-        "iou": 0.6174863387978142,
-        "deltaE": 34.477
-      },
-      {
-        "first": "elf-special-t2",
-        "second": "human-armored-t4",
-        "iou": 0.6168958742632613,
-        "deltaE": 36.791
       },
       {
         "first": "elf-armored-t3",
@@ -12132,6 +12072,18 @@
         "deltaE": 26.697
       },
       {
+        "first": "elf-special-t2",
+        "second": "human-runner-t1",
+        "iou": 0.5975609756097561,
+        "deltaE": 33.674
+      },
+      {
+        "first": "elf-special-t2",
+        "second": "human-runner-t4",
+        "iou": 0.5952380952380952,
+        "deltaE": 27.549
+      },
+      {
         "first": "elf-boss-t3",
         "second": "human-armored-t2",
         "iou": 0.5942622950819673,
@@ -12154,12 +12106,6 @@
         "second": "human-infantry-t4",
         "iou": 0.5888888888888889,
         "deltaE": 31.43
-      },
-      {
-        "first": "elf-special-t2",
-        "second": "human-runner-t1",
-        "iou": 0.588477366255144,
-        "deltaE": 32.247
       },
       {
         "first": "elf-boss-t2",
@@ -12216,12 +12162,6 @@
         "deltaE": 25.845
       },
       {
-        "first": "elf-special-t2",
-        "second": "human-runner-t4",
-        "iou": 0.578268876611418,
-        "deltaE": 27.03
-      },
-      {
         "first": "elf-special-t4",
         "second": "human-armored-t3",
         "iou": 0.5767543859649122,
@@ -12271,9 +12211,15 @@
       },
       {
         "first": "elf-special-t2",
+        "second": "human-special-t3",
+        "iou": 0.5668276972624798,
+        "deltaE": 33.474
+      },
+      {
+        "first": "elf-special-t2",
         "second": "human-boss-t1",
-        "iou": 0.5668662674650699,
-        "deltaE": 34.685
+        "iou": 0.5666666666666667,
+        "deltaE": 35.385
       },
       {
         "first": "elf-armored-t1",
@@ -12330,12 +12276,6 @@
         "deltaE": 19.565
       },
       {
-        "first": "elf-special-t2",
-        "second": "human-special-t3",
-        "iou": 0.5542949756888168,
-        "deltaE": 32.853
-      },
-      {
         "first": "elf-boss-t3",
         "second": "human-runner-t4",
         "iou": 0.5541284403669725,
@@ -12372,6 +12312,18 @@
         "deltaE": 15.561
       },
       {
+        "first": "elf-special-t2",
+        "second": "insect-armored-t3",
+        "iou": 0.6322241681260946,
+        "deltaE": 36.767
+      },
+      {
+        "first": "elf-special-t2",
+        "second": "insect-armored-t4",
+        "iou": 0.6289198606271778,
+        "deltaE": 32.746
+      },
+      {
         "first": "elf-infantry-t1",
         "second": "insect-infantry-t3",
         "iou": 0.6198083067092651,
@@ -12391,9 +12343,9 @@
       },
       {
         "first": "elf-special-t2",
-        "second": "insect-armored-t3",
-        "iou": 0.6133567662565905,
-        "deltaE": 35.598
+        "second": "insect-special-t4",
+        "iou": 0.6121739130434782,
+        "deltaE": 26.204
       },
       {
         "first": "elf-armored-t3",
@@ -12403,9 +12355,9 @@
       },
       {
         "first": "elf-special-t2",
-        "second": "insect-armored-t4",
-        "iou": 0.6017391304347826,
-        "deltaE": 31.418
+        "second": "insect-armored-t1",
+        "iou": 0.6006600660066007,
+        "deltaE": 36.119
       },
       {
         "first": "elf-boss-t4",
@@ -12414,16 +12366,16 @@
         "deltaE": 16.896
       },
       {
-        "first": "elf-special-t2",
-        "second": "insect-special-t4",
-        "iou": 0.5961538461538461,
-        "deltaE": 24.845
-      },
-      {
         "first": "elf-infantry-t1",
         "second": "insect-infantry-t2",
         "iou": 0.5906432748538012,
         "deltaE": 19.731
+      },
+      {
+        "first": "elf-special-t2",
+        "second": "insect-armored-t2",
+        "iou": 0.5884543761638734,
+        "deltaE": 32.898
       },
       {
         "first": "elf-armored-t2",
@@ -12444,18 +12396,6 @@
         "deltaE": 29.189
       },
       {
-        "first": "elf-special-t2",
-        "second": "insect-armored-t1",
-        "iou": 0.5749588138385503,
-        "deltaE": 34.902
-      },
-      {
-        "first": "elf-boss-t2",
-        "second": "insect-boss-t2",
-        "iou": 0.5702614379084967,
-        "deltaE": 15.526
-      },
-      {
         "first": "elf-infantry-t3",
         "second": "insect-infantry-t1",
         "iou": 0.5692771084337349,
@@ -12466,6 +12406,12 @@
         "second": "insect-infantry-t3",
         "iou": 0.5630252100840336,
         "deltaE": 24.149
+      },
+      {
+        "first": "elf-special-t2",
+        "second": "insect-special-t3",
+        "iou": 0.5614035087719298,
+        "deltaE": 21.682
       },
       {
         "first": "elf-boss-t4",
@@ -12486,12 +12432,6 @@
         "deltaE": 27.257
       },
       {
-        "first": "elf-special-t2",
-        "second": "insect-armored-t2",
-        "iou": 0.5565862708719852,
-        "deltaE": 31.672
-      },
-      {
         "first": "elf-armored-t1",
         "second": "insect-infantry-t2",
         "iou": 0.5534246575342465,
@@ -12510,16 +12450,16 @@
         "deltaE": 22.272
       },
       {
-        "first": "human-special-t2",
-        "second": "insect-special-t4",
-        "iou": 0.6969253294289898,
-        "deltaE": 26.838
-      },
-      {
         "first": "human-armored-t1",
         "second": "insect-armored-t4",
         "iou": 0.6820428336079077,
         "deltaE": 28.631
+      },
+      {
+        "first": "human-special-t2",
+        "second": "insect-special-t4",
+        "iou": 0.6816208393632417,
+        "deltaE": 26.613
       },
       {
         "first": "human-boss-t2",
@@ -12566,8 +12506,8 @@
       {
         "first": "human-special-t2",
         "second": "insect-armored-t1",
-        "iou": 0.6465753424657534,
-        "deltaE": 26.502
+        "iou": 0.6484268125854993,
+        "deltaE": 26.176
       },
       {
         "first": "human-special-t3",
@@ -12578,20 +12518,14 @@
       {
         "first": "human-special-t2",
         "second": "insect-armored-t3",
-        "iou": 0.6417489421720733,
-        "deltaE": 26.713
+        "iou": 0.6390449438202247,
+        "deltaE": 26.535
       },
       {
         "first": "human-boss-t2",
         "second": "insect-boss-t3",
         "iou": 0.6387195121951219,
         "deltaE": 19.904
-      },
-      {
-        "first": "human-special-t2",
-        "second": "insect-boss-t2",
-        "iou": 0.6340057636887608,
-        "deltaE": 26.855
       },
       {
         "first": "human-armored-t1",
@@ -12637,9 +12571,15 @@
       },
       {
         "first": "human-special-t2",
-        "second": "insect-armored-t4",
-        "iou": 0.6141078838174274,
-        "deltaE": 24.005
+        "second": "insect-boss-t2",
+        "iou": 0.6151603498542274,
+        "deltaE": 24.274
+      },
+      {
+        "first": "human-armored-t1",
+        "second": "insect-boss-t2",
+        "iou": 0.6144781144781145,
+        "deltaE": 30.432
       },
       {
         "first": "human-armored-t1",
@@ -12648,22 +12588,22 @@
         "deltaE": 29.566
       },
       {
-        "first": "human-armored-t1",
-        "second": "insect-boss-t2",
-        "iou": 0.6091205211726385,
-        "deltaE": 31.566
+        "first": "human-special-t2",
+        "second": "insect-armored-t4",
+        "iou": 0.609353507565337,
+        "deltaE": 23.578
       },
       {
         "first": "human-special-t2",
         "second": "insect-special-t1",
-        "iou": 0.6059379217273954,
-        "deltaE": 33.269
+        "iou": 0.6056527590847914,
+        "deltaE": 32.921
       },
       {
         "first": "human-special-t4",
         "second": "insect-special-t3",
         "iou": 0.6017241379310345,
-        "deltaE": 28.176
+        "deltaE": 28.264
       },
       {
         "first": "human-armored-t3",
@@ -12675,7 +12615,7 @@
         "first": "human-special-t1",
         "second": "insect-special-t3",
         "iou": 0.5984555984555985,
-        "deltaE": 22.276
+        "deltaE": 22.351
       },
       {
         "first": "human-infantry-t1",
@@ -12684,22 +12624,10 @@
         "deltaE": 25.204
       },
       {
-        "first": "human-special-t2",
-        "second": "insect-armored-t2",
-        "iou": 0.5979381443298969,
-        "deltaE": 24.218
-      },
-      {
         "first": "human-armored-t2",
         "second": "insect-runner-t3",
         "iou": 0.596039603960396,
         "deltaE": 32.159
-      },
-      {
-        "first": "human-special-t2",
-        "second": "insect-boss-t4",
-        "iou": 0.5937072503419972,
-        "deltaE": 23.506
       },
       {
         "first": "human-special-t1",
@@ -12709,21 +12637,15 @@
       },
       {
         "first": "human-special-t3",
-        "second": "insect-boss-t2",
-        "iou": 0.5900900900900901,
-        "deltaE": 20.017
-      },
-      {
-        "first": "human-special-t3",
         "second": "insect-armored-t3",
         "iou": 0.5897810218978102,
         "deltaE": 21.484
       },
       {
         "first": "human-special-t2",
-        "second": "insect-boss-t3",
-        "iou": 0.5886157826649417,
-        "deltaE": 27.995
+        "second": "insect-boss-t4",
+        "iou": 0.5891156462585034,
+        "deltaE": 23.322
       },
       {
         "first": "human-armored-t4",
@@ -12744,10 +12666,22 @@
         "deltaE": 36.968
       },
       {
+        "first": "human-special-t2",
+        "second": "insect-boss-t3",
+        "iou": 0.586340206185567,
+        "deltaE": 27.549
+      },
+      {
         "first": "human-special-t3",
         "second": "insect-special-t1",
         "iou": 0.5860597439544808,
         "deltaE": 30.293
+      },
+      {
+        "first": "human-special-t2",
+        "second": "insect-armored-t2",
+        "iou": 0.5860058309037901,
+        "deltaE": 23.634
       },
       {
         "first": "human-special-t3",
@@ -12774,12 +12708,6 @@
         "deltaE": 22.15
       },
       {
-        "first": "human-special-t4",
-        "second": "insect-boss-t2",
-        "iou": 0.5821812596006144,
-        "deltaE": 26.664
-      },
-      {
         "first": "human-runner-t1",
         "second": "insect-armored-t4",
         "iou": 0.5821678321678322,
@@ -12790,6 +12718,12 @@
         "second": "insect-infantry-t4",
         "iou": 0.5816831683168316,
         "deltaE": 21.506
+      },
+      {
+        "first": "human-special-t4",
+        "second": "insect-boss-t2",
+        "iou": 0.5813586097946287,
+        "deltaE": 26.09
       },
       {
         "first": "human-armored-t3",
@@ -12834,12 +12768,6 @@
         "deltaE": 33.965
       },
       {
-        "first": "human-boss-t2",
-        "second": "insect-boss-t2",
-        "iou": 0.5771704180064309,
-        "deltaE": 20.802
-      },
-      {
         "first": "human-armored-t4",
         "second": "insect-boss-t4",
         "iou": 0.5768595041322314,
@@ -12850,6 +12778,12 @@
         "second": "insect-infantry-t2",
         "iou": 0.5767045454545454,
         "deltaE": 30.192
+      },
+      {
+        "first": "human-special-t3",
+        "second": "insect-boss-t2",
+        "iou": 0.5749235474006116,
+        "deltaE": 19.206
       },
       {
         "first": "human-special-t4",
@@ -12894,6 +12828,12 @@
         "deltaE": 24.612
       },
       {
+        "first": "human-special-t1",
+        "second": "insect-boss-t2",
+        "iou": 0.5652173913043478,
+        "deltaE": 20.456
+      },
+      {
         "first": "human-armored-t3",
         "second": "insect-runner-t3",
         "iou": 0.5635673624288425,
@@ -12936,12 +12876,6 @@
         "deltaE": 39.504
       },
       {
-        "first": "human-runner-t2",
-        "second": "insect-boss-t2",
-        "iou": 0.5583203732503889,
-        "deltaE": 19.065
-      },
-      {
         "first": "human-boss-t4",
         "second": "insect-armored-t3",
         "iou": 0.5575657894736842,
@@ -12954,34 +12888,22 @@
         "deltaE": 26.587
       },
       {
-        "first": "human-boss-t4",
-        "second": "insect-boss-t2",
-        "iou": 0.5568760611205433,
-        "deltaE": 28.692
-      },
-      {
         "first": "human-runner-t1",
         "second": "insect-armored-t1",
         "iou": 0.5562913907284768,
         "deltaE": 21.663
       },
       {
-        "first": "human-special-t1",
+        "first": "human-boss-t4",
         "second": "insect-boss-t2",
-        "iou": 0.5561139028475712,
-        "deltaE": 21.212
+        "iou": 0.5551663747810858,
+        "deltaE": 29.349
       },
       {
         "first": "human-armored-t4",
         "second": "insect-armored-t2",
         "iou": 0.5551601423487544,
         "deltaE": 32.758
-      },
-      {
-        "first": "human-special-t2",
-        "second": "insect-runner-t1",
-        "iou": 0.5548872180451128,
-        "deltaE": 23.928
       },
       {
         "first": "human-special-t3",
@@ -13012,6 +12934,12 @@
         "second": "insect-boss-t3",
         "iou": 0.5503875968992248,
         "deltaE": 38.21
+      },
+      {
+        "first": "human-special-t1",
+        "second": "insect-special-t2",
+        "iou": 0.5500945179584121,
+        "deltaE": 18.207
       }
     ],
     "B": [
@@ -13088,6 +13016,12 @@
         "deltaE": 14.429
       },
       {
+        "first": "machine-armored-t1",
+        "second": "stone-infantry-t4",
+        "iou": 0.6268861454046639,
+        "deltaE": 12.772
+      },
+      {
         "first": "machine-boss-t3",
         "second": "stone-boss-t3",
         "iou": 0.626099706744868,
@@ -13140,12 +13074,6 @@
         "second": "stone-boss-t4",
         "iou": 0.6101949025487257,
         "deltaE": 13.916
-      },
-      {
-        "first": "machine-armored-t1",
-        "second": "stone-infantry-t4",
-        "iou": 0.6095890410958904,
-        "deltaE": 12.857
       },
       {
         "first": "machine-boss-t2",
@@ -13292,6 +13220,12 @@
         "deltaE": 13.913
       },
       {
+        "first": "machine-armored-t3",
+        "second": "stone-infantry-t4",
+        "iou": 0.5876712328767123,
+        "deltaE": 14.392
+      },
+      {
         "first": "machine-armored-t4",
         "second": "stone-armored-t3",
         "iou": 0.5871934604904632,
@@ -13314,6 +13248,12 @@
         "second": "stone-infantry-t3",
         "iou": 0.5857338820301783,
         "deltaE": 12.311
+      },
+      {
+        "first": "machine-boss-t2",
+        "second": "stone-infantry-t4",
+        "iou": 0.5853976531942634,
+        "deltaE": 14.513
       },
       {
         "first": "machine-infantry-t2",
@@ -13346,6 +13286,12 @@
         "deltaE": 12.406
       },
       {
+        "first": "stone-runner-t3",
+        "second": "insect-special-t2",
+        "iou": 0.5813008130081301,
+        "deltaE": 14.485
+      },
+      {
         "first": "machine-armored-t4",
         "second": "stone-infantry-t2",
         "iou": 0.5793413173652695,
@@ -13356,6 +13302,12 @@
         "second": "elf-boss-t2",
         "iou": 0.5774436090225564,
         "deltaE": 12.905
+      },
+      {
+        "first": "machine-armored-t2",
+        "second": "stone-boss-t4",
+        "iou": 0.5769854132901134,
+        "deltaE": 14.657
       },
       {
         "first": "machine-armored-t4",
@@ -13389,12 +13341,6 @@
       },
       {
         "first": "machine-boss-t2",
-        "second": "stone-infantry-t4",
-        "iou": 0.5751633986928104,
-        "deltaE": 14.53
-      },
-      {
-        "first": "machine-boss-t2",
         "second": "stone-armored-t1",
         "iou": 0.5740072202166066,
         "deltaE": 12.363
@@ -13422,18 +13368,6 @@
         "second": "human-boss-t3",
         "iou": 0.571917808219178,
         "deltaE": 14.317
-      },
-      {
-        "first": "machine-armored-t3",
-        "second": "stone-infantry-t4",
-        "iou": 0.5704514363885089,
-        "deltaE": 14.669
-      },
-      {
-        "first": "machine-armored-t2",
-        "second": "stone-infantry-t2",
-        "iou": 0.5703245749613601,
-        "deltaE": 14.233
       },
       {
         "first": "machine-boss-t3",
@@ -13502,10 +13436,22 @@
         "deltaE": 12.325
       },
       {
+        "first": "machine-armored-t2",
+        "second": "stone-infantry-t2",
+        "iou": 0.5609756097560976,
+        "deltaE": 13.415
+      },
+      {
         "first": "stone-armored-t2",
         "second": "human-runner-t4",
         "iou": 0.5605858854860186,
         "deltaE": 13.86
+      },
+      {
+        "first": "stone-infantry-t4",
+        "second": "insect-armored-t4",
+        "iou": 0.5604838709677419,
+        "deltaE": 14.872
       },
       {
         "first": "elf-infantry-t3",
@@ -13554,6 +13500,12 @@
         "second": "insect-armored-t4",
         "iou": 0.5523076923076923,
         "deltaE": 14.146
+      },
+      {
+        "first": "machine-armored-t4",
+        "second": "stone-infantry-t4",
+        "iou": 0.5521557719054242,
+        "deltaE": 14.532
       },
       {
         "first": "machine-infantry-t3",

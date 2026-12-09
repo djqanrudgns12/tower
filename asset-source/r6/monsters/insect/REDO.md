@@ -6,10 +6,10 @@
 
 ## 32px 비교
 
-- machine 비교 400쌍 중 73쌍 미달. 가장 비슷한 쌍은 `machine-boss-t3`와 `insect-boss-t3` (IoU 0.696).
-- stone 비교 400쌍 중 116쌍 미달. 가장 비슷한 쌍은 `stone-infantry-t3`와 `insect-armored-t1` (IoU 0.698).
+- machine 비교 400쌍 중 72쌍 미달. 가장 비슷한 쌍은 `machine-boss-t3`와 `insect-boss-t3` (IoU 0.696).
+- stone 비교 400쌍 중 115쌍 미달. 가장 비슷한 쌍은 `stone-infantry-t3`와 `insect-armored-t1` (IoU 0.698).
 - elf 비교 400쌍 중 30쌍 미달. 가장 비슷한 쌍은 `elf-armored-t4`와 `insect-infantry-t4` (IoU 0.661).
-- human 비교 400쌍 중 84쌍 미달. 가장 비슷한 쌍은 `human-special-t2`와 `insect-special-t4` (IoU 0.697).
+- human 비교 400쌍 중 82쌍 미달. 가장 비슷한 쌍은 `human-armored-t1`와 `insect-armored-t4` (IoU 0.682).
 
 ## 32px 재작화
 

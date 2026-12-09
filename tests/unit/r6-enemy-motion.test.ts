@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  r6BiomeAmbientTint,
+  r6CornerBankRad,
+  r6EnemyBodyTint,
   r6EnemyStridePx,
+  r6HitFlashSpec,
   r6MaxFallingSkeletons,
   r6OutlineStyle,
   r6TurnStep,
@@ -62,5 +66,40 @@ describe('R6 몬스터 아웃라인·속도·회전·낙하 정책', () => {
     expect(r6MaxFallingSkeletons(1)).toBe(6);
     expect(r6MaxFallingSkeletons(2)).toBe(4);
     expect(r6MaxFallingSkeletons(3)).toBe(4);
+  });
+
+  it('V3 밝은 지형 아웃라인은 어두운 일반 개체를 끄고 보스·밝은 개체만 4방위 카본으로 켠다', () => {
+    expect(r6OutlineStyle('machine-infantry-t2', 0, true)).toEqual({ enabled: false, color: 0x12161b, alpha: 0 });
+    expect(r6OutlineStyle('stone-armored-t2', 0, true)).toEqual({ enabled: false, color: 0x12161b, alpha: 0 });
+    expect(r6OutlineStyle('insect-runner-t2', 0, true)).toEqual({ enabled: false, color: 0x12161b, alpha: 0 });
+    expect(r6OutlineStyle('machine-boss-t4', 0, true)).toEqual({ enabled: true, color: 0x12161b, alpha: 0.36 });
+    expect(r6OutlineStyle('elf-infantry-t2', 0, true)).toEqual({ enabled: true, color: 0x12161b, alpha: 0.28 });
+    expect(r6OutlineStyle('elf-infantry-t2', 2, true).enabled).toBe(false);
+  });
+
+  it('상태이상 우선순위·바이옴 환경광·타워별 피격 플래시·코너 뱅킹 클램프를 적용한다', () => {
+    const clean = { slows: [], burns: [], shreds: [], vulns: [], stunUntilTick: 0 };
+    expect(r6BiomeAmbientTint('meadow', true)).toBe(0xf8f9f0);
+    expect(r6BiomeAmbientTint('meadow', false)).toBe(0xffffff);
+    expect(r6EnemyBodyTint(clean, 'meadow', false, false, 10)).toBeNull();
+    expect(r6EnemyBodyTint(clean, 'snow', true, false, 10)).toBe(0xf4f8fc);
+
+    // 빙결 > 화상 > 취약/방어파괴/기절 > 바이옴 순서
+    const burning = { ...clean, burns: [{ source: 1, total: 10, expiresTick: 20 }] };
+    expect(r6EnemyBodyTint(burning, 'meadow', true, false, 10)).toBe(0xffc594);
+    const chilledAndBurning = { ...burning, slows: [{ source: 2, bp: 3000, untilTick: 15 }] };
+    expect(r6EnemyBodyTint(chilledAndBurning, 'meadow', true, false, 10)).toBe(0x9bd7ff);
+    const shredded = { ...clean, shreds: [{ source: 3, physicalBP: 1000, magicBP: 0, untilTick: 12 }] };
+    expect(r6EnemyBodyTint(shredded, 'meadow', true, false, 10)).toBe(0xf4d6a8);
+
+    // 무기별 피격 스펙 차등
+    expect(r6HitFlashSpec('cannon').knockPx).toBeGreaterThan(r6HitFlashSpec('frost').knockPx);
+    expect(r6HitFlashSpec('cannon').tint).not.toBe(r6HitFlashSpec('frost').tint);
+    expect(r6HitFlashSpec('unknown')).toEqual({ tint: 0x404040, knockPx: 2.0 });
+
+    // 직진 0, 급회전 ±0.08 rad 이내 클램프
+    expect(r6CornerBankRad(1, 0, 1, 0)).toBe(0);
+    expect(Math.abs(r6CornerBankRad(1, 0, 0, 1))).toBeLessThanOrEqual(0.08);
+    expect(Math.abs(r6CornerBankRad(1, 0, -1, 0.01))).toBe(0.08);
   });
 });

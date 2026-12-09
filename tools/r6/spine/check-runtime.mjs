@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import {
-  AtlasAttachmentLoader, MixFrom, Physics, Skeleton, SkeletonJson, TextureAtlas,
+  AtlasAttachmentLoader, MeshAttachment, MixFrom, Physics, RegionAttachment, Skeleton, SkeletonJson, TextureAtlas,
 } from '@esotericsoftware/spine-core';
 
 const json = async (file) => JSON.parse(await readFile(file, 'utf8'));
@@ -81,9 +81,18 @@ for (const [id, actor] of Object.entries(manifest.species[species].entities)) {
     if (!region) continue;
     const input = expected[name][slot.data.attachmentName];
     assert.equal(region.path, input.path, `${id}/${name} 아틀라스 연결 불일치`);
-    const before = [input.x, input.y, input.width * input.scaleX, input.height * input.scaleY];
-    const after = [region.x, region.y, region.width * region.scaleX, region.height * region.scaleY];
-    assert.ok(maxDelta(before, after) <= tolerance, `${id}/${name} 저작 위치 또는 크기 불일치`);
+    if (region instanceof RegionAttachment) {
+      const before = [input.x, input.y, input.width * input.scaleX, input.height * input.scaleY];
+      const after = [region.x, region.y, region.width * region.scaleX, region.height * region.scaleY];
+      assert.ok(maxDelta(before, after) <= tolerance, `${id}/${name} 저작 위치 또는 크기 불일치`);
+    } else if (region instanceof MeshAttachment) {
+      assert.equal(input.type, 'mesh', `${id}/${name} 메시 타입 불일치`);
+      assert.equal(region.worldVerticesLength, input.uvs.length, `${id}/${name} 메시 정점 수 불일치`);
+      assert.equal(region.triangles.length, input.triangles.length, `${id}/${name} 메시 삼각형 수 불일치`);
+      assert.ok(region.sequence?.regions?.[0], `${id}/${name} 아틀라스 영역 누락`);
+    } else {
+      assert.fail(`${id}/${name} 지원하지 않는 부착물 타입`);
+    }
   }
 }
 await writeFile(resolve(out, 'motion-report.json'), JSON.stringify(motion, null, 2) + '\n');

@@ -4,17 +4,30 @@ import argparse
 from contextlib import contextmanager
 import hashlib
 import json
+import math
 import os
 import shutil
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageOps
 
+from mesh_weights import audit_mesh_budget, build_soft_mesh, build_two_bone_limb_mesh
 from parts import extract, load_part, suggest_pivot
 from pilot import SKINS, write_json
-from rigs import VARIANTS, Slot, layout, world_bones
+from relight import relight_part
+from rigs import (
+    VARIANTS,
+    Slot,
+    _limb_phase_offset,
+    add_secondary_motion_tracks,
+    boss_skill_style,
+    fall_style_of,
+    layout,
+    stride_px,
+    world_bones,
+)
 from slot_plan import draw_plan
 
 
@@ -60,8 +73,8 @@ def load_config(source):
     return species, canvas, root, ppu, profiles
 
 
-def base_rig(family, profile, canvas, root, ppu, *, species=None):
-    variant, bones, slots, animations = layout(family, profile, species=species)
+def base_rig(family, profile, canvas, root, ppu, *, species=None, entry=None):
+    variant, bones, slots, animations = layout(family, profile, species=species, entry=entry)
     anchors = world_bones(bones)
     offsets = profile.get("pivots", {})
     if not isinstance(offsets, dict) or set(offsets) - anchors.keys() or "root" in offsets:
@@ -92,10 +105,21 @@ def load_skin(folder, slots, canvas):
     return {name: load_part(path, canvas) for name, path in parts.items()}
 
 
-def compose_rig(source, textures, canvas, root, ppu, rig_id, family, entry, skins, profile, *, species=None):
-    variant, bones, slots, animations, points = base_rig(family, profile, canvas, root, ppu, species=species)
+def load_hd_parts(folder):
+    hd_dir = folder / "hd"
+    if not hd_dir.is_dir():
+        return {}
+    loaded = {}
+    for path in hd_dir.glob("*.png"):
+        with Image.open(path) as img:
+            loaded[path.stem] = img.convert("RGBA")
+    return loaded
+
+
+def compose_rig(source, textures, canvas, root, ppu, rig_id, family, entry, skins, profile, *, species=None, hd_caps=(5.0, 4.5)):
+    variant, bones, slots, animations, points = base_rig(family, profile, canvas, root, ppu, species=species, entry=entry)
     views = profile.get("views", {})
-    layers, plans = {}, {}
+    layers, hd_layers, plans = {}, {}, {}
     for skin in skins:
         view = views.get(skin, {})
         if set(view) - {"headFront", "gearBone", "rearGear"} or (
@@ -105,11 +129,57 @@ def compose_rig(source, textures, canvas, root, ppu, rig_id, family, entry, skin
         if view.get("rearGear"):
             expected = [*expected, Slot("gear-rear", "arm-hand-near")]
         layers[skin] = load_skin(source / entry / skin, expected, canvas)
+        hd_layers[skin] = load_hd_parts(source / entry / skin)
         plans[skin] = draw_plan(slots, view)
     reference = layers[skins[0]]
     for slot in slots:
         if slot.name == slot.bone and slot.name in reference and slot.bone not in profile.get("pivots", {}):
             points[slot.bone] = suggest_pivot(reference[slot.name], points[slot.bone], 3 * ppu)
+
+    # _guides 불변성을 유지하기 위해 레이아웃 이후 가상 무릎·날개 팁 본을 삽입한다.
+    active_bones = {slot.bone for skin in skins for slot in plans[skin] if slot.part in layers[skin]}
+    knee_phases, tip_phases = {}, {}
+    virtual_distal, reparent_foot = {}, {}
+    new_bones = {}
+    bend_deg = -16.0 if (family == "armored" or species == "stone") else -22.0 if family == "runner" else -18.0
+    for bname, spec in bones.items():
+        new_bones[bname] = spec
+        if bname.startswith("leg-") and "-foot-" not in bname and bname in active_bones:
+            parts_name = bname.split("-")
+            station, side = (parts_name[1], parts_name[2]) if len(parts_name) == 3 else ("", parts_name[1])
+            knee_name = f"{bname.rsplit('-', 1)[0]}-knee-{side}"
+            foot_name = f"{bname.rsplit('-', 1)[0]}-foot-{side}"
+            if knee_name not in bones:
+                lx, ly = points[bname]
+                if foot_name in points:
+                    fx, fy = points[foot_name]
+                    if fy - ly < 4.0 * ppu / 3.0:
+                        continue
+                    points[knee_name] = (round(0.45 * lx + 0.55 * fx, 3), round(0.45 * ly + 0.55 * fy, 3))
+                    reparent_foot[foot_name] = knee_name
+                else:
+                    points[knee_name] = (round(lx, 3), round(ly + 12.0 * ppu / 3.0, 3))
+                new_bones[knee_name] = (bname, 0, 0)
+                virtual_distal[bname] = knee_name
+                knee_phases[knee_name] = (_limb_phase_offset(family, variant, station, side, 0), bend_deg)
+        elif variant == "flying" and bname in ("wing-far", "wing-near") and bname in active_bones:
+            tip_name = f"{bname}-tip"
+            if tip_name not in bones:
+                px, py = points[bname]
+                ref_part = reference.get(bname)
+                bbox = ref_part.getbbox() if ref_part is not None else None
+                if bbox:
+                    cx, cy = (bbox[0] + bbox[2]) / 2.0, (bbox[1] + bbox[3]) / 2.0
+                    dx, dy = (cx - px) * 1.05, (cy - py) * 1.05
+                else:
+                    dx, dy = 0.0, 0.0
+                if math.hypot(dx, dy) < 2.0:
+                    dx, dy = -8.0 * ppu / 3.0, 2.0 * ppu / 3.0
+                points[tip_name] = (round(px + dx, 3), round(py + dy, 3))
+                new_bones[tip_name] = (bname, 0, 0)
+                virtual_distal[bname] = tip_name
+                tip_phases[tip_name] = (0.08 if bname == "wing-far" else 0.00, 12.0)
+    bones = {bname: (reparent_foot.get(bname, parent), x, y) for bname, (parent, x, y) in new_bones.items()}
 
     # 원점을 유지한 상태에서 절대 화소 좌표를 부모 뼈 기준 Spine 좌표로 변환한다.
     skeleton_bones = []
@@ -120,6 +190,7 @@ def compose_rig(source, textures, canvas, root, ppu, rig_id, family, entry, skin
             x, y = points[name]
             bone.update(parent=parent, x=(x - px) / ppu, y=(py - y) / ppu)
         skeleton_bones.append(bone)
+    bone_index = {bone["name"]: idx for idx, bone in enumerate(skeleton_bones)}
     # 스킨별 슬롯을 공용 순서에 삽입한다. 같은 개체에는 각 부품의 슬롯이 하나만 켜진다.
     plan = draw_plan(slots, {"headFront": True, "rearGear": True})
     plan.insert(next(i for i, slot in enumerate(plan) if slot.name == "armor"),
@@ -129,6 +200,7 @@ def compose_rig(source, textures, canvas, root, ppu, rig_id, family, entry, skin
     active = {slot.name for skin in skins for slot in plans[skin] if slot.part in layers[skin]}
     setup_slots = [{"name": slot.name, "bone": slot.bone, "attachment": slot.part} for slot in plan
                    if slot.name in active]
+    cap_ppu = hd_caps[0 if family == "boss" else 1]
     skeleton_skins = []
     previews = {}
     for skin, parts in layers.items():
@@ -141,23 +213,60 @@ def compose_rig(source, textures, canvas, root, ppu, rig_id, family, entry, skin
             if slot.part != "shadow":
                 preview.alpha_composite(part)
             left, top, right, bottom = part.getbbox()
+            pw, ph = right - left, bottom - top
             path = f"{rig_id}-{skin.lower()}-{slot.part}"
-            part.crop((left, top, right, bottom)).save(textures / f"{path}.png")
+            hd = hd_layers[skin].get(slot.part)
+            if hd is not None:
+                img = hd.copy()
+                max_w = max(1, round(pw * (cap_ppu / ppu)))
+                max_h = max(1, round(ph * (cap_ppu / ppu)))
+                if img.width > max_w or img.height > max_h:
+                    img = ImageOps.contain(img, (max_w, max_h), Image.Resampling.LANCZOS)
+            else:
+                img = part.crop((left, top, right, bottom))
+            if slot.part != "shadow" and species:
+                img = relight_part(img, species)
+            img.save(textures / f"{path}.png")
             px, py = points[slot.bone]
-            attachments[slot.name] = {slot.part: {
-                "path": path, "x": ((left + right) / 2 - px) / ppu, "y": (py - (top + bottom) / 2) / ppu,
-                "width": right - left, "height": bottom - top, "scaleX": 1 / ppu, "scaleY": 1 / ppu,
-            }}
+            att_x = ((left + right) / 2 - px) / ppu
+            att_y = (py - (top + bottom) / 2) / ppu
+            scale_x = pw / (ppu * img.width)
+            scale_y = ph / (ppu * img.height)
+            dist_name = virtual_distal.get(slot.bone) if slot.name == slot.bone else None
+            if dist_name is not None and slot.bone.startswith("leg-"):
+                dx_sp = (points[dist_name][0] - px) / ppu
+                dy_sp = (py - points[dist_name][1]) / ppu
+                att = build_two_bone_limb_mesh(
+                    path, img.width, img.height, att_x, att_y, scale_x, scale_y,
+                    bone_index[slot.bone], bone_index[dist_name], rows=3, cols=1, dist_offset=(dx_sp, dy_sp),
+                )
+            elif dist_name is not None and slot.bone.startswith("wing-"):
+                dx_sp = (points[dist_name][0] - px) / ppu
+                dy_sp = (py - points[dist_name][1]) / ppu
+                att = build_soft_mesh(
+                    path, img.width, img.height, att_x, att_y, scale_x, scale_y,
+                    bone_index[slot.bone], bone_index[dist_name], rows=4, cols=1, dist_offset=(dx_sp, dy_sp),
+                )
+            else:
+                att = {
+                    "path": path, "x": att_x, "y": att_y,
+                    "width": img.width, "height": img.height, "scaleX": scale_x, "scaleY": scale_y,
+                }
+            attachments[slot.name] = {slot.part: att}
         skeleton_skins.append({"name": skin, "attachments": attachments})
         previews[skin] = preview
     rig = {
         "skeleton": {"spine": "4.3.26", "images": "../parts/"},
         "bones": skeleton_bones, "slots": setup_slots, "skins": skeleton_skins, "animations": animations,
     }
+    add_secondary_motion_tracks(rig, knee_phases, tip_phases, species=species)
+    violations = audit_mesh_budget(rig, is_boss=(family == "boss"))
+    if violations:
+        raise ValueError(f"{rig_id} · 스켈레톤/메시 예산 초과: {violations}")
     return rig, previews, {"variant": variant, "pivots": points, "root": root}
 
 
-def prepare(source, out, actor=None, *, available=None):
+def prepare(source, out, actor=None, *, available=None, hd_caps=(5.0, 4.5)):
     species, canvas, root, ppu, profiles = load_config(source)
     actors = ACTORS if available is None else available
     if actor:
@@ -183,11 +292,28 @@ def prepare(source, out, actor=None, *, available=None):
             if type(scale) not in (int, float) or not 0 < scale <= 8:
                 raise ValueError(f"{entry} · 게임 표시 배율은 0 초과 8 이하여야 합니다.")
             rig, previews, binding = compose_rig(source, stage / "parts", canvas, root, ppu,
-                                                rig_id, family, entry, skins, profile, species=species)
+                                                rig_id, family, entry, skins, profile,
+                                                species=species, hd_caps=hd_caps)
             write_json(stage / "rigs" / f"{rig_id}.json", rig)
             bindings[rig_id] = binding
-            specs[rig_id] = {"file": f"{species}/{rig_id}.json", "scale": scale,
-                             "walk": "walk", "hit": "hit", "fall": "fall"}
+            body_y = {"infantry": 26, "runner": 17, "armored": 19, "special": 24, "boss": 31}[family]
+            if binding["variant"] == "wheeled":
+                body_y = 14
+            body_y = round(body_y * profile.get("proportions", {}).get("legLength", 1), 3)
+            spec = {
+                "file": f"{species}/{rig_id}.json",
+                "scale": scale,
+                "walk": "walk",
+                "hit": "hit",
+                "fall": "fall",
+                "stridePx": stride_px(family, binding["variant"], body_y, species=species),
+                "archetype": binding["variant"],
+                "fallStyle": fall_style_of(species, binding["variant"]),
+            }
+            if family == "boss":
+                spec["bossSkillStyle"] = boss_skill_style(species, entry)
+                spec["bossEnter"] = "boss-enter"
+            specs[rig_id] = spec
             for skin, img in previews.items():
                 actor_id = rig_id if family == "boss" else f"{rig_id}-{skin.lower()}"
                 links[actor_id] = {"rig": rig_id, "skin": skin}
@@ -277,7 +403,7 @@ def finish_atlas(runtime, species, budget=None):
         rgba.save(webp, lossless=True, method=6, exact=True)
     if budget is not None and webp.stat().st_size > budget:
         # 전송 예산을 넘긴 경우 -sharp_yuv로 색도 번짐을 줄이며 RGB만 압축하고 투명 경계는 무손실 유지한다.
-        for q in ("92", "90", "88"):
+        for q in ("92", "90", "88", "85"):
             subprocess.run(["cwebp", "-quiet", "-q", q, "-alpha_q", "100", "-m", "6", "-sharp_yuv", "-exact",
                             "-o", webp, "--", png], check=True)
             with Image.open(webp) as packed:

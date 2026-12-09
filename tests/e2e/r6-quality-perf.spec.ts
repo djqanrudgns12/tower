@@ -55,6 +55,7 @@ interface QualityPerfReport {
   allAtlasesPot: boolean;
   allAtlasesMipmapped: boolean;
   avgTexelPerCssPx: number;
+  bossTexelDensityDpr2: number;
   errors: string[];
 }
 
@@ -236,17 +237,52 @@ test('R6 전장 Q0/Q5 통합 성능·밉맵·드로우콜 계측(1366x768 · CPU
       });
     }
 
-    // 대표 적 텍셀 밀도 계측(Spine 캔버스 높이 대비 표시 높이 비율)
+    // 대표 적·보스 텍셀 밀도 계측(슬롯 ppu / (표시 배율 × 카메라 줌))
+    type SpineAtt = { scaleY?: number };
+    type SpineObjLike = {
+      scaleY?: number;
+      skeleton?: {
+        slots?: Array<{
+          data?: { name?: string };
+          pose?: { attachment?: SpineAtt | null };
+          getAttachment?: () => SpineAtt | null;
+        }>;
+      };
+    };
+    const readPpu = (obj: SpineObjLike, preferredSlots: readonly string[]): number => {
+      const slots = obj.skeleton?.slots ?? [];
+      for (const name of preferredSlots) {
+        const slot = slots.find(s => s.data?.name === name);
+        const att = slot?.getAttachment?.() ?? slot?.pose?.attachment;
+        if (att && typeof att.scaleY === 'number' && att.scaleY > 0) return 1 / att.scaleY;
+      }
+      for (const slot of slots) {
+        const att = slot.getAttachment?.() ?? slot.pose?.attachment;
+        if (att && typeof att.scaleY === 'number' && att.scaleY > 0) return 1 / att.scaleY;
+      }
+      return 3;
+    };
     const densities: number[] = [];
-    for (const e of state.enemies.slice(0, 10)) {
-      const obj = scene.children.getByName(`r6:enemy:${e.id}`) as { scaleY?: number; displayHeight?: number } | undefined;
-      if (obj && obj.scaleY && obj.scaleY > 0) {
-        const zoom = scene.cameras.main.zoom * scene.scale.zoom;
-        densities.push(1 / Math.max(0.01, Math.abs(obj.scaleY) * zoom));
+    const bossDensitiesDpr2: number[] = [];
+    const zoom = scene.cameras.main.zoom * scene.scale.zoom;
+    const zDpr2 = Math.min((1031 * 2) / 730, (646 * 2) / 454);
+    for (const e of state.enemies) {
+      const obj = scene.children.getByName(`r6:enemy:${e.id}`) as SpineObjLike | undefined;
+      if (!obj || !obj.scaleY || obj.scaleY <= 0) continue;
+      if (densities.length < 10) {
+        const ppu = readPpu(obj, ['body', 'head']);
+        densities.push(ppu / (Math.abs(obj.scaleY) * zoom));
+      }
+      if (e.kind === 'boss') {
+        const bossPpu = readPpu(obj, ['head', 'body']);
+        bossDensitiesDpr2.push(bossPpu / (Math.abs(obj.scaleY) * zDpr2));
       }
     }
     const avgTexelPerCssPx = densities.length
       ? Number((densities.reduce((a, b) => a + b, 0) / densities.length).toFixed(2))
+      : 0;
+    const bossTexelDensityDpr2 = bossDensitiesDpr2.length
+      ? Number((bossDensitiesDpr2.reduce((a, b) => a + b, 0) / bossDensitiesDpr2.length).toFixed(3))
       : 0;
 
     const intervals: number[] = [];
@@ -297,6 +333,7 @@ test('R6 전장 Q0/Q5 통합 성능·밉맵·드로우콜 계측(1366x768 · CPU
         allAtlasesPot: atlases.every(a => a.isPot),
         allAtlasesMipmapped: atlases.every(a => a.mipmapped),
         avgTexelPerCssPx,
+        bossTexelDensityDpr2,
       });
     };
 
@@ -320,7 +357,7 @@ test('R6 전장 Q0/Q5 통합 성능·밉맵·드로우콜 계측(1366x768 · CPU
   }
 
   console.log(
-    `[Q-Perf] ${report.fps}fps · p95=${report.p95Ms}ms · >50ms=${report.over50Ms} · >100ms=${report.over100Ms} · renderMesh=${report.avgRenderMeshPerFrame}/frame · POT=${report.allAtlasesPot} · Mipmap=${report.allAtlasesMipmapped} · Q=${JSON.stringify(report.qualityLevels)}`,
+    `[Q-Perf] ${report.fps}fps · p95=${report.p95Ms}ms · >50ms=${report.over50Ms} · >100ms=${report.over100Ms} · renderMesh=${report.avgRenderMeshPerFrame}/frame · texel=${report.avgTexelPerCssPx} · bossDpr2=${report.bossTexelDensityDpr2} · POT=${report.allAtlasesPot} · Mipmap=${report.allAtlasesMipmapped} · Q=${JSON.stringify(report.qualityLevels)}`,
   );
 
   expect(ENTITY_IDS.length).toBe(100);

@@ -33,6 +33,55 @@ def rasterize(image, vertices):
     return left, top, np.asarray(warped) >= 128
 
 
+def rasterize_mesh(image, mesh):
+    """MeshAttachment의 변형 정점·UV·삼각형을 3px/단위 알파 마스크로 정확히 래스터라이징한다."""
+    verts = np.asarray(mesh["verts"], dtype=np.float64).reshape(-1, 2) * [PIXELS_PER_UNIT, -PIXELS_PER_UNIT]
+    if len(verts) == 0:
+        return 0, 0, np.zeros((1, 1), dtype=bool)
+    uvs = np.asarray(mesh["uvs"], dtype=np.float64).reshape(-1, 2)
+    tris = np.asarray(mesh["tris"], dtype=np.int32).reshape(-1, 3)
+    left = int(np.floor(verts[:, 0].min()))
+    top = int(np.floor(verts[:, 1].min()))
+    right = int(np.ceil(verts[:, 0].max())) + 1
+    bottom = int(np.ceil(verts[:, 1].max())) + 1
+    width, height = max(1, right - left), max(1, bottom - top)
+    canvas = np.zeros((height, width), dtype=bool)
+    src = np.asarray(image) >= 128
+    sh, sw = src.shape
+    if sh == 0 or sw == 0:
+        return left, top, canvas
+    for i0, i1, i2 in tris:
+        p0, p1, p2 = verts[i0], verts[i1], verts[i2]
+        u0, u1, u2 = uvs[i0], uvs[i1], uvs[i2]
+        x0 = max(left, int(np.floor(min(p0[0], p1[0], p2[0]))))
+        x1 = min(right, int(np.ceil(max(p0[0], p1[0], p2[0]))) + 1)
+        y0 = max(top, int(np.floor(min(p0[1], p1[1], p2[1]))))
+        y1 = min(bottom, int(np.ceil(max(p0[1], p1[1], p2[1]))) + 1)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        gx, gy = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
+        v0 = p1 - p0
+        v1 = p2 - p0
+        denom = v0[0] * v1[1] - v1[0] * v0[1]
+        if abs(denom) < 1e-9:
+            continue
+        rx = gx - p0[0]
+        ry = gy - p0[1]
+        a = (rx * v1[1] - v1[0] * ry) / denom
+        b = (v0[0] * ry - rx * v0[1]) / denom
+        inside = (a >= -1e-4) & (b >= -1e-4) & (a + b <= 1.0 + 1e-4)
+        if not inside.any():
+            continue
+        c = 1.0 - a - b
+        su = c[inside] * u0[0] + a[inside] * u1[0] + b[inside] * u2[0]
+        sv = c[inside] * u0[1] + a[inside] * u1[1] + b[inside] * u2[1]
+        ix = np.clip(np.rint(su * (sw - 1)).astype(int), 0, sw - 1)
+        iy = np.clip(np.rint(sv * (sh - 1)).astype(int), 0, sh - 1)
+        sub = canvas[y0 - top:y1 - top, x0 - left:x1 - left]
+        sub[inside] |= src[iy, ix]
+    return left, top, canvas
+
+
 def alpha_region(layer, box):
     x, y, pixels = layer
     left, top, right, bottom = box
@@ -64,6 +113,8 @@ def joint_pairs(actor):
     for child in slots:
         bone = actor["slots"][child]
         parent = actor["parents"][bone]
+        while parent and parent not in slots:
+            parent = actor["parents"].get(parent)
         if child == bone and parent in slots and child.startswith(("arm-", "leg-", "wing-", "wheel-", "swarm-leg-", "head")):
             yield parent, child, child
 
@@ -86,7 +137,10 @@ def measure(actor, atlas):
     crops = {name: atlas.crop(slot["box"]) for name, slot in actor["poses"][0]["slots"].items()}
     alphas = {name: crop.getchannel("A") for name, crop in crops.items()}
     for pose in actor["poses"]:
-        layers = {name: rasterize(alphas[name], slot["vertices"]) for name, slot in pose["slots"].items()}
+        layers = {
+            name: (rasterize_mesh(alphas[name], slot["mesh"]) if "mesh" in slot else rasterize(alphas[name], slot["vertices"]))
+            for name, slot in pose["slots"].items()
+        }
         where = [pose["clip"], round(pose["phase"], 4)]
         for parent, child, pivot in pairs:
             a, b = layers[parent], layers[child]
