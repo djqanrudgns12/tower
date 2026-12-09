@@ -1,10 +1,11 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { loadGradeContent, reviewQuestions } from '../../../src/content';
 import r6MapThemes from '../../../src/content/theme/r6MapThemes.json';
-import type { RunState } from '../../../src/domain/types';
+import type { Encounter, RunState } from '../../../src/domain/types';
 import { ResultScreen } from '../../../src/ui/screens/ResultScreen';
-import { countUpAt, r6WaveChapter, runLog, summarizeR6Run } from '../../../src/ui/screens/resultModel';
+import { buildReviewLists, countUpAt, r6WaveChapter, runLog, summarizeR6Run } from '../../../src/ui/screens/resultModel';
 
 const senses: Record<string, string> = { q1: 'a', q2: 'a', q3: 'b' };
 const senseOf = (id: string) => senses[id];
@@ -115,5 +116,77 @@ describe('R6 결과 요약과 복습 편의(WP-C2-03)', () => {
       onHome: vi.fn(),
     }));
     expect(syncedHtml).toContain('서버 랭킹에 반영됐어요');
+  });
+
+  it('buildReviewLists는 틀린·넘긴 낱말과 맞힌 낱말을 각각 중복 제거해 분리하고 철회 문항을 뺀다', async () => {
+    await loadGradeContent(3);
+    const questions = reviewQuestions(3);
+    const history = [
+      { id: 1, questionId: 'g3-argon-0001', answer: { choice: 'a', tick: 10, correct: true, pt: 15, gold: 19 } },
+      { id: 2, questionId: 'g3-argon-0001', answer: { choice: 'a', tick: 20, correct: true, pt: 15, gold: 19 } },
+      { id: 3, questionId: 'g3-argon-0002', answer: { choice: 'skipped', tick: 30, correct: false, pt: 0, gold: 0 } },
+      { id: 4, questionId: 'gone-id', answer: { choice: 'b', tick: 40, correct: false, pt: -5, gold: 0 } },
+    ] as unknown as Encounter[];
+
+    const { missed, correct } = buildReviewLists(history, questions);
+    expect(missed).toHaveLength(1);
+    expect(missed[0]?.lemma).toBe('정성');
+    expect(correct).toHaveLength(1);
+    expect(correct[0]?.lemma).toBe('꼼꼼하다');
+  });
+
+  it('ResultScreen은 오답이 없을 때 맞힌 낱말 창을, 둘 다 있으면 틀린·맞힌 낱말 탭을 표시한다', async () => {
+    await loadGradeContent(3);
+    const controller = { getSaveStatus: () => 'saved' as const, subscribe: () => () => undefined, retrySave: vi.fn() };
+    const baseConfig = { balanceVersion: '2.0.0', grade: 3, difficulty: 'Normal', nickname: '다람쥐', contentMode: 'published' };
+    const stats = { correct: 2, wrong: 0, skipped: 0, kills: 10, bossKills: 0, bossLeaks: 0, leaks: 0, goldEarned: 38, ptFromQuestions: 30, ptFromKills: 10, activeTicks: 10, battleTicks: 10 };
+
+    const allCorrectState = {
+      config: baseConfig,
+      completedWave: 2,
+      endReason: 'QUIT',
+      pt: 40,
+      stats,
+      towers: [],
+      quiz: {
+        history: [
+          { id: 1, questionId: 'g3-argon-0001', answer: { choice: 'a', tick: 10, correct: true, pt: 15, gold: 19 } },
+          { id: 2, questionId: 'g3-argon-0002', answer: { choice: 'a', tick: 20, correct: true, pt: 15, gold: 19 } },
+        ],
+      },
+    } as unknown as RunState;
+
+    const correctOnlyHtml = renderToStaticMarkup(createElement(ResultScreen, {
+      state: allCorrectState,
+      controller,
+      onAgain: vi.fn(),
+      onHome: vi.fn(),
+    }));
+    expect(correctOnlyHtml).toContain('맞힌 낱말');
+    expect(correctOnlyHtml).not.toContain('틀린 낱말');
+    expect(correctOnlyHtml).toContain('꼼꼼하다');
+    expect(correctOnlyHtml).not.toMatch(/%|퍼센트|숙련도/);
+
+    const mixedState = {
+      ...allCorrectState,
+      stats: { ...stats, correct: 2, wrong: 1 },
+      quiz: {
+        history: [
+          ...allCorrectState.quiz.history,
+          { id: 3, questionId: 'g3-argon-0003', answer: { choice: 'b', tick: 30, correct: false, pt: -8, gold: 0 } },
+        ],
+      },
+    } as unknown as RunState;
+
+    const mixedHtml = renderToStaticMarkup(createElement(ResultScreen, {
+      state: mixedState,
+      controller,
+      onAgain: vi.fn(),
+      onHome: vi.fn(),
+    }));
+    expect(mixedHtml).toContain('role="tablist"');
+    expect(mixedHtml).toContain('틀린 낱말 1');
+    expect(mixedHtml).toContain('맞힌 낱말 2');
+    expect(mixedHtml).toContain('뿌듯하다');
   });
 });

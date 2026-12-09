@@ -77,6 +77,28 @@
 }
 .reviewTitle { font-size: var(--fs-3); font-weight: 800; margin: 0; }
 .reviewTools { display: inline-flex; gap: var(--s2); flex-wrap: wrap; }
+.reviewTabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.reviewTab {
+  min-height: 40px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--chamfer-sm);
+  background: var(--bg-pressed);
+  color: var(--text-muted);
+  font-size: var(--fs-2);
+  font-weight: 700;
+  cursor: pointer;
+}
+.reviewTab[aria-selected='true'] {
+  border-color: var(--accent-teal);
+  background: var(--quiz-teal-bg, var(--bg-surface));
+  color: var(--accent-teal);
+  font-weight: 800;
+}
 .list { list-style: none; margin: 0; padding: var(--s2); display: grid; gap: var(--s2); min-height: 0; overflow-y: auto; }
 .word { padding: 0; }
 .word .wordBtn {

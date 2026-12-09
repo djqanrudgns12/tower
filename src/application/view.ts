@@ -41,6 +41,14 @@ export interface QuestionStakesView {
   wrongPt: number;
 }
 
+/** 직전 정답 1건의 뜻·해설 요약(선택형 '직전 정답 뜻' 열람용, 저장 스키마 무변경). */
+export interface LastCorrectReview {
+  encounterId: number;
+  lemma: string;
+  answerText: string;
+  explanation: string;
+}
+
 export interface GameView {
   phase: Phase;
   wave: number;
@@ -57,6 +65,7 @@ export interface GameView {
   stakes: QuestionStakesView;
   prep: { done: number; target: number };
   question: QuestionView | null;
+  lastCorrectReview: LastCorrectReview | null;
   towers: TowerView[];
   /** 장착함(징집으로 늘어난다, towers.md §0-2). 장착 홈·설치 메뉴는 이 타워만 보인다. */
   owned: TowerId[];
@@ -133,6 +142,7 @@ export function selectView(ctx: GameContext, s: RunState): GameView {
     },
     prep: { done: s.quiz.prepDone, target: s.quiz.prepTarget },
     question,
+    lastCorrectReview: findLastCorrectReview(ctx, s),
     towers: s.towers.map(t => ({ id: t.id, type: t.type, slotId: t.slotId, level: t.level, form: t.form, branch: formBranch(t.form), invested: t.invested, undoable: undoable(t, s.tick) })),
     owned: [...s.owned],
     draft: s.draft ? { wave: s.draft.wave, offers: [...s.draft.offers] } : null,
@@ -146,12 +156,35 @@ export function selectView(ctx: GameContext, s: RunState): GameView {
 /** 화면이 바뀌어야 하는 값만 묶은 열쇠. 같으면 React를 다시 그리지 않는다. */
 export function viewKey(s: RunState): string {
   const fb = s.quiz.feedback;
+  let lastCorrectId = 0;
+  for (let i = s.quiz.history.length - 1; i >= 0; i--) {
+    const entry = s.quiz.history[i];
+    if (entry?.answer?.correct) { lastCorrectId = entry.id; break; }
+  }
   return [
     s.phase, s.wave, s.completedWave, remainingEnemies(s), s.gateHp, s.gold, s.pt,
     s.pause.join(','), s.quiz.current?.id ?? 0, s.quiz.current?.answer ? 1 : 0, s.quiz.current?.wrapup ? 1 : 0,
+    lastCorrectId,
     fb ? `${fb.result}:${secondsLeft(fb.nextEnabledTick, s.tick)}` : '-', secondsLeft(s.burningUntilTick, s.tick),
     s.towers.map(t => `${t.id}.${t.level}.${t.form}.${undoable(t, s.tick) ? 1 : 0}`).join('|'), s.quiz.prepDone, s.quiz.battleStreak, s.stats.ptFromKills,
     s.owned.join(','), s.draft ? `${s.draft.wave}:${s.draft.offers.join(',')}` : '-',
     (s.relics ?? []).join(','), s.relicOffer ? `${s.relicOffer.wave}:${s.relicOffer.offers.join(',')}` : '-', s.quiz.answerStreak ?? 0,
   ].join('/');
+}
+
+function findLastCorrectReview(ctx: GameContext, s: RunState): LastCorrectReview | null {
+  for (let i = s.quiz.history.length - 1; i >= 0; i--) {
+    const entry = s.quiz.history[i];
+    if (!entry?.answer?.correct) continue;
+    const q = ctx.questions.get(entry.questionId);
+    if (!q) continue;
+    const answerText = q.options.find(o => o.id === q.correctOptionId)?.text ?? '';
+    return {
+      encounterId: entry.id,
+      lemma: q.target.lemma,
+      answerText,
+      explanation: q.explanation,
+    };
+  }
+  return null;
 }

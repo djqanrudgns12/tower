@@ -1,7 +1,54 @@
-import type { RunState, RunStats } from '../../domain/types';
+import type { BankQuestion } from '../../contracts/questions';
+import type { Encounter, RunState, RunStats } from '../../domain/types';
 import { isR6Tower } from '../../domain/r6Towers';
 import r6ThemeJson from '../../content/theme/r6.ko.json';
 import r6MapThemes from '../../content/theme/r6MapThemes.json';
+
+export type ReviewQuestionSource = Pick<BankQuestion, 'stem' | 'target' | 'options' | 'correctOptionId' | 'explanation'>;
+
+export interface ResultReviewItem {
+  id: number;
+  lemma: string;
+  answer: string;
+  stem: string;
+  explanation: string;
+}
+
+/**
+ * 판 풀이 이력에서 틀린·넘긴 낱말과 맞힌 낱말 목록을 각각 중복 제거해 만든다.
+ * 철회·누락된 문항은 다시 보여 주지 않는다(PRD §9.5).
+ */
+export function buildReviewLists(
+  history: readonly Encounter[],
+  questions: ReadonlyMap<string, ReviewQuestionSource>,
+): { missed: ResultReviewItem[]; correct: ResultReviewItem[] } {
+  const missedMap = new Map<string, Encounter>();
+  const correctMap = new Map<string, Encounter>();
+  for (const a of history) {
+    if (!a.answer) continue;
+    const target = a.answer.correct ? correctMap : missedMap;
+    if (!target.has(a.questionId)) target.set(a.questionId, a);
+  }
+  const toItems = (map: Map<string, Encounter>): ResultReviewItem[] => {
+    const out: ResultReviewItem[] = [];
+    for (const a of map.values()) {
+      const q = questions.get(a.questionId);
+      if (!q) continue;
+      out.push({
+        id: a.id,
+        lemma: q.target.lemma,
+        answer: q.options.find(o => o.id === q.correctOptionId)?.text ?? '',
+        stem: q.stem,
+        explanation: q.explanation,
+      });
+    }
+    return out;
+  };
+  return {
+    missed: toItems(missedMap),
+    correct: toItems(correctMap),
+  };
+}
 
 /** 결과 창 '이번 판 기록'(R5 R1)과 만점 칭찬(R2)이 쓰는 숫자. 퍼센트·숙련도는 만들지 않는다(PRD §20.5). */
 export interface RunLog {

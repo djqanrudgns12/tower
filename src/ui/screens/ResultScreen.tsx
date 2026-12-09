@@ -8,7 +8,7 @@ import { LineIcon } from '../icons/LineIcon';
 import { Button, Card, Rule, Stat, Window } from '../kit';
 import { RESULT_EXTRA as X } from './home/homeCopy';
 import css from './ResultScreen.module.css';
-import { countUpAt, runLog, summarizeR6Run } from './resultModel';
+import { buildReviewLists, countUpAt, runLog, summarizeR6Run, type ResultReviewItem } from './resultModel';
 
 /** 오답 노트에 새로 담은 낱말 수·외운(졸업한) 낱말 수. `controller.getView().reviewDelta`와 같은 모양이다. */
 export interface ResultReviewDelta { added: number; graduated: number }
@@ -25,8 +25,6 @@ interface Props {
   onAgain(): void;
   onHome(): void;
 }
-
-interface ReviewItem { id: number; lemma: string; answer: string; stem: string; explanation: string }
 
 const SAVE_STATUS_COPY: Record<Exclude<RunSaveStatus, 'untracked'>, string> = {
   saving: '기록을 저장하는 중이에요.',
@@ -94,13 +92,7 @@ export function ResultScreen({ state, controller, reviewDelta = null, previousBe
   });
   const answers = state.quiz.history;
   const total = answers.length;
-  // 틀리거나 '모르겠어요'로 넘긴 문항을 한 번씩만. 철회된 문항은 해설을 다시 보여 주지 않는다(PRD §9.5).
-  const missed = answers.filter(a => a.answer && !a.answer.correct);
-  const items: ReviewItem[] = [...new Map(missed.map(a => [a.questionId, a])).values()].flatMap(a => {
-    const q = questions.get(a.questionId);
-    if (!q) return [];
-    return [{ id: a.id, lemma: q.target.lemma, answer: q.options.find(o => o.id === q.correctOptionId)?.text ?? '', stem: q.stem, explanation: q.explanation }];
-  });
+  const { missed: missedItems, correct: correctItems } = buildReviewLists(answers, questions);
   const headline = resultHeadline({ endReason: state.endReason, completedWave: state.completedWave, previousBest });
   const noteParts = reviewDelta
     ? [
@@ -109,7 +101,7 @@ export function ResultScreen({ state, controller, reviewDelta = null, previousBe
       ].filter((p): p is string => p !== null)
     : [];
 
-  const hasReview = items.length > 0;
+  const hasReview = missedItems.length > 0 || correctItems.length > 0;
   // R1 이번 판 기록(푼 문제·모르겠어요·만난 낱말), R2 만점 칭찬, WP-C2-03 R6 성취 요약.
   const log = runLog(state.stats, answers.filter(a => a.answer), id => questions.get(id)?.target.senseKey);
   const r6Summary = summarizeR6Run(state);
@@ -118,6 +110,13 @@ export function ResultScreen({ state, controller, reviewDelta = null, previousBe
   const wave = useCountUp(state.completedWave, still);
   const logId = useId();
   const [logOpen, setLogOpen] = useState(false);
+  const [reviewTab, setReviewTab] = useState<'missed' | 'correct'>(() => (missedItems.length > 0 ? 'missed' : 'correct'));
+  const activeTab = reviewTab === 'missed' && missedItems.length === 0
+    ? 'correct'
+    : reviewTab === 'correct' && correctItems.length === 0
+      ? 'missed'
+      : reviewTab;
+  const shownItems = activeTab === 'missed' ? missedItems : correctItems;
   const [expandGen, setExpandGen] = useState(0);
   const [allExpanded, setAllExpanded] = useState(false);
   const [hideAnswers, setHideAnswers] = useState(false);
@@ -195,7 +194,7 @@ export function ResultScreen({ state, controller, reviewDelta = null, previousBe
           {hasReview && (
             <Window as="section" className={css.review} aria-labelledby="resultReview">
               <div className={css.reviewHead}>
-                <h2 id="resultReview" className={css.reviewTitle}>{X.missedTitle}</h2>
+                <h2 id="resultReview" className={css.reviewTitle}>{activeTab === 'missed' ? X.missedTitle : '맞힌 낱말'}</h2>
                 <div className={css.reviewTools}>
                   <Button
                     size="md"
@@ -215,12 +214,34 @@ export function ResultScreen({ state, controller, reviewDelta = null, previousBe
                   </Button>
                 </div>
               </div>
+              {missedItems.length > 0 && correctItems.length > 0 && (
+                <div className={css.reviewTabs} role="tablist" aria-label="낱말 구분">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'missed'}
+                    className={css.reviewTab}
+                    onClick={() => setReviewTab('missed')}
+                  >
+                    틀린 낱말 {missedItems.length}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'correct'}
+                    className={css.reviewTab}
+                    onClick={() => setReviewTab('correct')}
+                  >
+                    맞힌 낱말 {correctItems.length}
+                  </button>
+                </div>
+              )}
               <Rule />
               {/* 낱말·뜻·해설은 문제 내용이라 data-content로 표시한다(상시 문장 계측에서 뺀다). */}
               <ul className={css.list} data-content>
-                {items.map(item => (
+                {shownItems.map(item => (
                   <WordCard
-                    key={`${item.id}-${expandGen}`}
+                    key={`${activeTab}-${item.id}-${expandGen}`}
                     item={item}
                     initialOpen={allExpanded}
                     hideAnswer={hideAnswers}
@@ -236,7 +257,7 @@ export function ResultScreen({ state, controller, reviewDelta = null, previousBe
 }
 
 /** 낱말 카드: 낱말과 정답을 보이고, 누르거나 Enter·Space를 누르면 문제와 해설이 펼쳐진다. */
-function WordCard({ item, initialOpen, hideAnswer }: { item: ReviewItem; initialOpen: boolean; hideAnswer: boolean }) {
+function WordCard({ item, initialOpen, hideAnswer }: { item: ResultReviewItem; initialOpen: boolean; hideAnswer: boolean }) {
   const [open, setOpen] = useState(initialOpen);
   const panelId = useId();
   return (
