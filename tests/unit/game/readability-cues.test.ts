@@ -90,10 +90,10 @@ describe('WP-B5 전투 가독성 · 상태 다중 인코딩 · 색약 캔버스'
   it('hpBarDrawPriority는 만피 일반 적 → 피격 선두 적 → 보스 순으로 그려 혼전에서도 위협 대상을 위에 둔다', () => {
     const order = [
       { id: 'boss', kind: 'boss' as const, hp: 10000, maxHp: 10000, progress: 500 },
-      { id: 'full-front', kind: 'grunt' as const, hp: 1000, maxHp: 1000, progress: 5000 },
-      { id: 'hurt-low', kind: 'grunt' as const, hp: 200, maxHp: 1000, progress: 1200 },
-      { id: 'hurt-mid', kind: 'grunt' as const, hp: 700, maxHp: 1000, progress: 3200 },
-      { id: 'full-back', kind: 'grunt' as const, hp: 1000, maxHp: 1000, progress: 1000 },
+      { id: 'full-front', kind: 'walker' as const, hp: 1000, maxHp: 1000, progress: 5000 },
+      { id: 'hurt-low', kind: 'walker' as const, hp: 200, maxHp: 1000, progress: 1200 },
+      { id: 'hurt-mid', kind: 'walker' as const, hp: 700, maxHp: 1000, progress: 3200 },
+      { id: 'full-back', kind: 'walker' as const, hp: 1000, maxHp: 1000, progress: 1000 },
     ]
       .sort((a, b) => hpBarDrawPriority(a) - hpBarDrawPriority(b))
       .map(item => item.id);
