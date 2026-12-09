@@ -4,15 +4,28 @@
   flex-direction: column;
   gap: var(--s3);
   min-width: 0;
-  padding: 10px;
+  padding: 12px;
   color: var(--text-strong);
+  --radius: var(--radius-card, 12px);
+  --ceramic-edge: var(--keycap-edge, var(--border-hairline));
+  --ceramic-surface: var(--bg-card);
+  box-shadow: 0 2px 0 var(--keycap-lip, rgb(15 23 42 / 14%));
   --seg-off: var(--border-hairline);
 }
 @media (hover: hover) {
-  .card:hover:not([data-blocked]) { --surface-color: var(--bg-elevated); }
+  .card:hover:not([data-blocked]) {
+    --ceramic-surface: var(--bg-elevated);
+    --ceramic-edge: var(--border-strong);
+  }
 }
-.card:active:not([data-blocked]) { --surface-color: var(--bg-pressed); }
-.card[data-blocked] { --surface-color: var(--bg-pressed); }
+.card:active:not([data-blocked]) {
+  --ceramic-surface: var(--bg-pressed);
+  box-shadow: 0 1px 0 var(--keycap-lip, rgb(15 23 42 / 14%));
+}
+.card[data-blocked] {
+  --ceramic-surface: var(--bg-pressed);
+  box-shadow: none;
+}
 
 /* 카드를 덮는 투명 단추 하나. 3px --blue 포커스 링이 카드 둘레에 그려진다. */
 .hit {
@@ -38,8 +51,9 @@
   display: grid;
   place-items: center;
   aspect-ratio: 4 / 3;
-
-  background: var(--walnut-4);
+  border-radius: var(--radius-control, 10px);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-pressed);
 }
 
 /* 바닥 그림자: 원화 발밑의 납작한 타원(그림 요소라 테두리·그림자 규칙과 별개). */
@@ -111,7 +125,7 @@
 
 .delta {
   padding: 3px var(--s2);
-
+  border-radius: var(--radius-xs, 6px);
   box-shadow: inset 0 0 0 1px var(--oak-2);
   font-size: var(--fs-1);
   font-weight: 700;

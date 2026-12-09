@@ -130,7 +130,7 @@ WOFF2 바이너리 파싱으로 글리프 수·한글 완성형(11,172자) 커�
 상수 규격:
   BOARD_ASPECT = r6Overview.width / r6Overview.height  (= 730 / 454 ≈ 1.60793)
   HUD_H        = 54     // §5.1 고정: padding-block 4px + 44px 버튼 + 1px×2 보더 = 54px
-  Q_H          = { base: 174, large: 186, xlarge: 202 }  // 2줄 지문 + 2×2 보기(44px×2) 수용
+  Q_H          = { base: 188, large: 202, xlarge: 216 }  // 2줄 지문 + 2×2 보기(44px×2) + 해설 수용
   Q_H_SHORT    = 148    // shortLandscape(narrow) 1열/2×2 하단 예산
 
 순수 계산 (W, H, font):
@@ -149,12 +149,12 @@ WOFF2 바이너리 파싱으로 글리프 수·한글 완성형(11,172자) 커�
 ```
 
 - **CSS 그리드 고정 (`GameScreen.module.css`)**:
-  - `.modeR[data-fit-battle]`: `grid-template-columns: var(--map-w) var(--rail-w); grid-template-rows: var(--hud-h) var(--map-h) var(--q-h); align-content: center;`
-  - `.modeR[data-fit-battle] .bottom`: `height: var(--q-h); min-height: 0;` (지문 2줄까지 스크롤 없이 표시, 3줄 이상 극단 지문만 `.stem` 내 스크롤로 격리 → **문제 바뀜에 따른 전장 크기 변동 0.0px!**).
+  - `.modeR[data-fit-battle]`: `grid-template-columns: var(--map-w) var(--rail-w); grid-template-rows: var(--hud-h) var(--map-h) minmax(var(--q-h), auto); align-content: center;`
+  - `.modeR[data-fit-battle] .bottom`: `min-height: var(--q-h);` (지문 2줄까지 스크롤 없이 표시, 3줄 이상 극단 지문만 `.stem` 내 스크롤로 격리 → **문제 바뀜에 따른 전장 크기 변동 0.0px!**).
   - `.modeR[data-short-landscape]`: 기존 `minmax(0, 1fr) clamp(180px, 24vw, 224px)` 덮어쓰기를 제거하고 동일하게 `var(--map-w) var(--rail-w)`를 따르게 통일한다(`.bottom { grid-column: 1 / -1; }` 유지).
-  - `.modeR[data-r6] .bottom .side` 열 폭(`clamp(200px, 19vw, 236px)`) 덮어쓰기를 반영한 실제 `optCellW`도 아래 표에서 모두 `≥ 160px`로 검증되었다.
+  - R6 퀴즈 사이드 열 폭은 `--quiz-side-w: clamp(150px, 23%, 216px)`로 설정해 `1366×650` 2×2 보기 폭과 `1440×900` 해설 여백을 함께 확보한다.
 
-### 4.2 실측 계산 검증 표 (7대 뷰포트, `base` 글꼴 `Q_H = 174`)
+### 4.2 실측 계산 검증 표 (7대 뷰포트, `base` 글꼴 `Q_H = 188`)
 
 | 뷰포트 (`W×H`) | `innerW` | `availH` | `fitW × fitH` | `railW` | 퀴즈 오른쪽 열(`qRight`) | 2×2 보기 칸 폭(`optCellW`) | 정렬 & 여백 판정 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -166,7 +166,7 @@ WOFF2 바이너리 파싱으로 글리프 수·한글 완성형(11,172자) 커�
 | **`1024×690`** (소형 노트북) | `992` | `398` | **`640 × 398`** | `340` | `184` | **`202.0px`** | `640+12+340 = 992`, 2×2 여유 확보 |
 | **`844×390`** (`shortLandscape`) | `828` | `172` | **`277 × 172`** | `224` | `narrow` 전체폭 | `narrow 2×2` | 문제판 아래 전폭, 넘침 **0px** |
 
-*(※ 중요 관찰: `1366×650`에서 `Q_H = 174`이면 `optCellW = 152px < 160px`이 되어 `QuestionPanel`이 1열로 떨어지고 4행 보기 높이 때문에 174px를 넘을 수 있다! 반대로 `.panel.seam`의 `padding-block: 8px` + `gap: 6px` + `.stem` `19px~20px` 기준 **`Q_H.base = 160px`** 로 최적화하면: `availH = 372px → fitW = 599px`이며 `qMainW = 599 - 220 - 12 - 24 = 343px`, `optCellW = (343 - 8)/2 = 167.5px ≥ 160px`으로 **2×2 배치를 유지**하고, 2줄 지문(약 50px) 시 `16 + 50 + 6 + 94 = 166px`이므로 `Q_H = { base: 164, large: 176, xlarge: 192 }`로 두면 `availH = 368 → fitW = 592` → `optCellW = 164.0px ≥ 160px`과 2줄 지문 수용을 동시에 만족한다! **확정 상수: `Q_H = { base: 164, large: 176, xlarge: 192 }`!**)*
+*(※ `--quiz-side-w: clamp(150px, 23%, 216px)` 및 `.seal` 절대 배치 적용 시 `1366×650`에서도 지문 2줄 + 2×2 보기가 `188px` 높이 안에 온전히 수용된다.)*
 
 - `1200×900` 엣지 케이스 검산: `innerW=1168`, `availH=618`, `fit=848×527`, `railW = max(308, min(346, 1168 - 848 - 12)) = 308`, `848 + 12 + 308 = 1168` → 가로 넘침 **0px**!
 
@@ -215,7 +215,7 @@ WOFF2 바이너리 파싱으로 글리프 수·한글 완성형(11,172자) 커�
   - 레일 맨 아래 `.roadmap`은 상단 HUD와 중복되던 `1~5 · 아침 햇살` 문구를 지우고 **`다음 목표` + `5웨이브 보스` + `3웨이브를 마치면 새 타워` + 5스텝 마일스톤 바**로 통합해 깔끔하게 바닥을 마감한다.
 
 ### 5.4 하단 「어휘 문제」 스터디 카드 (`QuestionPanel.tsx` / `QuestionPanel.module.css`)
-- **지문 & 빈칸**: `.stem`은 현행 `max(var(--fs-3), var(--q-font))` (`20px`)를 유지하며, `.seam`에 `height: var(--q-h)` (`164px` base)와 `padding: 8px 16px 12px` (`large`/`xlarge` 시 `padding-block: var(--s2)`)를 적용한다. 빈칸 `.blank`는 `--accent-amber-dim` 배경 + `3px solid var(--accent-amber)` 밑줄로 강조한다.
+- **지문 & 빈칸**: `.stem`은 현행 `max(var(--fs-3), var(--q-font))` (`20px`, `<= 1366px`에서는 `18px`)를 유지하며, `.seam`에 `height: 100%` (`188px` base)와 `padding: 8px 12px`를 적용한다. 빈칸 `.blank`는 `--accent-amber-dim` 배경 + `3px solid var(--accent-amber)` 밑줄로 강조한다.
 - **4지선다 세라믹 키캡 (`.option`)**: `12px` 라운드, `1px solid var(--quiz-border)`, `background: var(--quiz-card)`, `box-shadow: 0 2px 0 var(--quiz-lip)`, 번호 배지 `26×26px` 스쿼클. **제출 흔들림 `0.0px`** (채점 후 색·립만 변경).
 - **우측 2단 분리 (`.side`)**:
   - 상단 허니 골드 보상 카드(`--accent-amber-dim` + `--amber-border`, `Paperlogy ExtraBold` `+19 골드`).

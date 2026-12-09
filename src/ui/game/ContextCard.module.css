@@ -1,4 +1,4 @@
-/* 상황 카드 내용(R4 PRD §9.1): 다음 웨이브 적 초상화 × 수 + 특성 아이콘, 전투 중 남은 적. */
+/* 상황 카드: 다음 웨이브 적 예고 · 메달리온 초상화 · 추천 대응 트레이 */
 .forecast {
   display: grid;
   gap: var(--s3);
@@ -6,21 +6,29 @@
   min-width: 0;
 }
 
-.forecast[data-compact] { gap: var(--s2); }
+.forecast[data-compact] { gap: 8px; }
+:global([data-r6]:not([data-fit-battle])) .forecast { gap: 4px; }
 
 .title {
-  font-size: var(--fs-2);
-  font-weight: 800;
-  line-height: 1.2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  font: 700 var(--fs-body)/1.35 var(--font-display);
+  color: var(--text-strong);
+}
+
+.headBadges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
 }
 
 .total {
   margin-left: var(--s1);
-  color: var(--ink-2);
+  color: var(--text-muted);
 }
-
-/* 제목 줄 오른쪽: 이 웨이브 종족 특성 아이콘(prd-r4 §7.2 E). */
-.title { display: flex; align-items: center; gap: var(--s1); }
 
 .traits {
   display: inline-flex;
@@ -47,7 +55,6 @@
   min-width: 0;
 }
 
-/* 대장은 한 줄을 다 쓰고 초상화가 크다. */
 .foe[data-boss] { grid-column: 1 / -1; }
 
 .portrait {
@@ -61,7 +68,6 @@
 .foe[data-boss] .portrait { width: 64px; height: 64px; }
 .forecast[data-compact] .portrait { width: 32px; height: 32px; }
 .forecast[data-compact] .foe[data-boss] .portrait { width: 44px; height: 44px; }
-
 .portrait img { width: 100%; height: 100%; object-fit: contain; }
 
 .count {
@@ -70,16 +76,21 @@
   font-variant-numeric: tabular-nums;
 }
 
-.foe[data-boss] .count { color: var(--red); }
+.foe[data-boss] .count { color: var(--status-danger); }
 
 .warn {
   display: flex;
   align-items: flex-start;
   gap: var(--s2);
-  font-size: var(--fs-1);
-  font-weight: 800;
+  margin: 0;
+  padding: 6px 8px;
+  font-size: var(--fs-caption);
+  font-weight: 700;
   line-height: 1.4;
-  color: var(--red);
+  color: var(--accent-amber);
+  border: 1px solid var(--amber-border, currentColor);
+  background: var(--accent-amber-dim);
+  border-radius: var(--radius-sm, 8px);
 }
 
 .remain {
@@ -91,65 +102,231 @@
 .remainLabel {
   font-size: var(--fs-2);
   font-weight: 700;
-  color: var(--ink-2);
+  color: var(--text-muted);
 }
 
 .remainNum {
+  font-family: var(--font-num, var(--font-display));
   font-size: var(--fs-4);
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
-.species { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); list-style: none; margin: 0; padding: 0; color: var(--text-strong); font-size: var(--fs-caption); }
-.speciesItem { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
-.speciesArt { display: none; }
-.counterRow { display: none; }
-:global([data-fit-battle]) .species { display: grid; gap: 6px; }
-:global([data-fit-battle]) .speciesItem { display: flex; gap: 8px; }
-:global([data-fit-battle]) .speciesArt {
-  display: block;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--chamfer-sm);
-  object-fit: cover;
-  flex: none;
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-elevated);
+/* ── Mode S 기본: 컴팩트 웨이브 요약(세로 넘침 0 유지) ── */
+.species {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: var(--text-strong);
+  font-size: var(--fs-caption);
 }
-.speciesText { min-width: 0; }
-.speciesInfo { display: grid; gap: 1px; min-width: 0; }
-.speciesTraits { display: none; }
-:global([data-fit-battle]) .speciesTraits { display: flex; flex-wrap: wrap; gap: 6px; font-size: var(--fs-caption); color: var(--text-muted); font-weight: 600; }
-.speciesTrait { display: inline-flex; align-items: center; gap: 2px; }
-:global([data-fit-battle]) .counterRow {
+
+.speciesItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.speciesArtWrap,
+.speciesTraits,
+.counterRow,
+.previewHint {
+  display: none;
+}
+
+.speciesInfo { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.speciesText {
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.speciesCount {
+  color: var(--text-muted);
+  font-family: var(--font-num, var(--font-display));
+  font-size: var(--fs-caption);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ── R6 fitBattle: 메달리온 로스터 & 린넨 추천 대응 트레이 ── */
+:global([data-fit-battle]) .species {
   display: grid;
   gap: 6px;
-  margin: 0;
+}
+
+:global([data-fit-battle]) .speciesItem {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
   padding: 6px 8px;
-  border-radius: var(--chamfer-sm);
-  background: var(--accent-teal-dim);
-  border: 1px solid var(--teal-border);
+  border-radius: var(--radius-control, 10px);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+}
+
+:global([data-fit-battle]) .forecast[data-compact] .speciesItem {
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  padding: 4px 8px;
+  gap: 6px;
+}
+
+:global([data-fit-battle]) .speciesArtWrap {
+  display: block;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-control, 10px);
+  border: 2px solid var(--border-strong);
+  background: var(--bg-pressed);
+  overflow: hidden;
+  flex: none;
+}
+
+:global([data-fit-battle]) .forecast[data-compact] .speciesArtWrap {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm, 8px);
+}
+
+.speciesArt {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 24%;
+  transform: scale(1.38);
+}
+
+:global([data-fit-battle]) .speciesInfo { display: grid; gap: 2px; min-width: 0; }
+:global([data-fit-battle]) .speciesText {
+  font-size: var(--fs-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:global([data-fit-battle]) .speciesTraits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.speciesTrait {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.speciesExtra {
+  padding: 0 5px;
+  border-radius: var(--radius-xs, 6px);
+  background: var(--bg-pressed);
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+:global([data-fit-battle]) .speciesCount {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-strong);
+}
+
+:global([data-fit-battle]) .counterRow {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-control, 10px);
+  background: var(--bg-pressed);
+  border: 1px solid var(--border-hairline);
   font-size: var(--fs-caption);
   line-height: 1.3;
 }
-.counterLabel { font-weight: 800; color: var(--accent-teal); white-space: nowrap; }
-.counterBtns { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.counterLabel {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--text-body);
+  white-space: nowrap;
+}
+
+.counterBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
 .counterBtn {
   min-width: var(--touch);
   min-height: var(--touch);
   padding: 0 10px;
-  border-radius: var(--chamfer-sm);
-  border: 1px solid var(--teal-border);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9px;
+  border: 1px solid var(--teal-border, var(--border-hairline));
   background: var(--bg-card);
+  box-shadow: 0 2px 0 var(--keycap-lip, rgb(15 23 42 / 14%));
   color: var(--text-strong);
-  font: 700 var(--fs-caption)/1 var(--font-body);
+  font: 700 var(--fs-caption)/1 var(--font-display);
   cursor: pointer;
 }
+
 .counterBtn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-@media (hover: hover) { .counterBtn:hover { background: var(--bg-elevated); border-color: var(--accent-teal); } }
-.counterLocked { display: inline-flex; align-items: center; font: 700 var(--fs-caption)/1.3 var(--font-body); color: var(--text-muted); }
-.previewHint { margin: 0; font-size: var(--fs-caption); color: var(--text-muted); line-height: 1.3; }
-.forecast .traits { flex-wrap: wrap; }
-.forecast .title { font: 700 var(--fs-body)/1.4 var(--font-display); }
-.forecast .warn { color: var(--accent-amber); border: 1px solid currentColor; background: var(--accent-amber-dim); border-radius: var(--chamfer-sm); }
+@media (hover: hover) {
+  .counterBtn:hover {
+    background: var(--accent-teal-dim);
+    border-color: var(--accent-teal);
+  }
+}
+.counterBtn:active {
+  background: var(--bg-pressed);
+  box-shadow: 0 1px 0 var(--keycap-lip, rgb(15 23 42 / 14%));
+}
+
+.counterArt {
+  width: 20px;
+  height: 20px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.counterLocked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px dashed var(--border-strong);
+  color: var(--text-muted);
+  font: 700 var(--fs-caption)/1.2 var(--font-body);
+}
+
+:global([data-fit-battle]) .previewHint {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hairline);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  line-height: 1.3;
+}

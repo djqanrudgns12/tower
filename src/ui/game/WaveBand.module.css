@@ -1,5 +1,4 @@
-/* 웨이브 시작 띠(R4 PRD §9.2): 종이 카드가 전장 위 가운데로 1초 내려왔다 올라간다.
-   보스 웨이브(R5 B7)는 띠 면이 붉은 칠(--red) + 밝은 글(--on-dark, 6.30)이라 평시(양피지)와 색으로 갈린다. 대장 초상화는 R4 그대로. */
+/* 웨이브 시작 띠: 세라믹 리본 배너 + 포인트 글꼴 */
 .band {
   position: absolute;
   top: var(--s3);
@@ -9,9 +8,11 @@
   align-items: center;
   gap: var(--s3);
   padding: var(--s2) var(--s5) var(--s2) var(--s3);
-  border: 1px solid var(--border-hairline);
-  background: var(--paper);
-  color: var(--ink);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-panel, 16px);
+  background: var(--bg-panel);
+  color: var(--text-strong);
+  box-shadow: 0 4px 0 var(--keycap-lip, rgb(15 23 42 / 14%));
 
   pointer-events: none;
   transform: translate(-50%, -140%);
@@ -19,26 +20,29 @@
 }
 
 .text {
+  font-family: var(--font-accent, var(--font-display));
   font-size: var(--fs-4);
   font-weight: 800;
   line-height: 1.2;
 }
 
 .band[data-boss] {
-  background: var(--bg-panel);
+  background: var(--status-danger-bg);
   color: var(--status-danger);
   border-color: var(--status-danger);
+  box-shadow: 0 4px 0 var(--keycap-lip-danger, var(--status-danger));
 }
 
-/* '보스' 태그: 붉은 띠 위에서는 양피지 면 + --red 글(6.23)로 뒤집어 띠와 갈린다. */
 .tag {
-  padding: 1px var(--s2);
-
-  background: var(--parch-1);
-  color: var(--red);
+  padding: 2px var(--s2);
+  border-radius: var(--radius-xs, 6px);
+  background: var(--bg-card);
+  color: var(--status-danger);
+  border: 1px solid var(--danger-border, var(--status-danger));
+  font-family: var(--font-display);
   font-size: var(--fs-1);
   font-weight: 800;
-  line-height: 1.5;
+  line-height: 1.4;
 }
 
 .boss {
@@ -53,8 +57,6 @@
   100% { transform: translate(-50%, -140%); }
 }
 
-/* 움직임 줄이기: 내려오지 않고 제자리에서 나타났다 사라진다(투명도만). OS 설정과 게임 설정 '움직임 최소'(<html data-motion="minimal">) 둘 다(v4 §7.3).
-   전역 규칙이 길이를 0으로 만드므로 여기서 1초를 되살린다(끝나야 onDone이 불린다). 키프레임은 두 조건이 함께 쓰도록 미디어 규칙 밖에 둔다. */
 @keyframes appear {
   0%, 100% { opacity: 0; transform: translate(-50%, 0); }
   15%, 85% { opacity: 1; transform: translate(-50%, 0); }

@@ -10,7 +10,8 @@
 
 .detail :global([data-portrait]),
 .head > :first-child {
-  border-radius: var(--chamfer-sm);
+  border-radius: var(--radius-control, 10px);
+  border: 1px solid rgb(35 30 24 / 10%);
   background: var(--r6-portrait-well, transparent);
 }
 
@@ -85,7 +86,7 @@
 /* 칸은 모서리 없는 작은 면이다(둥근 알약 막대로 보이지 않게). */
 .seg {
   height: 12px;
-  /* 빈 칸 색: 흰 카드 위는 --paper-2, 한 단 낮은 면(--paper-2) 위의 카드(ChoiceCard)는 --seg-off로 --line을 준다. */
+  border-radius: 4px;
   background: var(--seg-off, var(--paper-2));
 }
 
@@ -125,8 +126,20 @@
 .weapons h3, .preview h3 { font: 700 var(--fs-body)/1.4 var(--font-display); }
 .weapons p, .preview p { color: var(--text-body); font-size: var(--fs-caption); }
 .weaponList { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-1); }
-.weaponList li { display: grid; text-align: center; background: var(--bg-pressed); border: 1px solid var(--border-hairline); }
-.weaponList li[aria-current] { color: var(--accent-teal); border-color: currentColor; background: var(--accent-teal-dim); }
+.weaponList li {
+  display: grid;
+  padding: 6px 4px;
+  text-align: center;
+  background: var(--bg-pressed);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm, 8px);
+}
+.weaponList li[aria-current] { color: var(--accent-teal); border-color: var(--teal-border, currentColor); background: var(--accent-teal-dim); }
 .weaponList li span { color: var(--text-muted); font-size: var(--fs-caption); }
-.preview { border: 1px solid var(--accent-amber); background: var(--accent-amber-dim); padding: var(--sp-2); }
+.preview {
+  border: 1px solid var(--amber-border, var(--accent-amber));
+  border-radius: var(--radius-control, 10px);
+  background: var(--accent-amber-dim);
+  padding: 10px;
+}
 .previewArt { display: flex; align-items: center; gap: var(--sp-3); color: var(--accent-teal); }

@@ -31,23 +31,25 @@ interface Rect { x: number; y: number; w: number; h: number }
 interface Snapshot {
   options: Rect[];
   panel: Rect;
+  stemH: number;
   cols: string;
   overflowY: number;
   overflowX: number;
 }
 
-async function startGame(page: Page, width: number, height: number) {
+async function startGame(page: Page, width: number, height: number, extraSettings: Record<string, unknown> = {}) {
   await page.setViewportSize({ width, height });
   await page.goto('/');
-  await page.evaluate(() => {
+  await page.evaluate((extra) => {
     indexedDB.deleteDatabase('vocabulary-td');
     localStorage.clear();
-    localStorage.setItem('vocabulary-td.settings', JSON.stringify({ shareRecordsAsked: true }));
-  });
+    localStorage.setItem('vocabulary-td.settings', JSON.stringify({ shareRecordsAsked: true, ...extra }));
+  }, extraSettings);
   await page.reload();
   await page.getByRole('textbox', { name: '닉네임' }).fill('수직선검사');
   await page.getByRole('button', { name: '새 게임', exact: true }).click();
   await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
 }
 
 const panelOf = (page: Page) => page.getByRole('region', { name: '어휘 문제' });
@@ -61,10 +63,12 @@ async function snapshot(page: Page): Promise<Snapshot> {
       return { x: r.x + window.scrollX, y: r.y + window.scrollY, w: r.width, h: r.height };
     };
     const panel = document.querySelector('section[aria-label="어휘 문제"]')!;
+    const stemEl = panel.querySelector('[data-content] > p');
+    const stemH = stemEl ? stemEl.getBoundingClientRect().height : 0;
     const options = [...panel.querySelectorAll('[role="group"][aria-label="보기"] > button')].map(abs);
     const doc = document.documentElement;
     const cols = panel.querySelector('[role="group"][aria-label="보기"]')!.getAttribute('data-cols') ?? '?';
-    return { options, panel: abs(panel), cols, overflowY: doc.scrollHeight - window.innerHeight, overflowX: doc.scrollWidth - window.innerWidth };
+    return { options, panel: abs(panel), stemH, cols, overflowY: doc.scrollHeight - window.innerHeight, overflowX: doc.scrollWidth - window.innerWidth };
   });
 }
 
@@ -120,7 +124,10 @@ async function advance(page: Page, outcome: Outcome) {
 /** R 모드 수직선: v1은 [전장 | 레일] / [문제판], R6은 상단 전폭 HUD + [전장 | 레일] / [문제판 | 레일]. */
 async function seams(page: Page) {
   return page.evaluate(() => {
-    const isR6 = document.querySelector('main')?.hasAttribute('data-r6') ?? false;
+    const mainEl = document.querySelector('main');
+    const isR6 = mainEl?.hasAttribute('data-r6') ?? false;
+    const hasFitBattle = mainEl?.hasAttribute('data-fit-battle') ?? false;
+    const isShortLandscape = mainEl?.hasAttribute('data-short-landscape') ?? false;
     const rail = document.querySelector('aside[aria-label="타워 관리"]')!;
     const panel = document.querySelector('section[aria-label="어휘 문제"]')!;
     const canvas = document.querySelector('canvas')!;
@@ -133,12 +140,20 @@ async function seams(page: Page) {
     const hudRect = hud?.getBoundingClientRect() ?? null;
     return {
       isR6,
+      hasFitBattle,
+      isShortLandscape,
       fieldLeft: fieldRect.left,
       fieldRight: fieldRect.right,
+      fieldTop: fieldRect.top,
+      fieldBottom: fieldRect.bottom,
       railLeft: railRect.left,
       railRight: railRect.right,
+      railTop: railRect.top,
+      railBottom: railRect.bottom,
       panelLeft: panelRect.left,
       panelRight: panelRect.right,
+      panelTop: panelRect.top,
+      panelBottom: panelRect.bottom,
       hudLeft: hudRect?.left ?? null,
       hudRight: hudRect?.right ?? null,
       cardLeft: card.getBoundingClientRect().left,
@@ -169,7 +184,16 @@ const VIEWPORTS: Array<{ w: number; h: number; mode: 'R' | 'S' }> = [
 for (const vp of VIEWPORTS) {
   test(`${vp.w}×${vp.h} ${vp.mode}: 오답·정답·모르겠어요 제출 전후 보기 위치·문제판 높이 그대로, 문서 넘침 0`, async ({ page }) => {
     const errors: string[] = [];
+    await page.addInitScript(() => {
+      const bucket = ((window as unknown as { __roErrors?: string[] }).__roErrors ??= []);
+      window.addEventListener('error', (e) => {
+        if (/ResizeObserver loop/i.test(e.message ?? '')) bucket.push(e.message);
+      });
+    });
     page.on('pageerror', e => errors.push(String(e)));
+    page.on('console', msg => {
+      if (/ResizeObserver loop/i.test(msg.text())) errors.push(msg.text());
+    });
     await startGame(page, vp.w, vp.h);
     await expect(page.getByRole('complementary', { name: '타워 관리' })).toHaveCount(vp.mode === 'R' ? 1 : 0);
 
@@ -178,8 +202,10 @@ for (const vp of VIEWPORTS) {
       await waitForFreshQuestion(page);
       const before = await snapshot(page);
       expect(before.options).toHaveLength(4);
+      expect(before.stemH, `${outcome} 제출 전 지문 높이`).toBeGreaterThanOrEqual(20);
       await submit(page, outcome);
       const after = await snapshot(page);
+      expect(after.stemH, `${outcome} 제출 후 지문 높이`).toBeGreaterThanOrEqual(20);
       const delta = maxDelta(before, after);
       const panelDelta = Math.abs(after.panel.h - before.panel.h) + Math.abs(after.panel.y - before.panel.y);
       // 문제판이 예산 안이면 세로 넘침은 0이어야 한다. 지문·보기 글이 길어 제출 전부터 예산을 넘으면(PRD §12.5 허용)
@@ -217,6 +243,17 @@ for (const vp of VIEWPORTS) {
           expect(seamDelta, 'R6 수직선 정렬').toBeLessThanOrEqual(TOLERANCE);
           expect(s.fieldLeft, '전장이 왼쪽 열 안에 수납').toBeGreaterThanOrEqual(s.panelLeft - TOLERANCE);
           expect(s.fieldRight, '전장이 레일과 겹치지 않음').toBeLessThanOrEqual(s.railLeft - railGap + TOLERANCE);
+          if (s.hasFitBattle && !s.isShortLandscape) {
+            const vGap = defaults.layout.modes.R.verticalGapPx;
+            const alignDelta = Math.max(
+              Math.abs(s.fieldLeft - s.panelLeft),
+              Math.abs(s.fieldRight - s.panelRight),
+              Math.abs(s.fieldTop - s.railTop),
+              Math.abs(s.fieldBottom + vGap - s.panelTop),
+              Math.abs(s.panelBottom - s.railBottom),
+            );
+            expect(alignDelta, 'R6 fitBattle 전장·레일·문제판 0px 칼정렬').toBeLessThanOrEqual(TOLERANCE);
+          }
         } else {
           const seamDelta = Math.max(Math.abs(s.fieldRight + railGap - s.railLeft), Math.abs(s.railLeft - s.cardLeft), Math.abs(s.fieldRight - s.mainRight));
           report.push(`  수직선Δ=${seamDelta.toFixed(2)} (전장 ${s.fieldRight.toFixed(2)} 레일 ${s.railLeft.toFixed(2)} 카드 ${s.cardLeft.toFixed(2)})`);
@@ -227,7 +264,8 @@ for (const vp of VIEWPORTS) {
     }
     test.info().annotations.push({ type: 'measure', description: report.join('\n') });
     console.log(`[layout ${vp.w}×${vp.h}]\n${report.join('\n')}`);
-    expect(errors).toEqual([]);
+    const roErrors = await page.evaluate(() => (window as unknown as { __roErrors?: string[] }).__roErrors ?? []);
+    expect([...errors, ...roErrors]).toEqual([]);
   });
 }
 
@@ -565,6 +603,7 @@ async function newGame(page: Page) {
   await page.getByRole('textbox', { name: '닉네임' }).fill('하늘바람');
   await page.getByRole('button', { name: '새 게임', exact: true }).click();
   await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
 }
 
 const panel = (page: Page) => page.getByRole('region', { name: '어휘 문제' });
@@ -762,4 +801,125 @@ test('정지 화면: 열면 첫 단추에 한 번 포커스, Tab은 안에서만
   await dialog.getByRole('button', { name: '계속하기' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(pause).toBeFocused();
+});
+
+test('WP-U6 추가 뷰포트(1920×1080·1366×768·1280×800·844×390): 넘침·정렬·3계층 폰트·ResizeObserver 루프 0', async ({ page }) => {
+  const errors: string[] = [];
+  await page.addInitScript(() => {
+    const bucket = ((window as unknown as { __roErrors?: string[] }).__roErrors ??= []);
+    window.addEventListener('error', (e) => {
+      if (/ResizeObserver loop/i.test(e.message ?? '')) bucket.push(e.message);
+    });
+  });
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', msg => {
+    if (/ResizeObserver loop/i.test(msg.text())) errors.push(msg.text());
+  });
+
+  const vGap = defaults.layout.modes.R.verticalGapPx;
+  for (const [w, h] of [[1920, 1080], [1366, 768], [1280, 800]] as const) {
+    await startGame(page, w, h);
+    await expect(page.locator('main[data-fit-battle]')).toHaveCount(1);
+    const s = await seams(page);
+    const o = await overflow(page);
+    const m = await minimums(page);
+    const hudH = await page.getByRole('region', { name: '전투 상태' }).evaluate(el => el.getBoundingClientRect().height);
+    expect(o.x, `${w}×${h} 가로 넘침`).toBeLessThanOrEqual(0);
+    expect(o.y, `${w}×${h} 세로 넘침`).toBeLessThanOrEqual(0);
+    expect(hudH, `${w}×${h} HUD 높이`).toBeLessThanOrEqual(60);
+    expect(m.font, `${w}×${h} 최소 글자`).toBeGreaterThanOrEqual(13);
+    expect(m.touch, `${w}×${h} 최소 터치(${m.smallest})`).toBeGreaterThanOrEqual(44);
+    const alignDelta = Math.max(
+      Math.abs(s.fieldLeft - s.panelLeft),
+      Math.abs(s.fieldRight - s.panelRight),
+      Math.abs(s.fieldTop - s.railTop),
+      Math.abs(s.fieldBottom + vGap - s.panelTop),
+      Math.abs(s.panelBottom - s.railBottom),
+    );
+    expect(alignDelta, `${w}×${h} fitBattle 정렬`).toBeLessThanOrEqual(TOLERANCE);
+
+    if (w === 1920) {
+      await page.getByRole('button', { name: '일시정지' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const loadedFamilies = await page.evaluate(() => {
+        const loaded = new Set<string>();
+        for (const face of document.fonts) {
+          if (face.status === 'loaded') loaded.add(face.family.replace(/^['"]|['"]$/g, ''));
+        }
+        return [...loaded];
+      });
+      expect(loadedFamilies).toEqual(expect.arrayContaining(['Paperlogy', 'SUIT Variable', 'SchoolSafeNadeuriB']));
+      await page.getByRole('button', { name: '계속하기' }).click();
+    }
+    const ro = await page.evaluate(() => (window as unknown as { __roErrors?: string[] }).__roErrors ?? []);
+    errors.push(...ro);
+  }
+
+  // 짧은 가로 화면(844×390) 확인
+  await startGame(page, 844, 390);
+  await expect(page.locator('main[data-short-landscape]')).toHaveCount(1);
+  const shortOverflow = await overflow(page);
+  const shortMins = await minimums(page);
+  const shortSeams = await seams(page);
+  expect(shortOverflow.x, '844×390 가로 넘침').toBeLessThanOrEqual(0);
+  expect(shortMins.font, '844×390 최소 글자').toBeGreaterThanOrEqual(13);
+  expect(shortMins.touch, `844×390 최소 터치(${shortMins.smallest})`).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(shortSeams.fieldLeft - shortSeams.panelLeft), '844×390 문제판 좌측 정렬').toBeLessThanOrEqual(TOLERANCE);
+  expect(Math.abs(shortSeams.railRight - shortSeams.panelRight), '844×390 문제판 우측 정렬').toBeLessThanOrEqual(TOLERANCE);
+  expect(Math.abs(shortSeams.fieldTop - shortSeams.railTop), '844×390 전장·레일 상단 정렬').toBeLessThanOrEqual(TOLERANCE);
+
+  const roShort = await page.evaluate(() => (window as unknown as { __roErrors?: string[] }).__roErrors ?? []);
+  expect([...errors, ...roShort]).toEqual([]);
+});
+
+test('WP-U6 전투 화면 세라믹 기준: gradient 0·backdrop-filter 0 및 낮/밤/색약 모드 WCAG AA 위반 0', async ({ page }) => {
+  const modes = [
+    { name: '낮 기본', lightTheme: true, colorblindPalette: false },
+    { name: '밤 기본', lightTheme: false, colorblindPalette: false },
+    { name: '낮 색약', lightTheme: true, colorblindPalette: true },
+    { name: '밤 색약', lightTheme: false, colorblindPalette: true },
+  ] as const;
+
+  for (const mode of modes) {
+    await startGame(page, 1440, 900, { lightTheme: mode.lightTheme, colorblindPalette: mode.colorblindPalette });
+    await expect(page.locator('body[data-screen="battle"]')).toHaveCount(1);
+    const audit = await page.evaluate(() => {
+      const gradients: string[] = [];
+      const blurs: string[] = [];
+      const brokenCeramics: string[] = [];
+      for (const el of document.querySelectorAll('*')) {
+        if (el.tagName === 'CANVAS') continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        const cs = getComputedStyle(el);
+        if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+        if (cs.backgroundImage && cs.backgroundImage !== 'none' && /gradient\(/i.test(cs.backgroundImage)) {
+          gradients.push(`${el.tagName}.${el.className}`);
+        }
+        const bf = cs.backdropFilter || (cs as unknown as { webkitBackdropFilter?: string }).webkitBackdropFilter || 'none';
+        if (bf && bf !== 'none') {
+          blurs.push(`${el.tagName}.${el.className}:${bf}`);
+        }
+        if (el.classList.contains('ceramic-surface')) {
+          if (cs.clipPath && cs.clipPath !== 'none') {
+            brokenCeramics.push(`clipPath:${el.tagName}.${el.className}`);
+          }
+          if (cs.borderTopStyle === 'none') {
+            brokenCeramics.push(`noBorder:${el.tagName}.${el.className}`);
+          }
+        }
+      }
+      return { gradients, blurs, brokenCeramics };
+    });
+    expect(audit.gradients, `${mode.name} gradient 0건`).toEqual([]);
+    expect(audit.blurs, `${mode.name} backdrop-filter 0건`).toEqual([]);
+    expect(audit.brokenCeramics, `${mode.name} 세라믹 표면 기준`).toEqual([]);
+
+    const axe = await new AxeBuilder({ page }).exclude('canvas').analyze();
+    expect(
+      axe.violations.flatMap(v => v.nodes.map(n => `${v.id}: ${n.target.join(' ')} (${n.failureSummary ?? ''})`)),
+      `${mode.name} WCAG AA 위반 0건`,
+    ).toEqual([]);
+  }
 });

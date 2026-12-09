@@ -5,6 +5,7 @@ import type { QuestionView } from '../../application/view';
 import { DEFAULTS } from '../../content';
 import { LineIcon } from '../icons/LineIcon';
 import { Button, Card } from '../kit';
+import { useBattleFit } from '../battleFit';
 import { useLayout } from '../useLayout';
 import { answerLine, EARNED_LABEL, readLock, REVIEW_BADGE, REVIEW_BADGE_LABEL, STAKES_LABEL, stakesGold } from './gameCopy';
 import css from './QuestionPanel.module.css';
@@ -55,6 +56,7 @@ export function QuestionPanel({
   onNext,
 }: Props) {
   const layout = useLayout();
+  const battleFit = useBattleFit();
   const optionsRef = useRef<HTMLDivElement>(null);
   const explainRef = useRef<HTMLDivElement>(null);
   const nextBtnRef = useRef<HTMLButtonElement>(null);
@@ -85,7 +87,7 @@ export function QuestionPanel({
     onNext();
   }, [onNext]);
   // 화면 회전·창 크기·글자 크기가 바뀌면 제출 뒤라도 다시 잰다. 채점 뒤에도 글자 굵기가 그대로라 제출 전후 결과가 같다.
-  const measureKey = [question.encounterId, variant, showKeyHints ? 1 : 0, layout.mode, layout.mapW, layout.railW, layout.font].join(':');
+  const measureKey = [question.encounterId, variant, showKeyHints ? 1 : 0, layout.mode, layout.mapW, layout.railW, battleFit.fitW, layout.font].join(':');
   const cols = !keepTwoColumns && columns.key === measureKey ? columns.cols : 2;
 
   useLayoutEffect(() => {
@@ -189,7 +191,7 @@ export function QuestionPanel({
   // 오답 이유는 해설 칸 맨 위 한 줄(옛 문제판 B3). 해설·이유는 읽는 글이라 글자 크기 설정을 따른다(--read-font).
   const explain = missed ? (
     <div ref={explainRef} tabIndex={-1} role="region" aria-label="문제 해설" className={css.explainBox}>
-      <div className={css.explainText} data-content>
+      <div className={css.explainText} tabIndex={0} data-content>
         <p className="sr-only">{answerLine(fb.correctText)}</p>
         {fb.chosenRationale && (
           <p className={css.why} data-why>
@@ -310,7 +312,7 @@ export function QuestionPanel({
         </div>
         {!answered && (
           <>
-            <Button variant={narrow ? 'secondary' : 'ghost'} size={narrow ? 'md' : 'lg'} art={false} className={css.skip} aria-describedby={skipNoteId} onClick={handleSkip}>모르겠어요</Button>
+            <Button variant="secondary" size="md" art={false} className={css.skip} aria-describedby={skipNoteId} onClick={handleSkip}>모르겠어요</Button>
             <span id={skipNoteId} className="sr-only">누르면 점수가 줄지 않아요. 골드는 받지 않아요.</span>
           </>
         )}

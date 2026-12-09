@@ -5,7 +5,7 @@ import { nextSegment, type SegmentOption } from './segments';
 
 export { nextSegment, type SegmentOption };
 
-const surface = 'r04-surface';
+const surface = 'ceramic-surface';
 const panelColors = 'r04-panel-colors';
 
 const cx = (...names: Array<string | false | null | undefined>) => names.filter(Boolean).join(' ');

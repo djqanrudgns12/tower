@@ -84,7 +84,7 @@ flowchart LR
 3. **핵심 인터페이스 & 세부 구현 로직**:
    - **순수 함수 `computeBattleFit(input)` (`src/ui/battleFit.ts`)**:
      - DOM `fieldTrack` `ResizeObserver`와 `fieldSpace` 상태를 **완전히 제거**해 양의 되먹임(폭→줄바꿈→높이→폭)을 원천 차단한다.
-     - 확정 상수: `HUD_H = 54`, `Q_H = { base: 164, large: 176, xlarge: 192 }`, `Q_H_SHORT = 148`, `BOARD_ASPECT = r6Overview.width / r6Overview.height` (`730 / 454`).
+     - 확정 상수: `HUD_H = 54`, `Q_H = { base: 188, large: 202, xlarge: 216 }`, `Q_H_SHORT = 164`, `BOARD_ASPECT = r6Overview.width / r6Overview.height` (`730 / 454`).
      - 공식:
        - `short = H < DEFAULTS.layout.portraitHintBelowHeightPx && W > H`
        - `pad = short ? 8 : layout.pad`
@@ -99,8 +99,8 @@ flowchart LR
    - **전장 바이옴 배경 동기화 (`GameScreen.tsx`)**:
      - `useEffect`에서 `document.body.dataset.screen = 'battle'`과 함께 **`document.body.dataset.biome = r6 ? biomeForGrade(runGrade) : ''`** 를 동기화하고 cleanup 시 함께 제거해 사각 경계 없는 풀스크린 웜 바이옴 배경을 구현한다.
    - **CSS 고정 행·열 정렬 (`GameScreen.module.css`)**:
-     - `.modeR[data-fit-battle]`: `grid-template-columns: var(--map-w) var(--rail-w); grid-template-rows: var(--hud-h) var(--map-h) var(--q-h); align-content: center;`
-     - `.modeR[data-fit-battle] .bottom`: `height: var(--q-h);`
+     - `.modeR[data-fit-battle]`: `grid-template-columns: var(--map-w) var(--rail-w); grid-template-rows: var(--hud-h) var(--map-h) minmax(var(--q-h), auto); align-content: center;`
+     - `.modeR[data-fit-battle] .bottom`: `height: var(--q-h); min-height: 0;` (R6 `--quiz-side-w: clamp(150px, 23%, 216px)`)
      - `.modeR[data-short-landscape]`: 기존 `grid-template-columns: minmax(0, 1fr) clamp(...)`를 제거하고 `var(--map-w) var(--rail-w)`를 따르게 통일(`.bottom { grid-column: 1 / -1; }` 유지).
      - `.modeR[data-r6] .rail`: `backdrop-filter` 제거, `background: var(--bg-panel)`, `border: 1px solid var(--ceramic-edge)`, `border-radius: var(--radius-panel)`, `box-shadow: var(--ceramic-shadow)`.
    - **겹침 전장 액자 (`.modeR .field::after`)**:

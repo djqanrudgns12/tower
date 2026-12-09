@@ -130,7 +130,7 @@ function PortraitAtlasFrame({ type, stage, dimension }: {
   const col = stage % 4;
   const row = Math.floor(stage / 4);
   return (
-    <svg width={dimension} height={dimension} viewBox="0 0 128 128" overflow="hidden" aria-hidden="true">
+    <svg width={dimension} height={dimension} viewBox="0 0 128 128" overflow="hidden" aria-hidden="true" style={{ display: 'block' }}>
       <image href={url} x={-col * 128} y={-row * 128} width={512} height={384} />
     </svg>
   );

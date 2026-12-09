@@ -145,7 +145,7 @@ function R6RelicCard({ balance, choices, wave, onPick }: {
           const description = theme.relics[value].summaryTemplate;
           return (
             <button type="button" key={value} role="radio" aria-checked={index === current} tabIndex={index === current ? 0 : -1}
-              className={`r04-surface ${dialogCss.relicChoice}`} onClick={() => setSelected(value)}>
+              className={`ceramic-surface ${dialogCss.relicChoice}`} onClick={() => setSelected(value)}>
               <LineIcon name={isLineIcon(icon) ? icon : 'hud/chest'} size={28} />
               <strong>{label}{index === current && <LineIcon name="hud/check" size={14} />}</strong>
               <span className={dialogCss.relicEffect}>{relicEffectText(effect)}</span>

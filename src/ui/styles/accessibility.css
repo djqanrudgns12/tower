@@ -1,19 +1,26 @@
 /*
  * 색약 보조 배색 레이어(Okabe-Ito 안전 팔레트, WCAG AA 대비 준수, WP-C2-07).
- * tokens.css를 직접 건드리지 않고 html[data-colorblind='true']일 때 다크/라이트/문제패널 토큰과 선택 윤곽을 보강한다.
+ * 전투 스코프(body[data-screen='battle'])에서도 특이도가 밀리지 않도록 스코프 선택자를 함께 선언한다.
  */
-:root[data-colorblind='true'] {
+:root[data-colorblind='true'],
+:root[data-colorblind='true'] body[data-screen='battle'] {
   --accent-teal: #56b4e9;
+  --accent-teal-dim: #173042;
   --accent-teal-pressed: #369dd8;
+  --teal-border: #2f6c91;
   --accent-amber: #e69f00;
+  --accent-amber-dim: #392a0e;
   --accent-amber-pressed: #c88700;
+  --amber-border: #7a5711;
   --accent-gold: #f0e442;
   --status-danger: #ff8a4c;
+  --status-danger-bg: #3d2215;
+  --danger-border: #844527;
   --status-success: #56b4e9;
   --status-warning: #e69f00;
   --focus-ring: #56b4e9;
 
-  /* 문제 패널(항상 흰 바탕 #ffffff 위 WCAG AA >= 4.5:1) */
+  /* 문제 패널(크림 페이퍼 위 WCAG AA >= 4.5:1) */
   --quiz-teal: #005a8d;
   --quiz-teal-bg: #e6f2fa;
   --quiz-amber: #8a5300;
@@ -22,12 +29,19 @@
   --quiz-danger-bg: #fdece4;
 }
 
-:root[data-theme='light'][data-colorblind='true'] {
+:root[data-theme='light'][data-colorblind='true'],
+:root[data-theme='light'][data-colorblind='true'] body[data-screen='battle'] {
   --accent-teal: #005a8d;
+  --accent-teal-dim: #e6f2fa;
   --accent-teal-pressed: #00436b;
+  --teal-border: #7cb5d6;
   --accent-amber: #8a5300;
+  --accent-amber-dim: #fdf4e2;
   --accent-amber-pressed: #6b3f00;
+  --amber-border: #d9b676;
   --status-danger: #b33f00;
+  --status-danger-bg: #fdece4;
+  --danger-border: #e09c7b;
   --status-success: #005a8d;
   --status-warning: #8a5300;
   --focus-ring: #005a8d;

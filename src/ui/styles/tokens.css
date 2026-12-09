@@ -1,7 +1,7 @@
 /* ==========================================================================
-   R04 전술 지도 + 전술 UI — 디자인 토큰 (R6 P2c)
-   기준: docs/renewal/r6/PRD-r6.md §7·§2, round3/concepts/R04/concept.md
-   원칙: 무광 6색 + 명도 변형, 1px 헤어라인, 45° 모따기, 고정폭 숫자, WCAG AA ≥ 4.5:1
+   디자인 토큰: R04/홈 기본(:root) + R6 V3 웜 세라믹 테이블탑(전투 스코프 격리)
+   기준: docs/renewal/r6/PRD-r6-v3-ui-craft.md §1~§3
+   원칙: 홈 v4(--home-*) 보존, 전투 스코프 웜 세라믹 & 크림 리넨, WCAG AA ≥ 4.5:1
    ========================================================================== */
 
 :root {
@@ -13,7 +13,7 @@
   --r04-amber: #E69F24;
   --r04-teal: #2FB5A3;
 
-  /* 2. 시맨틱 색 토큰 — 기본 어두운 전술 테마 */
+  /* 2. 시맨틱 색 토큰 — 기본 어두운 테마 */
   --bg-canvas: #0B1018;
   --bg-panel: #121822;
   --bg-card: #1A2331;
@@ -34,17 +34,17 @@
   --accent-teal-dim: #20383D;
   --accent-teal-pressed: #249687;
 
-  --status-danger: #F68D84; /* #1D242C 및 danger-bg 합성 위 ≥ 5.1:1 (AA ≥ 4.5:1) */
+  --status-danger: #F68D84;
   --status-danger-bg: #3B2F34;
   --status-success: #2FB5A3;
   --status-warning: #E69F24;
 
-  --on-accent: #12161B;     /* 앰버/틸 위 텍스트 대비 ≥ 7.4:1 */
+  --on-accent: #12161B;
   --on-danger: #12161B;
   --focus-ring: var(--accent-teal);
   --overlay: rgb(14 18 22 / 72%);
 
-  /* 홈 v4 표면·입체 음영 토큰 (다크 모드 — Midnight Ceramic Slate) */
+  /* 홈 v4 표면·입체 음영 토큰 (다크 모드 — 보존) */
   --surface-shadow: 0 4px 16px rgb(0 0 0 / 34%), inset 0 1px 0 rgb(255 255 255 / 5%);
   --amber-lip: #9A5B00;
   --teal-border: #205B62;
@@ -79,37 +79,55 @@
   --tone-coral: #FB7185;
   --tone-slate: #94A3B8;
 
-  /* V2 전술 반투명 유리 표면 토큰 (야간) */
-  --r6-glass-panel: rgb(15 21 31 / 88%);
-  --r6-glass-card: rgb(22 30 43 / 92%);
-  --r6-glass-border: rgb(88 106 130 / 62%);
+  /* 전술 솔리드 표면 (야간 기본 폴백) */
+  --r6-glass-panel: var(--bg-panel);
+  --r6-glass-card: var(--bg-card);
+  --r6-glass-border: var(--border-hairline);
   --r6-glass-shadow: 0 10px 28px rgb(0 0 0 / 42%), inset 0 1px 0 rgb(255 255 255 / 5%);
-  --r6-portrait-well: radial-gradient(circle at 50% 42%, rgb(77 212 194 / 22%) 0%, rgb(41 56 76 / 90%) 64%, rgb(20 28 40 / 98%) 100%);
+  --r6-portrait-well: var(--bg-elevated);
 
-  /* 3. 문제 패널 전용 표면 — 야간 소프트 문라이트 페이퍼 (눈부심 없는 차분한 고대비) */
+  /* 3. 문제 패널 전용 표면 — 야간 소프트 문라이트 페이퍼 */
   --quiz-bg: #E3EAF3;
   --quiz-card: #F1F5FA;
   --quiz-card-sunk: #D6E0EC;
   --quiz-border: #55667B;
-  --quiz-ink: #101826;       /* #F1F5FA 대비 ≥ 15.6:1 */
-  --quiz-ink-muted: #38485C; /* #F1F5FA 대비 ≥ 8.1:1 */
-  --quiz-amber: #8A4F00;     /* #F1F5FA 대비 ≥ 5.5:1 */
+  --quiz-ink: #101826;
+  --quiz-ink-muted: #38485C;
+  --quiz-amber: #8A4F00;
   --quiz-amber-bg: #F9ECD2;
-  --quiz-teal: #0B6156;      /* #F1F5FA 대비 ≥ 6.4:1 */
+  --quiz-teal: #0B6156;
   --quiz-teal-bg: #DDF0EC;
-  --quiz-danger: #A62920;    /* #F1F5FA 대비 ≥ 6.2:1 */
+  --quiz-danger: #A62920;
   --quiz-danger-bg: #F9E3E1;
   --quiz-lip: rgb(35 50 70 / 22%);
 
-  /* 4. 형태·선·모따기 */
+  /* 4. 형태·선·동심원 곡률 사다리 (홈/가이드는 <=10px 유지, 전투 스코프에서 세라믹 16/12/10px) */
   --border-width: 1px;
-  --chamfer-sm: 6px;
-  --chamfer-md: 10px;
+  --radius-panel: 10px;
+  --radius-card: 8px;
+  --radius-control: 8px;
+  --radius-sm: 8px;
+  --radius-xs: 6px;
+  --radius-pill: 999px;
+  --chamfer-sm: 8px;
+  --chamfer-md: 12px;
   --chamfer-lg: 14px;
 
-  /* 5. 타이포그래피 */
-  --font-display: 'IBM Plex Sans KR', 'SUIT Variable', 'SUIT', -apple-system, sans-serif;
-  --font-body: 'SUIT Variable', 'SUIT', 'IBM Plex Sans KR', -apple-system, sans-serif;
+  /* 세라믹 표면 기본 별칭 (홈·보조 화면 호환) */
+  --ceramic-edge: var(--border-hairline);
+  --ceramic-surface: var(--bg-card);
+  --ceramic-shadow: var(--surface-shadow);
+  --keycap-edge: var(--border-hairline);
+  --keycap-lip: rgb(0 0 0 / 26%);
+  --keycap-lip-amber: var(--amber-lip);
+  --keycap-lip-teal: #18645B;
+  --keycap-lip-danger: #6F241E;
+
+  /* 5. 타이포그래피 (홈 기본 보존, 전투 스코프에서 3단 폰트 활성화) */
+  --font-display: 'Pretendard Variable', 'SUIT Variable', 'SUIT', -apple-system, sans-serif;
+  --font-accent: var(--font-display);
+  --font-num: var(--font-display);
+  --font-body: 'SUIT Variable', 'SUIT', -apple-system, sans-serif;
   --font-scale: 1;
   --fs-caption: calc(13px * var(--font-scale));
   --fs-body: calc(14px * var(--font-scale));
@@ -139,7 +157,7 @@
 :root[data-font="xlarge"],
 :root[data-font-scale="xlarge"] { --font-scale: 1.25; }
 
-/* "밝은 화면" 설정 대체 토큰 (v3 Cool Mist Daylight — 교실·일반 웹 기본 테마) */
+/* "밝은 화면" 설정 대체 토큰 (홈 v4 Cool Mist Daylight — 보존) */
 :root[data-theme="light"] {
   --bg-canvas: #F4F6FA;
   --bg-panel: #FFFFFF;
@@ -149,19 +167,19 @@
   --border-hairline: #DCE3EC;
   --border-strong: #64748B;
 
-  --text-strong: #0F172A;   /* #FFFFFF 대비 17.4:1 */
-  --text-body: #334155;     /* #FFFFFF 대비 10.7:1 */
-  --text-muted: #59677B;    /* #F8FAFC 대비 5.4:1 (AA ≥ 4.5:1) */
+  --text-strong: #0F172A;
+  --text-body: #334155;
+  --text-muted: #59677B;
 
-  --accent-amber: #9A5B00;  /* 텍스트·배지용: #FFFFFF 대비 5.3:1 */
+  --accent-amber: #9A5B00;
   --accent-amber-dim: #FDF3DF;
   --accent-amber-pressed: #7C4800;
 
-  --accent-teal: #0E6E62;   /* #FFFFFF 대비 6.0:1 */
+  --accent-teal: #0E6E62;
   --accent-teal-dim: #F0FDFA;
   --accent-teal-pressed: #0A544A;
 
-  --status-danger: #B83227; /* #FFFFFF 대비 5.8:1 */
+  --status-danger: #B83227;
   --status-danger-bg: #FEF2F2;
   --status-success: #0E6E62;
   --status-warning: #9A5B00;
@@ -205,14 +223,12 @@
   --tone-coral: #E11D48;
   --tone-slate: #64748B;
 
-  /* V2 전술 반투명 유리 표면 토큰 (주간 햇살 고원 기본) */
-  --r6-glass-panel: rgb(255 255 255 / 92%);
-  --r6-glass-card: rgb(248 250 252 / 95%);
-  --r6-glass-border: rgb(148 163 184 / 45%);
+  --r6-glass-panel: #FFFFFF;
+  --r6-glass-card: #F8FAFC;
+  --r6-glass-border: #CBD5E1;
   --r6-glass-shadow: 0 4px 16px -4px rgb(15 23 42 / 10%), 0 1px 3px rgb(15 23 42 / 6%);
-  --r6-portrait-well: radial-gradient(circle at 50% 40%, #FFFFFF 0%, #EEF4FA 68%, #DCE6F2 100%);
+  --r6-portrait-well: #EEF4FA;
 
-  /* 주간 문제 패널 밝은 종이 표면 */
   --quiz-bg: #F4F6FA;
   --quiz-card: #FFFFFF;
   --quiz-card-sunk: #E7ECF1;
@@ -226,4 +242,210 @@
   --quiz-danger: #B83227;
   --quiz-danger-bg: #FDECEB;
   --quiz-lip: rgb(15 23 42 / 14%);
+
+  --ceramic-edge: var(--border-hairline);
+  --ceramic-surface: var(--bg-card);
+  --ceramic-shadow: var(--surface-shadow);
+  --keycap-edge: #CBD5E1;
+  --keycap-lip: #B8C4D4;
+  --keycap-lip-amber: #C27803;
+  --keycap-lip-teal: #0A544A;
+  --keycap-lip-danger: #8D231B;
 }
+
+/* ==========================================================================
+   전투 스코프 전용 — R6 V3 「웜 세라믹 테이블탑」
+   야간 기본(Cozy Espresso Cocoa) & 주간(Warm Ceramic & Cream Linen)
+   ========================================================================== */
+
+body[data-screen='battle'] {
+  --hud-h: 54px;
+  --radius-panel: 16px;
+  --radius-card: 12px;
+  --radius-control: 10px;
+  --font-display: 'Paperlogy', 'SUIT Variable', 'SUIT', -apple-system, sans-serif;
+  --font-accent: 'SchoolSafeNadeuriB', var(--font-display);
+  --font-num: 'Paperlogy', var(--font-display);
+
+  /* 캔버스 & 바이옴 배경 (야간 따뜻한 에스프레소 코코아 슬레이트) */
+  --bg-canvas: #1B1815;
+  --bg-canvas-meadow: #191D17;
+  --bg-canvas-river: #161C1E;
+  --bg-canvas-ochre: #1E1914;
+  --bg-canvas-snow: #171B22;
+
+  --biome-dot-meadow: #78C46E;
+  --biome-dot-river: #4DBBD0;
+  --biome-dot-ochre: #E49D52;
+  --biome-dot-snow: #8BB3DE;
+  --biome-dot-color: var(--biome-dot-meadow);
+
+  /* 세라믹 표면 */
+  --bg-panel: #24201C;
+  --bg-card: #2E2924;
+  --bg-elevated: #38322C;
+  --bg-pressed: #1E1A16;
+
+  /* 테두리 · 립 · 액자 · 비텍스트 */
+  --border-hairline: #49423A;
+  --border-strong: #6E655A;
+  --field-frame-border: #524A41;
+  --field-frame-highlight: rgb(255 255 255 / 10%);
+  --field-frame-shadow: 0 12px 30px -6px rgb(0 0 0 / 50%);
+  --popover-shadow: 0 14px 32px -4px rgb(0 0 0 / 58%);
+  --ceramic-edge: #49423A;
+  --ceramic-surface: var(--bg-card);
+  --ceramic-shadow: 0 4px 14px -2px rgb(0 0 0 / 38%), inset 0 1px 0 rgb(255 255 255 / 6%);
+  --keycap-edge: #574F46;
+  --keycap-lip: #120F0C;
+  --keycap-lip-amber: #9E6208;
+  --keycap-lip-teal: #24786A;
+  --keycap-lip-danger: #7D231B;
+  --dot-off: #7E7366;
+
+  /* 텍스트 (WCAG AA ≥ 5.0:1 실측) */
+  --text-strong: #F4EFE6;   /* #2E2924 위 12.9:1 */
+  --text-body: #D6CEC3;     /* #2E2924 위 9.6:1 */
+  --text-muted: #B5ACA0;    /* #38322C 위 5.84:1 */
+
+  /* 액센트 & CTA */
+  --accent-teal: #45C7B3;   /* #2E2924 위 7.20:1 */
+  --accent-teal-dim: #1A332F;
+  --accent-teal-pressed: #36A896;
+  --teal-border: #2D6159;
+
+  --accent-amber: #EAB04A;  /* #2E2924 위 7.73:1 */
+  --accent-amber-dim: #362B19;
+  --accent-amber-pressed: #D29633;
+  --amber-border: #6E5020;
+  --cta-amber: #E89D24;
+  --cta-amber-hover: #F2AD39;
+  --cta-amber-ink: #1F1912;
+
+  --status-danger: #F49288; /* #2E2924 위 6.66:1 */
+  --status-danger-bg: #3D2422;
+  --danger-border: #78423D;
+  --status-success: #45C7B3;
+  --status-warning: #EAB04A;
+
+  --on-accent: #1F1912;
+  --on-danger: #1F1912;
+  --focus-ring: #45C7B3;
+  --overlay: rgb(16 13 10 / 74%);
+
+  /* 타워 6종 야간 솔리드 웰 */
+  --tower-well-rail: #1C302F;
+  --tower-well-mortar: #342820;
+  --tower-well-cryo: #1D2C3A;
+  --tower-well-prism: #2D2638;
+  --tower-well-hangar: #1F2F23;
+  --tower-well-bastion: #2E2A24;
+  --r6-portrait-well: var(--bg-elevated);
+
+  /* 야간 퀴즈 표면 (따뜻한 문라이트 크림 페이퍼 — 고대비 유지) */
+  --quiz-bg: #EFE8DB;
+  --quiz-card: #FAF6EE;
+  --quiz-card-sunk: #E3DAC8;
+  --quiz-border: #A89C87;
+  --quiz-ink: #231E18;       /* #FAF6EE 위 15.34:1 */
+  --quiz-ink-muted: #4B4237; /* #E3DAC8 위 7.09:1 */
+  --quiz-lip: #9C907B;
+  --quiz-amber: #854E05;
+  --quiz-amber-bg: #FAF0D7;
+  --quiz-teal: #126B5D;
+  --quiz-teal-bg: #E1EFEA;
+  --quiz-danger: #A82E24;
+  --quiz-danger-bg: #FBEAE7;
+}
+
+:root[data-theme='light'] body[data-screen='battle'] {
+  --bg-canvas: #EFE9DC;
+  --bg-canvas-meadow: #EBF0E2;
+  --bg-canvas-river: #E7EFEF;
+  --bg-canvas-ochre: #F2EBD9;
+  --bg-canvas-snow: #ECF0F5;
+
+  --biome-dot-meadow: #4F8A47;
+  --biome-dot-river: #2A7B88;
+  --biome-dot-ochre: #C2762B;
+  --biome-dot-snow: #5B7FA6;
+
+  --bg-panel: #F6F0E4;
+  --bg-card: #FFFDF8;
+  --bg-elevated: #F2EBD9;
+  --bg-pressed: #EAE1D0;
+
+  --border-hairline: #CBBFA9;
+  --border-strong: #93846D;
+  --field-frame-border: #C9BDA6;
+  --field-frame-highlight: rgb(255 255 255 / 32%);
+  --field-frame-shadow: 0 8px 24px -6px rgb(35 30 24 / 16%);
+  --popover-shadow: 0 10px 28px -4px rgb(35 30 24 / 18%);
+  --ceramic-edge: #CBBFA9;
+  --ceramic-surface: var(--bg-card);
+  --ceramic-shadow: 0 3px 10px -2px rgb(35 30 24 / 7%), inset 0 1px 0 rgb(255 255 255 / 78%);
+  --keycap-edge: #BFB198;
+  --keycap-lip: #AD9E82;
+  --keycap-lip-amber: #B5720C;
+  --keycap-lip-teal: #0F5A4F;
+  --keycap-lip-danger: #8A241B;
+  --dot-off: #8E806A;
+
+  --text-strong: #231E18;   /* #FFFDF8 위 16.26:1 */
+  --text-body: #494036;     /* #FFFDF8 위 9.98:1 */
+  --text-muted: #62574A;    /* #FAF6EE 위 6.53:1 · #EAE1D0 위 5.43:1 */
+
+  --accent-teal: #126B5D;   /* #FFFDF8 위 6.28:1 · #E4F2EE 위 5.55:1 */
+  --accent-teal-dim: #E4F2EE;
+  --accent-teal-pressed: #0D5348;
+  --teal-border: #88C0B4;
+
+  --accent-amber: #854E05;  /* #EAE1D0 위 5.24:1 · #FAF0D7 위 5.99:1 */
+  --accent-amber-dim: #FAF0D7;
+  --accent-amber-pressed: #6E4004;
+  --amber-border: #DFBE7B;
+  --cta-amber: #E89D24;
+  --cta-amber-hover: #F2AD39;
+  --cta-amber-ink: #1F1912; /* #E89D24 위 7.69:1 */
+
+  --status-danger: #A82E24; /* #FFFDF8 위 6.68:1 · #FBEAE7 위 5.85:1 */
+  --status-danger-bg: #FBEAE7;
+  --danger-border: #E2A49C;
+  --status-success: #126B5D;
+  --status-warning: #854E05;
+
+  --on-accent: #FFFDF8;
+  --on-danger: #FFFDF8;
+  --focus-ring: #0F6D5E;
+  --overlay: rgb(35 30 24 / 52%);
+
+  /* 타워 6종 주간 솔리드 파스텔 웰 */
+  --tower-well-rail: #E6F2F0;
+  --tower-well-mortar: #F7ECE0;
+  --tower-well-cryo: #E8F2F8;
+  --tower-well-prism: #EFEBF7;
+  --tower-well-hangar: #E9F2E8;
+  --tower-well-bastion: #EFECE5;
+  --r6-portrait-well: #F2EBD9;
+
+  /* 주간 퀴즈 표면 */
+  --quiz-bg: #F6F0E4;
+  --quiz-card: #FFFDF8;
+  --quiz-card-sunk: #EAE1D0;
+  --quiz-border: #C4B7A0;
+  --quiz-ink: #231E18;
+  --quiz-ink-muted: #554B3F;
+  --quiz-lip: #AD9E82;
+  --quiz-amber: #854E05;
+  --quiz-amber-bg: #FAF0D7;
+  --quiz-teal: #126B5D;
+  --quiz-teal-bg: #E4F2EE;
+  --quiz-danger: #A82E24;
+  --quiz-danger-bg: #FBEAE7;
+}
+
+/* 바이옴별 캔버스 바탕 & 도트 동기화 */
+body[data-screen='battle'][data-biome='meadow'] { --bg-canvas: var(--bg-canvas-meadow); --biome-dot-color: var(--biome-dot-meadow); }
+body[data-screen='battle'][data-biome='river'] { --bg-canvas: var(--bg-canvas-river); --biome-dot-color: var(--biome-dot-river); }
+body[data-screen='battle'][data-biome='ochre'] { --bg-canvas: var(--bg-canvas-ochre); --biome-dot-color: var(--biome-dot-ochre); }
+body[data-screen='battle'][data-biome='snow'] { --bg-canvas: var(--bg-canvas-snow); --biome-dot-color: var(--biome-dot-snow); }

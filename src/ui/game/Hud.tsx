@@ -43,19 +43,14 @@ export function streakGems(view: Pick<GameView, 'burningSecondsLeft' | 'battleSt
 }
 
 /**
- * 상태 카드(R4 PRD §9.1): 성문 막대, 골드(가장 큰 숫자), 웨이브, 점수, 불꽃 3칸, 일시정지.
- * 아이콘+숫자만 보인다. 뜻은 화면 읽기 이름과 호버 안내(title)로 읽힌다. 골드 변화는 날아오는 금화와 숫자 굴림으로만 보인다.
- * 머리판 재질(짙은 호두나무, ui-rules-v4 §3.1·§4.3)이라 글은 --on-dark, 보조 글은 --on-dark-2, 골드·강조 숫자는 --brass-1이다(§2.6).
- * - R(넓은 레일): 세 줄 — 성문·일시정지 / 골드·불꽃 / 웨이브·점수.
- * - R 압축(낮은 화면): 두 줄 — 성문·일시정지 / 골드·웨이브·점수·불꽃.
- * - S(휴대폰): 한 줄 — 성문·골드·웨이브·불꽃·일시정지(점수는 결과에서 본다).
+ * 상태 카드: 성문 막대, 골드, 웨이브, 전장 여정 명패(R6), 점수, 연속 정답 칸, 제어 버튼.
+ * R6 넓은 화면(tactical)은 54px 고정 단일 줄에 3-클러스터 리듬으로 배치한다.
  */
 export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, reducedMotion = false, bestWave = null, relicInfo, icons = {}, r6 = false, remaining = 0, biomeLabel, biomeTitle, phaseBadge, lightTheme = true, soundOn = true, onSound, onToggleTheme, onPause }: Props) {
   const ratio = view.gateMaxHp ? view.gateHp / view.gateMaxHp : 0;
   const waveNo = Math.max(1, view.wave);
   const { burning, lit } = streakGems(view, rule);
   const speed = `공격 속도 +${rule.attackSpeedBP / 100}%`;
-  // 성문 피해: 막대가 한 번 붉게 깜빡인다. 이전 값과 비교해 렌더 중에 센다.
   const [gate, setGate] = useState({ hp: view.gateHp, hits: 0 });
   if (gate.hp !== view.gateHp) setGate({ hp: view.gateHp, hits: view.gateHp < gate.hp ? gate.hits + 1 : gate.hits });
   const phone = mode === 'S';
@@ -63,7 +58,7 @@ export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, r
 
   const gateMeter = (
     <div className={css.gate} role="meter" aria-label="성문" aria-valuemin={0} aria-valuemax={view.gateMaxHp} aria-valuenow={view.gateHp} title="성문">
-      <BattleIcon name="gate" size={phone ? 20 : 24} />
+      <BattleIcon name="gate" size={phone ? 18 : 20} />
       {r6 && !phone && <span className={css.metricLabel} aria-hidden="true">성문</span>}
       <span className={css.track}>
         <span className={css.fill} data-low={ratio <= 0.34 || undefined} style={{ transform: `scaleX(${Math.max(0, Math.min(1, ratio))})` }} />
@@ -72,23 +67,21 @@ export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, r
       <span className={css.gateNum}>{view.gateHp}<span className={css.of}>/{view.gateMaxHp}</span></span>
     </div>
   );
-  // 넓은 화면의 상태 카드는 레일 안이라 누름도 자리를 옮기지 않는다(바닥만 0, v4 §7.4).
   const pause = <IconButton label="일시정지" icon={<LineIcon name="hud/pause" />} showLabel={r6 && !phone} variant="secondary" still={!phone} className={css.pause} onClick={onPause} />;
   const gold = (
     <span className={css.gold} role="img" aria-label={`골드 ${view.gold}`} title="골드">
-      <BattleIcon name="coin" size={big ? 28 : 22} />
+      <BattleIcon name="coin" size={big && !r6 ? 26 : 18} />
       {r6 && !phone && <span className={css.metricLabel} aria-hidden="true">골드</span>}
       <RollingNumber ref={goldRef} value={view.gold} className={big ? css.goldBig : css.goldNum} reducedMotion={reducedMotion} />
     </span>
   );
-  // 웨이브 옆 최고 기록 한 줄(prd-r4 §7.2-F): 평소 "최고 18", 가까우면 "최고 기록까지 2", 넘으면 "새 기록!".
   const best = bestLine(bestWave, waveNo, view.completedWave, phone || !big);
   const wave = (
     <span className={css.waveCell}>
       <span className={css.stat} data-boss={view.milestoneWave || undefined} role="img" aria-label={`웨이브 ${waveNo}${view.milestoneWave ? ', 보스 웨이브' : ''}`} title="웨이브">
-        <BattleIcon name="wave" size={phone ? 18 : 22} />
+        <BattleIcon name="wave" size={phone ? 16 : 18} />
         {r6 && !phone && <span className={css.metricLabel} aria-hidden="true">웨이브</span>}
-        <strong>{waveNo}{r6 && waveNo <= 20 ? ' / 20' : ''}</strong>
+        <strong>{waveNo}{r6 && waveNo <= 20 ? <span className={css.waveMax}> / 20</span> : ''}</strong>
       </span>
       {best && <span className={css.best} data-kind={best.kind} data-calm={reducedMotion || undefined}>{best.text}</span>}
     </span>
@@ -100,13 +93,12 @@ export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, r
       aria-label={`점수 ${view.pt}점, 문제 ${view.stats.ptFromQuestions} · 처치 ${view.stats.ptFromKills}`}
       title={`점수 · 문제 ${fmtNumber(view.stats.ptFromQuestions)} · 처치 ${fmtNumber(view.stats.ptFromKills)}`}
     >
-      <BattleIcon name="star" size={18} />
+      <BattleIcon name="star" size={16} />
       <span>{fmtNumber(view.pt)}</span>
     </span>
   );
-  // 연속 정답 칸 묶음(R5 B6): 모으는 동안은 불꽃 칸, 보너스가 켜지면 호박 면 + 불꽃 하나 + 남은 초.
-  // 두 겹을 같은 칸에 겹쳐 두고 보이는 겹만 바꾸므로 켜짐·꺼짐에 상자 크기가 그대로다(줄이 흔들리지 않는다, v4 §3.5).
-  const flameSize = phone ? 16 : 20;
+  // 연속 정답 칸 묶음: r5-battle-hud.test.ts의 12태그 골격 동일성 보존.
+  const flameSize = phone ? 16 : 18;
   const flames = (
     <span
       className={css.flames}
@@ -138,8 +130,8 @@ export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, r
     </span>
   );
 
-  // 원정 보물(prd-r4 §7.2-F): 넓은 레일은 아이콘을 하나씩, 압축 레일은 보물 상자 + 개수 하나. 휴대폰 한 줄은 자리가 없어 그리지 않는다.
   const relics = relicInfo && !phone ? <RelicStrip balance={relicInfo} relics={view.relics} icons={icons} variant={big ? 'icons' : 'count'} /> : null;
+  const phaseParts = phaseBadge ? phaseBadge.split(' · ') : null;
 
   if (r6) {
     return (
@@ -148,12 +140,29 @@ export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, r
         {gold}
         {wave}
         {!phone && (biomeLabel || phaseBadge) && (
-          <span className={css.themeBadges} aria-label={`${biomeLabel ?? ''} ${phaseBadge ?? ''}`.trim()}>
-            {biomeLabel && <span className={css.biomeChip} data-biome-chip title={biomeTitle ?? biomeLabel}>{biomeLabel}</span>}
-            {phaseBadge && <span className={css.phaseChip}>{phaseBadge}</span>}
+          <span className={css.stagePlaque}>
+            {biomeLabel && <span className={css.biomeDot} aria-hidden="true" />}
+            {biomeLabel && <span className={css.biomeText} data-biome-chip title={biomeTitle ?? biomeLabel}>{biomeLabel}</span>}
+            {biomeLabel && phaseBadge && <span className={css.plaqueDivider} aria-hidden="true" />}
+            {phaseBadge && (
+              <span className={css.phaseText}>
+                {phaseParts && phaseParts.length === 2 ? (
+                  <>
+                    <span className={css.phaseRange}>{phaseParts[0]} · </span>
+                    <strong>{phaseParts[1]}</strong>
+                  </>
+                ) : phaseBadge}
+              </span>
+            )}
           </span>
         )}
-        {!phone && <span className={css.stat} role="img" aria-label={`남은 적 ${remaining}마리`} title="남은 적"><LineIcon name="hud/enemies" size={18} /><span className={css.metricLabel} aria-hidden="true">남은 적</span><strong>{fmtNumber(remaining)}</strong></span>}
+        {!phone && (
+          <span className={css.stat} role="img" aria-label={`남은 적 ${remaining}마리`} title="남은 적">
+            <LineIcon name="hud/enemies" size={16} />
+            <span className={css.metricLabel} aria-hidden="true">남은 적</span>
+            <strong>{fmtNumber(remaining)}</strong>
+          </span>
+        )}
         {flames}
         {!phone && relics}
         {!phone && score}

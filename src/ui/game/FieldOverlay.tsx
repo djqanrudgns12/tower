@@ -124,7 +124,7 @@ export function FieldOverlay(p: Props) {
                   onBlur={() => p.onPreview(null)}
                   onClick={() => p.onBuild(p.slotId!, type)}
                 >
-                  <span className={css.pickArt}><BattleTowerPortrait type={type} icons={p.icons} size="fill" /></span>
+                  <span className={css.pickArt} data-tower={p.balance.r6 ? type : undefined}><BattleTowerPortrait type={type} icons={p.icons} size="fill" /></span>
                   <Cost value={price} />
                 </button>
               );

@@ -219,6 +219,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--s2);
+  font-family: var(--font-accent, var(--font-display));
   font-size: var(--fs-heading);
   font-weight: 800;
   line-height: 1.2;
@@ -344,32 +345,47 @@
   opacity: 0.92;
 }
 
-.hudRow { grid-column: 1 / -1; }
+.hudRow {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  container-type: inline-size;
+  container-name: hud;
+}
 .modeR[data-r6] .field {
-  border-radius: var(--chamfer-md);
-  box-shadow: var(--r6-glass-shadow);
+  border-radius: var(--radius-panel, 16px);
+  box-shadow: var(--field-frame-shadow, var(--r6-glass-shadow));
+}
+.modeR[data-r6] .field::after {
+  border: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 2px var(--field-frame-border, var(--border-strong)),
+    inset 0 0 0 3px var(--field-frame-highlight, rgb(255 255 255 / 24%));
+}
+.modeR[data-r6] .field [data-keyscope='field']:focus-visible {
+  outline-offset: calc(-3px - 2px - 2px);
 }
 .modeR[data-r6] .rail {
   overflow: auto;
   scrollbar-width: thin;
-  background: var(--r6-glass-panel);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-color: var(--r6-glass-border);
-  box-shadow: var(--r6-glass-shadow);
+  background: var(--bg-panel);
+  border-color: var(--ceramic-edge, var(--border-hairline));
+  box-shadow: var(--ceramic-shadow, var(--r6-glass-shadow));
 }
 .modeR[data-r6] .rail .context {
-  flex: none;
-  background: var(--r6-glass-card);
-  border-color: var(--r6-glass-border);
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--bg-card);
+  border-color: var(--ceramic-edge, var(--border-hairline));
 }
 .roadmap {
   flex: none;
   display: grid;
-  gap: 4px;
+  gap: 6px;
   padding: var(--sp-2) var(--sp-3);
-  background: var(--r6-glass-card);
-  border-color: var(--r6-glass-border);
+  background: var(--bg-pressed);
+  border-color: var(--border-hairline);
+  box-shadow: none;
   font-size: var(--fs-caption);
 }
 .roadmapHead {
@@ -380,15 +396,22 @@
 }
 .roadmapHead strong { color: var(--text-strong); font-weight: 700; }
 .roadmapHead span { color: var(--accent-amber); font-weight: 700; }
-.roadmapNext { margin: 0; color: var(--accent-teal); font-weight: 600; font-size: var(--fs-caption); }
+.roadmapNext { margin: 0; color: var(--accent-teal); font-weight: 700; font-size: var(--fs-caption); }
 .modeR[data-r6] .rail:has(details[open]) .slotDock > details[open] { min-height: 100px; }
-.modeS[data-r6] .contextS { margin: 0; }
+.modeS[data-r6] { gap: 6px; }
+.modeS[data-r6] .contextS { margin: 0; padding: 8px 12px; }
 .modeR[data-r6] { --desktop-quiz-height: clamp(142px, 19.5dvh, 158px); }
 .modeR[data-r6] .bottom {
   grid-column: 1;
   --rail-w: clamp(200px, 19vw, 236px);
-  --q-h: var(--desktop-quiz-height);
+  --quiz-side-w: clamp(150px, 23%, 216px);
   --quiz-option-min: var(--touch);
+}
+.modeR[data-r6]:not([data-fit-battle]) .bottom {
+  --q-h: var(--desktop-quiz-height);
+}
+.modeR[data-r6] .build.seamR {
+  grid-template-columns: minmax(0, 1fr) var(--quiz-side-w, clamp(150px, 23%, 216px));
 }
 .modeR[data-r6] .rail {
   grid-column: 2;
@@ -401,7 +424,14 @@
 
 .modeR[data-fit-battle] {
   height: 100dvh;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: var(--map-w) var(--rail-w);
+  grid-template-rows: var(--hud-h, 54px) var(--map-h) minmax(var(--q-h), auto);
+  align-content: center;
+}
+.modeR[data-fit-battle] .bottom {
+  grid-row: 3;
+  min-height: var(--q-h);
+  min-width: 0;
 }
 
 .fieldTrack {
@@ -410,21 +440,38 @@
   display: grid;
   place-items: center;
   align-self: stretch;
+  width: var(--map-w);
+  height: var(--map-h);
   min-width: 0;
   min-height: 0;
-  contain: size;
 }
 
 .modeR[data-fit-battle] .rail { max-height: none; }
-.modeR[data-fit-battle] .bottom { grid-row: 3; min-width: 0; }
+.modeR[data-fit-battle]:not([data-short-landscape]) {
+  grid-template-rows: var(--hud-h, 54px) var(--map-h) var(--q-h);
+}
+.modeR[data-fit-battle]:not([data-short-landscape]) .bottom {
+  height: var(--q-h);
+  min-height: 0;
+}
+.modeR[data-fit-battle]:not([data-short-landscape]) .questionWrap {
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+.modeR[data-fit-battle]:not([data-short-landscape]) .build.seamR {
+  height: 100%;
+  min-height: 0;
+}
 
 .modeR[data-short-landscape] {
-  width: 100%;
-  grid-template-columns: minmax(0, 1fr) clamp(180px, 24vw, 224px);
+  width: fit-content;
+  grid-template-columns: var(--map-w) var(--rail-w);
+  grid-template-rows: var(--hud-h, 54px) var(--map-h) minmax(var(--q-h), auto);
   gap: var(--s1) var(--s2);
 }
 
 .modeR[data-short-landscape] .rail { grid-row: 2; }
 .modeR[data-short-landscape] .context[data-forecast] { order: 1; }
-.modeR[data-short-landscape] .bottom { grid-column: 1 / -1; }
+.modeR[data-short-landscape] .bottom { grid-column: 1 / -1; min-height: var(--q-h); }
 .modeR[data-short-landscape] .build { min-height: 0; padding: var(--s2) var(--s3); }

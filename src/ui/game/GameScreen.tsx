@@ -20,8 +20,9 @@ import { SoundDirector } from '../audio/sound';
 import { commandErrorText } from '../copy';
 import { LineIcon } from '../icons/LineIcon';
 
-import { Button, Card } from '../kit';
+import { Button, Card, ProgressSteps } from '../kit';
 import { useLobbySprites } from '../screens/home/canvasAssets';
+import { useBattleFit } from '../battleFit';
 import { useLayout } from '../useLayout';
 import { Armory } from './Armory';
 import { CoinFlight, coinsFor, type Flight } from './CoinFlight';
@@ -207,6 +208,7 @@ export function GameScreen({
   }, [sound, view.phase, view.endReason, view.completedWave, bestWave]);
 
   const layout = useLayout();
+  const battleFit = useBattleFit();
   const r6Plateau = r6 && map.id === 'garden_u';
   const shortLandscape = r6Plateau && layout.portraitHint;
   const sideDock = layout.mode === 'R' || shortLandscape;
@@ -214,25 +216,8 @@ export function GameScreen({
   const boardAspect = r6Overview.width / r6Overview.height;
   const stackedHeight = r6Plateau && layout.mode === 'S' ? Math.ceil(layout.mapW / boardAspect) : layout.mapH;
   const boardWidth = r6Plateau ? Math.min(layout.mapW, Math.ceil(stackedHeight * boardAspect)) : layout.mapW;
-  const fieldTrack = useRef<HTMLDivElement>(null);
-  const [fieldSpace, setFieldSpace] = useState<{ width: number; height: number } | null>(null);
-  useLayoutEffect(() => {
-    const track = fieldTrack.current;
-    if (!fitBattle || !track) return;
-    const measure = () => {
-      const { clientWidth: width, clientHeight: height } = track;
-      setFieldSpace(prev => prev?.width === width && prev.height === height ? prev : { width, height });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(track);
-    return () => observer.disconnect();
-  }, [fitBattle]);
-  // 화면 높이에서 HUD와 문제판의 실제 높이를 뺀 자리에 투영 비율을 유지한다.
-  const mapH = fitBattle && fieldSpace
-    ? Math.max(1, Math.min(fieldSpace.height, Math.floor(fieldSpace.width / boardAspect)))
-    : stackedHeight;
-  const mapW = fitBattle && fieldSpace ? Math.ceil(mapH * boardAspect) : boardWidth;
+  const mapH = fitBattle ? battleFit.fitH : stackedHeight;
+  const mapW = fitBattle ? battleFit.fitW : boardWidth;
   const [rawSelection, setSelection] = useState<FieldSelection>(EMPTY);
   const [evolveOpen, setEvolveOpen] = useState(false);
   const [icons, setIcons] = useState<Record<string, string>>({});
@@ -484,11 +469,16 @@ export function GameScreen({
     controller.start();
     return () => controller.stop();
   }, [controller]);
-  // 전투 화면에서는 바탕을 짙은 숲색 단색으로 바꾼다(전장과 종이 카드가 그 위에 뜬다).
+  const activeBiome = r6 ? biomeForGrade(runGrade) : undefined;
   useEffect(() => {
     document.body.dataset.screen = 'battle';
     return () => { delete document.body.dataset.screen; };
   }, []);
+  useEffect(() => {
+    if (activeBiome) document.body.dataset.biome = activeBiome;
+    else delete document.body.dataset.biome;
+    return () => { delete document.body.dataset.biome; };
+  }, [activeBiome]);
   useEffect(() => {
     if (view.phase === 'GAME_OVER') {
       const t = setTimeout(() => onExit('over'), 900);
@@ -626,7 +616,7 @@ export function GameScreen({
   };
 
   // ── 상황 카드: 고른 타워 → 능력치, 아무것도 안 고르고 웨이브 사이 → 다음 적, 전투 중 → 남은 적 ──
-  const compact = layout.compactRail || shortLandscape;
+  const compact = fitBattle ? battleFit.compactRail : (layout.compactRail || shortLandscape);
   const detail = selectedTower ? (() => {
     const form = towerForm(selectedTower);
     const cost = upgradeCost(b, selectedTower.type, selectedTower.level);
@@ -656,6 +646,8 @@ export function GameScreen({
       wave={nextWave}
       airGap={r6Preview.traits.includes('traits/flying') && !towers.some(canHitAir)}
       owned={towers}
+      icons={icons}
+      compact={compact}
       onArm={onArm}
       {...(fitBattle ? { onPathPreview: setPathPreview } : {})}
     />
@@ -681,6 +673,7 @@ export function GameScreen({
       locked={locked}
       lockedWave={locked ? nextDraft ?? null : null}
       lockedType={nextUnlock?.type ?? null}
+      hotkeyActive={view.phase === 'BUILD' || fieldFocused}
       onArm={onArm}
       onPress={beginDrag}
       takeClick={takeClick}
@@ -881,15 +874,24 @@ export function GameScreen({
     </div>
   );
 
-  const mainStyle: CSSProperties = sideDock
+  const mainStyle: CSSProperties = fitBattle
     ? ({
-        padding: shortLandscape ? 8 : layout.pad,
-        '--map-w': `${boardWidth}px`,
-        '--map-h': `${mapH}px`,
-        '--rail-w': `${layout.railW}px`,
-        '--q-h': `${layout.q}px`,
+        padding: battleFit.pad,
+        '--map-w': `${battleFit.fitW}px`,
+        '--map-h': `${battleFit.fitH}px`,
+        '--rail-w': `${battleFit.railW}px`,
+        '--hud-h': `${battleFit.hudH}px`,
+        '--q-h': `${battleFit.qH}px`,
       } as CSSProperties)
-    : { padding: layout.pad };
+    : sideDock
+      ? ({
+          padding: shortLandscape ? 8 : layout.pad,
+          '--map-w': `${boardWidth}px`,
+          '--map-h': `${mapH}px`,
+          '--rail-w': `${layout.railW}px`,
+          '--q-h': `${layout.q}px`,
+        } as CSSProperties)
+      : { padding: layout.pad };
 
   const themeLabel = r6 ? mapThemeLabel(Math.max(1, view.wave), runGrade) : null;
   const hud = (
@@ -923,7 +925,7 @@ export function GameScreen({
         {sideDock ? (
           <>
             {r6 && <div className={css.hudRow}>{hud}</div>}
-            {fitBattle ? <div className={css.fieldTrack} ref={fieldTrack}>{field}</div> : field}
+            {fitBattle ? <div className={css.fieldTrack}>{field}</div> : field}
             <Card as="aside" material="board" pad="none" className={css.rail} style={r6 ? undefined : { height: layout.mapH }} aria-label="타워 관리">
               {!r6 && hud}
               {!practiceDone && (
@@ -933,16 +935,22 @@ export function GameScreen({
                 </div>
               )}
               {!practiceDone && <div className={css.slotDock}>{slotList}</div>}
-              <Card className={css.context} data-context data-forecast={r6 && !detail || undefined}>
+              <Card className={css.context} tabIndex={0} data-context data-forecast={r6 && !detail || undefined}>
                 {skip}
                 {practiceDone ? null : contextBody}
               </Card>
-              {r6 && !compact && !practiceDone && themeLabel && (
-                <Card className={css.roadmap} aria-label="웨이브 구간 안내">
+              {r6 && !compact && !practiceDone && (
+                <Card className={css.roadmap} aria-label="다음 목표 안내">
                   <div className={css.roadmapHead}>
-                    <strong>{themeLabel.chapterBadge}</strong>
+                    <strong>다음 목표</strong>
                     <span>{Math.ceil(Math.max(1, view.wave) / 5) * 5}웨이브 보스</span>
                   </div>
+                  <ProgressSteps
+                    steps={5}
+                    completed={((Math.max(1, view.wave) - 1) % 5) + 1}
+                    milestones={[5]}
+                    label={`현재 5웨이브 구간 중 ${((Math.max(1, view.wave) - 1) % 5) + 1}웨이브`}
+                  />
                   {locked && <p className={css.roadmapNext}>{locked}</p>}
                 </Card>
               )}

@@ -2,6 +2,9 @@
   position: relative;
   display: grid;
   min-width: 0;
+  --radius: var(--radius-panel, 16px);
+  --ceramic-surface: var(--quiz-bg);
+  --ceramic-edge: var(--quiz-border);
   --card-face: var(--quiz-bg);
   --card-edge: var(--quiz-border);
   --bg-card: var(--quiz-card);
@@ -15,7 +18,7 @@
   --focus-ring: var(--quiz-teal);
   --accent-teal: var(--quiz-teal);
   --accent-amber: var(--quiz-amber);
-  --accent-amber-pressed: #784500;
+  --accent-amber-pressed: #6E4004;
   --on-accent: #fff;
   --ink: var(--quiz-ink);
   --ink-2: var(--quiz-ink-muted);
@@ -32,7 +35,6 @@
   --on-dark: #fff;
   --line: var(--quiz-border);
   --opt-font: max(var(--fs-body), 16px);
-
 }
 
 .correctPulse { display: none; }
@@ -42,7 +44,7 @@
   position: absolute;
   z-index: 1;
   inset: 0;
-  border: 2px solid var(--r04-amber);
+  border: 2px solid var(--accent-amber);
   border-radius: inherit;
   pointer-events: none;
   animation: correctPulse 300ms ease-out both;
@@ -56,28 +58,36 @@
 :global(:root[data-font='large']) .panel,
 :global(:root[data-font='xlarge']) .panel { --opt-font: var(--fs-4); }
 
-/* R 모드 수직선 잠금: 오른쪽 열 = 레일 폭 − 오른쪽 여백(16px). 그러면 열 왼쪽이 레일 왼쪽과, 왼쪽 열 오른쪽이 전장 오른쪽과 맞는다. */
+/* R 모드 수직선 잠금 */
 .panel.seam {
   grid-template-columns: minmax(0, 1fr) calc(var(--rail-w, var(--rail-min)) - 16px);
   column-gap: var(--s3);
   min-height: var(--q-h, 208px);
   padding: var(--s3) var(--s4);
 }
-:global([data-r6]) .panel.seam { padding-block: 10px; }
+:global([data-r6]) .panel.seam {
+  grid-template-columns: minmax(0, 1fr) var(--quiz-side-w, clamp(150px, 23%, 216px));
+  column-gap: 8px;
+  min-height: 100%;
+  padding: 8px 12px;
+}
+:global([data-fit-battle]:not([data-short-landscape])) .panel.seam {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
 
-/* 크게·아주 크게: 문제 2줄 + 보기 2줄이면 예산(--q-h)을 4~5px 넘는다(R5 P2 인계, 1366×650 아주 크게). 위아래 여백만 12 → 8px로 줄여 흡수한다.
-   좌우 여백(오른쪽 16px = SEAM_INSET_PX)은 수직선 잠금에 묶여 그대로다. */
 :global(:root[data-font='large']) .panel.seam,
 :global(:root[data-font='xlarge']) .panel.seam { padding-block: var(--s2); }
 
-/* 태블릿 두 칸: 왼쪽 문제·보기, 오른쪽 모르겠어요·해설. */
+/* 태블릿 두 칸 */
 .panel.wide {
   grid-template-columns: minmax(0, 1fr) 264px;
   column-gap: var(--s4);
   padding: var(--s4);
 }
 
-/* 휴대폰: 문제 | 모르겠어요 / 보기 2×2. 해설은 카드 위 말풍선이라 카드 높이가 그대로다(240px 이하 목표). */
+/* 휴대폰 */
 .panel.narrow {
   --opt-font: max(var(--fs-body), 16px);
   grid-template-columns: minmax(0, 1fr) 112px;
@@ -85,55 +95,101 @@
   gap: var(--s2);
   padding: var(--s3);
 }
+:global([data-r6]) .panel.narrow {
+  padding: 8px 10px;
+  gap: 6px;
+}
+:global([data-short-landscape]) .panel.narrow {
+  padding: 6px 10px;
+  gap: 4px 8px;
+}
 
 :global(:root[data-font='large']) .panel.narrow,
 :global(:root[data-font='xlarge']) .panel.narrow { --opt-font: var(--fs-3); }
 
 .main {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: var(--s2);
   min-width: 0;
+  min-height: 0;
+}
+
+:global([data-r6]) .seam .main { gap: 6px; }
+:global([data-fit-battle]:not([data-short-landscape])) .seam .main {
+  grid-template-rows: minmax(48px, 1fr) auto;
 }
 
 .narrow .main { display: contents; }
 .narrow .stem { grid-area: stem; align-self: center; }
 .narrow .options { grid-area: opts; }
-/* 오른쪽 위 칸은 '모르겠어요'(44px)가 빠져도 44px를 지킨다: 해설 말풍선은 absolute라 칸이 비면 1행이 줄어 보기가 올라간다(제출 흔들림 0). */
 .narrow .side { grid-area: side; align-self: start; min-height: var(--touch); }
 
-/* 문제: 20px 700(글자 크기 단계는 --q-font로 키운다). 휴대폰은 한 단계 작게, 대신 800으로 보기와 구별한다. */
+/* 문제 지문: 현행 20px 유지. 2줄 초과 극단 지문은 내부 스크롤로 격리해 보기 크기를 보호한다. */
 .stem {
   font-size: max(var(--fs-3), var(--q-font));
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.32;
   color: var(--ink);
+  align-self: center;
+  min-height: 0;
+}
+:global([data-r6]) .seam .stem {
+  max-height: 100%;
+  overflow-y: auto;
+}
+@media (max-width: 1366px) {
+  :global(:root[data-font='base']) :global([data-fit-battle]:not([data-short-landscape])) .seam .stem {
+    font-size: 18px;
+  }
 }
 
 .narrow .stem {
   font-size: max(var(--fs-2), calc(var(--q-font) - 2px));
   font-weight: 800;
 }
+:global([data-r6]) .narrow .stem {
+  line-height: 1.25;
+}
+:global([data-short-landscape]) .narrow .stem {
+  font-size: max(16px, var(--fs-2));
+  line-height: 1.25;
+}
+:global([data-short-landscape]) .narrow .options {
+  gap: 4px;
+}
 
 .tag,
 .badge {
   display: inline-block;
   margin-right: var(--s2);
-  padding: 1px var(--s2);
-
+  padding: 2px var(--s2);
+  border-radius: var(--radius-xs, 6px);
+  font-family: var(--font-display);
   font-size: var(--fs-1);
   font-weight: 800;
-  line-height: 1.5;
-  vertical-align: 0.15em;
+  line-height: 1.45;
+  vertical-align: 0.14em;
 }
 
-.tag[data-tone='prep'] { background: var(--quiz-teal-bg); color: var(--quiz-teal); }
-.tag[data-tone='battle'] { background: var(--quiz-teal-bg); color: var(--quiz-teal); }
-.tag[data-tone='boss'] { background: var(--quiz-danger-bg); color: var(--quiz-danger); }
+.tag[data-tone='prep'] {
+  background: var(--quiz-teal-bg);
+  color: var(--quiz-teal);
+  border: 1px solid var(--teal-border, transparent);
+}
+.tag[data-tone='battle'] {
+  background: var(--quiz-teal-bg);
+  color: var(--quiz-teal);
+  border: 1px solid var(--teal-border, transparent);
+}
+.tag[data-tone='boss'] {
+  background: var(--quiz-danger-bg);
+  color: var(--quiz-danger);
+  border: 1px solid var(--danger-border, transparent);
+}
 
 .badge { background: var(--paper-2); color: var(--ink-2); }
 
-/* 복습 문제 배지(B4): 놋쇠 배지(v4 §4.6) + 공책 아이콘. 사각 반경이라 알약으로 세지 않는다. */
 .review {
   display: inline-flex;
   align-items: center;
@@ -141,7 +197,7 @@
   margin-right: var(--s2);
   padding: 0 var(--s2) 0 var(--s1);
   border: 1px solid var(--brass-3);
-
+  border-radius: var(--radius-xs, 6px);
   background: var(--brass-1);
   color: var(--ink);
   font-size: var(--fs-1);
@@ -150,11 +206,10 @@
   vertical-align: 0.1em;
 }
 
-/* 준비 진행 점: 끝낸 문제는 초록, 지금 문제는 초록 테. */
 .dots {
   display: inline-flex;
   align-items: center;
-  gap: var(--s1);
+  gap: 5px;
   margin-right: var(--s2);
   vertical-align: 0.2em;
 }
@@ -167,15 +222,21 @@
 }
 
 .dot[data-on] { background: var(--green); }
-.dot[data-now] { background: var(--paper); outline: 2px solid var(--green); outline-offset: 0; }
+.dot[data-now] {
+  background: var(--quiz-card);
+  outline: 2px solid var(--quiz-amber);
+  outline-offset: 0;
+}
 
 .blank {
   display: inline-block;
   width: 3em;
-  height: 1em;
-  margin: 0 0.2em;
-  vertical-align: -0.15em;
-  border-bottom: 3px solid var(--ink-2);
+  height: 1.05em;
+  margin: 0 0.22em;
+  vertical-align: -0.18em;
+  border-radius: 4px 4px 0 0;
+  background: var(--quiz-amber-bg);
+  border-bottom: 3px solid var(--quiz-amber);
 }
 
 .options {
@@ -184,39 +245,76 @@
   grid-auto-rows: 1fr;
 }
 
+:global([data-r6]) .seam .options { gap: 6px; }
+
 .options[data-cols='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .options[data-cols='1'] { grid-template-columns: 1fr; }
 
-/* 답안 키캡(보조 변형, 56px). 번호는 작은 숫자로만 둔다(알약 없음).
-   여러 줄 문장 키라 키 원화를 끄고(Button art={false}) 양피지 볼록 면 + 안쪽 2px 호두나무 테 + 바닥으로 그린다(R5 P2 눈 관문). */
+/* 답안 키캡: 세라믹 보더 + 2px 립, 제출 흔들림 0.0px */
 .panel .option {
   min-height: var(--quiz-option-min, 56px);
   justify-content: flex-start;
-  gap: var(--s3);
+  gap: var(--s2);
   min-width: 0;
-  padding: var(--s1) var(--s3) var(--s1) var(--s4);
+  padding: var(--s1) var(--s3);
   text-align: left;
   font-family: var(--font-body);
   font-size: var(--opt-font);
   font-weight: 700;
   line-height: 1.25;
-  box-shadow: 0 3px 0 0 var(--quiz-lip, rgb(15 23 42 / 14%));
+  border-radius: var(--radius-card, 12px);
+  --face: var(--quiz-card);
+  --button-edge: var(--quiz-border);
+  --button-lip: var(--quiz-lip);
+  --text: var(--quiz-ink);
+}
+
+@media (hover: hover) {
+  .panel .option:hover:not(:disabled) {
+    --face: var(--quiz-teal-bg);
+    --button-edge: var(--quiz-teal);
+  }
 }
 
 .panel .option:active:not(:disabled) {
-  box-shadow: 0 1px 0 0 var(--quiz-lip, rgb(15 23 42 / 14%));
+  --face: var(--quiz-card-sunk);
+  box-shadow: 0 1px 0 var(--quiz-lip);
 }
 
-/* 휴대폰: 채점 표식은 오른쪽 여백 위에 겹쳐 그려 글자 폭을 넓힌다(표식이 나와도 글자는 그대로). */
 .narrow .option { position: relative; padding: var(--s1) 22px var(--s1) var(--s3); gap: var(--s2); }
+:global([data-r6]) .seam .option {
+  position: relative;
+  padding: 3px 24px 3px 8px;
+  gap: 6px;
+  line-height: 1.2;
+}
+:global([data-r6]) .seam .num {
+  width: 22px;
+  height: 22px;
+}
+:global([data-r6]) .seam .seal {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 18px;
+  height: 18px;
+}
+:global([data-r6]) .seam .seal > svg {
+  width: 18px;
+  height: 18px;
+}
 
 .num {
   flex: none;
-  width: 24px;
-  text-align: center;
+  width: 26px;
+  height: 26px;
+  display: inline-grid;
+  place-items: center;
   border: 1px solid var(--quiz-border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm, 8px);
   background: var(--quiz-card-sunk);
+  font-family: var(--font-num, var(--font-display));
   font-size: var(--fs-caption);
   font-weight: 800;
   color: var(--quiz-ink);
@@ -228,7 +326,6 @@
   overflow-wrap: anywhere;
 }
 
-/* 채점 표식 자리를 미리 비워 둔다(표식이 나와도 글자가 밀리지 않게). */
 .seal {
   flex: none;
   width: 24px;
@@ -239,22 +336,31 @@
 
 .narrow .seal { position: absolute; right: 2px; top: 50%; translate: 0 -50%; width: 20px; }
 
-.panel .option:disabled { --face: var(--quiz-card-sunk); --text: var(--quiz-ink-muted); cursor: default; }
+.panel .option:disabled {
+  --face: var(--quiz-card-sunk);
+  --button-edge: var(--quiz-border);
+  --button-lip: var(--quiz-lip);
+  --text: var(--quiz-ink-muted);
+  box-shadow: 0 1px 0 var(--quiz-lip);
+  cursor: default;
+}
 .panel .option[data-state='chosen']:disabled { --face: var(--quiz-card); --button-edge: var(--quiz-teal); }
 .panel .option[data-state='correct']:disabled {
   --face: var(--quiz-teal-bg);
   --text: var(--quiz-teal);
   --button-edge: var(--quiz-teal);
+  --button-lip: var(--keycap-lip-teal, var(--quiz-teal));
 }
 .panel .option[data-state='wrong']:disabled {
   --face: var(--quiz-danger-bg);
   --text: var(--quiz-danger);
   --button-edge: var(--quiz-danger);
+  --button-lip: var(--keycap-lip-danger, var(--quiz-danger));
 }
 .option[data-state='correct'] .num,
-.option[data-state='wrong'] .num { color: inherit; background: transparent; }
+.option[data-state='wrong'] .num { color: inherit; border-color: currentColor; background: transparent; }
 
-/* 오른쪽 열(휴대폰은 오른쪽 위 칸): 위 보상 미리보기 · 가운데 결과(정답!·받은 골드 또는 오답 이유·해설·다음 문제) · 아래 모르겠어요. */
+/* 오른쪽 열: 상단 보상 카드 + 하단 독립 '모르겠어요' 버튼 */
 .side {
   display: flex;
   flex-direction: column;
@@ -266,38 +372,46 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: var(--s2);
+  gap: var(--s1);
   min-width: 0;
 }
 
-/* 넓은 화면: 오른쪽 열은 음각 홈 한 칸(옛 보상 상자 자리, B14)이라 문제판 오른쪽이 비지 않는다.
-   열 내용은 문제판 높이를 늘리지 않는다(contain: size — 높이는 왼쪽 문제·보기와 예산 --q-h가 정한다). 긴 해설은 열 안에서만 스크롤한다. */
 .seam .side,
 .wide .side {
   contain: size;
-  padding: var(--s2) var(--s3);
-  border-radius: var(--r-md);
+  padding: 8px 10px;
+  gap: 8px;
+  border-radius: var(--radius-card, 12px);
   background: var(--paper-2);
-  box-shadow: inset 0 0 0 1px var(--line);
+  border: 1px solid var(--quiz-border);
 }
-:global([data-r6]) .seam .explainBox { gap: var(--s1); }
-:global([data-r6]) .seam .explain { line-height: 1.38; }
+:global([data-r6]) .seam .side { padding: 6px 10px; gap: 6px; }
+:global([data-r6]) .seam .explainBox { gap: 4px; }
+:global([data-r6]) .seam .explainText { gap: 3px; }
+:global([data-r6]) .seam .why,
+:global([data-r6]) .seam .explain {
+  font-size: var(--fs-caption);
+  line-height: 1.35;
+}
 
 .seam .result,
 .wide .result { flex: 1; min-height: 0; }
 
-/* 보상 미리보기(B2): 작은 이름 + 금화 + "+N 골드". 밝은 면 위 강조 글은 --brass-3(v4 §2.6 규칙 3). */
 .stake {
   display: grid;
   gap: 2px;
   margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-control, 10px);
+  background: var(--quiz-amber-bg);
+  border: 1px solid var(--amber-border, var(--quiz-border));
 }
 
 .stakeLabel {
   font-size: var(--fs-1);
   font-weight: 700;
   line-height: 1.2;
-  color: var(--ink-2);
+  color: var(--quiz-ink-muted);
 }
 
 .stakeValue {
@@ -305,25 +419,32 @@
   align-items: center;
   gap: var(--s1);
   margin: 0;
+  font-family: var(--font-num, var(--font-display));
   font-size: var(--fs-3);
   font-weight: 800;
-  line-height: 1.25;
-  color: var(--brass-3);
+  line-height: 1.2;
+  color: var(--quiz-amber);
   font-variant-numeric: tabular-nums;
 }
 
 .panel .skip {
   align-self: stretch;
-  color: var(--ink-2);
+  min-height: var(--touch);
+  --face: var(--quiz-card);
+  --button-edge: var(--quiz-border);
+  --button-lip: var(--quiz-lip);
+  --text: var(--quiz-ink-muted);
 }
 
-/* 음각 홈 위 ghost: 호버 면이 홈과 같은 색이라 한 단 밝게 띄운다. */
 @media (hover: hover) {
   .seam .skip:hover:not(:disabled),
-  .wide .skip:hover:not(:disabled) { background: var(--parch-1); }
+  .wide .skip:hover:not(:disabled) {
+    --face: var(--quiz-card);
+    --button-edge: var(--border-strong);
+    --text: var(--quiz-ink);
+  }
 }
 
-/* 휴대폰 보상 칩: 문제 줄 머리의 태그와 같은 크기(13px), 놋쇠 배지 면(v4 §4.6). 사각 반경이라 알약으로 세지 않는다. */
 .stakeTag {
   display: inline-flex;
   align-items: center;
@@ -331,22 +452,19 @@
   margin-right: var(--s2);
   padding: 0 var(--s1);
   border: 1px solid var(--brass-3);
-
+  border-radius: var(--radius-xs, 6px);
   background: var(--brass-1);
   color: var(--ink);
   font-size: var(--fs-1);
   font-weight: 800;
-  /* 테 포함 18px: 문제 줄 높이(16px × 1.35)보다 낮아 줄 상자를 키우지 않는다. */
   line-height: 16px;
   vertical-align: 0.1em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-/* 받지 못한 보상(오답·모르겠어요): 양피지 홈 면 + 보조 글(parch-3 위 6.56). */
 .stakeTag[data-missed] { border-color: var(--oak-2); background: var(--parch-3); color: var(--ink-2); }
 
-/* 미리보기 값과 받은 값을 한 칸에 겹친다: 너비는 둘 중 큰 쪽이라 바뀌어도 칩이 그대로다. */
 .stakeNums { display: inline-grid; }
 .stakeNums > * { grid-area: 1 / 1; text-align: right; visibility: hidden; }
 .stakeNums > [data-shown] { visibility: visible; }
@@ -358,6 +476,7 @@
   align-items: center;
   gap: var(--s2);
   margin: 0;
+  font-family: var(--font-accent, var(--font-display));
   font-size: var(--fs-4);
   font-weight: 800;
   color: var(--green);
@@ -381,7 +500,6 @@
   overflow: auto;
 }
 
-/* 오답 이유(B3) 한 줄: 해설 칸 맨 위, X 표식 + 붉은 글(parch-3 위 5.19). 읽는 글이라 글자 크기 설정을 따른다(v4 §5.3). */
 .why {
   display: flex;
   align-items: flex-start;
@@ -403,7 +521,6 @@
   color: var(--ink);
 }
 
-/* 휴대폰 해설: 하단 고정 시트로 띄워 360px 세로 화면에서도 해설과 '다음 문제' 버튼이 뷰포트 밖으로 밀리지 않게 한다(제출 흔들림 0). */
 .narrow .explainBox {
   position: fixed;
   left: max(var(--s2), env(safe-area-inset-left));
@@ -416,10 +533,10 @@
   z-index: 20;
   padding: var(--s3);
   gap: var(--s2);
-  border-radius: var(--r-md);
+  border-radius: var(--radius-card, 12px);
   background: var(--paper);
   border: 2px solid var(--quiz-border);
-  box-shadow: 0 -6px 24px rgb(15 23 42 / 24%);
+  box-shadow: 0 -6px 24px rgb(35 30 24 / 24%);
   animation: rise var(--t-ui) var(--ease-out) 1;
 }
 
@@ -432,7 +549,6 @@
   min-height: 0;
 }
 
-/* 낮은 가로 화면에서도 하단 고정 시트 높이를 화면 비율에 맞춘다. */
 [data-short-landscape] .panel.narrow { padding-block: var(--s1); }
 [data-short-landscape] .narrow .stem { line-height: 1.25; }
 [data-short-landscape] .narrow .options { gap: var(--s1); }
@@ -452,7 +568,6 @@
   to { opacity: 1; }
 }
 
-/* 움직임 줄이기: OS 설정과 게임 설정 '움직임 최소'(<html data-motion="minimal">) 둘 다에서 위치 이동 없이 투명도만(v4 §7.3). */
 @media (prefers-reduced-motion: reduce) {
   .narrow .explainBox { animation-name: fadeIn; }
 }
