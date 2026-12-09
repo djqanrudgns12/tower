@@ -335,7 +335,7 @@ describe('흩날리는 꽃잎·눈송이', () => {
 });
 
 describe('WP-C2-05 R6 외곽 바이옴 입자(50웨이브 틴트 무충돌)', () => {
-  it('projected=true(R6)에서는 전면 tint 사각형을 칠하지 않고 외곽 입자 8개 이하만 만든다', () => {
+  it('projected=true(R6)에서는 전면 tint 사각형을 칠하지 않고 V7 외곽 입자(≤16)와 주간 구름 그림자(≤3)만 풀링한다', () => {
     const keys = new Set<string>();
     const canvases: string[] = [];
     const createdRects: Array<{ fillCalled: boolean }> = [];
@@ -362,12 +362,12 @@ describe('WP-C2-05 R6 외곽 바이옴 입자(50웨이브 틴트 무충돌)', ()
         },
       },
     };
-    const bridge = { controller: { ctx: { map: garden }, state: { wave: 17, pause: [] } }, reducedMotion: false };
+    const bridge = { controller: { ctx: { map: garden }, state: { wave: 17, phase: 'BATTLE', pause: [] } }, reducedMotion: false, lightTheme: true };
     const layer = new AmbientLayer({ scene, bridge, projected: true } as never);
     layer.update(16);
-    expect(canvases).toEqual(['ambient.r6.mote']);
-    expect(createdImages.length).toBeLessThanOrEqual(8);
-    expect(createdImages.every(i => i.visible)).toBe(true);
+    expect(canvases).toEqual(['ambient.r6.mote', 'ambient.cloud']);
+    expect(createdImages.length).toBeLessThanOrEqual(19);
+    expect(createdImages.filter(i => i.visible).length).toBeGreaterThan(0);
     expect(createdRects[0]!.fillCalled).toBe(false);
     // 움직임 줄이기/가벼운 화면(light=true)에서는 모두 감춘다.
     layer.update(16, true);
@@ -402,6 +402,6 @@ describe('WP-C2-05 R6 외곽 바이옴 입자(50웨이브 틴트 무충돌)', ()
     };
     new AmbientLayer({ scene, bridge, projected: true } as never);
     expect(tints.length).toBeGreaterThan(0);
-    expect(new Set(tints)).toEqual(new Set([0xfde68a]));
+    expect(new Set(tints)).toEqual(new Set([0xfde29c]));
   });
 });
