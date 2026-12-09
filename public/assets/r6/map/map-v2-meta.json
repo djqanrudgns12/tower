@@ -26,7 +26,7 @@
     "worldY": 423.947,
     "displayW": 91.25,
     "displayH": 91.228,
-    "bytes": 17650,
+    "bytes": 16888,
     "vramBytes": 262144
   },
   "gateFront": {
@@ -43,7 +43,7 @@
     "worldY": 421.808,
     "displayW": 91.25,
     "displayH": 91.228,
-    "bytes": 12038,
+    "bytes": 11020,
     "vramBytes": 262144
   },
   "aura": {
@@ -126,22 +126,75 @@
       ]
     }
   },
+  "biomePads": {
+    "river": true,
+    "ochre": true,
+    "snow": true
+  },
   "roadSamples": {
     "meadow-day": {
       "meanRgb": [
-        189,
-        194,
+        188,
+        193,
         186
       ],
-      "hex": "#BDC2BA"
+      "hex": "#BCC1BA"
     },
     "meadow-dark": {
+      "meanRgb": [
+        58,
+        72,
+        86
+      ],
+      "hex": "#3A4856"
+    },
+    "river-day": {
+      "meanRgb": [
+        178,
+        191,
+        188
+      ],
+      "hex": "#B2BFBC"
+    },
+    "river-dark": {
       "meanRgb": [
         58,
         72,
         85
       ],
       "hex": "#3A4855"
+    },
+    "ochre-day": {
+      "meanRgb": [
+        199,
+        176,
+        149
+      ],
+      "hex": "#C7B095"
+    },
+    "ochre-dark": {
+      "meanRgb": [
+        71,
+        56,
+        48
+      ],
+      "hex": "#473830"
+    },
+    "snow-day": {
+      "meanRgb": [
+        177,
+        188,
+        198
+      ],
+      "hex": "#B1BCC6"
+    },
+    "snow-dark": {
+      "meanRgb": [
+        61,
+        78,
+        97
+      ],
+      "hex": "#3D4E61"
     }
   },
   "lanternSpots": [
@@ -187,6 +240,177 @@
       "kind": "stream"
     }
   ],
+  "biomes": {
+    "meadow": {
+      "lanternSpots": [
+        [
+          1.55,
+          0.55
+        ],
+        [
+          5.0,
+          2.38
+        ],
+        [
+          10.25,
+          2.38
+        ],
+        [
+          7.45,
+          4.38
+        ],
+        [
+          7.2,
+          6.38
+        ],
+        [
+          13.45,
+          6.45
+        ]
+      ],
+      "waterSpots": [
+        {
+          "x": 4.95,
+          "y": 9.85,
+          "kind": "waterfall"
+        },
+        {
+          "x": 5.85,
+          "y": 10.2,
+          "kind": "stream"
+        },
+        {
+          "x": 6.95,
+          "y": 10.55,
+          "kind": "stream"
+        }
+      ]
+    },
+    "river": {
+      "lanternSpots": [
+        [
+          1.55,
+          0.55
+        ],
+        [
+          5.0,
+          2.38
+        ],
+        [
+          10.25,
+          2.38
+        ],
+        [
+          7.45,
+          4.38
+        ],
+        [
+          7.2,
+          6.38
+        ],
+        [
+          13.45,
+          6.45
+        ]
+      ],
+      "waterSpots": [
+        {
+          "x": 7.5,
+          "y": -0.45,
+          "kind": "waterfall"
+        },
+        {
+          "x": 7.25,
+          "y": 2.45,
+          "kind": "stream"
+        },
+        {
+          "x": 6.35,
+          "y": 4.45,
+          "kind": "stream"
+        },
+        {
+          "x": 5.95,
+          "y": 6.45,
+          "kind": "stream"
+        },
+        {
+          "x": 4.8,
+          "y": 9.65,
+          "kind": "waterfall"
+        }
+      ]
+    },
+    "ochre": {
+      "lanternSpots": [
+        [
+          1.55,
+          0.55
+        ],
+        [
+          5.0,
+          2.38
+        ],
+        [
+          10.25,
+          2.38
+        ],
+        [
+          7.45,
+          4.38
+        ],
+        [
+          7.2,
+          6.38
+        ],
+        [
+          13.45,
+          6.45
+        ]
+      ],
+      "waterSpots": []
+    },
+    "snow": {
+      "lanternSpots": [
+        [
+          1.55,
+          0.55
+        ],
+        [
+          5.0,
+          2.38
+        ],
+        [
+          10.25,
+          2.38
+        ],
+        [
+          7.45,
+          4.38
+        ],
+        [
+          7.2,
+          6.38
+        ],
+        [
+          13.45,
+          6.45
+        ]
+      ],
+      "waterSpots": [
+        {
+          "x": 6.1,
+          "y": 10.15,
+          "kind": "stream"
+        },
+        {
+          "x": 7.75,
+          "y": 10.45,
+          "kind": "waterfall"
+        }
+      ]
+    }
+  },
   "pads": {
     "meadow-pads.webp": {
       "size": [
@@ -215,6 +439,90 @@
         96
       ],
       "vramBytes": 98304
+    },
+    "river-pads.webp": {
+      "size": [
+        128,
+        48
+      ],
+      "vramBytes": 24576
+    },
+    "river-pads-2x.webp": {
+      "size": [
+        256,
+        96
+      ],
+      "vramBytes": 98304
+    },
+    "river-pads-dark.webp": {
+      "size": [
+        128,
+        48
+      ],
+      "vramBytes": 24576
+    },
+    "river-pads-dark-2x.webp": {
+      "size": [
+        256,
+        96
+      ],
+      "vramBytes": 98304
+    },
+    "ochre-pads.webp": {
+      "size": [
+        128,
+        48
+      ],
+      "vramBytes": 24576
+    },
+    "ochre-pads-2x.webp": {
+      "size": [
+        256,
+        96
+      ],
+      "vramBytes": 98304
+    },
+    "ochre-pads-dark.webp": {
+      "size": [
+        128,
+        48
+      ],
+      "vramBytes": 24576
+    },
+    "ochre-pads-dark-2x.webp": {
+      "size": [
+        256,
+        96
+      ],
+      "vramBytes": 98304
+    },
+    "snow-pads.webp": {
+      "size": [
+        128,
+        48
+      ],
+      "vramBytes": 24576
+    },
+    "snow-pads-2x.webp": {
+      "size": [
+        256,
+        96
+      ],
+      "vramBytes": 98304
+    },
+    "snow-pads-dark.webp": {
+      "size": [
+        128,
+        48
+      ],
+      "vramBytes": 24576
+    },
+    "snow-pads-dark-2x.webp": {
+      "size": [
+        256,
+        96
+      ],
+      "vramBytes": 98304
     }
   },
   "terrains": {
@@ -225,7 +533,7 @@
           1440,
           896
         ],
-        "bytes": 84936,
+        "bytes": 79966,
         "vramBytes": 5160960
       },
       "2x": {
@@ -234,7 +542,7 @@
           2048,
           1274
         ],
-        "bytes": 151970,
+        "bytes": 148576,
         "vramBytes": 10436608
       }
     },
@@ -245,7 +553,7 @@
           1440,
           896
         ],
-        "bytes": 59038,
+        "bytes": 58316,
         "vramBytes": 5160960
       },
       "2x": {
@@ -254,7 +562,7 @@
           2048,
           1274
         ],
-        "bytes": 108524,
+        "bytes": 106988,
         "vramBytes": 10436608
       }
     },
@@ -262,120 +570,120 @@
       "1x": {
         "file": "river-day-1x.webp",
         "size": [
-          1492,
-          934
+          1440,
+          896
         ],
-        "bytes": 201062,
-        "vramBytes": 5574112
+        "bytes": 87362,
+        "vramBytes": 5160960
       },
       "2x": {
         "file": "river-day-2x.webp",
         "size": [
-          2090,
-          1308
+          2048,
+          1274
         ],
-        "bytes": 362414,
-        "vramBytes": 10934880
+        "bytes": 156994,
+        "vramBytes": 10436608
       }
     },
     "river-dark": {
       "1x": {
         "file": "river-dark-1x.webp",
         "size": [
-          1492,
-          934
+          1440,
+          896
         ],
-        "bytes": 144830,
-        "vramBytes": 5574112
+        "bytes": 68518,
+        "vramBytes": 5160960
       },
       "2x": {
         "file": "river-dark-2x.webp",
         "size": [
-          2090,
-          1308
+          2048,
+          1274
         ],
-        "bytes": 265728,
-        "vramBytes": 10934880
+        "bytes": 115904,
+        "vramBytes": 10436608
       }
     },
     "ochre-day": {
       "1x": {
         "file": "ochre-day-1x.webp",
         "size": [
-          1492,
-          934
+          1440,
+          896
         ],
-        "bytes": 210960,
-        "vramBytes": 5574112
+        "bytes": 75130,
+        "vramBytes": 5160960
       },
       "2x": {
         "file": "ochre-day-2x.webp",
         "size": [
-          2090,
-          1308
+          2048,
+          1274
         ],
-        "bytes": 359564,
-        "vramBytes": 10934880
+        "bytes": 138620,
+        "vramBytes": 10436608
       }
     },
     "ochre-dark": {
       "1x": {
         "file": "ochre-dark-1x.webp",
         "size": [
-          1492,
-          934
+          1440,
+          896
         ],
-        "bytes": 135388,
-        "vramBytes": 5574112
+        "bytes": 47698,
+        "vramBytes": 5160960
       },
       "2x": {
         "file": "ochre-dark-2x.webp",
         "size": [
-          2090,
-          1308
+          2048,
+          1274
         ],
-        "bytes": 251098,
-        "vramBytes": 10934880
+        "bytes": 88176,
+        "vramBytes": 10436608
       }
     },
     "snow-day": {
       "1x": {
         "file": "snow-day-1x.webp",
         "size": [
-          1492,
-          934
+          1440,
+          896
         ],
-        "bytes": 205612,
-        "vramBytes": 5574112
+        "bytes": 63404,
+        "vramBytes": 5160960
       },
       "2x": {
         "file": "snow-day-2x.webp",
         "size": [
-          2090,
-          1308
+          2048,
+          1274
         ],
-        "bytes": 363758,
-        "vramBytes": 10934880
+        "bytes": 111864,
+        "vramBytes": 10436608
       }
     },
     "snow-dark": {
       "1x": {
         "file": "snow-dark-1x.webp",
         "size": [
-          1492,
-          934
+          1440,
+          896
         ],
-        "bytes": 146994,
-        "vramBytes": 5574112
+        "bytes": 60628,
+        "vramBytes": 5160960
       },
       "2x": {
         "file": "snow-dark-2x.webp",
         "size": [
-          2090,
-          1308
+          2048,
+          1274
         ],
-        "bytes": 255222,
-        "vramBytes": 10934880
+        "bytes": 110122,
+        "vramBytes": 10436608
       }
     }
   }

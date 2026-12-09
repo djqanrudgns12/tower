@@ -33,11 +33,46 @@ LANTERN_SPOTS: tuple[tuple[float, float], ...] = (
     (13.45, 6.45),
 )
 
-# 좌하단 계곡 수로·폭포 좌표
 MEADOW_WATER_SPOTS: tuple[dict, ...] = (
     {"x": 4.95, "y": 9.85, "kind": "waterfall"},
     {"x": 5.85, "y": 10.20, "kind": "stream"},
     {"x": 6.95, "y": 10.55, "kind": "stream"},
+)
+
+RIVER_WATER_SPOTS: tuple[dict, ...] = (
+    {"x": 7.50, "y": -0.45, "kind": "waterfall"},
+    {"x": 7.25, "y": 2.45, "kind": "stream"},
+    {"x": 6.35, "y": 4.45, "kind": "stream"},
+    {"x": 5.95, "y": 6.45, "kind": "stream"},
+    {"x": 4.80, "y": 9.65, "kind": "waterfall"},
+)
+
+OCHRE_WATER_SPOTS: tuple[dict, ...] = ()
+
+SNOW_WATER_SPOTS: tuple[dict, ...] = (
+    {"x": 6.10, "y": 10.15, "kind": "stream"},
+    {"x": 7.75, "y": 10.45, "kind": "waterfall"},
+)
+
+BIOME_WATER_SPOTS: dict[str, tuple[dict, ...]] = {
+    "meadow": MEADOW_WATER_SPOTS,
+    "river": RIVER_WATER_SPOTS,
+    "ochre": OCHRE_WATER_SPOTS,
+    "snow": SNOW_WATER_SPOTS,
+}
+
+# 4학년(river) 남북 S-커브 운하 중심선(화면 바깥까지 연장해 직선 절단면 제거, 등불·20개 슬롯과 비충돌)
+RIVER_CANAL_PTS: tuple[tuple[float, float], ...] = (
+    (9.40, -7.80),
+    (7.85, -4.60),
+    (7.55, -1.20),
+    (7.45, 0.50),
+    (7.25, 2.50),
+    (6.40, 4.50),
+    (5.95, 6.50),
+    (5.55, 9.35),
+    (6.25, 11.40),
+    (7.60, 14.20),
 )
 
 
@@ -186,12 +221,94 @@ def _assign_mat(obj: bpy.types.Object, mats: list[bpy.types.Material]):
         obj.data.materials.append(m)
 
 
+def _polyline_dist(x: float, y: float, pts: tuple[tuple[float, float], ...]) -> float:
+    best = 1e9
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        d = _seg_dist(x, y, ax, ay, bx, by)
+        if d < best:
+            best = d
+    return best
+
+
+def river_height(x: float, y: float, sculpt: float) -> float:
+    """4학년 청류 수로 고도: 남북 관통 운하(도로 다리 아래 통과) + 남서/북동 습윤 구릉."""
+    d_canal = _polyline_dist(x, y, RIVER_CANAL_PTS)
+    # 도로 교차 지점에서도 운하가 다리 아래로 통과할 수 있게 운하 중심부는 항상 깊이 파낸다
+    canal_carve = 0.68 * (1.0 - smoothstep(0.24, 0.72, d_canal))
+    trib_d = _seg_dist(x, y, 0.60, 8.60, 5.75, 9.95)
+    trib_carve = 0.58 * (1.0 - smoothstep(0.22, 0.68, trib_d))
+
+    mounds = (
+        0.54 * math.exp(-((x - 14.5) / 3.2) ** 2 - ((y - (-2.2)) / 2.2) ** 2)
+        + 0.44 * math.exp(-((x - 1.2) / 2.8) ** 2 - ((y - (-2.5)) / 1.9) ** 2)
+        + 0.38 * math.exp(-((x - 15.8) / 2.4) ** 2 - ((y - 4.8)) ** 2)
+        + 0.32 * math.exp(-((x - 9.8) / 2.2) ** 2 - ((y - 10.6) / 1.6) ** 2)
+    )
+    out_drop = (
+        0.50 * smoothstep(0.0, 2.2, max(0.0, -0.8 - x))
+        + 0.42 * smoothstep(0.0, 2.2, max(0.0, -0.9 - y))
+        + 0.58 * smoothstep(0.0, 2.3, max(0.0, y - 9.2))
+        + 0.48 * smoothstep(0.0, 2.3, max(0.0, x - 15.5))
+    )
+    base_z = sculpt * _smooth_terrace(mounds - out_drop, step=0.26, sharpness=3.5)
+    # 도로 아래 통과 교량 구간만 sculpt를 우회해 -0.58 깊이를 확보(단, 슬롯 중심 d_slot>=0.85 유지)
+    return base_z - max(canal_carve, trib_carve) + 0.025 * sculpt * math.sin(0.8 * x - 0.6 * y)
+
+
+def ochre_height(x: float, y: float, sculpt: float) -> float:
+    """5학년 황토 분지 고도: 각진 적갈색 단층 메사(Mesa) & 건조 협곡."""
+    mesas = (
+        0.78 * math.exp(-((x - 1.5) / 2.4) ** 2 - ((y - (-2.6)) / 1.8) ** 2)
+        + 0.84 * math.exp(-((x - 11.8) / 2.8) ** 2 - ((y - (-2.4)) / 1.9) ** 2)
+        + 0.72 * math.exp(-((x - 16.0) / 2.3) ** 2 - ((y - 2.6) / 2.1) ** 2)
+        + 0.62 * math.exp(-((x - 13.4) / 2.5) ** 2 - ((y - 9.8) / 1.6) ** 2)
+    )
+    canyon_sw = 0.74 * (1.0 - smoothstep(0.32, 0.96, _seg_dist(x, y, 1.4, 8.6, 5.2, 11.4)))
+    canyon_ne = 0.60 * (1.0 - smoothstep(0.28, 0.85, _seg_dist(x, y, 14.8, -3.5, 16.5, 0.5)))
+    raw = _smooth_terrace(mesas - canyon_sw - canyon_ne, step=0.22, sharpness=8.2)
+    out_drop = (
+        0.55 * smoothstep(0.0, 2.0, max(0.0, -1.0 - x))
+        + 0.45 * smoothstep(0.0, 2.0, max(0.0, -1.1 - y))
+        + 0.62 * smoothstep(0.0, 2.1, max(0.0, y - 9.3))
+        + 0.52 * smoothstep(0.0, 2.0, max(0.0, x - 15.6))
+    )
+    return sculpt * (raw - _smooth_terrace(out_drop, step=0.22, sharpness=7.5))
+
+
+def snow_height(x: float, y: float, sculpt: float) -> float:
+    """6학년 설원 성채 고도: 직각 계단식 화강암 방벽 축대 & 남측 빙하 크레바스."""
+    bastions = (
+        0.74 * math.exp(-((x - (-0.8)) / 2.1) ** 2 - ((y - 0.5) / 2.0) ** 2)
+        + 0.80 * math.exp(-((x - 8.8) / 3.0) ** 2 - ((y - (-2.8)) / 1.8) ** 2)
+        + 0.72 * math.exp(-((x - 15.6) / 2.2) ** 2 - ((y - 5.0) / 2.4) ** 2)
+        + 0.64 * math.exp(-((x - 11.8) / 2.4) ** 2 - ((y - 9.9) / 1.6) ** 2)
+    )
+    crevasse = 0.78 * (1.0 - smoothstep(0.28, 0.90, _seg_dist(x, y, 4.9, 9.8, 9.5, 10.9)))
+    out_drop = (
+        0.52 * smoothstep(0.0, 2.0, max(0.0, -1.0 - x))
+        + 0.48 * smoothstep(0.0, 2.0, max(0.0, -1.0 - y))
+        + 0.60 * smoothstep(0.0, 2.2, max(0.0, y - 9.3))
+        + 0.50 * smoothstep(0.0, 2.0, max(0.0, x - 15.6))
+    )
+    raw = _smooth_terrace(bastions - crevasse - out_drop, step=0.25, sharpness=6.8)
+    snow_drift = 0.09 * math.sin(0.95 * x + 0.7 * y) + 0.05 * math.cos(1.6 * y - 0.8 * x)
+    return sculpt * (raw + snow_drift)
+
+
+BIOME_HEIGHT_FNS = {
+    "meadow": meadow_height,
+    "river": river_height,
+    "ochre": ochre_height,
+    "snow": snow_height,
+}
+
+
 def build_terrain_object(mats: dict, sculpt_fn, height_fn, col: bpy.types.Collection) -> bpy.types.Object:
-    """연속 Smooth SDF 고원 지형 메쉬를 생성한다."""
+    """연속 Smooth SDF 고원 지형 메쉬를 생성한다(홈 프리뷰 960×576 모서리까지 완전 충진)."""
     bm = bmesh.new()
-    step = 0.17
-    xs = [round(-8.4 + i * step, 4) for i in range(int((24.6 - (-8.4)) / step) + 1)]
-    ys = [round(-8.4 + j * step, 4) for j in range(int((16.8 - (-8.4)) / step) + 1)]
+    step = 0.21
+    xs = [round(-11.5 + i * step, 4) for i in range(int((27.5 - (-11.5)) / step) + 1)]
+    ys = [round(-11.5 + j * step, 4) for j in range(int((19.5 - (-11.5)) / step) + 1)]
     grid = []
     for x in xs:
         row = []
@@ -330,6 +447,10 @@ def _add_bevel_box(bm: bmesh.types.BMesh, x: float, y: float, w: float, h: float
         v.co.x = v.co.x * sx + x
         v.co.y = v.co.y * sy - y
         v.co.z = v.co.z * sz + cz
+    # bevel 전에 원래 면의 material_index를 먼저 지정해야 새로 분할된 중앙 면이 mat_idx를 상속한다!
+    for f in faces:
+        f.material_index = mat_idx
+        f.smooth = True
     extra_faces = []
     if bevel > 0.0:
         bev = bmesh.ops.bevel(bm, geom=edges, offset=min(bevel, sx * 0.28, sy * 0.28, sz * 0.28), segments=2, affect="EDGES", clamp_overlap=True)
@@ -535,6 +656,317 @@ def build_meadow_props(mats: dict, sculpt_fn, col: bpy.types.Collection, include
         mats["pad_socket"], mats["flower_white"], mats["flower_gold"],
     ] if len(mats) > 1 else [mats["road"]] * 15
     return _link_bmesh(bm, "V7_초원소품", prop_mats, col, smooth=True)
+
+
+def _add_sockets_and_lanterns(bm: bmesh.types.BMesh, height_fn, sculpt_fn, socket_mi: int, rock_mi: int, trim_mi: int, lantern_mi: int, include_sockets: bool):
+    if include_sockets:
+        hex_r = SPEC["padRadius"] * 1.03
+        hex_pts = [tuple((RIGHT * math.cos(a) - BACK * math.sin(a))[:2]) for i in range(6) for a in (i * math.tau / 6,)]
+        for slot in PLATEAU["slots"]:
+            sx, sy = slot["x"] + 0.5, slot["y"] + 0.5
+            base_verts = [bm.verts.new((sx + px * hex_r, -sy + py * hex_r, 0.002)) for px, py in hex_pts]
+            f = bm.faces.new(base_verts)
+            f.material_index = socket_mi
+            f.smooth = False
+    for lx, ly in LANTERN_SPOTS:
+        lz = height_fn(lx, ly, sculpt_fn(lx, ly))
+        _add_bevel_box(bm, lx, ly, 0.18, 0.18, lz - 0.03, lz + 0.07, rock_mi, bevel=0.02)
+        _add_bevel_box(bm, lx, ly, 0.10, 0.10, lz + 0.07, lz + 0.26, trim_mi, bevel=0.015)
+        _add_bevel_box(bm, lx, ly, 0.14, 0.14, lz + 0.26, lz + 0.37, lantern_mi, bevel=0.025)
+        _add_bevel_box(bm, lx, ly, 0.20, 0.20, lz + 0.37, lz + 0.43, trim_mi, bevel=0.03)
+
+
+def _add_hangul_ga_stele(bm: bmesh.types.BMesh, mx: float, my: float, mz: float, trim_mi: int, slate_mi: int, cap_mi: int, rune_mi: int):
+    _add_bevel_box(bm, mx, my, 0.74, 0.60, mz - 0.08, mz + 0.11, trim_mi, bevel=0.03)
+    _add_bevel_box(bm, mx, my, 0.54, 0.42, mz + 0.11, mz + 0.62, slate_mi, bevel=0.04)
+    _add_bevel_box(bm, mx, my, 0.46, 0.36, mz + 0.62, mz + 0.70, cap_mi, bevel=0.025)
+    up_v = -BACK
+    center_g = Vector((mx, -my, mz + 0.725))
+
+    def _stroke(u0: float, v0: float, u1: float, v1: float, thickness: float = 0.034):
+        p0 = center_g + RIGHT * ((u0 + u1) * 0.5) + up_v * ((v0 + v1) * 0.5)
+        dx_u = abs(u1 - u0) + thickness
+        dy_v = abs(v1 - v0) + thickness
+        pts2d = [
+            p0 - RIGHT * (dx_u * 0.5) - up_v * (dy_v * 0.5),
+            p0 + RIGHT * (dx_u * 0.5) - up_v * (dy_v * 0.5),
+            p0 + RIGHT * (dx_u * 0.5) + up_v * (dy_v * 0.5),
+            p0 - RIGHT * (dx_u * 0.5) + up_v * (dy_v * 0.5),
+        ]
+        bot = [bm.verts.new(pt + Vector((0, 0, -0.015))) for pt in pts2d]
+        top = [bm.verts.new(pt + Vector((0, 0, 0.024))) for pt in pts2d]
+        f_top = bm.faces.new(top)
+        f_top.material_index = rune_mi
+        for k in range(4):
+            nk = (k + 1) % 4
+            fs = bm.faces.new((bot[k], bot[nk], top[nk], top[k]))
+            fs.material_index = rune_mi
+
+    _stroke(-0.14, 0.08, -0.01, 0.08)
+    _stroke(-0.025, 0.08, -0.025, -0.08)
+    _stroke(0.065, 0.11, 0.065, -0.11)
+    _stroke(0.065, 0.0, 0.145, 0.0)
+
+
+def _add_cylinder_prism(bm: bmesh.types.BMesh, cx: float, cy: float, z0: float, z1: float, r_bot: float, r_top: float, segs: int, mat_idx: int, tilt_x: float = 0.0, tilt_y: float = 0.0):
+    ret = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segs, radius1=r_bot, radius2=r_top, depth=z1 - z0)
+    verts = ret["verts"]
+    faces = list({f for v in verts for f in v.link_faces})
+    cz = (z0 + z1) * 0.5
+    rot = Euler((tilt_x, tilt_y, 0.0)).to_matrix()
+    for v in verts:
+        p = rot @ v.co
+        v.co = Vector((p.x + cx, p.y - cy, p.z + cz))
+    for f in faces:
+        f.material_index = mat_idx
+        f.smooth = False
+
+
+def build_river_props(mats: dict, sculpt_fn, col: bpy.types.Collection, include_sockets: bool = True):
+    """4학년 청류 수로 전용 소품(S-커브 운하 · 도로 위 3대 석조 교량 · 물레방아 수차 · 연잎 · 버드나무 · 석비)."""
+    bm = bmesh.new()
+    gz = lambda x, y: river_height(x, y, sculpt_fn(x, y))
+    _add_sockets_and_lanterns(bm, river_height, sculpt_fn, 12, 3, 4, 5, include_sockets)
+
+    # 1) 남북 관통 S-커브 에메랄드 운하 + 지류 수로
+    c_vecs = [Vector(pt) for pt in RIVER_CANAL_PTS]
+    c_edges = [_road_edge_points(c_vecs, off) for off in (-0.52, -0.16, 0.16, 0.52)]
+    c_grid = [[bm.verts.new(xyz(p.x, p.y, -0.44)) for p in row] for row in c_edges]
+    for r_i in range(3):
+        mi = 7 if r_i == 1 else 6
+        for k in range(len(c_vecs) - 1):
+            f = bm.faces.new((c_grid[r_i][k], c_grid[r_i + 1][k], c_grid[r_i + 1][k + 1], c_grid[r_i][k + 1]))
+            f.material_index = mi
+            f.smooth = True
+
+    trib_vecs = [Vector((0.60, 8.60)), Vector((2.75, 9.20)), Vector((4.25, 9.55)), Vector((5.85, 9.95))]
+    t_edges = [_road_edge_points(trib_vecs, off) for off in (-0.42, -0.14, 0.14, 0.42)]
+    t_grid = [[bm.verts.new(xyz(p.x, p.y, -0.42)) for p in row] for row in t_edges]
+    for r_i in range(3):
+        mi = 7 if r_i == 1 else 6
+        for k in range(len(trib_vecs) - 1):
+            f = bm.faces.new((t_grid[r_i][k], t_grid[r_i + 1][k], t_grid[r_i + 1][k + 1], t_grid[r_i][k + 1]))
+            f.material_index = mi
+            f.smooth = True
+
+    # 2) 도로 3곳 교차 아치 교량(교각 + 도로 옆 낮은 석조 난간, 통행 경로 0가림)
+    for bx, by in ((7.38, 1.50), (6.82, 3.50), (6.18, 5.50)):
+        _add_bevel_box(bm, bx - 0.54, by, 0.22, 0.88, -0.58, -0.02, 4, bevel=0.02)
+        _add_bevel_box(bm, bx + 0.54, by, 0.22, 0.88, -0.58, -0.02, 4, bevel=0.02)
+        _add_bevel_box(bm, bx, by - 0.355, 1.16, 0.08, 0.015, 0.105, 8, bevel=0.015)
+        _add_bevel_box(bm, bx, by + 0.355, 1.16, 0.08, 0.015, 0.105, 8, bevel=0.015)
+
+    # 3) 좌하단 목조 물레방아 수차 건축물 (4.65, 9.15) & 남서 폭포 거품
+    wx, wy = 4.65, 9.05
+    wz = -0.10
+    _add_bevel_box(bm, wx, wy - 0.30, 0.72, 0.48, wz - 0.35, wz + 0.34, 2, bevel=0.02)
+    _add_bevel_box(bm, wx, wy - 0.30, 0.84, 0.58, wz + 0.34, wz + 0.48, 8, bevel=0.025)
+    # 원형 수차 바퀴 (12날개 느낌의 팔각 링 + 허브)
+    _add_cylinder_prism(bm, wx, wy + 0.05, wz + 0.04, wz + 0.14, 0.32, 0.32, 12, 2, tilt_x=math.pi / 2)
+    _add_uv_sphere_blob(bm, (4.85, 9.72, -0.37), (0.34, 0.28, 0.12), 7, subdiv=2, seed=301)
+    _add_uv_sphere_blob(bm, (7.50, -0.35, -0.38), (0.28, 0.24, 0.10), 7, subdiv=2, seed=302)
+
+    # 4) 수면 연잎(초록 원반) & 연꽃
+    for li, (lx, ly) in enumerate(((7.2, 2.3), (6.5, 4.3), (5.8, 6.7), (5.6, 8.6), (3.8, 9.5), (6.1, 10.6))):
+        for k in range(3):
+            ox, oy = lx + math.cos(k * 2.1 + li) * 0.18, ly + math.sin(k * 2.1 + li) * 0.16
+            _add_cylinder_prism(bm, ox, oy, -0.43, -0.415, 0.095, 0.095, 10, 1)
+        _add_uv_sphere_blob(bm, (lx + 0.06, ly, -0.405), (0.045, 0.045, 0.03), 13 if li % 2 == 0 else 14, subdiv=1, seed=li + 50)
+
+    # 5) 늘어진 버드나무 (낮고 풍성한 다층 수관, meadow 나무 좌표와 완벽 분리)
+    willows = (
+        (-0.85, 6.20, 0.48), (1.05, -1.85, 0.46), (5.20, -2.55, 0.46),
+        (11.30, -2.40, 0.48), (14.80, 1.45, 0.50), (15.70, 6.45, 0.46),
+        (2.35, 10.30, 0.48), (8.70, 9.95, 0.48), (13.45, 9.90, 0.44),
+        (-1.15, 0.85, 0.44), (14.20, -1.35, 0.44), (9.80, 10.95, 0.44),
+    )
+    for idx, (tx, ty, r) in enumerate(willows):
+        tz = gz(tx, ty)
+        _add_cone_tier(bm, tx, ty, tz - 0.06, tz + 0.22, r * 0.17, r * 0.11, 8, 2)
+        _add_uv_sphere_blob(bm, (tx, ty, tz + 0.30), (r * 1.05, r * 0.95, r * 0.52), 0, subdiv=2, seed=400 + idx)
+        _add_uv_sphere_blob(bm, (tx - r * 0.32, ty + r * 0.24, tz + 0.26), (r * 0.68, r * 0.65, r * 0.55), 1, subdiv=2, seed=420 + idx)
+        _add_uv_sphere_blob(bm, (tx + r * 0.30, ty - r * 0.20, tz + 0.32), (r * 0.70, r * 0.64, r * 0.52), 1, subdiv=2, seed=440 + idx)
+
+    # 6) 이끼 낀 수변 바위 군락
+    for ci, (rx, ry) in enumerate((
+        (6.75, -1.35), (8.25, -0.35), (5.05, 8.35), (6.55, 8.85),
+        (3.15, 9.00), (15.10, 4.10), (0.65, 7.60), (11.95, 10.45),
+    )):
+        for j, (dx, dy, sr) in enumerate(((-0.14, -0.08, 0.22), (0.10, 0.06, 0.26), (0.02, -0.14, 0.15))):
+            bgz = gz(rx + dx, ry + dy)
+            _add_uv_sphere_blob(bm, (rx + dx, ry + dy, bgz + sr * 0.25), (sr * 0.9, sr * 0.78, sr * 0.58), 3, subdiv=1, seed=500 + ci * 5 + j)
+
+    # 7) '가' 석비 (우하단 강 건너 9.45, 9.95)
+    mx, my = 9.45, 9.95
+    _add_hangul_ga_stele(bm, mx, my, gz(mx, my), 4, 10, 8, 11)
+
+    prop_mats = [
+        mats["foliage_lo"], mats["foliage_hi"], mats["trunk"], mats["rock"],
+        mats["gate_trim"], mats["lantern"], mats["water"], mats["water_foam"],
+        mats["curb"], mats["road"], mats["slate"], mats["portal_core"],
+        mats["pad_socket"], mats["flower_white"], mats["flower_gold"],
+    ] if len(mats) > 1 else [mats["road"]] * 15
+    return _link_bmesh(bm, "V7_수로소품", prop_mats, col, smooth=True)
+
+
+def build_ochre_props(mats: dict, sculpt_fn, col: bpy.types.Collection, include_sockets: bool = True):
+    """5학년 황토 분지 전용 소품(사암 자연 아치 · 선돌 모뉴먼트 · 협곡 목석교 · 우산 아카시아 · 사암 '가' 석비)."""
+    bm = bmesh.new()
+    gz = lambda x, y: ochre_height(x, y, sculpt_fn(x, y))
+    _add_sockets_and_lanterns(bm, ochre_height, sculpt_fn, 12, 3, 4, 5, include_sockets)
+
+    # 1) 풍화 적갈 사암 자연 아치 2곳 (북동 11.4,-2.1 / 남서 3.4,9.8)
+    for ax, ay, yaw in ((11.4, -2.05, 0.35), (3.5, 9.75, -0.4)):
+        az = gz(ax, ay)
+        px_off, py_off = math.cos(yaw) * 0.56, math.sin(yaw) * 0.56
+        _add_bevel_box(bm, ax - px_off, ay - py_off, 0.42, 0.38, az - 0.15, az + 0.58, 3, bevel=0.06)
+        _add_bevel_box(bm, ax + px_off, ay + py_off, 0.42, 0.38, az - 0.15, az + 0.58, 3, bevel=0.06)
+        _add_bevel_box(bm, ax, ay, 1.48, 0.42, az + 0.52, az + 0.78, 10, bevel=0.08)
+
+    # 2) 고대 사암 선돌 원형 군락 (북쪽 4.6,-2.0 & 남동 12.8,9.8)
+    for cx, cy, base_r in ((4.6, -2.0, 0.75), (12.8, 9.8, 0.72)):
+        for k in range(5):
+            ang = k * math.tau / 5 + 0.3
+            sx, sy = cx + math.cos(ang) * base_r, cy + math.sin(ang) * base_r * 0.8
+            sz = gz(sx, sy)
+            h = 0.46 + (k % 3) * 0.14
+            _add_cylinder_prism(bm, sx, sy, sz - 0.08, sz + h, 0.16, 0.11, 6, 3 if k % 2 == 0 else 10, tilt_x=0.06 * math.sin(k), tilt_y=0.06 * math.cos(k))
+
+    # 3) 남서 건조 협곡 목석교 (2.8, 8.95)
+    bx, by = 2.85, 8.95
+    _add_bevel_box(bm, bx, by - 0.50, 0.52, 0.24, -0.78, -0.22, 3, bevel=0.04)
+    _add_bevel_box(bm, bx, by + 0.50, 0.52, 0.24, -0.78, -0.22, 3, bevel=0.04)
+    _add_bevel_box(bm, bx, by, 0.48, 1.18, -0.26, -0.14, 2, bevel=0.025)
+    for beam_y in (-0.35, 0.0, 0.35):
+        _add_bevel_box(bm, bx, by + beam_y, 0.54, 0.10, -0.15, -0.10, 8, bevel=0.015)
+
+    # 4) 넓은 우산형 건조 아카시아 관목 (meadow/river와 겹치지 않는 좌표)
+    acacias = (
+        (-1.10, 5.10, 0.52), (1.35, -2.35, 0.56), (7.60, -2.95, 0.54),
+        (14.55, 0.65, 0.52), (16.10, 4.30, 0.55), (15.40, 9.05, 0.52),
+        (0.95, 9.15, 0.50), (7.80, 10.65, 0.54), (10.50, 9.65, 0.48),
+        (3.75, 2.48, 0.36), (14.90, -0.45, 0.44),
+    )
+    for idx, (ax, ay, r) in enumerate(acacias):
+        az = gz(ax, ay)
+        _add_cone_tier(bm, ax, ay, az - 0.06, az + 0.34, r * 0.14, r * 0.08, 7, 2)
+        _add_uv_sphere_blob(bm, (ax, ay, az + 0.36), (r * 1.18, r * 0.96, r * 0.26), 0, subdiv=2, seed=600 + idx)
+        _add_uv_sphere_blob(bm, (ax + r * 0.35, ay - r * 0.18, az + 0.40), (r * 0.85, r * 0.72, r * 0.22), 1, subdiv=2, seed=620 + idx)
+
+    # 5) 붉은 사암 암석 노두 & 사막 풀꽃 (우하단 성문 출구 비침범)
+    for ci, (rx, ry) in enumerate((
+        (0.55, -0.95), (9.30, -1.95), (15.30, 1.95), (15.35, 8.25),
+        (5.40, 10.40), (8.95, 10.20), (-0.75, 2.55), (11.50, 10.70),
+    )):
+        for j, (dx, dy, sr) in enumerate(((-0.18, 0.06, 0.26), (0.12, -0.05, 0.32), (0.0, 0.16, 0.18))):
+            _add_bevel_box(bm, rx + dx, ry + dy, sr * 1.4, sr * 1.1, gz(rx + dx, ry + dy) - 0.08, gz(rx + dx, ry + dy) + sr * 0.75, 3, bevel=0.05)
+
+    for fi, (fx, fy) in enumerate(((4.2, 2.3), (10.8, 2.4), (3.8, 4.4), (11.8, 4.6), (6.3, 6.4), (13.6, 6.7))):
+        for k in range(4):
+            ang = k * 1.57 + fi
+            ox, oy = fx + math.cos(ang) * 0.18, fy + math.sin(ang) * 0.15
+            _add_uv_sphere_blob(bm, (ox, oy, gz(ox, oy) + 0.03), (0.045, 0.045, 0.035), 14, subdiv=1, seed=700 + fi + k)
+
+    # 6) 사암 '가' 석비 (6.20, 10.30)
+    mx, my = 6.20, 10.30
+    _add_hangul_ga_stele(bm, mx, my, gz(mx, my), 4, 10, 8, 11)
+
+    prop_mats = [
+        mats["foliage_lo"], mats["foliage_hi"], mats["trunk"], mats["rock"],
+        mats["gate_trim"], mats["lantern"], mats["water"], mats["water_foam"],
+        mats["curb"], mats["road"], mats["slate"], mats["portal_core"],
+        mats["pad_socket"], mats["flower_white"], mats["flower_gold"],
+    ] if len(mats) > 1 else [mats["road"]] * 15
+    return _link_bmesh(bm, "V7_황토소품", prop_mats, col, smooth=True)
+
+
+def build_snow_props(mats: dict, sculpt_fn, col: bpy.types.Collection, include_sockets: bool = True):
+    """6학년 설원 성채 전용 소품(빙청 수정 첨탑 5군락 · 화강암 요새 성벽/망루 · 빙하 다리 · 설송 · 빙청 '가' 석비)."""
+    bm = bmesh.new()
+    gz = lambda x, y: snow_height(x, y, sculpt_fn(x, y))
+    _add_sockets_and_lanterns(bm, snow_height, sculpt_fn, 12, 3, 4, 5, include_sockets)
+
+    # 1) 반투명 빙청 수정 첨탑(Crystal Spires) 5군락
+    crystal_clusters = (
+        (2.45, -1.75), (9.45, -2.55), (15.65, 2.35), (4.65, 9.95), (12.45, 9.75),
+    )
+    for ci, (cx, cy) in enumerate(crystal_clusters):
+        cz = gz(cx, cy)
+        _add_bevel_box(bm, cx, cy, 0.65, 0.58, cz - 0.10, cz + 0.14, 3, bevel=0.05)
+        for j, (dx, dy, h, r, tx, ty) in enumerate((
+            (0.0, 0.0, 0.74, 0.15, 0.06, -0.05),
+            (-0.18, 0.12, 0.50, 0.11, -0.18, 0.14),
+            (0.19, -0.10, 0.46, 0.10, 0.16, 0.18),
+            (0.08, 0.18, 0.36, 0.085, 0.12, -0.20),
+        )):
+            _add_cylinder_prism(bm, cx + dx, cy + dy, cz + 0.04, cz + 0.04 + h, r, 0.015, 6, 6 if j < 2 else 7, tilt_x=tx, tilt_y=ty)
+
+    # 2) 화강암 설원 요새 성벽 & 성가퀴 블록 (북서 -0.95,0.2 / 북동 13.7,-0.7 / 남서 0.9,8.1 / 남동 15.5,7.1)
+    for wx, wy, ang in ((-0.95, 0.20, 0.25), (13.65, -0.80, -0.35), (0.85, 8.15, 0.15), (15.45, 7.10, -0.20)):
+        wz = gz(wx, wy)
+        _add_bevel_box(bm, wx, wy, 1.15, 0.44, wz - 0.12, wz + 0.44, 4, bevel=0.03)
+        for m_off in (-0.38, 0.0, 0.38):
+            _add_bevel_box(bm, wx + m_off * math.cos(ang), wy + m_off * math.sin(ang), 0.22, 0.34, wz + 0.44, wz + 0.58, 8, bevel=0.02)
+        _add_bevel_box(bm, wx, wy, 0.96, 0.38, wz + 0.42, wz + 0.48, 13, bevel=0.03)
+
+    # 3) 남측 얼어붙은 빙하 계곡 & 빙판 다리 & 빙하 호안 바위 (5.1..9.3, y=10.3)
+    ice_pts = [Vector((5.05, 9.92)), Vector((6.20, 10.22)), Vector((7.60, 10.58)), Vector((8.95, 10.88))]
+    i_edges = [_road_edge_points(ice_pts, off) for off in (-0.44, -0.15, 0.15, 0.44)]
+    i_grid = [[bm.verts.new(xyz(p.x, p.y, -0.44)) for p in row] for row in i_edges]
+    for r_i in range(3):
+        mi = 7 if r_i == 1 else 6
+        for k in range(len(ice_pts) - 1):
+            f = bm.faces.new((i_grid[r_i][k], i_grid[r_i + 1][k], i_grid[r_i + 1][k + 1], i_grid[r_i][k + 1]))
+            f.material_index = mi
+            f.smooth = True
+    for ri, (rx, ry, sr) in enumerate((
+        (5.00, 9.75, 0.34), (5.25, 10.22, 0.32), (8.95, 10.72, 0.36), (8.75, 11.15, 0.32),
+        (-1.40, 2.05, 0.34), (-1.15, 5.10, 0.30),
+    )):
+        rgz = gz(rx, ry)
+        _add_uv_sphere_blob(bm, (rx, ry, max(-0.38, rgz + sr * 0.22)), (sr * 0.9, sr * 0.8, sr * 0.62), 3, subdiv=1, seed=820 + ri)
+    bx, by = 7.40, 10.48
+    _add_bevel_box(bm, bx, by, 0.46, 1.10, -0.20, -0.06, 8, bevel=0.03)
+    _add_bevel_box(bm, bx - 0.18, by, 0.08, 1.04, -0.06, 0.04, 13, bevel=0.02)
+    _add_bevel_box(bm, bx + 0.18, by, 0.08, 1.04, -0.06, 0.04, 13, bevel=0.02)
+
+    # 4) 눈 덮인 설송 (4단 설송: 짙은 침엽층 아래 + 흰 눈 얹힌 윗층)
+    snow_pines = (
+        (-1.25, 3.60, 0.44), (5.85, -2.75, 0.48), (11.65, -2.05, 0.46),
+        (15.20, 0.15, 0.44), (16.25, 4.95, 0.48), (14.40, 9.95, 0.44),
+        (2.55, 10.45, 0.46), (9.80, 10.85, 0.44), (-0.85, 6.95, 0.42),
+        (3.85, -2.25, 0.42), (7.70, -3.45, 0.46),
+    )
+    for idx, (px, py, r) in enumerate(snow_pines):
+        pz = gz(px, py)
+        _add_cone_tier(bm, px, py, pz - 0.05, pz + 0.22, r * 0.15, r * 0.10, 8, 2)
+        for dz0, dz1, s0, s1, mi in (
+            (0.14, 0.36, 1.02, 0.42, 0),
+            (0.28, 0.44, 0.82, 0.34, 13),
+            (0.38, 0.56, 0.72, 0.24, 1),
+            (0.49, 0.72, 0.54, 0.05, 13),
+        ):
+            _add_cone_tier(bm, px, py, pz + dz0, pz + dz1, r * s0, r * s1, 9, mi)
+
+    # 5) 빙청 '가' 석비 (10.85, 9.75)
+    mx, my = 10.85, 9.75
+    _add_hangul_ga_stele(bm, mx, my, gz(mx, my), 4, 10, 8, 11)
+
+    prop_mats = [
+        mats["foliage_lo"], mats["foliage_hi"], mats["trunk"], mats["rock"],
+        mats["gate_trim"], mats["lantern"], mats["water"], mats["water_foam"],
+        mats["curb"], mats["road"], mats["slate"], mats["portal_core"],
+        mats["pad_socket"], mats["flower_white"], mats["flower_gold"],
+    ] if len(mats) > 1 else [mats["road"]] * 15
+    return _link_bmesh(bm, "V7_설원소품", prop_mats, col, smooth=True)
+
+
+BIOME_PROP_BUILDERS = {
+    "meadow": build_meadow_props,
+    "river": build_river_props,
+    "ochre": build_ochre_props,
+    "snow": build_snow_props,
+}
 
 
 def build_gate_v7(mats: dict) -> tuple[bpy.types.Object, bpy.types.Object]:

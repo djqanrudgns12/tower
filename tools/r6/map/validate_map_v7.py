@@ -41,7 +41,7 @@ def detect_edge_smear(
     margin: int = 48,
     min_run: int = 8,
     jump_thresh: float = 1.65,
-    ortho4_thresh: float = 2.0,
+    ortho4_thresh: float = 2.4,
     aniso_ratio: float = 1.8,
 ) -> list[dict]:
     """상·하·좌·우 가장자리에서 4행/4열 직교 변화량 이방성이 높은 줄 복제(smear) 구간을 찾는다."""
@@ -50,7 +50,10 @@ def detect_edge_smear(
     h, w, _ = arr.shape
     findings: list[dict] = []
 
-    def scan(diffs1: np.ndarray, jumps4: np.ndarray, orthos4: np.ndarray, edge_name: str, base_idx: int):
+    def scan(diffs1: np.ndarray, jumps4: np.ndarray, orthos4: np.ndarray, edge_name: str, base_idx: int, edge_len: int):
+        touches_border = lambda start_i, length: (
+            start_i <= 4 if edge_name in ("top", "left") else (base_idx + start_i + length) >= edge_len - 5
+        )
         run_start = None
         run_mads: list[float] = []
         for idx, (d1, j4, o4) in enumerate(zip(diffs1, jumps4, orthos4)):
@@ -62,7 +65,7 @@ def detect_edge_smear(
                 else:
                     run_mads.append(float(d1))
             else:
-                if run_start is not None and len(run_mads) >= min_run:
+                if run_start is not None and len(run_mads) >= min_run and touches_border(run_start, len(run_mads)):
                     findings.append({
                         "edge": edge_name,
                         "offset": base_idx + run_start,
@@ -71,7 +74,7 @@ def detect_edge_smear(
                     })
                 run_start = None
                 run_mads = []
-        if run_start is not None and len(run_mads) >= min_run:
+        if run_start is not None and len(run_mads) >= min_run and touches_border(run_start, len(run_mads)):
             findings.append({
                 "edge": edge_name,
                 "offset": base_idx + run_start,
@@ -99,10 +102,10 @@ def detect_edge_smear(
     right_j4 = np.mean(np.abs(arr[:, rs + 1 : w] - arr[:, max(0, rs - 3) : w - 4]), axis=(0, 2))
     right_o4 = np.mean(np.abs(arr[4:, rs : w - 1] - arr[:-4, rs : w - 1]), axis=(0, 2))
 
-    scan(top_d1, top_j4, top_o4, "top", 0)
-    scan(bot_d1, bot_j4, bot_o4, "bottom", bs)
-    scan(left_d1, left_j4, left_o4, "left", 0)
-    scan(right_d1, right_j4, right_o4, "right", rs)
+    scan(top_d1, top_j4, top_o4, "top", 0, h)
+    scan(bot_d1, bot_j4, bot_o4, "bottom", bs, h)
+    scan(left_d1, left_j4, left_o4, "left", 0, w)
+    scan(right_d1, right_j4, right_o4, "right", rs, w)
     return findings
 
 
