@@ -21,6 +21,7 @@ const R6_PAD_ALT_KEY = 'r6.map.pad.alt';
 export const R6_GATE_BACK_KEY = 'r6.gate.back';
 export const R6_GATE_FRONT_KEY = 'r6.gate.front';
 export const R6_AURA_KEY = 'r6.map.aura';
+export const R6_MAP_FX_KEY = 'r6.map.fx';
 export const R6_MAP_META_KEY = 'r6.map.v2meta';
 
 export interface MapV2LayerMeta {
@@ -31,6 +32,26 @@ export interface MapV2LayerMeta {
   readonly displayH: number;
 }
 
+export interface MapFxAtlasMeta {
+  readonly file: string;
+  readonly size: readonly [number, number];
+  readonly frames: Readonly<Record<string, readonly [number, number, number, number]>>;
+}
+
+export interface MapWaterSpotMeta {
+  readonly x: number;
+  readonly y: number;
+  readonly kind: 'stream' | 'waterfall';
+}
+
+export interface MapForegroundTreeMeta {
+  readonly x: number;
+  readonly y: number;
+  readonly frame: string;
+  readonly w: number;
+  readonly h: number;
+}
+
 export interface MapV2Meta {
   readonly version: number;
   readonly overview: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
@@ -39,6 +60,11 @@ export interface MapV2Meta {
   readonly gateBack: MapV2LayerMeta;
   readonly gateFront: MapV2LayerMeta;
   readonly aura: { readonly file: string; readonly size: readonly [number, number] };
+  readonly fxAtlas?: MapFxAtlasMeta;
+  readonly biomePads?: Readonly<Record<string, boolean>>;
+  readonly lanternSpots?: ReadonlyArray<readonly [number, number]>;
+  readonly waterSpots?: ReadonlyArray<MapWaterSpotMeta>;
+  readonly foregroundTrees?: ReadonlyArray<MapForegroundTreeMeta>;
 }
 
 function terrainFile(biome: MapBiome, lightTheme: boolean, high: boolean): string {
@@ -49,13 +75,32 @@ function terrainSpec(biome: MapBiome, lightTheme: boolean, high: boolean): strin
   return `${biome}:${lightTheme ? 'day' : 'dark'}:${high ? '2x' : '1x'}`;
 }
 
-function padFile(lightTheme: boolean, high: boolean): string {
-  if (lightTheme) return high ? 'map/meadow-pads-2x.webp' : 'map/meadow-pads.webp';
-  return high ? 'map/meadow-pads-dark-2x.webp' : 'map/meadow-pads-dark.webp';
+function padFile(biome: MapBiome, lightTheme: boolean, high: boolean, biomePads?: Readonly<Record<string, boolean>>): string {
+  const prefix = biome !== 'meadow' && biomePads?.[biome] ? biome : 'meadow';
+  if (lightTheme) return high ? `map/${prefix}-pads-2x.webp` : `map/${prefix}-pads.webp`;
+  return high ? `map/${prefix}-pads-dark-2x.webp` : `map/${prefix}-pads-dark.webp`;
 }
 
-function padSpecOf(lightTheme: boolean, high: boolean): string {
-  return `${lightTheme ? 'day' : 'dark'}:${high ? '2x' : '1x'}`;
+function padSpecOf(biome: MapBiome, lightTheme: boolean, high: boolean, biomePads?: Readonly<Record<string, boolean>>): string {
+  const prefix = biome !== 'meadow' && biomePads?.[biome] ? biome : 'meadow';
+  return `${prefix}:${lightTheme ? 'day' : 'dark'}:${high ? '2x' : '1x'}`;
+}
+
+function loadAsyncImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    if (typeof img.decode === 'function') {
+      img.decode().then(() => resolve(img), () => {
+        if (img.complete && img.naturalWidth > 0) resolve(img);
+        else reject(new Error(`image decode failed: ${url}`));
+      });
+      return;
+    }
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`image load failed: ${url}`));
+  });
 }
 const sheetKey = (id: string, high = false) => `r6.sheet.${id}${high ? '.2x' : ''}`;
 const atlasKey = (id: string) => `r6.atlas.${id}`;
@@ -92,7 +137,7 @@ export class R6BattleAssets {
   }
 
   get mapMeta(): MapV2Meta | null {
-    const raw = this.scene.cache.json.get(R6_MAP_META_KEY) as MapV2Meta | undefined;
+    const raw = this.scene.cache?.json?.get(R6_MAP_META_KEY) as MapV2Meta | undefined;
     return raw && typeof raw.gatePlaneY === 'number' ? raw : null;
   }
 
@@ -104,11 +149,16 @@ export class R6BattleAssets {
       this.currentTerrainKey = R6_GROUND_KEY;
       this.currentTerrainSpec = terrainSpec(biome, lightTheme, high);
       this.currentPadKey = R6_PAD_KEY;
-      this.currentPadSpec = padSpecOf(lightTheme, high);
+      this.currentPadSpec = padSpecOf(biome, lightTheme, high);
+      load.once(`filecomplete-json-${R6_MAP_META_KEY}`, (_k: string, _t: string, raw: unknown) => {
+        const meta = raw as MapV2Meta | undefined;
+        if (!meta?.fxAtlas) return;
+        this.queueFxAtlas(meta.fxAtlas);
+      });
       load.json(R6_MAP_META_KEY, BASE + 'map/map-v2-meta.json');
       load.image(R6_GROUND_KEY, BASE + terrainFile(biome, lightTheme, high));
       const padScale = high ? 2 : 1;
-      load.spritesheet(R6_PAD_KEY, BASE + padFile(lightTheme, high), {
+      load.spritesheet(R6_PAD_KEY, BASE + padFile(biome, lightTheme, high), {
         frameWidth: r6Pad.size[0]! * padScale, frameHeight: r6Pad.size[1]! * padScale,
       });
       load.image(R6_GATE_BACK_KEY, BASE + 'map/gate-back.webp');
@@ -126,14 +176,35 @@ export class R6BattleAssets {
     load.json(MANIFEST_KEY, BASE + 'manifest-v2.json');
   }
 
-  /** 주간/야간 또는 1x/2x 지형·설치대를 비동기 교체하고 이전 텍스처를 내려 VRAM 예산을 12 MiB 이하로 유지한다. */
+  private queueFxAtlas(fxAtlas: MapFxAtlasMeta) {
+    const { load, textures } = this.scene;
+    if (textures.exists(R6_MAP_FX_KEY) || this.requested.has(R6_MAP_FX_KEY)) return;
+    this.requested.add(R6_MAP_FX_KEY);
+    load.once(`filecomplete-image-${R6_MAP_FX_KEY}`, () => {
+      const tex = textures.get(R6_MAP_FX_KEY);
+      if (!tex || typeof tex.add !== 'function') return;
+      for (const [name, rect] of Object.entries(fxAtlas.frames)) {
+        if (!tex.has?.(name)) tex.add(name, 0, rect[0], rect[1], rect[2], rect[3]);
+      }
+    });
+    load.image(R6_MAP_FX_KEY, BASE + 'map/' + fxAtlas.file);
+    if (!load.isLoading()) load.start();
+  }
+
+  /** 품질 단계(0 ↔ 1+) 변화로 인해 현재 적재된 지형 밀도와 요구 밀도가 어긋났는지 반환한다. */
+  terrainDensityChanged(): boolean {
+    if (!this.currentTerrainSpec) return false;
+    return this.useHighSheets() !== this.currentTerrainSpec.endsWith(':2x');
+  }
+
+  /** 주간/야간 또는 1x/2x 지형·설치대를 비동기 교체하고 이전 텍스처를 먼저 해제해 VRAM 스왑 피크를 ≤ 12 MiB로 제한한다. */
   swapMapTheme(grade: number, lightTheme: boolean, onSwapped: (groundKey: string, padKey: string) => void) {
     const biome = biomeForGrade(grade);
     const high = this.useHighSheets();
     const spec = terrainSpec(biome, lightTheme, high);
-    const pSpec = padSpecOf(lightTheme, high);
+    const pSpec = padSpecOf(biome, lightTheme, high, this.mapMeta?.biomePads);
     if (spec === this.pendingTerrainSpec) return;
-    if (spec === this.currentTerrainSpec) {
+    if (spec === this.currentTerrainSpec && pSpec === this.currentPadSpec) {
       if (this.cancelPendingTerrainSwap) {
         this.cancelPendingTerrainSwap();
         this.cancelPendingTerrainSwap = null;
@@ -153,6 +224,65 @@ export class R6BattleAssets {
       ? (this.currentPadKey === R6_PAD_KEY ? R6_PAD_ALT_KEY : R6_PAD_KEY)
       : this.currentPadKey;
     this.pendingTerrainSpec = spec;
+
+    const texMgr = textures as unknown as {
+      exists: (k: string) => boolean;
+      remove: (k: string) => void;
+      addImage?: (k: string, src: HTMLImageElement) => unknown;
+      addSpriteSheet?: (k: string, src: HTMLImageElement, cfg: { frameWidth: number; frameHeight: number }) => unknown;
+    };
+    const canOffThread = typeof Image === 'function'
+      && typeof texMgr.addImage === 'function'
+      && typeof texMgr.addSpriteSheet === 'function';
+
+    if (canOffThread) {
+      let aborted = false;
+      this.cancelPendingTerrainSwap = () => { aborted = true; };
+      const terrainUrl = BASE + terrainFile(biome, lightTheme, high);
+      const padUrl = BASE + padFile(biome, lightTheme, high, this.mapMeta?.biomePads);
+      const terrainPromise = loadAsyncImage(terrainUrl);
+      const padPromise = needPadSwap ? loadAsyncImage(padUrl) : Promise.resolve<HTMLImageElement | null>(null);
+      void Promise.all([terrainPromise, padPromise]).then(
+        ([terrainImg, padImg]) => {
+          if (aborted || seq !== this.terrainSwapSeq || this.pendingTerrainSpec !== spec || this.scene.sys?.isActive?.() === false) {
+            if (seq === this.terrainSwapSeq) {
+              this.pendingTerrainSpec = '';
+              this.cancelPendingTerrainSwap = null;
+            }
+            return;
+          }
+          this.cancelPendingTerrainSwap = null;
+          const prevKey = this.currentTerrainKey;
+          const prevPadKey = this.currentPadKey;
+          if (prevKey !== nextKey && texMgr.exists(prevKey)) texMgr.remove(prevKey);
+          if (needPadSwap && prevPadKey !== nextPadKey && texMgr.exists(prevPadKey)) texMgr.remove(prevPadKey);
+          if (texMgr.exists(nextKey)) texMgr.remove(nextKey);
+          texMgr.addImage!(nextKey, terrainImg);
+          if (needPadSwap && padImg) {
+            if (texMgr.exists(nextPadKey)) texMgr.remove(nextPadKey);
+            const padScale = high ? 2 : 1;
+            texMgr.addSpriteSheet!(nextPadKey, padImg, {
+              frameWidth: r6Pad.size[0]! * padScale,
+              frameHeight: r6Pad.size[1]! * padScale,
+            });
+          }
+          this.currentTerrainKey = nextKey;
+          this.currentTerrainSpec = spec;
+          this.currentPadKey = nextPadKey;
+          this.currentPadSpec = pSpec;
+          this.pendingTerrainSpec = '';
+          onSwapped(nextKey, nextPadKey);
+        },
+        () => {
+          if (seq === this.terrainSwapSeq) {
+            this.pendingTerrainSpec = '';
+            this.cancelPendingTerrainSwap = null;
+          }
+        },
+      );
+      return;
+    }
+
     if (textures.exists(nextKey)) textures.remove(nextKey);
     if (needPadSwap && textures.exists(nextPadKey)) textures.remove(nextPadKey);
 
@@ -208,7 +338,7 @@ export class R6BattleAssets {
     if (needPadSwap) {
       const padScale = high ? 2 : 1;
       load.once(padEvent, commitIfReady);
-      load.spritesheet(nextPadKey, BASE + padFile(lightTheme, high), {
+      load.spritesheet(nextPadKey, BASE + padFile(biome, lightTheme, high, this.mapMeta?.biomePads), {
         frameWidth: r6Pad.size[0]! * padScale, frameHeight: r6Pad.size[1]! * padScale,
       });
     }

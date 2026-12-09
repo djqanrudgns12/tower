@@ -20,16 +20,20 @@ import { projectField, R6_MAP_SQUASH, r6Overview, r6Pad } from '../r6/mapProject
 import { isColorblind } from '../bridge';
 import { R6_COLORS, r6BattlePalette } from '../r6/manifest';
 import {
-  padCornerSegments,
+  padBoundsOf,
+  padIntersectsAnyEnemy,
   padOcclusionRatio,
   padSamplePoints,
   R6_PAD_OCCLUSION_THRESHOLD,
   R6_PAD_OUTLINE_COLOR,
   R6_PAD_OUTLINE_RADIUS_RATIO,
+  writePadCornerSegments,
   type EnemyFootprint,
+  type PadBounds,
+  type PadCornerSegment,
   type PadSamplePoint,
 } from '../r6/padOutline';
-import { DEPTH, r6UnitDepth, type LayerContext } from './shared';
+import { DEPTH, type LayerContext } from './shared';
 
 /** deco.stele.r1 원화에서 비석 면 가운데의 세로 위치(원화 높이 대비, 면은 약 28~130/192px). */
 const STELE_FACE_Y = 0.41;
@@ -37,10 +41,10 @@ const STELE_FACE_Y = 0.41;
 const MAX_AURA_PARTICLES = 24;
 
 const BIOME_BACKDROP: Record<'meadow' | 'river' | 'ochre' | 'snow', { day: number; dark: number }> = {
-  meadow: { day: 0x769448, dark: 0x162230 },
-  river: { day: 0x457d73, dark: 0x11222d },
-  ochre: { day: 0xa27e43, dark: 0x221b14 },
-  snow: { day: 0xaec6da, dark: 0x141d31 },
+  meadow: { day: 0x84a664, dark: 0x1a2322 },
+  river: { day: 0x649d96, dark: 0x152228 },
+  ochre: { day: 0xb9935b, dark: 0x241d18 },
+  snow: { day: 0xa8bed3, dark: 0x18202e },
 };
 
 /** 16진 sRGB 두 색을 비율 t(0..1)로 보간한다. */
@@ -66,8 +70,13 @@ export class GroundLayer {
   private padList: PadSprite[] = [];
   private activePad: string | null = null;
   private padOutlines: Phaser.GameObjects.Graphics | null = null;
-  private r6Slots: Array<{ id: string; x: number; y: number; samples: readonly PadSamplePoint[] }> = [];
+  private r6Slots: Array<{ id: string; x: number; y: number; samples: readonly PadSamplePoint[]; bounds: PadBounds }> = [];
   private r6OutlinesActive = false;
+  private readonly occupiedSlots = new Set<string>();
+  private occupiedCount = -1;
+  private occupiedSig = 0;
+  private padOutlineAccumMs = 999;
+  private readonly cornerBuf: PadCornerSegment[] = Array.from({ length: 12 }, () => ({ x1: 0, y1: 0, x2: 0, y2: 0, alpha: 0 }));
   private r6Backdrop: Phaser.GameObjects.Rectangle | null = null;
   private r6Ground: Phaser.GameObjects.Image | null = null;
   private r6HasOverviewCrop = false;
@@ -141,13 +150,15 @@ export class GroundLayer {
           const pad = scene.add.image(p.x, p.y, R6_PAD_KEY, 0)
             .setDisplaySize(r6Pad.size[0]!, r6Pad.size[1]!)
             .setOrigin(r6Pad.pivot[0]! / r6Pad.size[0]!, r6Pad.pivot[1]! / r6Pad.size[1]!)
-            .setDepth(r6UnitDepth(p.y, 'pad')).setName(`r6:pad:${slot.id}`);
+            .setDepth(DEPTH.ground + 0.3).setName(`r6:pad:${slot.id}`);
           this.pads.set(slot.id, pad);
+          const samples = padSamplePoints(p.x, p.y, radius, R6_MAP_SQUASH);
           this.r6Slots.push({
             id: slot.id,
             x: p.x,
             y: p.y,
-            samples: padSamplePoints(p.x, p.y, radius, R6_MAP_SQUASH),
+            samples,
+            bounds: padBoundsOf(samples),
           });
         }
       }
@@ -266,7 +277,7 @@ export class GroundLayer {
         if (id) this.pads.get(id)?.setFrame(1);
         this.activePad = id;
       }
-      this.syncR6PadOutlines(s, enemies);
+      this.syncR6PadOutlines(s, enemies, deltaMs);
       return;
     }
     const placing = isPlacing(s.phase, bridge.selection, Boolean(bridge.drag));
@@ -283,22 +294,45 @@ export class GroundLayer {
 
   /**
    * 비어 있는 설치 칸이 앞쪽 적에게 50% 넘게 가려질 때만 R04 1px 짧은 모서리 표식을 그린다.
-   * 이미 타워가 놓인 칸과 50% 이하 가림 칸에는 그리지 않는다.
+   * 이미 타워가 놓인 칸과 50% 이하 가림 칸에는 그리지 않는다. AABB 선탈락 + 버퍼 재사용으로 힙 할당을 0으로 유지한다.
    */
-  private syncR6PadOutlines(s: RunState, enemies: readonly EnemyFootprint[]) {
+  private syncR6PadOutlines(s: RunState, enemies: readonly EnemyFootprint[], deltaMs: number) {
     if (!this.padOutlines || this.r6Slots.length === 0) return;
+    const quality = this.c.bridge.controller.renderQuality.current;
+    if (quality >= 2 || enemies.length === 0) {
+      if (this.r6OutlinesActive) {
+        this.padOutlines.clear();
+        this.r6OutlinesActive = false;
+      }
+      this.padOutlineAccumMs = 999;
+      return;
+    }
+    const interval = quality >= 1 ? 50 : 33;
+    this.padOutlineAccumMs += deltaMs;
+    if (this.padOutlineAccumMs < interval) return;
+    this.padOutlineAccumMs = 0;
+
     if (this.r6OutlinesActive) {
       this.padOutlines.clear();
       this.r6OutlinesActive = false;
     }
-    if (enemies.length === 0) return;
-    const occupied = new Set(s.towers.map(t => t.slotId));
+    let sig = 0;
+    for (let i = 0; i < s.towers.length; i++) sig = (sig * 31 + s.towers[i]!.id) | 0;
+    if (s.towers.length !== this.occupiedCount || sig !== this.occupiedSig) {
+      this.occupiedSlots.clear();
+      for (let i = 0; i < s.towers.length; i++) this.occupiedSlots.add(s.towers[i]!.slotId);
+      this.occupiedCount = s.towers.length;
+      this.occupiedSig = sig;
+    }
     const radius = r6Pad.radius * R6_PAD_OUTLINE_RADIUS_RATIO;
-    for (const slot of this.r6Slots) {
-      if (occupied.has(slot.id)) continue;
+    for (let i = 0; i < this.r6Slots.length; i++) {
+      const slot = this.r6Slots[i]!;
+      if (this.occupiedSlots.has(slot.id)) continue;
+      if (!padIntersectsAnyEnemy(slot.y, slot.bounds, enemies)) continue;
       if (padOcclusionRatio(slot.y, slot.samples, enemies) <= R6_PAD_OCCLUSION_THRESHOLD) continue;
-      const segments = padCornerSegments(slot.x, slot.y, radius, R6_MAP_SQUASH, slot.y, enemies);
-      for (const seg of segments) {
+      const segCount = writePadCornerSegments(slot.x, slot.y, radius, R6_MAP_SQUASH, slot.y, enemies, this.cornerBuf);
+      for (let k = 0; k < segCount; k++) {
+        const seg = this.cornerBuf[k]!;
         this.padOutlines
           .lineStyle(1, R6_PAD_OUTLINE_COLOR, seg.alpha)
           .beginPath()

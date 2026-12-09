@@ -221,7 +221,7 @@ export class BattleScene extends Phaser.Scene {
   override update(time: number, delta: number) {
     const { controller } = this.bridge;
     if (this.scale.zoom !== 1 / battlefieldDensity(controller.renderQuality.current)) this.resizeToHost();
-    if (this.layerContext.projected && this.r6Assets && this.bridge.lightTheme !== this.lastLightTheme) {
+    if (this.layerContext.projected && this.r6Assets && (this.bridge.lightTheme !== this.lastLightTheme || this.r6Assets.terrainDensityChanged())) {
       this.lastLightTheme = this.bridge.lightTheme;
       const grade = resolveRunGrade(controller);
       this.r6Assets.swapMapTheme(grade, this.lastLightTheme, (key, padKey) =>

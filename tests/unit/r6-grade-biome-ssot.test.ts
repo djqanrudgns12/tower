@@ -203,6 +203,70 @@ describe('R6 학년-바이옴 단일 진실 공급원(SSOT)', () => {
     expect(onSwappedC).not.toHaveBeenCalled();
   });
 
+  it('WP-G0: terrainDensityChanged 감지와 오프-스레드 스왑 시 이전 텍스처 선해제(무피크 VRAM) 순서를 보장한다', async () => {
+    let high = true;
+    const ops: string[] = [];
+    const textures = new Set<string>(['r6.ground', 'r6.map.pad']);
+    const scene = {
+      sys: { isActive: () => true },
+      load: {
+        on: vi.fn(),
+        once: vi.fn(),
+        off: vi.fn(),
+        isLoading: () => true,
+        start: vi.fn(),
+        json: vi.fn(),
+        spritesheet: vi.fn(),
+        image: vi.fn(),
+      },
+      textures: {
+        exists: (key: string) => textures.has(key),
+        remove: (key: string) => {
+          ops.push(`remove:${key}`);
+          textures.delete(key);
+        },
+        addImage: (key: string) => {
+          ops.push(`addImage:${key}`);
+          textures.add(key);
+        },
+        addSpriteSheet: (key: string) => {
+          ops.push(`addSpriteSheet:${key}`);
+          textures.add(key);
+        },
+      },
+    } as unknown as Phaser.Scene;
+
+    const origImage = globalThis.Image;
+    class FakeImage {
+      decoding = 'sync';
+      src = '';
+      complete = true;
+      naturalWidth = 10;
+      decode() { return Promise.resolve(); }
+    }
+    vi.stubGlobal('Image', FakeImage);
+    try {
+      const assets = new R6BattleAssets(scene, () => high);
+      assets.preload('garden_u', ['rail'], 3, true);
+      expect(assets.terrainDensityChanged()).toBe(false);
+
+      high = false;
+      expect(assets.terrainDensityChanged()).toBe(true);
+
+      const onSwapped = vi.fn();
+      assets.swapMapTheme(3, true, onSwapped);
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      expect(onSwapped).toHaveBeenCalledTimes(1);
+      expect(assets.terrainDensityChanged()).toBe(false);
+      expect(ops.indexOf('remove:r6.ground')).toBeGreaterThanOrEqual(0);
+      expect(ops.indexOf('remove:r6.ground')).toBeLessThan(ops.indexOf('addImage:r6.ground.alt'));
+      expect(ops.indexOf('remove:r6.map.pad')).toBeLessThan(ops.indexOf('addSpriteSheet:r6.map.pad.alt'));
+    } finally {
+      vi.stubGlobal('Image', origImage);
+    }
+  });
+
   it('r6BiomePreview와 showMapDiagram은 학년·테마 정규화와 다중 폴백/무한루프 방어를 지킨다', () => {
     expect(r6BiomePreview(3, true, 'home')).toMatchObject({
       grade: 3,

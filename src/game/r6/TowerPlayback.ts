@@ -5,7 +5,7 @@ import type { RunState } from '../../domain/types';
 import { CELL_PX } from '../assets';
 import { topFit } from '../layers/cues';
 import { DEPTH, fieldPosition, r6UnitDepth, type LayerContext } from '../layers/shared';
-import type { R6BattleAssets } from './BattleAssets';
+import { R6_MAP_FX_KEY, type R6BattleAssets } from './BattleAssets';
 import { projectFieldDelta } from './mapProjection';
 import { headDirection, R6_COLORS, type R6Manifest, type TowerFormArt } from './manifest';
 
@@ -84,6 +84,7 @@ function ensureTowerGlowTexture(scene: Phaser.Scene): boolean {
 interface TowerView {
   body: Phaser.GameObjects.Image;
   head: Phaser.GameObjects.Image;
+  shadow?: Phaser.GameObjects.Image | undefined;
   glow?: Phaser.GameObjects.Image | undefined;
   dust?: Phaser.GameObjects.Graphics | undefined;
   type: R6TowerId | undefined;
@@ -100,6 +101,8 @@ interface TowerView {
 export class R6TowerPlayback {
   private readonly views = new Map<number, TowerView>();
   private readonly placeholders = new Map<number, Phaser.GameObjects.Rectangle>();
+  private readonly presentIds = new Set<number>();
+  private readonly activeSheets = new Set<string>();
 
   constructor(private readonly c: LayerContext, private readonly assets: R6BattleAssets) {}
 
@@ -125,8 +128,10 @@ export class R6TowerPlayback {
   sync(state: RunState, time: number) {
     const { scene, bridge } = this.c;
     const { manifest } = this.assets;
-    const present = new Set<number>();
-    const sheets = new Set<string>();
+    const present = this.presentIds;
+    const sheets = this.activeSheets;
+    present.clear();
+    sheets.clear();
     for (const tower of state.towers) {
       present.add(tower.id);
       const id: string = tower.type;
@@ -239,20 +244,45 @@ export class R6TowerPlayback {
     v.head.setOrigin(headArt.pivot[0] / headArt.width, headArt.pivot[1] / headArt.height)
       .setPosition(headX, headDrawY)
       .setDisplaySize(headArt.width * scale, headArt.height * scale).setDepth(this.c.projected ? depth : depth + 1);
+    const glowDepth = DEPTH.fx - 50;
     if (v.glow) {
       if (idle.glowAlpha > 0) {
-        const glowSize = Math.max(22, CELL_PX * 0.55 * (1 + v.weaponStage * 0.12));
+        const glowSize = Math.max(20, CELL_PX * 0.48 * (1 + v.weaponStage * 0.1));
         v.glow.setPosition(headX, headDrawY - headArt.pivot[1] * scale * 0.15)
           .setDisplaySize(glowSize, glowSize * 0.72)
           .setTint(idle.glowColor)
-          .setAlpha(idle.glowAlpha)
-          .setDepth((this.c.projected ? depth : depth + 1) + 0.05)
+          .setAlpha(idle.glowAlpha * 0.85)
+          .setDepth(glowDepth)
           .setVisible(true);
       } else {
         v.glow.setVisible(false);
       }
     }
+    this.syncShadow(towerId, v, x, footY, attach, quality);
     this.drawDust(v, quality > 0 ? 1 : attach, x, footY, depth);
+  }
+
+  private syncShadow(towerId: number, v: TowerView, x: number, footY: number, attach: number, quality: number) {
+    const { scene } = this.c;
+    if (!v.shadow && this.c.projected) {
+      const tex = scene.textures.exists(R6_MAP_FX_KEY) ? scene.textures.get(R6_MAP_FX_KEY) : null;
+      if (tex?.has('contact_shadow')) {
+        v.shadow = scene.add.image(x, footY, R6_MAP_FX_KEY, 'contact_shadow')
+          .setDepth(DEPTH.ground + 0.45)
+          .setName(`r6:tower:${towerId}:shadow`);
+      }
+    }
+    if (!v.shadow) return;
+    if (quality >= 3) {
+      v.shadow.setVisible(false);
+      return;
+    }
+    const width = CELL_PX * (0.64 + v.stage * 0.025);
+    v.shadow.setPosition(x + 4, footY + 2.2)
+      .setDisplaySize(width, width * 0.52)
+      .setAlpha(0.26 + 0.2 * attach)
+      .setDepth(DEPTH.ground + 0.45)
+      .setVisible(true);
   }
 
   private drawDust(v: TowerView, progress: number, x: number, y: number, depth: number) {
@@ -282,6 +312,7 @@ export class R6TowerPlayback {
     const view = this.views.get(id);
     view?.body.destroy();
     view?.head.destroy();
+    view?.shadow?.destroy();
     view?.glow?.destroy();
     view?.dust?.destroy();
     this.views.delete(id);

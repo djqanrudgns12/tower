@@ -2,13 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { r6UnitDepth } from '../../src/game/layers/shared';
 import { projectField, projectFieldDelta, unprojectField } from '../../src/game/r6/mapProjection';
 import {
+  padBoundsOf,
   padCornerSegments,
+  padIntersectsAnyEnemy,
   padOcclusionRatio,
   padSamplePoints,
   R6_PAD_CORNER_ALPHA_CLEAR,
   R6_PAD_CORNER_ALPHA_OVERLAP,
   R6_PAD_CORNER_RATIO_CLEAR,
   R6_PAD_CORNER_RATIO_OVERLAP,
+  writePadCornerSegments,
+  type PadCornerSegment,
 } from '../../src/game/r6/padOutline';
 import { cellRect, snapSlot, toWorldPoint } from '../../src/ui/game/fieldGeometry';
 import maps from '../../docs/contracts/maps.candidate.v0.4.json';
@@ -97,5 +101,28 @@ describe('초원 고원 3/4 투영', () => {
     const edgeLen = radius; // v[0] -> v[1] vs v[3] -> v[4] 길이는 대칭이므로 비율 차이가 그대로 드러남
     expect(len(segments[0]!) / edgeLen).toBeLessThan(R6_PAD_CORNER_RATIO_CLEAR);
     expect(len(segments[0]!) / len(segments[6]!)).toBeCloseTo(R6_PAD_CORNER_RATIO_OVERLAP / R6_PAD_CORNER_RATIO_CLEAR, 2);
+  });
+
+  it('padBoundsOf · padIntersectsAnyEnemy · writePadCornerSegments는 Broad-Phase 선탈락과 버퍼 재사용에서 동일 결과를 보장한다', () => {
+    const cx = 300, cy = 200, radius = 18.7, squash = 0.506;
+    const samples = padSamplePoints(cx, cy, radius, squash);
+    const bounds = padBoundsOf(samples);
+    expect(bounds.minX).toBeLessThan(cx);
+    expect(bounds.maxX).toBeGreaterThan(cx);
+    expect(bounds.minY).toBeLessThan(cy);
+    expect(bounds.maxY).toBeGreaterThan(cy);
+
+    // 멀리 떨어지거나 뒤쪽(footY < cy)에 있는 적은 Broad-Phase에서 즉시 탈락한다.
+    expect(padIntersectsAnyEnemy(cy, bounds, [{ footY: cy - 2, left: cx - 10, top: cy - 20, right: cx + 10, bottom: cy + 20 }])).toBe(false);
+    expect(padIntersectsAnyEnemy(cy, bounds, [{ footY: cy + 5, left: cx + 100, top: cy - 10, right: cx + 140, bottom: cy + 20 }])).toBe(false);
+
+    const enemy = { footY: cy + 12, left: cx - 5, top: cy - 22, right: cx + 28, bottom: cy + 18 };
+    expect(padIntersectsAnyEnemy(cy, bounds, [enemy])).toBe(true);
+
+    const expected = padCornerSegments(cx, cy, radius, squash, cy, [enemy]);
+    const buf: PadCornerSegment[] = Array.from({ length: 12 }, () => ({ x1: 0, y1: 0, x2: 0, y2: 0, alpha: 0 }));
+    const count = writePadCornerSegments(cx, cy, radius, squash, cy, [enemy], buf);
+    expect(count).toBe(12);
+    expect(buf).toEqual(expected);
   });
 });
