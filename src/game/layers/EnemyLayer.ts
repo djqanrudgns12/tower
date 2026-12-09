@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import type { SpineGameObject } from '@esotericsoftware/spine-phaser-v4';
 import type { R6BattleAssets } from '../r6/BattleAssets';
-import { R6_COLORS } from '../r6/manifest';
+import { isColorblind } from '../bridge';
+import { R6_COLORS, r6BattlePalette, type R6BattlePalette } from '../r6/manifest';
+import { collectStatusBadges, hpBarDrawPriority, hpBarMetrics, hpFillColor, type EnemyStatusBadges, type HpBarMetrics, type StatusBadgeKind } from './readability';
 import {
   attachR6SilhouetteOutline,
   isR6VisualFlyer,
@@ -34,6 +36,7 @@ interface EnemyView {
   facing: 1 | -1; displayFacing: 1 | -1; turnStartMs: number;
   prevX: number; prevY: number; emaSpeedPx: number; hasScreenPos: boolean;
   knockUntil: number; knockDirX: number; knockDirY: number;
+  prevHp: number; trailHp: number; trailUntilMs: number;
   /** 지금 그린 길 위 위치(월드 px, 등장 연출 포함)와 비행 몸 높이(px). 효과 층이 맞힌 자리·기믹 위치를 맞출 때 쓴다. */
   x: number; y: number; lift: number;
   /** 현재 프레임 화면 바운딩 박스(월드 px). 빈 설치 칸 가림 판정에 쓴다. */
@@ -214,6 +217,24 @@ export class EnemyLayer {
     const quality = bridge.controller.renderQuality.current;
     const dt = this.lastTime === null ? 0 : Math.max(0, time - this.lastTime);
     this.lastTime = time;
+    const palette = r6BattlePalette(isColorblind(bridge));
+    const cssPerWorld = Math.max(0.01, (scene.cameras?.main?.zoom ?? 1) * (scene.scale?.zoom ?? 1));
+    const hpQueue: Array<{
+      enemy: Enemy;
+      x: number;
+      y: number;
+      foot: number;
+      bx: number;
+      by: number;
+      metrics: HpBarMetrics;
+      trailRatio: number;
+      portalFade: number;
+      barAlpha: number;
+      showBar: boolean;
+      r6Boss: boolean;
+      badges: EnemyStatusBadges;
+      priority: number;
+    }> = [];
     const seen = new Set<number>();
     this.footprints.length = 0;
     this.hpBars.clear();
@@ -239,6 +260,7 @@ export class EnemyLayer {
           prev: e.progress, cur: e.progress, phase: (e.id * 0.618034) % 1, flashUntil: 0, flashAt: -Infinity, hitAt: null,
           facing: 1, displayFacing: 1, turnStartMs: -1, prevX: 0, prevY: 0, emaSpeedPx: 0, hasScreenPos: false,
           knockUntil: 0, knockDirX: -1, knockDirY: 0,
+          prevHp: e.hp, trailHp: e.hp, trailUntilMs: 0,
           x: 0, y: 0, lift: initLift, bounds: null, intro: intro ? { ...intro, start: time } : null };
         this.enemies.set(e.id, v);
       }
@@ -305,7 +327,12 @@ export class EnemyLayer {
       v.x = x; v.y = y;
       const { art } = v;
       const visualFlyer = this.assets && this.c.projected ? isR6VisualFlyer(e.entityId, e.flying) : e.flying;
-      if (visualFlyer && (quality < 2 || e.kind === 'boss')) this.flyerShadow(x, y + foot, art.displayCells * scaleK, v.lift);
+      if (visualFlyer && (quality < 2 || e.kind === 'boss')) {
+        this.flyerShadow(x, y + foot, art.displayCells * scaleK, v.lift, palette);
+        if (!under && v.lift > 6) {
+          this.ground.lineStyle(1, palette.silver, 0.32 * alphaK).lineBetween(x, y + foot, x, y + foot - v.lift + 2);
+        }
+      }
       else if (this.assets && this.c.projected && (quality === 0 || e.kind === 'boss')) this.groundShadow(x, y + foot, art.displayCells * scaleK, e.kind === 'boss');
       const meta = this.assets?.mapMeta;
       const remaining = path.length - progress;
@@ -365,57 +392,140 @@ export class EnemyLayer {
         this.footprints.push(v.bounds);
         if (!this.assets) this.tint(v, e, time, hitArt);
       }
-      const top = y - v.lift - hop;
-      if (this.assets) {
-        // v2 전투에서 감속은 냉각 중계탑의 타격에서만 적용된다. 피격 하이라이트는 0-패스 ADD 틴트로 처리하므로 대괄호 표시는 생략한다.
-        const frost = e.slows.some(slow => slow.untilTick > s.tick);
-        if (frost) this.r6Marks(x, top, e.kind === 'boss', false, frost, alphaK);
+      if (e.hp < v.prevHp) {
+        if (!reduced && quality < 2) {
+          v.trailHp = Math.max(v.trailHp, v.prevHp);
+          v.trailUntilMs = time + 120;
+        } else {
+          v.trailHp = e.hp;
+          v.trailUntilMs = 0;
+        }
+      } else if (e.hp > v.prevHp || time >= v.trailUntilMs) {
+        v.trailHp = e.hp;
+        if (e.hp > v.prevHp) v.trailUntilMs = 0;
       }
-      if (v.badge) v.badge.setPosition(x, top - CELL_PX * (e.kind === 'boss' ? 0.86 : 0.5)).setDepth(DEPTH.units + y + 0.6).setAlpha(alphaK);
-      // 특성 배지: 체력 막대(폭 28px) 왼쪽 옆, 막대 높이. 대장에게는 붙지 않는다.
-      if (v.trait) v.trait.setPosition(x - 14 - TRAIT_BADGE_PX / 2 - 2, top - CELL_PX * 0.44 + 2).setDepth(DEPTH.ui).setAlpha(alphaK);
-      const status = bossStatus(balance, e, s.tick);
-      if (status) this.bossMarks(status, x, y, progress, time, moving);
+      v.prevHp = e.hp;
+
+      const top = y - v.lift - hop;
       const boss = e.kind === 'boss';
       const r6Boss = Boolean(this.assets && boss);
-      if (e.hp < e.maxHp || r6Boss) {
-        const w = boss ? 44 : 28, bx = x - w / 2;
-        const bossBarY = top + foot - (v.spine?.headOffset ?? CELL_PX * .78) - 9;
-        const by = r6Boss ? Math.max(scene.cameras.main.worldView.y + 4, bossBarY) : top - CELL_PX * (boss ? .78 : .44);
-        const k = (under ? BURROW_ALPHA : 1) * portalFade;
-        this.hpBars.fillStyle(PALETTE.outline, 0.9 * k).fillRect(bx - 1, by - 1, w + 2, 6).fillStyle(this.assets ? R6_COLORS.amber : 0xd94f3d, k).fillRect(bx, by, Math.max(1, (w * e.hp) / e.maxHp), 4);
-        if (r6Boss) {
-          this.hpBars.fillStyle(R6_COLORS.carbon, portalFade).fillTriangle(bx - 13, by - 2, bx - 2, by - 2, bx - 7.5, by + 8);
-          this.hpBars.fillStyle(R6_COLORS.amber, portalFade).fillTriangle(bx - 11, by - 1, bx - 4, by - 1, bx - 7.5, by + 5);
-        }
+      const metrics = hpBarMetrics(cssPerWorld, boss, e.elite !== null);
+      const bx = x - metrics.width / 2;
+      const bossBarY = top + foot - (v.spine?.headOffset ?? CELL_PX * .78) - 9;
+      const by = r6Boss ? Math.max(scene.cameras.main.worldView.y + 4, bossBarY) : top - CELL_PX * (boss ? .78 : .44);
+      const barAlpha = (under ? BURROW_ALPHA : 1) * portalFade;
+      if (v.badge) v.badge.setPosition(x, top - CELL_PX * (boss ? 0.86 : 0.5)).setDepth(DEPTH.units + y + 0.6).setAlpha(alphaK);
+      // 특성 배지: 체력 막대 왼쪽 끝 옆(막대 세로 중앙). 우측 상태 도형과 겹치지 않게 분리한다.
+      if (v.trait) v.trait.setPosition(bx - TRAIT_BADGE_PX / 2 - 2, by + metrics.height / 2).setDepth(DEPTH.ui).setAlpha(alphaK);
+      const status = bossStatus(balance, e, s.tick);
+      if (status) this.bossMarks(status, x, y, progress, time, moving);
+      const badges = collectStatusBadges(e, s.tick);
+      const showBar = e.hp < e.maxHp || r6Boss;
+      if (showBar || badges.rightSlots.length > 0 || badges.stunned || badges.grounded) {
+        hpQueue.push({
+          enemy: e,
+          x,
+          y,
+          foot,
+          bx,
+          by,
+          metrics,
+          trailRatio: v.trailHp > e.hp ? Math.min(1, v.trailHp / Math.max(1, e.maxHp)) : 0,
+          portalFade,
+          barAlpha,
+          showBar,
+          r6Boss,
+          badges,
+          priority: hpBarDrawPriority(e),
+        });
       }
     }
+    hpQueue.sort((a, b) => a.priority - b.priority);
+    for (const item of hpQueue) this.drawHpAndBadges(item, palette);
     for (const [id, v] of this.enemies) if (!seen.has(id)) { v.sprite?.destroy(); v.spine?.object.destroy(); v.badge?.destroy(); v.trait?.destroy(); this.enemies.delete(id); }
     // 그려지기 전에 사라진 적(같은 틱 처치 등)의 예약은 버린다.
     for (const id of this.pendingIntros.keys()) if (!s.enemies.some(e => e.id === id)) this.pendingIntros.delete(id);
   }
 
-  /** 흰 외곽선과 냉기 결정을 그린다. 면을 덮지 않아 Spine과 대역 그림에 같은 표시를 쓴다. */
-  private r6Marks(x: number, footY: number, boss: boolean, flash: boolean, frost: boolean, alpha: number) {
-    const half = boss ? 25 : 15;
-    const bottom = footY + 1;
-    const top = footY - (boss ? 42 : 26);
+  /** 혼전 우선순위에 맞춰 체력바(최소 CSS 3px/5px, 빈 트랙, 피격 잔상, 눈금)와 상태 도형을 그린다. */
+  private drawHpAndBadges(
+    item: {
+      enemy: Enemy;
+      x: number;
+      y: number;
+      foot: number;
+      bx: number;
+      by: number;
+      metrics: HpBarMetrics;
+      trailRatio: number;
+      portalFade: number;
+      barAlpha: number;
+      showBar: boolean;
+      r6Boss: boolean;
+      badges: EnemyStatusBadges;
+    },
+    palette: R6BattlePalette,
+  ) {
+    const { enemy: e, x, y, foot, bx, by, metrics, trailRatio, portalFade, barAlpha, showBar, r6Boss, badges } = item;
     const g = this.hpBars;
-    if (flash) {
-      g.lineStyle(1.5, 0xffffff, alpha);
-      for (const side of [-1, 1]) {
-        const edge = x + half * side;
-        const inner = edge - 5 * side;
-        g.beginPath().moveTo(inner, top).lineTo(edge, top + 4).lineTo(edge, top + 8).strokePath();
-        g.beginPath().moveTo(edge, bottom - 7).lineTo(edge, bottom - 3).lineTo(inner, bottom).strokePath();
+    const boss = e.kind === 'boss';
+    if (showBar) {
+      const ratio = Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp)));
+      const border = metrics.border;
+      g.fillStyle(palette.carbon, 0.94 * barAlpha).fillRect(bx - border, by - border, metrics.width + border * 2, metrics.height + border * 2);
+      g.fillStyle(palette.hpTrack, 0.92 * barAlpha).fillRect(bx, by, metrics.width, metrics.height);
+      if (trailRatio > ratio) {
+        g.fillStyle(0xf8f4ec, 0.85 * barAlpha).fillRect(bx, by, Math.max(1, metrics.width * trailRatio), metrics.height);
+      }
+      if (e.hp > 0) {
+        const fillW = Math.max(1, metrics.width * ratio);
+        g.fillStyle(hpFillColor(ratio, boss, palette), barAlpha).fillRect(bx, by, fillW, metrics.height);
+      }
+      for (const tickFrac of metrics.ticks) {
+        const tx = bx + Math.round(metrics.width * tickFrac);
+        g.fillStyle(palette.carbon, 0.8 * barAlpha).fillRect(tx, by, 1, metrics.height);
+      }
+      if (r6Boss) {
+        g.fillStyle(palette.carbon, portalFade).fillTriangle(bx - 13, by - 2, bx - 2, by - 2, bx - 7.5, by + metrics.height + 3);
+        g.fillStyle(palette.amber, portalFade).fillTriangle(bx - 11, by - 1, bx - 4, by - 1, bx - 7.5, by + metrics.height + 1);
       }
     }
-    if (frost) {
-      const cx = x + half * .78, cy = top + 4;
-      g.fillStyle(R6_COLORS.teal, alpha).fillTriangle(cx, cy - 6, cx + 4, cy, cx, cy + 6)
-        .fillTriangle(cx, cy - 6, cx - 4, cy, cx, cy + 6);
-      g.lineStyle(1, R6_COLORS.silver, alpha).lineBetween(cx - 2, cy + 1, cx, cy - 3);
+    const rightY = by + metrics.height / 2;
+    const rightStartX = bx + metrics.width + 7;
+    badges.rightSlots.forEach((kind, idx) => {
+      this.drawStatusShape(g, kind, rightStartX + idx * 10, rightY, barAlpha, palette);
+    });
+    if (badges.stunned) {
+      const sx = x, sy = by - 6;
+      g.fillStyle(palette.carbon, barAlpha).fillRect(sx - 4, sy - 1.5, 8, 3).fillRect(sx - 1.5, sy - 4, 3, 8);
+      g.fillStyle(palette.stun, barAlpha).fillRect(sx - 3, sy - 1, 6, 2).fillRect(sx - 1, sy - 3, 2, 6);
     }
+    if (badges.grounded) {
+      const gy = y + foot + 3;
+      g.lineStyle(2.2, palette.carbon, barAlpha)
+        .lineBetween(x - 6, gy - 2, x - 3, gy + 1).lineBetween(x - 3, gy + 1, x, gy - 2)
+        .lineBetween(x + 1, gy - 2, x + 4, gy + 1).lineBetween(x + 4, gy + 1, x + 7, gy - 2);
+      g.lineStyle(1.2, palette.teal, barAlpha)
+        .lineBetween(x - 6, gy - 2, x - 3, gy + 1).lineBetween(x - 3, gy + 1, x, gy - 2)
+        .lineBetween(x + 1, gy - 2, x + 4, gy + 1).lineBetween(x + 4, gy + 1, x + 7, gy - 2);
+    }
+  }
+
+  /** 색약·무음 교실 환경을 위한 도형 + 색상 이중 상태 표식(냉기 결정, 화염 삼각, 취약 마름모). */
+  private drawStatusShape(g: Phaser.GameObjects.Graphics, kind: StatusBadgeKind, cx: number, cy: number, alpha: number, palette: R6BattlePalette) {
+    if (kind === 'frost') {
+      g.fillStyle(palette.carbon, alpha).fillTriangle(cx, cy - 6, cx + 5, cy, cx, cy + 6).fillTriangle(cx, cy - 6, cx - 5, cy, cx, cy + 6);
+      g.fillStyle(palette.teal, alpha).fillTriangle(cx, cy - 4.5, cx + 3.5, cy, cx, cy + 4.5).fillTriangle(cx, cy - 4.5, cx - 3.5, cy, cx, cy + 4.5);
+      g.lineStyle(1, palette.silver, alpha).lineBetween(cx - 1.5, cy + 1, cx, cy - 2.5);
+      return;
+    }
+    if (kind === 'burn') {
+      g.fillStyle(palette.carbon, alpha).fillTriangle(cx, cy - 5.5, cx - 4.5, cy + 4, cx + 4.5, cy + 4);
+      g.fillStyle(palette.burn, alpha).fillTriangle(cx, cy - 3.8, cx - 3, cy + 2.8, cx + 3, cy + 2.8);
+      return;
+    }
+    g.fillStyle(palette.carbon, alpha).fillTriangle(cx, cy + 5.5, cx - 4.5, cy - 3.5, cx + 4.5, cy - 3.5);
+    g.fillStyle(palette.danger, alpha).fillTriangle(cx, cy + 3.8, cx - 3, cy - 2.2, cx + 3, cy - 2.2);
   }
 
   private addSpine(v: EnemyView, enemy: Enemy) {
@@ -470,14 +580,14 @@ export class EnemyLayer {
   }
 
   /** 비행 적의 땅 그림자: 몸이 높을수록 조금 작고 옅다. R6에서는 1px 이중 테두리를 절제해 본체에 붙여 보인다. */
-  private flyerShadow(x: number, footY: number, cells: number, lift: number) {
+  private flyerShadow(x: number, footY: number, cells: number, lift: number, palette: R6BattlePalette = r6BattlePalette(false)) {
     if (this.assets && this.c.projected) {
       const spec = r6FlyerShadowSpec(cells, lift, CELL_PX);
       const sy = footY + spec.offsetY;
-      this.ground.fillStyle(R6_COLORS.carbon, spec.fillAlpha).fillEllipse(x, sy, spec.width, spec.height);
-      this.ground.lineStyle(1, R6_COLORS.carbon, spec.outerAlpha).strokeEllipse(x, sy, spec.width, spec.height);
+      this.ground.fillStyle(palette.carbon, spec.fillAlpha).fillEllipse(x, sy, spec.width, spec.height);
+      this.ground.lineStyle(1, palette.carbon, spec.outerAlpha).strokeEllipse(x, sy, spec.width, spec.height);
       if (spec.width > 8 && spec.height > 4) {
-        this.ground.lineStyle(1, R6_COLORS.teal, spec.tealAlpha).strokeEllipse(x, sy, spec.width - 4, spec.height - 2.5);
+        this.ground.lineStyle(1, palette.teal, spec.tealAlpha).strokeEllipse(x, sy, spec.width - 4, spec.height - 2.5);
       }
       return;
     }

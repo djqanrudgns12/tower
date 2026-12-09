@@ -4,6 +4,67 @@ import type { GameContext } from '../../domain/context';
 
 export const isR6Battlefield = (ctx: GameContext) => Boolean(ctx.balance.r6);
 export const R6_COLORS = { carbon: 0x12161b, slate: 0x1d242c, line: 0x4a5563, silver: 0xb8c0c8, amber: 0xe69f24, teal: 0x2fb5a3 };
+/** Okabe-Ito 기반 전장 색약 보조 팔레트(체력바·상태 도형·성문 피해·경로 표시). */
+export const R6_COLORS_CB = { carbon: 0x12161b, slate: 0x1d242c, line: 0x4a5563, silver: 0xb8c0c8, amber: 0xe69f00, teal: 0x56b4e9, gold: 0xf0e442, danger: 0xd55e00 };
+
+export interface R6BattlePalette {
+  carbon: number;
+  slate: number;
+  line: number;
+  silver: number;
+  amber: number;
+  teal: number;
+  gold: number;
+  hpTrack: number;
+  hpHigh: number;
+  hpMid: number;
+  hpLow: number;
+  burn: number;
+  stun: number;
+  danger: number;
+  killText: string;
+  leakText: string;
+  leakBg: string;
+}
+
+const DEFAULT_BATTLE_PALETTE: R6BattlePalette = {
+  ...R6_COLORS,
+  gold: 0xffd859,
+  hpTrack: 0x262d36,
+  hpHigh: 0x2fb5a3,
+  hpMid: 0xe69f24,
+  hpLow: 0xd94f3d,
+  burn: 0xf08a3c,
+  stun: 0xffd859,
+  danger: 0xd94f3d,
+  killText: '#e69f24',
+  leakText: '#ffd4cf',
+  leakBg: '#4d1410',
+};
+
+const COLORBLIND_BATTLE_PALETTE: R6BattlePalette = {
+  carbon: R6_COLORS_CB.carbon,
+  slate: R6_COLORS_CB.slate,
+  line: R6_COLORS_CB.line,
+  silver: R6_COLORS_CB.silver,
+  amber: R6_COLORS_CB.amber,
+  teal: R6_COLORS_CB.teal,
+  gold: R6_COLORS_CB.gold,
+  hpTrack: 0x262d36,
+  hpHigh: 0x56b4e9,
+  hpMid: 0xe69f00,
+  hpLow: 0xd55e00,
+  burn: 0xe69f00,
+  stun: 0xf0e442,
+  danger: 0xd55e00,
+  killText: '#f0e442',
+  leakText: '#ffbe98',
+  leakBg: '#522200',
+};
+
+export function r6BattlePalette(colorblind: boolean): R6BattlePalette {
+  return colorblind ? COLORBLIND_BATTLE_PALETTE : DEFAULT_BATTLE_PALETTE;
+}
 
 const path = (ext: string) => z.string().refine(value =>
   /^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.[a-z]+$/.test(value) && value.endsWith(ext));

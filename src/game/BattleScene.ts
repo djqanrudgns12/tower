@@ -210,7 +210,7 @@ export class BattleScene extends Phaser.Scene {
         const at = this.enemyLayer.spriteAt(e.enemyId);
         if (at) this.effects.onBurn(at);
       } else if (e.type === 'leak') {
-        this.effects.onLeak();
+        this.effects.onLeak(e);
       } else if (e.type === 'phase') {
         if (e.phase === 'PREP_QUIZ') this.ground.applyMood(false);
         if (e.phase === 'PREP_QUIZ' || e.phase === 'BATTLE') this.r6Assets?.prepareWave(this.bridge.controller.ctx, state);

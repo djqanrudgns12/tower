@@ -3,10 +3,11 @@ import type { DomainEvent } from '../../domain/events';
 import { positionAt } from '../../domain/geometry';
 import type { FieldHazard, HazardKind, RunState } from '../../domain/types';
 import { PALETTE } from '../art';
-import { ASSETS, CELL_PX, WORLD_W } from '../assets';
+import { ASSETS, CELL_PX, WORLD_H, WORLD_W } from '../assets';
+import { isColorblind } from '../bridge';
 import { BLAST_BURST_MS, blastCharge, blastLook, formBlastRadius, fusePuffCount, hazardBlastRadius, hazardEndCue, hazardLook, ROLLER_LENGTH_CELLS, ROLLER_THICK_CELLS, rollerHeading, trapCloseCue, wardDotOffsets, ZONE_ALPHA, ZONE_FLATTEN, type BlastLook, type BossCue, type HazardLook } from './cues';
 import { R6CombatVfx } from '../r6/CombatVfx';
-import { R6_COLORS } from '../r6/manifest';
+import { r6BattlePalette } from '../r6/manifest';
 import { R6_REWARD_MS } from '../r6/vfxTiming';
 import { DEPTH, fieldPosition, toWorld, type LayerContext } from './shared';
 
@@ -72,15 +73,37 @@ export class EffectLayer {
     this.fx(ASSETS.projectile.puff, at.x, at.y - CELL_PX * 0.3, 0.3, 0xf08a3c);
   }
 
-  onLeak() {
-    const { scene } = this.c;
-    const [gx, gy] = this.c.bridge.controller.ctx.map.exitCell;
+  onLeak(e?: Extract<DomainEvent, { type: 'leak' }>) {
+    const { scene, bridge } = this.c;
+    const palette = r6BattlePalette(isColorblind(bridge));
+    const reduced = bridge.reducedMotion;
+    const [gx, gy] = bridge.controller.ctx.map.exitCell;
     const { x, y } = fieldPosition(this.c, (gx + 0.5) * 1000, (gy + 0.5) * 1000);
-    const flash = this.c.projected
-      ? scene.add.ellipse(x, y, 46, 24, R6_COLORS.amber, 0.32)
-      : scene.add.rectangle(x, y, CELL_PX * 1.3, CELL_PX * 1.3, 0xa3352b, 0.35);
-    flash.setDepth(DEPTH.fx);
-    scene.tweens.add({ targets: flash, alpha: 0, duration: 300, onComplete: () => flash.destroy() });
+    const damage = Math.max(1, e?.damage ?? 1);
+    const g = scene.add.graphics().setDepth(DEPTH.fx + 1).setPosition(x, y);
+    if (this.c.projected) {
+      g.fillStyle(palette.danger, 0.28).fillEllipse(0, 0, 48, 26);
+      g.lineStyle(2.5, palette.danger, 0.95).strokeEllipse(0, 0, 48, 26);
+    } else {
+      g.fillStyle(palette.danger, 0.3).fillRect(-CELL_PX * 0.55, -CELL_PX * 0.55, CELL_PX * 1.1, CELL_PX * 1.1);
+      g.lineStyle(2.5, palette.danger, 0.95).strokeRect(-CELL_PX * 0.55, -CELL_PX * 0.55, CELL_PX * 1.1, CELL_PX * 1.1);
+    }
+    g.lineStyle(3.5, palette.carbon, 0.9).lineBetween(-10, -7, 10, 7).lineBetween(-10, 7, 10, -7);
+    g.lineStyle(2, Number.parseInt(palette.leakText.slice(1), 16), 0.98).lineBetween(-9, -6, 9, 6).lineBetween(-9, 6, 9, -6);
+    g.setScale(reduced ? 1 : 0.78);
+    scene.tweens.add({
+      targets: g,
+      ...(reduced ? {} : { scale: 1.22 }),
+      alpha: 0,
+      duration: 360,
+      ease: 'Quad.easeOut',
+      onComplete: () => g.destroy(),
+    });
+    this.floatLabel(x, y + 10, `-${damage} 성문`, palette.leakText, this.r6 ? 780 : undefined, {
+      direction: 'down',
+      backgroundColor: palette.leakBg,
+      strokeColor: `#${palette.danger.toString(16).padStart(6, '0')}`,
+    });
   }
 
   /**
@@ -200,41 +223,55 @@ export class EffectLayer {
   private spawnKillCallout(milliX: number, milliY: number, gold: number, pt: number, raise = 0) {
     if (gold <= 0 && pt <= 0) return;
     const { x, y } = fieldPosition(this.c, milliX, milliY);
-    this.floatLabel(x, y - 24 - raise, pt > 0 ? `+${gold}골드 · +${pt}점` : `+${gold}골드`, this.r6 ? '#e69f24' : '#ffd859', this.r6 ? R6_REWARD_MS : undefined);
+    const palette = r6BattlePalette(isColorblind(this.c.bridge));
+    this.floatLabel(x, y - 24 - raise, pt > 0 ? `+${gold}골드 · +${pt}점` : `+${gold}골드`, this.r6 ? palette.killText : '#ffd859', this.r6 ? R6_REWARD_MS : undefined);
   }
 
-  /** 떠오르는 표찰(처치 보상·대장 회복). worldX·worldY는 표찰 가운데의 월드 위치이고, 전장 밖으로 잘리지 않게 막는다. */
-  private floatLabel(worldX: number, worldY: number, text: string, color: string, rewardMs?: number) {
+  /** 떠오르는 표찰(처치 보상·대장 회복) 또는 성문 피해 하강 표찰. 전장 밖으로 잘리지 않게 막는다. */
+  private floatLabel(
+    worldX: number,
+    worldY: number,
+    text: string,
+    color: string,
+    rewardMs?: number,
+    opts?: { direction?: 'up' | 'down'; backgroundColor?: string; strokeColor?: string },
+  ) {
     const { scene, bridge } = this.c;
     const cssPerWorld = scene.cameras.main.zoom * scene.scale.zoom;
     const fontPx = Math.max(CALLOUT_MIN_CSS_PX, Math.ceil(CALLOUT_MIN_CSS_PX / Math.max(0.01, cssPerWorld)));
     const k = fontPx / CALLOUT_MIN_CSS_PX;
     const rise = bridge.reducedMotion ? 0 : Math.round(14 * k);
+    const down = opts?.direction === 'down';
     const label = scene.add.text(0, 0, text, {
       fontFamily: 'Pretendard Variable, Pretendard, sans-serif',
       fontSize: `${fontPx}px`,
       fontStyle: '700',
       color,
-      backgroundColor: rewardMs ? '#12161b' : '#2e1b10',
+      backgroundColor: opts?.backgroundColor ?? (rewardMs ? '#12161b' : '#2e1b10'),
       padding: { x: Math.round(6 * k), y: Math.round(3 * k) },
-      stroke: rewardMs ? '#12161b' : '#362419',
+      stroke: opts?.strokeColor ?? (rewardMs ? '#12161b' : '#362419'),
       strokeThickness: Math.max(2, Math.round(2 * k)),
       resolution: 2,
     }).setOrigin(0.5);
-    // 커진 표찰도 전장 밖으로 잘리지 않게 실제 크기로 가장자리를 막는다(떠오르는 거리 포함).
+    // 커진 표찰도 전장 밖으로 잘리지 않게 실제 크기로 가장자리를 막는다(이동 거리 포함).
     const halfW = label.displayWidth / 2, halfH = label.displayHeight / 2;
     const wx = Phaser.Math.Clamp(worldX, halfW, Math.max(halfW, WORLD_W - halfW));
-    const wy = Math.max(halfH + rise, worldY);
+    const wy = down
+      ? Math.min(Math.max(halfH, WORLD_H - halfH - rise), Math.max(halfH, worldY))
+      : Math.max(halfH + rise, worldY);
+    const endY = down ? wy + rise : wy - rise;
     label.setPosition(wx, wy);
     this.callouts.add(label);
-    if (rewardMs) {
-      scene.tweens.add({ targets: label, y: wy - rise, alpha: { from: 1, to: 0 }, delay: 60, duration: rewardMs - 60,
+    if (bridge.reducedMotion) {
+      // 움직임 줄이기: 제자리에서 보였다가 투명도만 낮춰 사라진다.
+      const total = rewardMs ?? 680;
+      const fade = Math.min(240, Math.round(total * 0.35));
+      scene.tweens.add({ targets: label, alpha: 0, delay: Math.max(40, total - fade), duration: fade, onComplete: () => label.destroy() });
+    } else if (rewardMs) {
+      scene.tweens.add({ targets: label, y: endY, alpha: { from: 1, to: 0 }, delay: 60, duration: rewardMs - 60,
         ease: 'Quad.easeIn', onComplete: () => label.destroy() });
-    } else if (bridge.reducedMotion) {
-      // 움직임 줄이기: 제자리에서 보였다가 같은 시간(680ms) 뒤 투명도만 낮춰 사라진다. 위로 떠오르지 않는다.
-      scene.tweens.add({ targets: label, alpha: 0, delay: 440, duration: 240, onComplete: () => label.destroy() });
     } else {
-      scene.tweens.add({ targets: label, y: wy - rise, alpha: 0, delay: 180, duration: 500, onComplete: () => label.destroy() });
+      scene.tweens.add({ targets: label, y: endY, alpha: 0, delay: 180, duration: 500, onComplete: () => label.destroy() });
     }
   }
 

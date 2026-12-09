@@ -5,8 +5,9 @@ import { evolutionChoices, reachMilli } from '../../domain/towers';
 import type { RunState } from '../../domain/types';
 import { PALETTE } from '../art';
 import { CELL_PX } from '../assets';
-import type { FieldBridge } from '../bridge';
+import { isColorblind, type FieldBridge } from '../bridge';
 import { R6_GROUND_KEY } from '../r6/BattleAssets';
+import { r6BattlePalette } from '../r6/manifest';
 import { projectField, unprojectField, r6Pad, R6_MAP_SCALE, R6_MAP_SQUASH } from '../r6/mapProjection';
 import { isPlacing } from './cues';
 import { DEPTH, toWorld, type LayerContext } from './shared';
@@ -105,10 +106,12 @@ export class InputLayer {
     const sel = bridge.selection;
     const tower = sel.towerId !== null ? s.towers.find(t => t.id === sel.towerId) ?? null : null;
     const highContrast = Boolean((bridge as { highContrastMap?: boolean }).highContrastMap);
+    const colorblind = isColorblind(bridge);
+    const palette = r6BattlePalette(colorblind);
     const drag = bridge.drag;
     const hovered = this.hovered && !drag && s.pause.length === 0 && (s.phase === 'BUILD' || s.phase === 'BATTLE')
       && !s.towers.some(t => t.slotId === this.hovered?.id) ? this.hovered : null;
-    const key = `${sel.slotId}|${sel.towerId}|${sel.previewType}|${sel.previewBranch}|${tower?.level}|${tower?.form}|${s.phase}|${s.towers.length}|${bridge.magnify}|${bridge.keyboardSlotId}|${highContrast}|${drag?.type}:${drag?.slotId}|${hovered?.id}|${(s.relics ?? []).join(',')}`;
+    const key = `${sel.slotId}|${sel.towerId}|${sel.previewType}|${sel.previewBranch}|${tower?.level}|${tower?.form}|${s.phase}|${s.towers.length}|${bridge.magnify}|${bridge.keyboardSlotId}|${highContrast}|${colorblind}|${drag?.type}:${drag?.slotId}|${hovered?.id}|${(s.relics ?? []).join(',')}`;
     if (key === this.overlayKey) return;
     this.overlayKey = key;
     const g = this.overlay.clear();
@@ -144,7 +147,7 @@ export class InputLayer {
     }
     // 이전 전장은 타워를 고르거나 끄는 동안 빈 자리를 모두 표시한다.
     if (this.c.projected && isPlacing(s.phase, sel, Boolean(drag))) {
-      for (const slot of map.slots) if (!s.towers.some(t => t.slotId === slot.id)) this.strokePad(slot, 0x2fb5a3, 1.6);
+      for (const slot of map.slots) if (!s.towers.some(t => t.slotId === slot.id)) this.strokePad(slot, palette.teal, 1.6);
     }
     if (!this.r6 && isPlacing(s.phase, sel, Boolean(drag))) {
       for (const slot of map.slots) if (!s.towers.some(t => t.slotId === slot.id)) g.lineStyle(3, 0xf5ebd4, 0.9).strokeRoundedRect(slot.x * CELL_PX + 5, slot.y * CELL_PX + 5, CELL_PX - 10, CELL_PX - 10, 8);
@@ -168,13 +171,13 @@ export class InputLayer {
       if (range > 0 && this.c.projected) {
         const p = this.cellCenter(cell);
         const rx = range * R6_MAP_SCALE, ry = rx * R6_MAP_SQUASH;
-        g.fillStyle(0x2fb5a3, 0.12).fillEllipse(p.x, p.y, rx * 2, ry * 2);
-        g.lineStyle(1.5, 0x2fb5a3, 0.95).strokeEllipse(p.x, p.y, rx * 2, ry * 2, 48);
+        g.fillStyle(palette.teal, 0.12).fillEllipse(p.x, p.y, rx * 2, ry * 2);
+        g.lineStyle(1.5, palette.teal, 0.95).strokeEllipse(p.x, p.y, rx * 2, ry * 2, 48);
         for (const [x, y] of map.pathCells) {
           const dx = (x - cell.x) * CELL_PX, dy = (y - cell.y) * CELL_PX;
           if (dx ** 2 + dy ** 2 > range ** 2) continue;
           const p = this.cellCenter({ x, y });
-          g.fillStyle(0x2fb5a3, 0.42).fillEllipse(p.x, p.y, 13, 7);
+          g.fillStyle(palette.teal, 0.42).fillEllipse(p.x, p.y, 13, 7);
         }
       } else if (range > 0) {
         g.fillStyle(0xf5ebd4, 0.16).fillCircle(cx, cy, range).lineStyle(2.5, 0xf5ebd4, 0.95).strokeCircle(cx, cy, range);
@@ -183,7 +186,7 @@ export class InputLayer {
           if ((px - cx) ** 2 + (py - cy) ** 2 <= range * range) g.fillStyle(0xfff6d8, 0.42).fillRoundedRect(px - CELL_PX * 0.3, py - CELL_PX * 0.3, CELL_PX * 0.6, CELL_PX * 0.6, 8);
         }
       }
-      if (this.r6) this.strokePad(cell, 0xe69f24, 2);
+      if (this.r6) this.strokePad(cell, palette.amber, 2);
       else {
         g.lineStyle(4, PALETTE.outline, 1).strokeRoundedRect(cell.x * CELL_PX + 2, cell.y * CELL_PX + 2, CELL_PX - 4, CELL_PX - 4, 10);
         g.lineStyle(3, 0xf4d35e, 1).strokeRoundedRect(cell.x * CELL_PX + 3, cell.y * CELL_PX + 3, CELL_PX - 6, CELL_PX - 6, 9);
@@ -192,7 +195,7 @@ export class InputLayer {
     // 키보드 커서: 선택(금색)과 구별되는 파란 이중 테두리. 포커스가 전장에 있을 때만 보인다.
     const cursor = bridge.keyboardSlotId ? map.slots.find(slot => slot.id === bridge.keyboardSlotId) : null;
     if (cursor) {
-      if (this.r6) this.strokePad(cursor, 0x2fb5a3, 2, 4);
+      if (this.r6) this.strokePad(cursor, palette.teal, 2, 4);
       else {
         g.lineStyle(5, 0xf5ebd4, 1).strokeRoundedRect(cursor.x * CELL_PX - 1, cursor.y * CELL_PX - 1, CELL_PX + 2, CELL_PX + 2, 12);
         g.lineStyle(3, 0x245b88, 1).strokeRoundedRect(cursor.x * CELL_PX - 1, cursor.y * CELL_PX - 1, CELL_PX + 2, CELL_PX + 2, 12);

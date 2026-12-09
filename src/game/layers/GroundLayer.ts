@@ -17,7 +17,8 @@ import {
 } from '../r6/BattleAssets';
 import { biomeForGrade, mapPhase, resolveRunGrade } from '../r6/mapPhase';
 import { projectField, R6_MAP_SQUASH, r6Overview, r6Pad } from '../r6/mapProjection';
-import { R6_COLORS } from '../r6/manifest';
+import { isColorblind } from '../bridge';
+import { R6_COLORS, r6BattlePalette } from '../r6/manifest';
 import {
   padCornerSegments,
   padOcclusionRatio,
@@ -374,10 +375,11 @@ export class GroundLayer {
       if (preview) {
         this.lastPathPreview = true;
         this.pathPreviewGfx.clear();
+        const palette = r6BattlePalette(isColorblind(bridge));
         const tSecPreview = timeMs / 1000;
         const n = this.mapPathCells.length;
-        // 전체 도로를 청록 궤적으로 연결하고, 움직임 허용 시 순환 하이라이트 파동을 비춘다.
-        this.pathPreviewGfx.lineStyle(4, 0x2fb5a3, 0.36).beginPath();
+        // 전체 도로를 궤적으로 연결하고, 움직임 허용 시 순환 하이라이트 파동을 비춘다.
+        this.pathPreviewGfx.lineStyle(4, palette.teal, 0.36).beginPath();
         for (let i = 0; i < n; i++) {
           const [cx, cy] = this.mapPathCells[i]!;
           const p = projectField((cx + 0.5) * CELL_PX, (cy + 0.5) * CELL_PX);
@@ -391,7 +393,7 @@ export class GroundLayer {
           const p = projectField((cx + 0.5) * CELL_PX, (cy + 0.5) * CELL_PX);
           const dist = head < 0 ? 99 : Math.min(Math.abs(i - head), n - Math.abs(i - head));
           const highlight = dist < 4 ? 1 - dist / 4 : 0;
-          const color = highlight > 0.35 ? 0xfbbf24 : 0x7ef2e2;
+          const color = highlight > 0.35 ? palette.amber : palette.teal;
           const alpha = 0.45 + highlight * 0.5;
           this.pathPreviewGfx.fillStyle(color, alpha).fillEllipse(p.x, p.y, 10 + highlight * 4, 6 + highlight * 2);
         }

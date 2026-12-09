@@ -36,6 +36,8 @@ export interface FieldBridge {
   highContrastMap: boolean;
   /** 주간/어두운 전장 테마 (data-theme='light' 여부). */
   lightTheme: boolean;
+  /** 색약 보조 전장 배색 사용 여부. */
+  colorblindPalette?: boolean;
   /** 우측 웨이브 예고 호버/포커스 시 적 이동 경로 미리보기 강조. */
   pathPreview?: boolean;
   /** 장착 홈에서 끌어 놓는 중. */
@@ -55,6 +57,7 @@ export class FieldBridgeHandle implements FieldBridge {
   reducedMotion = false;
   highContrastMap = false;
   lightTheme = true;
+  colorblindPalette?: boolean;
   pathPreview = false;
   drag: FieldDrag | null = null;
   onTap: (tap: FieldTap) => void = () => undefined;
@@ -62,5 +65,13 @@ export class FieldBridgeHandle implements FieldBridge {
   onCamera?: (view: FieldView) => void;
   readonly controller: RunController;
   constructor(controller: RunController) { this.controller = controller; }
-  update(next: Partial<Pick<FieldBridge, 'selection' | 'magnify' | 'keyboardSlotId' | 'reducedMotion' | 'highContrastMap' | 'lightTheme' | 'pathPreview' | 'drag' | 'onTap' | 'onIcons' | 'onCamera'>>) { Object.assign(this, next); }
+  update(next: Partial<Pick<FieldBridge, 'selection' | 'magnify' | 'keyboardSlotId' | 'reducedMotion' | 'highContrastMap' | 'lightTheme' | 'colorblindPalette' | 'pathPreview' | 'drag' | 'onTap' | 'onIcons' | 'onCamera'>>) { Object.assign(this, next); }
+}
+
+/**
+ * 브리지에 명시된 색약 보조 설정을 우선 읽고, 미지정 시 DOM 루트 속성(`data-colorblind`)으로 실시간 동기화한다.
+ */
+export function isColorblind(bridge: Pick<FieldBridge, 'colorblindPalette'>): boolean {
+  if (typeof bridge.colorblindPalette === 'boolean') return bridge.colorblindPalette;
+  return typeof document !== 'undefined' && document.documentElement.dataset.colorblind === 'true';
 }

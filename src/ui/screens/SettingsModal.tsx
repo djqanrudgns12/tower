@@ -252,7 +252,7 @@ export function SettingsModal({ settings, inRun = false, initialTab = 'sound', o
               <SwitchRow
                 label="색약 보조 색상"
                 checked={settings.colorblindPalette === true}
-                hint="화면과 상태 표시에 청록·주홍 안전 배색과 테두리를 써요. 전장 구분은 고대비 지도와 함께 써요."
+                hint="화면과 전장 표시(체력·상태·성문 피해)에 청록·주홍 안전 배색과 모양을 함께 써요."
                 onChange={colorblindPalette => onUpdate({ colorblindPalette })}
               />
 
