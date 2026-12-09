@@ -5,7 +5,8 @@ import {
   type AmbientSettings, type Bounds, type CloudSpec, type Drifter, type DriftKind, type Tint, type Wanderer, type WaterSpot,
 } from '../ambient';
 import { CELL_PX, WORLD_H, WORLD_W } from '../assets';
-import { resolveRunGrade } from '../r6/mapPhase';
+import { R6_MAP_FX_KEY } from '../r6/BattleAssets';
+import { mapPhase, resolveRunGrade } from '../r6/mapPhase';
 import { r6BiomeAmbientKind, type R6BiomeAmbient } from '../r6/vfxTiming';
 import { layoutFor } from '../layouts';
 import { DEPTH, type LayerContext } from './shared';
@@ -22,18 +23,26 @@ const WING_BEATS_PER_SEC = 7;
 const DRIFT_KEY: Record<DriftKind, string> = { petal: 'ambient.petal', snow: 'ambient.snow' };
 const PETAL_TINTS = [0xffc9d6, 0xffe0e6, 0xffb3c6, 0xfff0f3] as const;
 const R6_MOTE_KEY = 'ambient.r6.mote';
-const R6_MOTE_STYLE: Readonly<Record<R6BiomeAmbient, { tint: number; vx: number; vy: number; alpha: number }>> = {
-  meadow: { tint: 0xd9f99d, vx: 7, vy: 5, alpha: 0.45 },
-  river: { tint: 0x7dd3fc, vx: 5, vy: 8, alpha: 0.42 },
-  ochre: { tint: 0xfde68a, vx: 11, vy: 4, alpha: 0.4 },
-  snow: { tint: 0xe0f2fe, vx: 4, vy: 10, alpha: 0.55 },
+const MAX_R6_MOTES = 16;
+const R6_ATLAS_FRAME: Readonly<Record<R6BiomeAmbient, string>> = {
+  meadow: 'seed_mote',
+  river: 'firefly_mist',
+  ochre: 'dust_wisp',
+  snow: 'snow_flake',
+};
+const R6_MOTE_STYLE: Readonly<Record<R6BiomeAmbient, { tint: number; vx: number; vy: number; alpha: number; size: number }>> = {
+  meadow: { tint: 0xf4f9d2, vx: 8, vy: 5, alpha: 0.48, size: 12 },
+  river: { tint: 0x8ef9f3, vx: 6, vy: 8, alpha: 0.46, size: 13 },
+  ochre: { tint: 0xfde29c, vx: 12, vy: 4, alpha: 0.44, size: 11 },
+  snow: { tint: 0xeaf6ff, vx: 5, vy: 12, alpha: 0.58, size: 13 },
 };
 
 const split = (c: number) => ({ r: (c >> 16) & 255, g: (c >> 8) & 255, b: c & 255 });
 
 interface Fly { spec: Wanderer; img: Phaser.GameObjects.Image; phase: number; frames: readonly [string, string] | null }
 interface Flake { spec: Drifter; img: Phaser.GameObjects.Image; kind: DriftKind }
-interface R6Mote { img: Phaser.GameObjects.Image; x: number; y: number; vx: number; vy: number; phase: number; baseAlpha: number }
+interface R6Mote { img: Phaser.GameObjects.Image; x: number; y: number; vx: number; vy: number; phase: number; baseAlpha: number; scale: number }
+interface R6Cloud { img: Phaser.GameObjects.Image; x: number; y: number; vx: number; vy: number; w: number; h: number; baseAlpha: number }
 
 /**
  * 살아 있는 분위기 층(은은하게, 개체 수 적게): 맵마다 설정 표(ambient.ts AMBIENT_SETTINGS)가 정한 요소만 그린다.
@@ -50,6 +59,9 @@ export class AmbientLayer {
   private readonly flies: Fly[] = [];
   private readonly flakes: Flake[] = [];
   private readonly r6Motes: R6Mote[] = [];
+  private readonly r6Clouds: R6Cloud[] = [];
+  private readonly r6Kind: R6BiomeAmbient;
+  private r6AtlasBound = false;
   private readonly bounds: Bounds;
   private readonly rand: () => number;
   private readonly water: WaterSpot[];
@@ -70,6 +82,7 @@ export class AmbientLayer {
     this.r6Mode = Boolean(c.projected);
     const map = bridge.controller.ctx.map;
     const cfg = (this.cfg = ambientSettings(map.id));
+    this.r6Kind = r6BiomeAmbientKind(map.id, resolveRunGrade(bridge.controller));
     const has = (key: string) => scene.textures.exists(key);
     this.bounds = butterflyBounds(WORLD_W, WORLD_H, CELL_PX);
     this.rand = rng(ambientSeed(map.id, 'flight'));
@@ -78,7 +91,7 @@ export class AmbientLayer {
       this.water = [];
       this.ripples = scene.add.graphics().setDepth(DEPTH.mood + 0.2).setVisible(false);
       this.tint = scene.add.rectangle(0, 0, WORLD_W, WORLD_H, 0xffffff, 0).setOrigin(0).setDepth(DEPTH.projectiles - 1).setVisible(false);
-      this.initR6Motes(map.id, resolveRunGrade(bridge.controller));
+      this.initR6Atmosphere();
       this.apply(0, bridge.reducedMotion || (bridge.controller.renderQuality?.current ?? 0) >= 1);
       return;
     }
@@ -127,8 +140,8 @@ export class AmbientLayer {
     this.apply(0, bridge.reducedMotion);
   }
 
-  /** R6 V2 외곽 디오라마 여백용 경량 바이옴 입자(≤ 8개, GroundLayer 50W 틴트와 비충돌). */
-  private initR6Motes(mapId: string, grade?: number) {
+  /** R6 V7 단일 아틀라스 기반 경량 바이옴 입자(≤ 16개) + 주간 구름 그림자(≤ 3개)를 사전 풀링한다. */
+  private initR6Atmosphere() {
     const t = this.c.scene.textures;
     if (!t.exists(R6_MOTE_KEY)) {
       const tex = t.createCanvas(R6_MOTE_KEY, 16, 16);
@@ -143,30 +156,80 @@ export class AmbientLayer {
         tex.refresh();
       }
     }
-    if (!t.exists(R6_MOTE_KEY)) return;
-    const style = R6_MOTE_STYLE[r6BiomeAmbientKind(mapId, grade)];
-    const corners: ReadonlyArray<readonly [number, number]> = [
-      [0.08, 0.14], [0.15, 0.22], [0.12, 0.78], [0.24, 0.84],
-      [0.86, 0.82], [0.91, 0.74], [0.06, 0.45], [0.22, 0.11],
-    ];
-    for (let i = 0; i < corners.length; i++) {
-      const [rx, ry] = corners[i]!;
-      const x = WORLD_W * rx + (this.rand() - 0.5) * 32;
-      const y = WORLD_H * ry + (this.rand() - 0.5) * 24;
-      const img = this.c.scene.add.image(x, y, R6_MOTE_KEY)
-        .setTint(style.tint)
-        .setAlpha(style.alpha)
-        .setScale(0.32 + (i % 3) * 0.08)
-        .setDepth(DEPTH.projectiles - 2);
-      this.r6Motes.push({
-        img,
-        x,
-        y,
-        vx: style.vx * (0.85 + (i % 3) * 0.15),
-        vy: style.vy * (0.85 + ((i + 1) % 3) * 0.15),
-        phase: i * 1.1,
-        baseAlpha: style.alpha,
-      });
+    this.makeCloudTexture();
+    const fxTex = t.exists(R6_MAP_FX_KEY) ? t.get(R6_MAP_FX_KEY) : null;
+    const moteFrame = R6_ATLAS_FRAME[this.r6Kind];
+    const hasFxMote = Boolean(fxTex && typeof fxTex.has === 'function' && fxTex.has(moteFrame));
+    const hasFxCloud = Boolean(fxTex && typeof fxTex.has === 'function' && fxTex.has('cloud_soft'));
+    this.r6AtlasBound = hasFxMote && hasFxCloud;
+
+    const style = R6_MOTE_STYLE[this.r6Kind];
+    if (t.exists(R6_MOTE_KEY) || hasFxMote) {
+      const anchors: ReadonlyArray<readonly [number, number]> = [
+        [0.08, 0.14], [0.18, 0.24], [0.12, 0.78], [0.25, 0.86],
+        [0.86, 0.82], [0.92, 0.72], [0.06, 0.45], [0.22, 0.10],
+        [0.42, 0.16], [0.64, 0.12], [0.79, 0.22], [0.91, 0.42],
+        [0.54, 0.86], [0.71, 0.88], [0.35, 0.62], [0.68, 0.56],
+      ];
+      for (let i = 0; i < MAX_R6_MOTES; i++) {
+        const [rx, ry] = anchors[i]!;
+        const x = WORLD_W * rx + (this.rand() - 0.5) * 32;
+        const y = WORLD_H * ry + (this.rand() - 0.5) * 24;
+        const sz = style.size + (i % 3) * 3;
+        const img = this.c.scene.add.image(x, y, hasFxMote ? R6_MAP_FX_KEY : R6_MOTE_KEY, hasFxMote ? moteFrame : undefined)
+          .setTint(style.tint)
+          .setAlpha(style.alpha)
+          .setDisplaySize(sz, sz)
+          .setDepth(DEPTH.projectiles - 2)
+          .setVisible(false);
+        this.r6Motes.push({
+          img,
+          x,
+          y,
+          vx: style.vx * (0.8 + (i % 4) * 0.15),
+          vy: style.vy * (0.8 + ((i + 1) % 4) * 0.15),
+          phase: i * 1.13,
+          baseAlpha: style.alpha,
+          scale: sz,
+        });
+      }
+    }
+
+    if (t.exists(CLOUD_KEY) || hasFxCloud) {
+      const cloudDefs = [
+        { x: 180, y: 150, vx: 11, vy: 2.5, w: 320, h: 160, a: 0.065 },
+        { x: 560, y: 310, vx: 9, vy: 2.0, w: 360, h: 180, a: 0.055 },
+        { x: 860, y: 460, vx: 12.5, vy: 2.8, w: 290, h: 145, a: 0.06 },
+      ] as const;
+      for (let i = 0; i < cloudDefs.length; i++) {
+        const d = cloudDefs[i]!;
+        const img = this.c.scene.add.image(d.x, d.y, hasFxCloud ? R6_MAP_FX_KEY : CLOUD_KEY, hasFxCloud ? 'cloud_soft' : undefined)
+          .setTint(0x142216)
+          .setDisplaySize(d.w, d.h)
+          .setAlpha(d.a)
+          .setDepth(DEPTH.ground + 0.45)
+          .setVisible(false);
+        this.r6Clouds.push({ img, x: d.x, y: d.y, vx: d.vx, vy: d.vy, w: d.w, h: d.h, baseAlpha: d.a });
+      }
+    }
+  }
+
+  private bindR6AtlasOnce() {
+    if (this.r6AtlasBound) return;
+    const t = this.c.scene.textures;
+    if (!t.exists(R6_MAP_FX_KEY)) return;
+    const fxTex = t.get(R6_MAP_FX_KEY);
+    if (!fxTex || typeof fxTex.has !== 'function') return;
+    const moteFrame = R6_ATLAS_FRAME[this.r6Kind];
+    if (!fxTex.has(moteFrame) || !fxTex.has('cloud_soft')) return;
+    this.r6AtlasBound = true;
+    for (let i = 0; i < this.r6Motes.length; i++) {
+      const m = this.r6Motes[i]!;
+      m.img.setTexture(R6_MAP_FX_KEY, moteFrame).setDisplaySize(m.scale, m.scale);
+    }
+    for (let i = 0; i < this.r6Clouds.length; i++) {
+      const cl = this.r6Clouds[i]!;
+      cl.img.setTexture(R6_MAP_FX_KEY, 'cloud_soft').setDisplaySize(cl.w, cl.h);
     }
   }
 
@@ -244,24 +307,53 @@ export class AmbientLayer {
 
   /** 구름·나비·잔물결·꽃잎·눈송이를 보이거나 감춘다. 움직임 줄이기면 모두 감춘다. */
   private apply(deltaSec: number, reduced: boolean) {
-    for (const m of this.r6Motes) m.img.setVisible(!reduced);
+    if (this.r6Mode) {
+      this.bindR6AtlasOnce();
+      const { bridge } = this.c;
+      const quality = bridge.controller.renderQuality?.current ?? 0;
+      const inBattle = bridge.controller.state.phase === 'BATTLE';
+      const active = inBattle && !reduced;
+
+      const showClouds = active && quality === 0 && bridge.lightTheme;
+      for (let i = 0; i < this.r6Clouds.length; i++) {
+        const cl = this.r6Clouds[i]!;
+        if (!showClouds) {
+          if (cl.img.visible) cl.img.setVisible(false);
+          continue;
+        }
+        cl.x += cl.vx * deltaSec;
+        cl.y += cl.vy * deltaSec;
+        if (cl.x > WORLD_W + cl.w * 0.6) cl.x = -cl.w * 0.6;
+        if (cl.y > WORLD_H + cl.h * 0.5) cl.y = -cl.h * 0.5;
+        cl.img.setPosition(cl.x, cl.y).setAlpha(cl.baseAlpha).setVisible(true);
+      }
+
+      const wave = Math.max(1, bridge.controller.state.wave);
+      const grade = resolveRunGrade(bridge.controller);
+      const specCount = mapPhase(wave, grade).particleCount;
+      const maxMotes = !active || quality >= 2 ? 0 : quality === 1 ? Math.min(8, Math.ceil(specCount / 2)) : Math.min(MAX_R6_MOTES, specCount);
+      const sec = this.clockMs / 1000;
+      for (let i = 0; i < this.r6Motes.length; i++) {
+        const m = this.r6Motes[i]!;
+        if (i >= maxMotes) {
+          if (m.img.visible) m.img.setVisible(false);
+          continue;
+        }
+        m.x += m.vx * deltaSec;
+        m.y += m.vy * deltaSec;
+        if (m.x > WORLD_W + 16) m.x = -16;
+        if (m.y > WORLD_H + 16) m.y = -16;
+        m.img.setVisible(true)
+          .setPosition(m.x + Math.sin(sec * 1.4 + m.phase) * 5, m.y)
+          .setAlpha(m.baseAlpha * (0.65 + 0.35 * Math.sin(sec * 1.9 + m.phase)));
+      }
+      return;
+    }
     for (const c of this.clouds) c.img.setVisible(!reduced);
     for (const f of this.flies) f.img.setVisible(!reduced);
     for (const f of this.flakes) f.img.setVisible(!reduced);
     this.ripples.setVisible(!reduced);
     if (reduced) { this.ripples.clear(); return; }
-    if (this.r6Mode) {
-      const sec = this.clockMs / 1000;
-      for (const m of this.r6Motes) {
-        m.x += m.vx * deltaSec;
-        m.y += m.vy * deltaSec;
-        if (m.x > WORLD_W + 16) m.x = -16;
-        if (m.y > WORLD_H + 16) m.y = -16;
-        m.img.setPosition(m.x + Math.sin(sec * 1.4 + m.phase) * 5, m.y)
-          .setAlpha(m.baseAlpha * (0.65 + 0.35 * Math.sin(sec * 1.9 + m.phase)));
-      }
-      return;
-    }
     this.moveClouds(deltaSec);
     this.moveFlies(deltaSec);
     this.moveFlakes(deltaSec);
@@ -327,7 +419,8 @@ export class AmbientLayer {
   /** 매 프레임. 일시정지 중에는 구름·나비·잔물결·꽃잎·눈송이가 멈춘다(색조는 웨이브에 따라서만 바뀐다). */
   update(deltaMs: number, light = false) {
     const { bridge } = this.c;
-    const reduced = bridge.reducedMotion || light || (this.r6Mode && (bridge.controller.renderQuality?.current ?? 0) >= 1);
+    const quality = bridge.controller.renderQuality?.current ?? 0;
+    const reduced = bridge.reducedMotion || light || (this.r6Mode && quality >= 2);
     const paused = bridge.controller.state.pause.length > 0;
     const dt = paused ? 0 : Math.min(100, Math.max(0, deltaMs));
     this.clockMs += dt;

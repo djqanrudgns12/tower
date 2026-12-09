@@ -12,10 +12,12 @@ import {
   R6_GATE_BACK_KEY,
   R6_GATE_FRONT_KEY,
   R6_GROUND_KEY,
+  R6_MAP_FX_KEY,
   R6_PAD_KEY,
+  type MapV2Meta,
   type R6BattleAssets,
 } from '../r6/BattleAssets';
-import { biomeForGrade, mapPhase, resolveRunGrade } from '../r6/mapPhase';
+import { biomeForGrade, mapPhase, resolveRunGrade, type MapBiome } from '../r6/mapPhase';
 import { projectField, R6_MAP_SQUASH, r6Overview, r6Pad } from '../r6/mapProjection';
 import { isColorblind } from '../bridge';
 import { R6_COLORS, r6BattlePalette } from '../r6/manifest';
@@ -56,6 +58,17 @@ function lerpRgb(from: number, to: number, t: number): number {
   return (r << 16) | (g << 8) | b;
 }
 
+const BLEND_ADD = 1 as Phaser.BlendModes;
+
+interface V7BiomeSpots {
+  readonly lanternSpots?: ReadonlyArray<readonly [number, number]>;
+  readonly waterSpots?: ReadonlyArray<{ readonly x: number; readonly y: number; readonly kind?: string }>;
+}
+
+type V7MapMetaExt = MapV2Meta & {
+  readonly biomes?: Readonly<Partial<Record<MapBiome, V7BiomeSpots>>>;
+};
+
 /** 지면 층: 바닥 그림, 설치 받침(따로 세워 투명도를 바꾼다), 나무·바위·비석·성문 원화, 웨이브 무드 색층. */
 export class GroundLayer {
   private readonly c: LayerContext;
@@ -81,7 +94,6 @@ export class GroundLayer {
   private r6Ground: Phaser.GameObjects.Image | null = null;
   private r6HasOverviewCrop = false;
   private gateBack: Phaser.GameObjects.Image | null = null;
-  private gateFront: Phaser.GameObjects.Image | null = null;
   private pathPreviewGfx: Phaser.GameObjects.Graphics | null = null;
   private lastPathPreview = false;
   private mapPathCells: ReadonlyArray<readonly [number, number]> = [];
@@ -97,6 +109,13 @@ export class GroundLayer {
   private targetTintRgb = 0xffffff;
   private targetAuraCount = 0;
   private targetBossAlert = false;
+  private r6Biome: MapBiome = 'meadow';
+  private v7FxBuilt = false;
+  private lastLeaks = -1;
+  private leakPulseUntilMs = 0;
+  private lanternPool: Array<{ sprite: Phaser.GameObjects.Image; phase: number; speed: number }> = [];
+  private waterPool: Array<{ sprite: Phaser.GameObjects.Image; baseX: number; baseY: number; phase: number; waterfall: boolean }> = [];
+  private portalVeils: Array<{ sprite: Phaser.GameObjects.Image; baseW: number; baseH: number; phase: number }> = [];
 
   constructor(c: LayerContext, assets: R6BattleAssets | null = null) {
     this.c = c;
@@ -126,6 +145,7 @@ export class GroundLayer {
       const meta = this.assets?.mapMeta;
       this.r6HasOverviewCrop = Boolean(meta);
       const biome = biomeForGrade(resolveRunGrade(bridge.controller));
+      this.r6Biome = biome;
       const bgHex = BIOME_BACKDROP[biome][bridge.lightTheme ? 'day' : 'dark'];
       if (this.c.projected) {
         this.r6Backdrop = scene.add.rectangle(0, 0, WORLD_W, WORLD_H, bgHex, 1)
@@ -171,13 +191,13 @@ export class GroundLayer {
             .setName('r6:gate:back');
         }
         if (scene.textures.exists(R6_GATE_FRONT_KEY)) {
-          this.gateFront = scene.add.image(meta.gateFront.worldX, meta.gateFront.worldY, R6_GATE_FRONT_KEY)
+          scene.add.image(meta.gateFront.worldX, meta.gateFront.worldY, R6_GATE_FRONT_KEY)
             .setOrigin(0)
             .setDisplaySize(meta.gateFront.displayW, meta.gateFront.displayH)
             .setDepth(DEPTH.units + meta.gatePlaneY + 18)
             .setName('r6:gate:front');
         }
-        if (scene.textures.exists(R6_AURA_KEY)) {
+        if (scene.textures.exists(R6_AURA_KEY) && !meta.fxAtlas) {
           for (let i = 0; i < MAX_AURA_PARTICLES; i++) {
             const cols = 6;
             const col = i % cols;
@@ -196,6 +216,11 @@ export class GroundLayer {
               speed: 0.45 + (i % 5) * 0.12,
             });
           }
+        }
+        this.ensureV7MapFx();
+        if (biome !== 'meadow' && meta.biomePads?.[biome] && this.assets) {
+          const grade = resolveRunGrade(bridge.controller);
+          this.assets.swapMapTheme(grade, bridge.lightTheme, (gk, pk) => this.setGroundTexture(gk, grade, bridge.lightTheme, pk));
         }
       }
       return;
@@ -401,9 +426,17 @@ export class GroundLayer {
   /** V2 지형 광원 보간·아우라 입자 부유·5웨이브 보스 성문 펄스·이동 경로 미리보기를 갱신한다. */
   syncAtmosphere(timeMs: number, deltaMs: number, phase: string) {
     if (!this.c.projected || !this.r6Ground) return;
+    this.ensureV7MapFx();
     const { bridge } = this.c;
-    const lowQuality = bridge.controller.renderQuality.current >= 2;
+    const quality = bridge.controller.renderQuality.current;
+    const lowQuality = quality >= 2;
     const reduced = bridge.reducedMotion;
+    const lightTheme = bridge.lightTheme;
+    const leaks = bridge.controller.state.stats?.leaks ?? 0;
+    if (this.lastLeaks >= 0 && leaks > this.lastLeaks) {
+      this.leakPulseUntilMs = timeMs + 240;
+    }
+    this.lastLeaks = leaks;
     const preview = Boolean(bridge.pathPreview);
     if (this.pathPreviewGfx && this.mapPathCells.length > 1) {
       if (preview) {
@@ -446,7 +479,7 @@ export class GroundLayer {
     const tSec = timeMs / 1000;
     for (let i = 0; i < this.auraPool.length; i++) {
       const item = this.auraPool[i]!;
-      if (i >= activeCount) {
+      if (i >= activeCount || this.v7FxBuilt) {
         if (item.sprite.visible) item.sprite.setVisible(false);
         continue;
       }
@@ -460,16 +493,168 @@ export class GroundLayer {
         item.sprite.setPosition(item.baseX + driftX, item.baseY + driftY).setAlpha(alpha);
       }
     }
-    if (this.gateBack && this.gateFront) {
-      if (this.targetBossAlert && phase === 'PREP_QUIZ' && !reduced) {
-        // 5의 배수 웨이브 준비 단계에서 1.2Hz(<3Hz) 약한 청록·호박 펄스로 보스 출현을 예고한다.
-        const pulse = 0.5 + 0.5 * Math.sin(tSec * 1.2 * Math.PI * 2);
-        const tint = lerpRgb(0xffffff, 0xbef5ee, pulse * 0.45);
-        this.gateBack.setTint(tint);
-        this.gateFront.setTint(tint);
+    this.syncV7MapFx(timeMs, tSec, phase, quality, reduced, lightTheme);
+  }
+
+  /** V7 단일 아틀라스 기반 등불·수면 쉬머·성문 포털을 최초 1회 사전 풀링한다. */
+  private ensureV7MapFx() {
+    if (this.v7FxBuilt || !this.c.projected) return;
+    const meta = this.assets?.mapMeta as V7MapMetaExt | null | undefined;
+    const { scene } = this.c;
+    if (!meta || !scene.textures.exists(R6_MAP_FX_KEY)) return;
+    const tex = scene.textures.get(R6_MAP_FX_KEY);
+    if (!tex || typeof tex.has !== 'function' || !tex.has('lantern_glow')) return;
+
+    this.v7FxBuilt = true;
+    const biomeSpots = meta.biomes?.[this.r6Biome];
+    const lanterns = biomeSpots?.lanternSpots ?? meta.lanternSpots ?? [];
+    for (let i = 0; i < lanterns.length; i++) {
+      const [lx, ly] = lanterns[i]!;
+      const p = projectField(lx * CELL_PX, ly * CELL_PX);
+      const sprite = scene.add.image(p.x, p.y - 11, R6_MAP_FX_KEY, 'lantern_glow')
+        .setBlendMode(BLEND_ADD)
+        .setTint(0xffcf70)
+        .setDisplaySize(44, 44)
+        .setDepth(DEPTH.fx - 50)
+        .setVisible(false)
+        .setName(`r6:fx:lantern:${i}`);
+      this.lanternPool.push({
+        sprite,
+        phase: i * 1.17,
+        speed: 3.3 + (i % 3) * 0.6,
+      });
+    }
+
+    const waters = biomeSpots?.waterSpots ?? meta.waterSpots ?? [];
+    for (let i = 0; i < waters.length; i++) {
+      const w = waters[i]!;
+      const p = projectField(w.x * CELL_PX, w.y * CELL_PX);
+      const waterfall = w.kind === 'waterfall';
+      const frame = waterfall && tex.has('splash_puff') ? 'splash_puff' : 'water_shimmer';
+      if (!tex.has(frame)) continue;
+      const sprite = scene.add.image(p.x, p.y, R6_MAP_FX_KEY, frame)
+        .setDisplaySize(waterfall ? 30 : 42, waterfall ? 22 : 16)
+        .setTint(waterfall ? 0xe8fffd : 0xcbfcf6)
+        .setDepth(DEPTH.ground + 0.45)
+        .setVisible(false)
+        .setName(`r6:fx:water:${i}`);
+      this.waterPool.push({
+        sprite,
+        baseX: p.x,
+        baseY: p.y,
+        phase: i * 1.45,
+        waterfall,
+      });
+    }
+
+    if (this.gateBack && tex.has('portal_veil')) {
+      const portalPos = projectField(14.65 * CELL_PX, 7.5 * CELL_PX);
+      for (let i = 0; i < 2; i++) {
+        const w = i === 0 ? 34 : 26;
+        const h = i === 0 ? 44 : 36;
+        const sprite = scene.add.image(portalPos.x + (i === 0 ? 1 : -1), portalPos.y - 12, R6_MAP_FX_KEY, 'portal_veil')
+          .setBlendMode(BLEND_ADD)
+          .setTint(0x7cf5ec)
+          .setDisplaySize(w, h)
+          .setDepth(DEPTH.units + meta.gatePlaneY + 1 + i * 0.2)
+          .setVisible(false)
+          .setName(`r6:fx:portal:${i}`);
+        this.portalVeils.push({
+          sprite,
+          baseW: w,
+          baseH: h,
+          phase: i * Math.PI * 0.5,
+        });
+      }
+    }
+  }
+
+  private syncV7MapFx(timeMs: number, tSec: number, phase: string, quality: number, reduced: boolean, lightTheme: boolean) {
+    if (!this.v7FxBuilt) return;
+
+    // 1. 등불 빛무리 (Q0~Q1 호흡, Q2+/reduced 야간 정적·주간 숨김, Q3 전체 숨김)
+    for (let i = 0; i < this.lanternPool.length; i++) {
+      const item = this.lanternPool[i]!;
+      if (quality >= 3) {
+        if (item.sprite.visible) item.sprite.setVisible(false);
+        continue;
+      }
+      if (quality >= 2 || reduced) {
+        if (lightTheme) {
+          if (item.sprite.visible) item.sprite.setVisible(false);
+        } else {
+          item.sprite.setVisible(true).setAlpha(0.24).setDisplaySize(40, 40);
+        }
+        continue;
+      }
+      const wave = 0.5 + 0.5 * Math.sin(tSec * item.speed + item.phase);
+      const alpha = lightTheme ? 0.12 + 0.08 * wave : 0.36 + 0.18 * wave;
+      const sz = 41 + wave * 6;
+      item.sprite.setVisible(true).setAlpha(alpha).setDisplaySize(sz, sz);
+    }
+
+    // 2. 물결 쉬머 & 폭포 물보라 (Q0~Q1 & !reduced 전용, Q2+ 숨김)
+    const showWater = quality <= 1 && !reduced;
+    for (let i = 0; i < this.waterPool.length; i++) {
+      const item = this.waterPool[i]!;
+      if (!showWater) {
+        if (item.sprite.visible) item.sprite.setVisible(false);
+        continue;
+      }
+      const wave = Math.sin(tSec * (item.waterfall ? 3.4 : 2.1) + item.phase);
+      if (item.waterfall) {
+        item.sprite
+          .setVisible(true)
+          .setPosition(item.baseX + wave * 1.6, item.baseY - Math.abs(wave) * 3.5)
+          .setAlpha(0.32 + 0.24 * (0.5 + 0.5 * wave));
       } else {
-        this.gateBack.clearTint();
-        this.gateFront.clearTint();
+        item.sprite
+          .setVisible(true)
+          .setPosition(item.baseX + wave * 3.2, item.baseY)
+          .setAlpha(0.22 + 0.22 * (0.5 + 0.5 * wave));
+      }
+    }
+
+    // 3. 성문 중앙 에너지 장막 (보스 예고 · 침투 파문 · 평시 호흡 — 돌 아치는 틴트 없음)
+    const leakLeftMs = this.leakPulseUntilMs - timeMs;
+    const leaking = !reduced && leakLeftMs > 0;
+    const bossReady = this.targetBossAlert && phase === 'PREP_QUIZ' && !reduced;
+    for (let i = 0; i < this.portalVeils.length; i++) {
+      const v = this.portalVeils[i]!;
+      if (quality >= 3) {
+        if (v.sprite.visible) v.sprite.setVisible(false);
+        continue;
+      }
+      if (leaking) {
+        const p = 1 - Math.max(0, Math.min(1, leakLeftMs / 240));
+        const sc = 1 + p * 0.38;
+        v.sprite
+          .setVisible(true)
+          .setTint(0xff8a65)
+          .setAlpha(0.8 - p * 0.55)
+          .setDisplaySize(v.baseW * sc, v.baseH * sc);
+      } else if (bossReady) {
+        const pulse = 0.5 + 0.5 * Math.sin(tSec * 1.2 * Math.PI * 2 + v.phase);
+        const sc = 0.96 + pulse * 0.12;
+        v.sprite
+          .setVisible(true)
+          .setTint(lerpRgb(0x7efce8, 0xffd27d, pulse * 0.6))
+          .setAlpha(0.38 + pulse * 0.32)
+          .setDisplaySize(v.baseW * sc, v.baseH * sc);
+      } else if (quality >= 2 || reduced) {
+        v.sprite
+          .setVisible(true)
+          .setTint(0x7cf5ec)
+          .setAlpha(i === 0 ? 0.28 : 0.18)
+          .setDisplaySize(v.baseW, v.baseH);
+      } else {
+        const breath = 0.5 + 0.5 * Math.sin(tSec * 2.1 + v.phase);
+        const sc = 0.95 + breath * 0.08;
+        v.sprite
+          .setVisible(true)
+          .setTint(0x7cf5ec)
+          .setAlpha((i === 0 ? 0.24 : 0.16) + breath * 0.16)
+          .setDisplaySize(v.baseW * sc, v.baseH * sc);
       }
     }
   }

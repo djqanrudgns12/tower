@@ -70,19 +70,19 @@ export function linearLuminanceRatio(rgb: number): number {
 
 /**
  * 1~50웨이브(5웨이브 × 10구간) 규격화 지형 광원 · 아우라 정의표.
- * 모든 terrainTint는 linearLuminanceRatio >= 0.80을 만족해 밤·황혼 구간에서도 지형/길/몬스터 대비 >= 2.056을 보존한다.
+ * 모든 terrainTint는 linearLuminanceRatio >= 0.84를 만족해 밤·황혼 구간에서도 지형/길/몬스터 대비 >= 2.056을 보존한다.
  */
 export const MAP_PHASE_TABLE: readonly Omit<MapPhaseSpec, 'biome'>[] = [
   { index: 0, id: 'morning_sun', waveFrom: 1, waveTo: 5, terrainTint: 0xffffff, auraFrame: 0, auraColor: 0xfff3c4, particleCount: 4, bossAlert: false },
   { index: 1, id: 'high_noon', waveFrom: 6, waveTo: 10, terrainTint: 0xffffff, auraFrame: 1, auraColor: 0xdcfce7, particleCount: 6, bossAlert: false },
-  { index: 2, id: 'golden_dusk', waveFrom: 11, waveTo: 15, terrainTint: 0xfff1da, auraFrame: 1, auraColor: 0xfde68a, particleCount: 10, bossAlert: false },
-  { index: 3, id: 'blue_moon', waveFrom: 16, waveTo: 20, terrainTint: 0xe2ecfa, auraFrame: 2, auraColor: 0xbae6fd, particleCount: 14, bossAlert: false },
-  { index: 4, id: 'mist_dawn', waveFrom: 21, waveTo: 25, terrainTint: 0xe6eff4, auraFrame: 0, auraColor: 0xe0f2fe, particleCount: 14, bossAlert: false },
-  { index: 5, id: 'jade_storm', waveFrom: 26, waveTo: 30, terrainTint: 0xdff3ed, auraFrame: 3, auraColor: 0x5eead4, particleCount: 18, bossAlert: false },
-  { index: 6, id: 'amber_twilight', waveFrom: 31, waveTo: 35, terrainTint: 0xfde7cf, auraFrame: 1, auraColor: 0xfdba74, particleCount: 18, bossAlert: false },
-  { index: 7, id: 'amethyst_star', waveFrom: 36, waveTo: 40, terrainTint: 0xede9fb, auraFrame: 2, auraColor: 0xd8b4fe, particleCount: 20, bossAlert: false },
-  { index: 8, id: 'aurora_ridge', waveFrom: 41, waveTo: 45, terrainTint: 0xdef1f5, auraFrame: 3, auraColor: 0x67e8f9, particleCount: 22, bossAlert: false },
-  { index: 9, id: 'solar_crown', waveFrom: 46, waveTo: 50, terrainTint: 0xfff4d4, auraFrame: 0, auraColor: 0xfacc15, particleCount: 24, bossAlert: false },
+  { index: 2, id: 'golden_dusk', waveFrom: 11, waveTo: 15, terrainTint: 0xfff1da, auraFrame: 1, auraColor: 0xfde68a, particleCount: 8, bossAlert: false },
+  { index: 3, id: 'blue_moon', waveFrom: 16, waveTo: 20, terrainTint: 0xe5eefc, auraFrame: 2, auraColor: 0xbae6fd, particleCount: 10, bossAlert: false },
+  { index: 4, id: 'mist_dawn', waveFrom: 21, waveTo: 25, terrainTint: 0xe6eff4, auraFrame: 0, auraColor: 0xe0f2fe, particleCount: 10, bossAlert: false },
+  { index: 5, id: 'jade_storm', waveFrom: 26, waveTo: 30, terrainTint: 0xdff3ed, auraFrame: 3, auraColor: 0x5eead4, particleCount: 12, bossAlert: false },
+  { index: 6, id: 'amber_twilight', waveFrom: 31, waveTo: 35, terrainTint: 0xfeebd6, auraFrame: 1, auraColor: 0xfdba74, particleCount: 12, bossAlert: false },
+  { index: 7, id: 'amethyst_star', waveFrom: 36, waveTo: 40, terrainTint: 0xefecfc, auraFrame: 2, auraColor: 0xd8b4fe, particleCount: 14, bossAlert: false },
+  { index: 8, id: 'aurora_ridge', waveFrom: 41, waveTo: 45, terrainTint: 0xdef1f5, auraFrame: 3, auraColor: 0x67e8f9, particleCount: 14, bossAlert: false },
+  { index: 9, id: 'solar_crown', waveFrom: 46, waveTo: 50, terrainTint: 0xfff4d4, auraFrame: 0, auraColor: 0xfacc15, particleCount: 16, bossAlert: false },
 ] as const;
 
 export function mapPhase(wave: number, grade = 3): MapPhaseSpec {

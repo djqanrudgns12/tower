@@ -14,10 +14,11 @@ describe('mapPhase 5웨이브 × 10단계 & 4학년 바이옴', () => {
     expect(mapPhase(51).index).toBe(9);
   });
 
-  it('모든 10단계 지형 틴트의 선형 휘도 비가 0.80 이상이며 입자 상한 24를 지킨다', () => {
+  it('모든 10단계 지형 틴트의 선형 휘도 비가 0.84 이상이며 입자 상한 16을 지킨다', () => {
     for (const phase of MAP_PHASE_TABLE) {
-      expect(linearLuminanceRatio(phase.terrainTint), phase.id).toBeGreaterThanOrEqual(0.8);
-      expect(phase.particleCount, phase.id).toBeLessThanOrEqual(24);
+      expect(linearLuminanceRatio(phase.terrainTint), phase.id).toBeGreaterThanOrEqual(0.84);
+      expect(phase.particleCount, phase.id).toBeGreaterThanOrEqual(4);
+      expect(phase.particleCount, phase.id).toBeLessThanOrEqual(16);
     }
   });
 
