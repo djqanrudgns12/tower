@@ -1,3 +1,4 @@
+import type { BgmResolveContext } from './bgmManifest';
 import {
   BIOME_SCALES,
   PHASE_MIX,
@@ -6,12 +7,12 @@ import {
   type PhaseLayerMix,
 } from './scales';
 
-export interface BgmSceneContext {
+export type BgmSceneContext = {
   biome: AudioBiome;
   phase: AudioPhase;
   isBossWave: boolean;
   isBurning: boolean;
-}
+} & Partial<Omit<BgmResolveContext, 'biome' | 'phase' | 'isBossWave' | 'isBurning'>>;
 
 export type TonePlayFn = (
   note: { f: number; t: number; d: number; type: OscillatorType; gain: number },
@@ -29,7 +30,7 @@ export type NoisePercPlayFn = (
 ) => void;
 
 /**
- * 0KB WebAudio 3-레이어 적응형 BGM 합성 스케줄러(WP-C2-01).
+ * 0KB WebAudio 3-레이어 적응형 BGM 합성 스케줄러(WP-C2-01 + V4 오프라인/비상 폴백).
  * 품질 2+에서는 저음 패드 1레이어만 남기고, 국면·바이옴 전환 시 레이어 믹스를 부드럽게 바꾼다.
  */
 export class BgmEngine {
@@ -113,7 +114,10 @@ export class BgmEngine {
     const idx = this.step;
     this.step++;
 
-    // 레이어 1: 저음 패드(모든 품질 유지). 마디 첫 박과 4박마다 뿌리음 배치.
+    const ch = this.context.chapterIndex ?? 0;
+    const isCalmAct4 = ch === 6 || ch === 7;
+
+    // 레이어 1: 저음 패드(모든 품질 유지)
     if (mix.padGain > 0.005) {
       const root = scale.bassRoots[Math.floor(idx / 2) % scale.bassRoots.length]!;
       playTone(
@@ -126,11 +130,17 @@ export class BgmEngine {
     // 품질 2+에서는 CPU 보호를 위해 1레이어만 재생한다.
     if (this.quality >= 2) return;
 
-    // 레이어 2: 주선율 아르페지오
+    // 레이어 2: 주선율 아르페지오(Ch7~8 숨고르기 구간은 부드러운 sine으로 전환)
     if (mix.melodyGain > 0.005) {
       const freq = scale.melodyPattern[idx % scale.melodyPattern.length]!;
       playTone(
-        { f: freq, t: 0, d: dur * 0.85, type: 'triangle', gain: mix.melodyGain },
+        {
+          f: freq,
+          t: 0,
+          d: dur * 0.85,
+          type: isCalmAct4 ? 'sine' : 'triangle',
+          gain: isCalmAct4 ? mix.melodyGain * 0.78 : mix.melodyGain,
+        },
         atSec,
         bus,
       );

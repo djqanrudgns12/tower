@@ -39,7 +39,7 @@ export function withCors(response: Response, origin: string | null): Response {
   if (!origin) return response;
   const headers = new Headers(response.headers);
   headers.set('Access-Control-Allow-Origin', origin);
-  headers.set('Access-Control-Expose-Headers', 'Retry-After');
+  headers.set('Access-Control-Expose-Headers', 'Retry-After, Content-Length, Content-Range, Accept-Ranges, ETag');
   headers.append('Vary', 'Origin');
   return new Response(response.body, { status: response.status, headers });
 }
@@ -49,8 +49,8 @@ export function preflight(origin: string): Response {
     status: 204,
     headers: {
       'Access-Control-Allow-Origin': origin,
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+      'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Authorization, Content-Type, Range, If-None-Match',
       'Access-Control-Max-Age': String(PREFLIGHT_MAX_AGE_SECONDS),
       Vary: 'Origin',
     },

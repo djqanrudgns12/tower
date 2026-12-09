@@ -42,7 +42,10 @@
     "wiki:budget": "node tools/wiki/budget.mjs",
     "wiki:delta": "node tools/wiki/delta.mjs",
     "wiki:curate": "node tools/wiki/curate.mjs",
-    "wiki:hooks:install": "node tools/wiki/hooks/install.mjs"
+    "wiki:hooks:install": "node tools/wiki/hooks/install.mjs",
+    "audio:prepare-bgm": "node tools/audio/prepare-bgm.mjs",
+    "audio:build-sfx": "node tools/audio/build-sfx-sprite.mjs",
+    "audio:audit": "node tools/audio/audit-audio.mjs"
   },
   "dependencies": {
     "@esotericsoftware/spine-phaser-v4": "4.3.13",

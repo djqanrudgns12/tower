@@ -1,9 +1,91 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, realpathSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, realpathSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import type { Plugin } from 'vite';
+
+const AUDIO_DEV_ID_RE = /^\/__audio\/([a-z0-9_-]{3,48}\.(?:ogg|m4a))(?:\?.*)?$/;
+
+function serveLocalAudio(req: IncomingMessage, res: ServerResponse, next: () => void, rootDir: string): void {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const rawUrl = req.url ?? '';
+  if (!rawUrl.startsWith('/__audio/')) return next();
+  const match = AUDIO_DEV_ID_RE.exec(rawUrl);
+  if (!match) {
+    res.statusCode = 400;
+    res.end('INVALID_AUDIO_ID');
+    return;
+  }
+  const baseDir = process.env.AUDIO_LOCAL_DIR
+    ? path.resolve(process.env.AUDIO_LOCAL_DIR)
+    : path.join(rootDir, '.local-audio', 'dist', 'bgm');
+  const filePath = path.join(baseDir, match[1]!);
+  if (!existsSync(filePath)) {
+    res.statusCode = 404;
+    res.end('AUDIO_NOT_FOUND');
+    return;
+  }
+
+  const stat = statSync(filePath);
+  const total = stat.size;
+  const contentType = match[1]!.endsWith('.ogg') ? 'audio/ogg' : 'audio/mp4';
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('Content-Disposition', 'inline');
+  res.setHeader('Accept-Ranges', 'bytes');
+  res.setHeader('Cache-Control', 'no-cache');
+
+  const rangeHeader = req.headers.range;
+  if (typeof rangeHeader === 'string' && rangeHeader.startsWith('bytes=')) {
+    const m = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+    if (!m || total <= 0) {
+      res.statusCode = 416;
+      res.setHeader('Content-Range', `bytes */${total}`);
+      res.end();
+      return;
+    }
+    let start = m[1] ? Number(m[1]) : Math.max(0, total - Number(m[2] || 0));
+    let end = m[1] && m[2] ? Math.min(total - 1, Number(m[2])) : total - 1;
+    if (!m[1] && m[2]) {
+      start = Math.max(0, total - Number(m[2]));
+      end = total - 1;
+    }
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start >= total || end < start) {
+      res.statusCode = 416;
+      res.setHeader('Content-Range', `bytes */${total}`);
+      res.end();
+      return;
+    }
+    res.statusCode = 206;
+    res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+    res.setHeader('Content-Length', String(end - start + 1));
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+    createReadStream(filePath, { start, end }).pipe(res);
+    return;
+  }
+
+  res.statusCode = 200;
+  res.setHeader('Content-Length', String(total));
+  if (req.method === 'HEAD') {
+    res.end();
+    return;
+  }
+  createReadStream(filePath).pipe(res);
+}
+
+const localAudioDevMiddleware: Plugin = {
+  name: 'tower-local-audio-dev',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => serveLocalAudio(req, res, next, server.config.root));
+  },
+  configurePreviewServer(server) {
+    server.middlewares.use((req, res, next) => serveLocalAudio(req, res, next, server.config.root));
+  },
+};
 
 const hostGuardIdentity: Plugin = {
   name: 'tower-host-guard-identity',
@@ -59,7 +141,7 @@ const stampServiceWorker: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [react(), hostGuardIdentity, stampServiceWorker],
+  plugins: [react(), hostGuardIdentity, localAudioDevMiddleware, stampServiceWorker],
   build: {
     target: 'es2023',
     chunkSizeWarningLimit: 1600,

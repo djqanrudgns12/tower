@@ -1,3 +1,4 @@
+import { handleAudioRequest, type R2BucketLike } from './audio';
 import { deriveKeys, ipHash, isUsableSalt, playerHash, verifyDeviceToken } from './crypto';
 import { d1Database, type D1DatabaseLike, type SqlStats } from './db';
 import { getLeaderboard, getMyRuns, healthCheck, issueDevice, recordLobbyVisit, recordRunStart, searchSchools, submitCompletedRun, type Context } from './handlers';
@@ -15,6 +16,8 @@ export interface Env {
   RANKING_CACHE_SECONDS?: string;
   /** 선택적 NEIS 오픈 API 인증키. */
   NEIS_API_KEY?: string;
+  /** R2 오디오 스트리밍 버킷 바인딩. */
+  AUDIO_BUCKET?: R2BucketLike;
 }
 
 export interface Deps {
@@ -41,6 +44,9 @@ const ROUTES: Record<string, Route> = {
 
 async function route(request: Request, env: Env, deps: Deps): Promise<Response> {
   const url = new URL(request.url);
+  if (url.pathname.startsWith('/v1/audio/')) {
+    return handleAudioRequest(request, env, url);
+  }
   const target = Object.hasOwn(ROUTES, url.pathname) ? ROUTES[url.pathname] : undefined;
   if (!target) throw new HttpError(404, 'NOT_FOUND');
   if (request.method !== target.method) throw new HttpError(405, 'METHOD_NOT_ALLOWED');

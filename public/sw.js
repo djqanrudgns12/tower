@@ -52,9 +52,12 @@ self.addEventListener('activate', event => {
 
 function isSafeStaticResponse(response) {
   if (!response || !response.ok || response.type !== 'basic') return false;
+  if (response.status !== undefined && response.status !== 200) return false;
   const contentType = (response.headers.get('content-type') || '').toLowerCase();
   // 학교 와이파이 인증 포털이 정적 자산 경로에 text/html을 돌려주는 경우 캐시 오염을 차단한다.
   if (contentType.includes('text/html')) return false;
+  const contentLength = Number(response.headers.get('content-length') || 0);
+  if (Number.isFinite(contentLength) && contentLength > 1_048_576) return false;
   return true;
 }
 
@@ -98,6 +101,7 @@ async function fetchWithTimeout(input, timeoutMs, init = {}) {
 self.addEventListener('fetch', event => {
   const { request } = event;
   if (request.method !== 'GET') return;
+  if (request.headers?.has?.('range')) return;
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
@@ -133,6 +137,7 @@ self.addEventListener('fetch', event => {
   const scopePath = new URL('./', self.registration.scope).pathname;
   const assetsPrefix = `${scopePath.endsWith('/') ? scopePath : `${scopePath}/`}assets/`;
   if (!url.pathname.startsWith(assetsPrefix)) return;
+  if (url.pathname.startsWith(`${assetsPrefix}audio/bgm/`)) return;
 
   event.respondWith(
     (async () => {
