@@ -32,8 +32,15 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s1) var(--s3);
   background: var(--bg-pressed);
-  border-radius: var(--chamfer-sm);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
   font-size: var(--fs-1);
+}
+@media (max-width: 400px) {
+  .previewBtns,
+  .shortcutList {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .shortcutList > div { display: flex; justify-content: space-between; gap: var(--s2); }
 .shortcutList dt { font-weight: 800; color: var(--accent-teal); }
@@ -73,7 +80,7 @@
 .cautionTag {
   flex: none;
   padding: 2px 6px;
-  border-radius: var(--chamfer-sm);
+  border-radius: var(--radius-xs);
   background: var(--status-danger);
   color: var(--on-danger);
   font-size: var(--fs-1);

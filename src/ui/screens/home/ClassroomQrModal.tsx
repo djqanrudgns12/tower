@@ -104,6 +104,7 @@ export function ClassroomQrModal({ defaultGrade, onClose }: Props) {
     <Modal
       titleId="classroomQrModalTitle"
       title="교실 입장 QR · 주소"
+      icon={<LineIcon name="hud/qr" size={18} />}
       size={projectorMode ? 'md' : 'sm'}
       onClose={onClose}
       onDialogKeyDown={handleDialogKeyDown}
@@ -186,13 +187,13 @@ export function ClassroomQrModal({ defaultGrade, onClose }: Props) {
           </Card>
 
           {inAppName && (
-            <p className={css.qrNotice}>
+            <p className={css.qrWebviewHint}>
               {inAppName} 안에서 열었을 때 화면이 어색하면 오른쪽 위 메뉴에서 &lsquo;다른 브라우저로 열기&rsquo;를 눌러 주세요.
             </p>
           )}
 
           {statusMsg && (
-            <p className={css.qrStatus} role="status" aria-live="polite">
+            <p className={css.qrStatusMsg} role="status" aria-live="polite">
               {statusMsg}
             </p>
           )}

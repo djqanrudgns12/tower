@@ -1,32 +1,138 @@
-.unlock { display: grid; gap: var(--sp-2); --card-edge: var(--accent-teal); }
-.identity, .actions, .relicIntro { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-2); }
-.identity h3 { font: 700 var(--fs-heading)/1.25 var(--font-accent, var(--font-display)); }
-.unlock p, .relicIntro { color: var(--text-body); font-size: var(--fs-body); }
-.unlockGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-3); }
-.unlockGrid h3, .relicChoice strong { font: 700 var(--fs-body)/1.4 var(--font-display); }
+.dialogScope {
+  container-type: inline-size;
+  container-name: battle-dialog;
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.unlock {
+  display: grid;
+  gap: var(--sp-2);
+  --card-edge: var(--accent-teal);
+}
+
+.identity,
+.actions,
+.relicIntro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.identity h3 {
+  font: 700 var(--fs-heading)/1.25 var(--font-accent, var(--font-display));
+}
+
+.unlock p,
+.relicIntro {
+  color: var(--text-body);
+  font-size: var(--fs-body);
+}
+
+.unlockGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-3);
+}
+
+.unlockGrid h3,
+.relicChoice strong {
+  font: 700 var(--fs-body)/1.4 var(--font-display);
+}
+
 .blueprint {
+  display: grid;
+  gap: var(--sp-2);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-control, 10px);
   background: var(--bg-pressed);
   padding: var(--sp-2);
 }
-.blueprint > svg { display: block; margin: auto; color: var(--accent-teal); }
-.roadmap, .roster { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); }
-.roadmap { margin-top: var(--sp-2); }
-.roadmap li, .roster li {
+
+.portraitWell {
+  display: grid;
+  place-items: center;
+  padding: var(--sp-2);
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--border-hairline);
+  background: var(--r6-portrait-well, var(--bg-elevated));
+}
+.portraitWell[data-tower='rail'] { background: var(--tower-well-rail, var(--r6-portrait-well)); }
+.portraitWell[data-tower='mortar'] { background: var(--tower-well-mortar, var(--r6-portrait-well)); }
+.portraitWell[data-tower='cryo'] { background: var(--tower-well-cryo, var(--r6-portrait-well)); }
+.portraitWell[data-tower='prism'] { background: var(--tower-well-prism, var(--r6-portrait-well)); }
+.portraitWell[data-tower='hangar'] { background: var(--tower-well-hangar, var(--r6-portrait-well)); }
+.portraitWell[data-tower='bastion'] { background: var(--tower-well-bastion, var(--r6-portrait-well)); }
+
+.roadmap,
+.roster {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.roadmap {
+  margin-top: var(--sp-2);
+}
+
+.roadmap li,
+.roster li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
   padding: var(--sp-1) var(--sp-2);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-sm, 8px);
   background: var(--bg-card);
   font-size: var(--fs-caption);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.roadmap li:first-child, .roster li[data-new] { border-color: var(--accent-teal); background: var(--accent-teal-dim); }
-.roster { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.roster li { display: grid; gap: 2px; padding: var(--sp-2); }
-.roster small { display: inline-flex; align-items: center; gap: 2px; color: var(--text-muted); font-size: inherit; }
-.roster [data-new] small { color: var(--accent-teal); }
-.actions { justify-content: flex-end; }
-.relicChoices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+
+.roadmap li:first-child,
+.roster li[data-new] {
+  border-color: var(--accent-teal);
+  background: var(--accent-teal-dim);
+}
+
+.roster {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.roster li {
+  display: grid;
+  gap: 2px;
+  padding: var(--sp-2);
+}
+
+.roster small {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--text-muted);
+  font-size: inherit;
+}
+
+.roster [data-new] small {
+  color: var(--accent-teal);
+}
+
+.actions {
+  justify-content: flex-end;
+  padding-bottom: 2px;
+}
+
+.relicChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
 .relicChoice {
   --radius: var(--radius-card, 12px);
   --ceramic-edge: var(--keycap-edge, var(--border-hairline));
@@ -44,25 +150,81 @@
   color: var(--text-strong);
   text-align: start;
   font-size: var(--fs-body);
+  min-width: 0;
 }
+
 @media (hover: hover) {
   .relicChoice:hover:not([aria-checked='true']) {
     --ceramic-surface: var(--bg-elevated);
     --ceramic-edge: var(--border-strong);
   }
 }
+
 .relicChoice[aria-checked='true'] {
   --ceramic-edge: var(--accent-teal);
   --ceramic-surface: var(--accent-teal-dim);
   box-shadow: 0 2px 0 var(--keycap-lip-teal, var(--accent-teal));
 }
-.relicChoice strong { display: inline-flex; align-items: center; gap: var(--sp-1); }
-.relicChoice svg { color: var(--accent-teal); }
-.relicChoice small { font-size: var(--fs-caption); color: var(--text-muted); }
-.relicEffect { color: var(--accent-amber); font-weight: 700; }
-@media (max-width: 560px) {
-  .roster { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .unlockGrid, .relicChoices { grid-template-columns: 1fr; }
-  .relicChoice { grid-template-columns: auto 1fr; align-items: center; }
-  .relicChoice > :nth-child(n+3) { grid-column: 2; }
+
+.relicIconWell {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-pressed);
+  color: var(--accent-teal);
+}
+
+.relicChoice[aria-checked='true'] .relicIconWell {
+  border-color: var(--teal-border);
+  background: var(--bg-card);
+}
+
+.relicChoice strong {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.relicEffect {
+  color: var(--accent-amber);
+  font-weight: 800;
+}
+
+.relicDesc {
+  color: var(--text-body);
+  line-height: 1.4;
+}
+
+.relicChoice small {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+}
+
+@container battle-dialog (min-width: 580px) {
+  .roster {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@container battle-dialog (max-width: 520px) {
+  .unlockGrid,
+  .relicChoices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .relicChoice {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .relicChoice > :nth-child(n+3) {
+    grid-column: 2;
+  }
+}
+
+@container battle-dialog (max-width: 340px) {
+  .roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

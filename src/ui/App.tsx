@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { THEME_COLOR_DARK, THEME_COLOR_LIGHT } from '../appMeta';
 import type { LocalBalanceVersion } from '../application/balanceSession';
 import { consumeEntryUrlPatch } from '../application/entryUrl';
@@ -57,6 +57,9 @@ export function App() {
   // 운영 빌드에서는 이 분기가 통째로 빠진다.
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
   const [message, setMessage] = useState<string | null>(null);
+  const [restarting, setRestarting] = useState(false);
+  const replayAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => { replayAbortRef.current?.abort(); }, []);
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     let cancelled = false;
@@ -170,6 +173,32 @@ export function App() {
     setScreen({ name: 'home' });
   };
 
+  const restartFromResult = async (config: RunState['config']) => {
+    if (replayAbortRef.current) return;
+    const ctrl = new AbortController();
+    replayAbortRef.current = ctrl;
+    setRestarting(true);
+    const grade: 3 | 4 | 5 | 6 = config.grade === 4 || config.grade === 5 || config.grade === 6 ? config.grade : 3;
+    try {
+      await startNew(
+        {
+          grade,
+          difficulty: config.difficulty,
+          nickname: config.nickname,
+        },
+        ctrl.signal,
+      );
+    } catch {
+      if (!ctrl.signal.aborted) {
+        setMessage('새 판을 시작하지 못했어요. 다시 시도해 주세요.');
+        setScreen({ name: 'home', initialModal: 'new' });
+      }
+    } finally {
+      if (replayAbortRef.current === ctrl) replayAbortRef.current = null;
+      if (!ctrl.signal.aborted) setRestarting(false);
+    }
+  };
+
   const exitGame = (controller: RunController, reason: 'over' | 'abandon', previousBest: number | null) => {
     const final = structuredClone(controller.state) as RunState;
     // 오답 노트 집계는 판 종료 시점에 만들고, 기록 저장 상태는 결과 화면에서 이어서 구독한다.
@@ -252,8 +281,10 @@ export function App() {
             controller={screen.controller}
             reviewDelta={screen.reviewDelta}
             previousBest={screen.previousBest}
+            lightTheme={settings.lightTheme !== false}
+            restarting={restarting}
             onOpenNote={() => setScreen({ name: 'note', back: screen })}
-            onAgain={() => setScreen({ name: 'home', initialModal: 'new' })}
+            onAgain={() => { void restartFromResult(screen.state.config); }}
             onHome={() => setScreen({ name: 'home' })}
           />
         );

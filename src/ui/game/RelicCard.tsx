@@ -120,45 +120,50 @@ function R6RelicCard({ balance, choices, wave, onPick }: {
   return (
     <Modal
       titleId="r6-relic-title"
-      title={<span className={css.titleRow}><LineIcon name="hud/chest" />보물 선택</span>}
+      title="보물 선택"
+      icon={<LineIcon name="hud/chest" size={18} />}
+      badge={wave !== undefined ? <Badge tone="amber">{wave}웨이브 보상</Badge> : undefined}
       dismissable={false}
       onClose={() => {}}
     >
-      <div className={dialogCss.relicIntro}>
-        {wave !== undefined && <Badge tone="amber">{wave}웨이브 보상</Badge>}
-        <span>이번 판에만 적용돼요</span>
-      </div>
-      <div className={dialogCss.relicChoices} role="radiogroup" aria-label="고를 보물" onKeyDown={e => {
-        const next = nextSegment(options, current, e.key);
-        if (next >= 0 && next !== current) {
-          e.preventDefault();
-          setSelected(options[next]!.value);
-          e.currentTarget.querySelectorAll('button')[next]?.focus();
-        } else if (e.key === 'Enter' && selected) {
-          e.preventDefault();
-          onPick(selected);
-        }
-      }}>
-        {options.map(({ value, label }, index) => {
-          const icon = `relics/${value}`;
-          const effect = balance.relics.effects[value];
-          const description = theme.relics[value].summaryTemplate;
-          return (
-            <button type="button" key={value} role="radio" aria-checked={index === current} tabIndex={index === current ? 0 : -1}
-              className={`ceramic-surface ${dialogCss.relicChoice}`} onClick={() => setSelected(value)}>
-              <LineIcon name={isLineIcon(icon) ? icon : 'hud/chest'} size={28} />
-              <strong>{label}{index === current && <LineIcon name="hud/check" size={14} />}</strong>
-              <span className={dialogCss.relicEffect}>{relicEffectText(effect)}</span>
-              <span>{description}</span>
-              {effect.towers && <small>{effect.towers.map(type => theme.towers[type].name).join(' · ')}</small>}
-            </button>
-          );
-        })}
-      </div>
-      <div className={dialogCss.actions}>
-        <Button variant="primary" disabled={!selected} onClick={() => { if (selected) onPick(selected); }}>
-          <LineIcon name="hud/check" size={18} />{selected ? `${theme.relics[selected].name} 선택` : '선택'}
-        </Button>
+      <div className={dialogCss.dialogScope}>
+        <div className={dialogCss.relicIntro}>
+          <span>이번 판에만 적용돼요</span>
+        </div>
+        <div className={dialogCss.relicChoices} role="radiogroup" aria-label="고를 보물" onKeyDown={e => {
+          const next = nextSegment(options, current, e.key);
+          if (next >= 0 && next !== current) {
+            e.preventDefault();
+            setSelected(options[next]!.value);
+            e.currentTarget.querySelectorAll('button')[next]?.focus();
+          } else if (e.key === 'Enter' && selected) {
+            e.preventDefault();
+            onPick(selected);
+          }
+        }}>
+          {options.map(({ value, label }, index) => {
+            const icon = `relics/${value}`;
+            const effect = balance.relics.effects[value];
+            const description = theme.relics[value].summaryTemplate;
+            return (
+              <button type="button" key={value} role="radio" aria-checked={index === current} tabIndex={index === current ? 0 : -1}
+                className={`ceramic-surface ${dialogCss.relicChoice}`} onClick={() => setSelected(value)}>
+                <span className={dialogCss.relicIconWell} aria-hidden="true">
+                  <LineIcon name={isLineIcon(icon) ? icon : 'hud/chest'} size={24} />
+                </span>
+                <strong>{label}{index === current && <LineIcon name="hud/check" size={14} />}</strong>
+                <span className={dialogCss.relicEffect}>{relicEffectText(effect)}</span>
+                <span className={dialogCss.relicDesc}>{description}</span>
+                {effect.towers && <small>{effect.towers.map(type => theme.towers[type].name).join(' · ')}</small>}
+              </button>
+            );
+          })}
+        </div>
+        <div className={dialogCss.actions}>
+          <Button variant="primary" size="lg" disabled={!selected} onClick={() => { if (selected) onPick(selected); }}>
+            <LineIcon name="hud/check" size={18} />{selected ? `${theme.relics[selected].name} 선택` : '선택'}
+          </Button>
+        </div>
       </div>
     </Modal>
   );

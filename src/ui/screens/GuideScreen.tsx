@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { MotionMode } from '../../application/session';
 import { getR6Battle, type LocalBalanceVersion } from '../../application/balanceSession';
 import { GUIDE_COPY as T } from '../copy';
+import { LineIcon } from '../icons/LineIcon';
 import { Card, Modal, ModalTabPanel, ModalTabs, ModalTabShell, type ModalTabOption } from '../kit';
 import css from './GuideScreen.module.css';
 import { GUIDE_UI as U } from './guide/guideCopy';
@@ -87,7 +88,7 @@ export function GuideScreen({ balanceVersion, motionMode = 'full', highContrastM
   const chapter = chapters[chapterId - 1] ?? chapters[0]!;
 
   return (
-    <Modal titleId="guideModalTitle" title={T.title} size="lg" fixed onClose={onBack} onDialogKeyDown={onDialogKeyDown}>
+    <Modal titleId="guideModalTitle" title={T.title} icon={<LineIcon name="hud/guide" size={18} />} size="lg" fixed onClose={onBack} onDialogKeyDown={onDialogKeyDown}>
       <ModalTabShell>
         <ModalTabs<`${GuideChapterId}`>
           label={U.tabLabel}

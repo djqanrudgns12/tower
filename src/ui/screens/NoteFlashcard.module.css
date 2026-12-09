@@ -70,6 +70,8 @@
 .example {
   margin: 0;
   padding: var(--s2) var(--s3);
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--quiz-border);
   font-size: var(--read-font);
   background: var(--quiz-bg);
   color: var(--quiz-ink);
@@ -79,6 +81,12 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s2);
+  padding-bottom: 2px;
+}
+@media (max-width: 360px) {
+  .actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .finishTitle {
   margin: 0;

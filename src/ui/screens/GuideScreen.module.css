@@ -90,7 +90,7 @@
   width: 100%;
   height: 82px;
   object-fit: contain;
-  border-radius: var(--chamfer-sm);
+  border-radius: var(--radius-sm);
   background: var(--bg-card);
   box-shadow: inset 0 0 0 1px var(--border-hairline);
 }
@@ -109,14 +109,14 @@
   height: 84px;
   overflow: hidden;
   border: 2px solid var(--border-hairline);
-  border-radius: var(--chamfer-sm);
+  border-radius: var(--radius-sm);
   background: var(--bg-pressed);
 }
 .stageCanvas { display: block; width: 100%; height: 100%; }
 .tagLeft, .tagRight {
   position: absolute;
   padding: 2px 6px;
-  border-radius: var(--chamfer-sm);
+  border-radius: var(--radius-sm);
   background: var(--bg-card);
   box-shadow: inset 0 0 0 1px var(--border-hairline);
   color: var(--text-strong);
@@ -153,7 +153,7 @@
   align-items: center;
   gap: var(--s1);
   padding: 2px var(--s2);
-  border-radius: var(--chamfer-sm);
+  border-radius: var(--radius-sm);
   background: var(--bg-card);
   box-shadow: inset 0 0 0 2px var(--border-hairline);
   font-size: var(--fs-1);
@@ -169,7 +169,7 @@
 .keycap { width: var(--touch); padding: 0; font-variant-numeric: tabular-nums; }
 .keycap[aria-pressed='true'] { --face: var(--accent-amber); --text: var(--on-accent); transform: translateY(4px); box-shadow: inset 0 0 0 2px var(--border-hairline); }
 .keyHint { font-size: var(--fs-1); font-weight: 700; color: var(--text-muted); }
-.miniKey { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 2px solid currentColor; border-radius: var(--chamfer-sm); font-size: var(--fs-1); font-weight: 800; line-height: 1; }
+.miniKey { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 2px solid currentColor; border-radius: var(--radius-sm); font-size: var(--fs-1); font-weight: 800; line-height: 1; }
 
 /* 고르기 줄 격자: 4×2 적 특성 아이콘, 4칸 시연 고르기 */
 .pane .traitSeg, .pane .wrap4, .pane .wrapTiny {
@@ -219,7 +219,7 @@
   display: grid;
   gap: 2px;
   padding: 6px 10px;
-  border-radius: var(--chamfer-sm);
+  border-radius: var(--radius-sm);
   background: var(--bg-card);
   box-shadow: inset 0 0 0 2px var(--border-hairline);
 }
@@ -239,7 +239,7 @@
 }
 .rowBadge {
   padding: 1px 6px;
-  border-radius: var(--chamfer-sm);
+  border-radius: var(--radius-sm);
   background: var(--bg-pressed);
   box-shadow: inset 0 0 0 1px var(--border-hairline);
   font-size: var(--fs-1);
@@ -302,14 +302,14 @@
 .weaponStages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .weaponStages li, .speciesReadout { display: grid; gap: 4px; padding: 6px; border: 1px solid var(--border-hairline); background: var(--bg-card); font-size: var(--fs-1); }
 .weaponStages li { gap: 2px; padding: 5px; }
-.weaponStages li > span:first-child { color: var(--accent-amber); font-variant-numeric: tabular-nums; font-size: 11px; white-space: nowrap; }
+.weaponStages li > span:first-child { color: var(--accent-amber); font-variant-numeric: tabular-nums; font-size: var(--fs-1); white-space: nowrap; }
 .weaponStages li > span:last-child, .speciesReadout p { color: var(--text-body); }
 .speciesReadout { padding: var(--s3); }
 .speciesReadout strong { display: flex; align-items: center; gap: var(--s2); color: var(--accent-teal); }
 .speciesHead { display: flex; align-items: center; gap: var(--s2); }
 .speciesPortrait {
   flex: none;
-  border-radius: var(--chamfer-sm);
+  border-radius: var(--radius-sm);
   border: 2px solid var(--species-accent, var(--accent-teal));
   object-fit: cover;
 }
@@ -321,7 +321,7 @@
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  border-radius: var(--chamfer-sm);
+  border-radius: var(--radius-sm);
   background: var(--bg-pressed);
   border: 1px solid var(--border-hairline);
   font-size: var(--fs-1);

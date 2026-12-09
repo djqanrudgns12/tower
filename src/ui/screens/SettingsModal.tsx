@@ -15,6 +15,7 @@ import { DEFAULTS } from '../../content';
 import { biomeFromMapId } from '../audio/scales';
 import { SoundDirector } from '../audio/sound';
 import { SETTINGS_COPY as T } from '../copy';
+import { LineIcon } from '../icons/LineIcon';
 import { Button, Card, Modal, ModalTabPanel, ModalTabs, ModalTabShell, Segmented, Toggle, type ModalTabOption, type SegmentOption } from '../kit';
 import { SETTINGS_SECTIONS as S } from './home/homeCopy';
 import { R6_HOME_CREST } from './r6Map';
@@ -175,7 +176,7 @@ export function SettingsModal({ settings, inRun = false, initialTab = 'sound', o
   };
 
   return (
-    <Modal titleId="settingsModalTitle" title={T.title} size="md" fixed onClose={onClose}>
+    <Modal titleId="settingsModalTitle" title={T.title} icon={<LineIcon name="hud/settings" size={18} />} size="md" fixed onClose={onClose}>
       <ModalTabShell>
         <ModalTabs<SettingsTabId>
           label={S.tabLabel}
@@ -229,7 +230,7 @@ export function SettingsModal({ settings, inRun = false, initialTab = 'sound', o
                     {T.fireSound}
                   </Button>
                   <Button
-                    aria-label="배경음 미리 듣기"
+                    aria-label="배경음 듣기"
                     disabled={!settings.soundOn}
                     onClick={() => previewSound.previewBgm()}
                   >

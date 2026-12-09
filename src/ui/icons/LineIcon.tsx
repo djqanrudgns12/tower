@@ -4,6 +4,7 @@ import type { SVGProps } from 'react';
 const shapes = {
   'hud/back': <><path d="M19 12H5M10.5 6.5L5 12L10.5 17.5" /></>,
   'hud/check': <><polyline points="4.5,12.5 9.5,17.5 19.5,6.5" /></>,
+  'hud/chevron': <><polyline points="6,9.5 12,15.5 18,9.5" /></>,
   'hud/chest': <><polygon points="3.5,8 6,5 18,5 20.5,8 20.5,19 3.5,19" /><line x1="3.5" y1="10.5" x2="20.5" y2="10.5" /><rect x="10" y="8.5" width="4" height="5" /></>,
   'hud/close': <><path d="M5.5 5.5L18.5 18.5M18.5 5.5L5.5 18.5" /></>,
   'hud/cross': <><polygon points="8,3.5 16,3.5 20.5,8 20.5,16 16,20.5 8,20.5 3.5,16 3.5,8" /><path d="M8.5 8.5L15.5 15.5M15.5 8.5L8.5 15.5" /></>,
@@ -31,6 +32,7 @@ const shapes = {
   'hud/stat-speed': <><polygon points="8,3.5 16,3.5 20.5,8 20.5,16 16,20.5 8,20.5 3.5,16 3.5,8" /><path d="M12 3.5V5.5M3.5 12H5.5M18.5 12H20.5M12 12L16.5 7.5" /><rect x="11" y="11" width="2" height="2" fill="currentColor" stroke="none" /></>,
   'hud/streak': <><rect x="4" y="15" width="4" height="5" /><rect x="10" y="11" width="4" height="9" /><rect x="16" y="7" width="4" height="13" /><path d="M3 20H21M5 10.5L10.5 6L13.5 7.5L18.5 3" /></>,
   'hud/sun': <><circle cx="12" cy="12" r="4" /><path d="M12 3V5.5M12 18.5V21M3 12H5.5M18.5 12H21M5.6 5.6L7.4 7.4M16.6 16.6L18.4 18.4M18.4 5.6L16.6 7.4M7.4 16.6L5.6 18.4" /></>,
+  'hud/trophy': <><path d="M8 4H16V10.5C16 12.7 14.2 14.5 12 14.5C9.8 14.5 8 12.7 8 10.5V4Z" /><path d="M8 6H4.5V8.5C4.5 10.2 5.8 11.5 7.5 11.5H8M16 6H19.5V8.5C19.5 10.2 18.2 11.5 16.5 11.5H16M12 14.5V18.5M8 20.5H16M9.5 18.5H14.5" /></>,
   'hud/upgrade': <><path d="M5 20H19M6.5 15L12 9.5L17.5 15M6.5 9.5L12 4L17.5 9.5M12 4.5V17" /></>,
   'hud/wave': <><path d="M5 3.5V20.5M3.5 20.5H7.5" /><polygon points="5,4.5 19.5,4.5 16.5,9 19.5,13.5 5,13.5" /></>,
   'relics/arrow_range': <><polygon points="8.5,4.5 15.5,4.5 19.5,8.5 19.5,15.5 15.5,19.5 8.5,19.5 4.5,15.5 4.5,8.5" /><path d="M12 2.5V7M12 17V21.5M2.5 12H7M17 12H21.5" /><rect x="11" y="11" width="2" height="2" fill="currentColor" stroke="none" /></>,

@@ -312,16 +312,20 @@ interface WindowProps extends HTMLAttributes<HTMLElement> {
   size?: 'sm' | 'md' | 'lg' | undefined;
   /** 데스크톱·크롬북(≥720×620)에서 3단 고정 프레임 크기(md 680×540, lg 860×580)로 잠근다. */
   fixed?: boolean | undefined;
+  /** 창 안쪽 안전 여백: md 20px(모바일 16px, 기본), lg 24px, none 0. */
+  pad?: 'md' | 'lg' | 'none' | undefined;
 }
 
-/** 화면 안에 배치하는 창. Modal과 같은 패널 형태를 쓴다. */
-export function Window({ as: Tag = 'div', size, fixed = false, className, ...rest }: WindowProps) {
+/** 화면 안에 배치하는 창. Modal과 같은 세라믹 패널 형태와 안전 여백을 쓴다. */
+export function Window({ as: Tag = 'div', size, fixed = false, pad = 'md', className, ...rest }: WindowProps) {
   return (
     <Tag
       className={cx(
         surface,
         panelColors,
         css.window,
+        pad === 'lg' && css.windowPadLg,
+        pad === 'none' && css.windowPadNone,
         size === 'sm' && css.dialogSm,
         size === 'md' && css.dialogMd,
         size === 'lg' && css.dialogLg,
@@ -354,6 +358,12 @@ interface ModalProps {
   size?: 'sm' | 'md' | 'lg';
   /** 데스크톱·크롬북(≥720×620)에서 창 높이를 고정 규격(md 680×540, lg 860×580)으로 잠가 탭 전환 흔들림을 없앤다. */
   fixed?: boolean;
+  /** 헤더 왼쪽 아이콘 웰(선택). */
+  icon?: ReactNode;
+  /** 헤더 오른쪽 배지(선택, 닫기 버튼 왼쪽). */
+  badge?: ReactNode;
+  /** 단일 스크롤 소유권: body는 본문 래퍼가 스크롤(기본), inner는 내부 탭/스크롤 패널이 스크롤(고정 프레임·새 게임 등). */
+  scroll?: 'body' | 'inner';
   /** 아래 버튼 줄(오른쪽 정렬). */
   footer?: ReactNode;
   /** 막을 눌러도 닫지 않는다(고르기 창처럼 꼭 골라야 하는 창). */
@@ -364,7 +374,7 @@ interface ModalProps {
   scrimClassName?: string | undefined;
   /** dialog 본체 추가 클래스(예: 2열 테이블탑 수첩). */
   dialogClassName?: string | undefined;
-  /** 기본 dialogHead를 숨기고 children 내부에서 제목(#titleId)과 레이아웃을 직접 구성한다. */
+  /** 기본 dialogHead와 dialogBody 래퍼를 숨기고 children 내부에서 제목(#titleId)과 레이아웃을 직접 구성한다. */
   hideHeader?: boolean | undefined;
   /** scrim 안쪽, dialog 뒤에 깔리는 장식/배경 노드. */
   backdrop?: ReactNode;
@@ -373,13 +383,14 @@ interface ModalProps {
 }
 
 /** 모달을 닫으면 연 버튼으로 포커스를 돌린다. 겹친 창에서는 맨 위 창이 키 입력을 받는다. */
-export function Modal({ titleId, title, onClose, size = 'md', fixed = false, footer, dismissable = true, initialFocus = 'content', scrimClassName, dialogClassName, hideHeader = false, backdrop, onDialogKeyDown, children }: ModalProps) {
+export function Modal({ titleId, title, onClose, size = 'md', fixed = false, icon, badge, scroll, footer, dismissable = true, initialFocus = 'content', scrimClassName, dialogClassName, hideHeader = false, backdrop, onDialogKeyDown, children }: ModalProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [opener] = useState<HTMLElement | null>(() => (typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null)));
   const close = useEffectEvent(() => { if (dismissable) onClose(); });
   // 첫 포커스 자리는 열 때 한 번만 정한다(열린 뒤 바뀌어도 포커스를 옮기지 않는다).
   const [startAtClose] = useState(initialFocus === 'close');
   const [token] = useState<object>(() => ({}));
+  const scrollMode = scroll ?? (fixed ? 'inner' : 'body');
 
   useEffect(() => {
     openModals.push(token);
@@ -421,11 +432,23 @@ export function Modal({ titleId, title, onClose, size = 'md', fixed = false, foo
       >
         {!hideHeader && (
           <div className={css.dialogHead} data-dialog-head>
-            <h2 id={titleId} className={css.dialogTitle}>{title}</h2>
-            {dismissable && <IconButton label="닫기" icon={<LineIcon name="hud/close" />} variant="secondary" onClick={onClose} />}
+            <div className={css.dialogTitleRow}>
+              {icon && <span className={css.dialogIconWell} aria-hidden="true">{icon}</span>}
+              <h2 id={titleId} className={css.dialogTitle}>{title}</h2>
+            </div>
+            {(badge || dismissable) && (
+              <div className={css.dialogHeadRight}>
+                {badge}
+                {dismissable && <IconButton label="닫기" icon={<LineIcon name="hud/close" />} variant="secondary" onClick={onClose} />}
+              </div>
+            )}
           </div>
         )}
-        {children}
+        {hideHeader ? children : (
+          <div className={cx(css.dialogBody, scrollMode === 'inner' ? css.dialogBodyInner : css.dialogBodyScroll)}>
+            {children}
+          </div>
+        )}
         {footer && <div className={css.dialogFoot}>{footer}</div>}
       </div>
     </div>

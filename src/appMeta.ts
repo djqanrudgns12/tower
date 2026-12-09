@@ -2,8 +2,8 @@
 export const APP_VERSION = '2.0.1' as const;
 export const APP_NAME_KO = '어휘력 타워 디펜스' as const;
 export const APP_NAME_EN = 'Korean Tower Defense' as const;
-export const THEME_COLOR_LIGHT = '#F3F6FA' as const;
-export const THEME_COLOR_DARK = '#111720' as const;
+export const THEME_COLOR_LIGHT = '#EFE9DC' as const;
+export const THEME_COLOR_DARK = '#1B1815' as const;
 
 export function getAppBuildId(): string {
   if (typeof document === 'undefined') return 'dev';

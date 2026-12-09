@@ -76,7 +76,9 @@ export function NewGameScreen({ balanceVersion, settings, onBack, onEditNickname
     <Modal
       titleId="newGameModalTitle"
       title="새 게임"
+      icon={<LineIcon name="hud/play" size={18} />}
       size="md"
+      scroll="inner"
       onClose={onBack}
     >
       <div className={css.newGame}>

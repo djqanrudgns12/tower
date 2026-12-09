@@ -167,8 +167,10 @@ h1, h2, h3, p { margin: 0; }
   animation-duration: 0ms !important;
 }
 
-/* 전투 화면 바깥 바탕은 단색 웜/바이옴 캔버스만 사용한다 (0-그라데이션). */
-body[data-screen='battle'] {
+/* 전투·결과·오답 노트 화면 바깥 바탕은 단색 웜/바이옴 캔버스만 사용한다 (0-그라데이션). */
+body[data-screen='battle'],
+body[data-screen='result'],
+body[data-screen='note'] {
   background: var(--bg-canvas);
   color: var(--text-body);
 }

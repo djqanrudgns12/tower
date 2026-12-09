@@ -1,12 +1,15 @@
-import { useEffect, useId, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import type { RunController, RunSaveStatus } from '../../application/RunController';
 import { reviewQuestions } from '../../content';
 import { isRankableRun } from '../../contracts/lobby';
 import type { RunState } from '../../domain/types';
+import { biomeForGrade } from '../../game/r6/mapPhase';
 import { DIFFICULTY_COPY, fmtNumber, RESULT_COPY as T, resultHeadline } from '../copy';
-import { LineIcon } from '../icons/LineIcon';
-import { Button, Card, Rule, Stat, Window } from '../kit';
+import { BattlePortraits, BattleTowerPortrait, useBattlePortraits } from '../game/BattleTowerPortrait';
+import { LineIcon, type LineIconName } from '../icons/LineIcon';
+import { Button, Card, ProgressSteps, Rule, Stat, Window } from '../kit';
 import { RESULT_EXTRA as X } from './home/homeCopy';
+import { r6BiomePreview, showMapDiagram } from './r6Map';
 import css from './ResultScreen.module.css';
 import { buildReviewLists, countUpAt, runLog, summarizeR6Run, type ResultReviewItem } from './resultModel';
 
@@ -20,6 +23,10 @@ interface Props {
   reviewDelta?: ResultReviewDelta | null;
   /** 이 판 전까지 이 기기의 같은 학년·난이도 최고 기록(지킨 웨이브). 없으면 null. 첫 줄의 '새 최고 기록'·'아까워요'를 가른다. */
   previousBest?: number | null;
+  /** 현재 테마 밝기(지형 배너 이미지 선택용, 기본 밝은 화면). */
+  lightTheme?: boolean;
+  /** 바로 다시 하기 요청이 진행 중일 때 true. */
+  restarting?: boolean;
   /** 있으면 노트 줄에 '노트 보기' 버튼을 단다. 없으면 노트 줄을 보이지 않는다. */
   onOpenNote?(): void;
   onAgain(): void;
@@ -35,15 +42,22 @@ const SAVE_STATUS_COPY: Record<Exclude<RunSaveStatus, 'untracked'>, string> = {
   rejected: '랭킹 반영 불가',
 };
 
+const MOOD_ICON: Record<'newBest' | 'nearMiss' | 'defeat' | 'ended', LineIconName> = {
+  newBest: 'hud/trophy',
+  nearMiss: 'hud/wave',
+  defeat: 'hud/gate',
+  ended: 'hud/wave',
+};
+
 function ResultSaveStatus({ controller }: Pick<Props, 'controller'>) {
   const saveStatus = useSyncExternalStore(controller.subscribe, controller.getSaveStatus, controller.getSaveStatus);
   const rejectMessage = controller.getSaveRejectMessage?.() ?? null;
   if (saveStatus === 'untracked') return null;
   return (
-    <div className={css.saveStatus}>
-      <p role="status">{SAVE_STATUS_COPY[saveStatus]}</p>
-      {saveStatus === 'failed' && <Button onClick={() => void controller.retrySave()}>다시 시도</Button>}
-      {saveStatus === 'pending' && <Button onClick={() => void controller.retrySave()}>지금 보내기</Button>}
+    <div className={css.saveStatus} data-status={saveStatus}>
+      <span className={css.savePill} role="status">{SAVE_STATUS_COPY[saveStatus]}</span>
+      {saveStatus === 'failed' && <Button size="md" onClick={() => void controller.retrySave()}>다시 시도</Button>}
+      {saveStatus === 'pending' && <Button size="md" onClick={() => void controller.retrySave()}>지금 보내기</Button>}
       {saveStatus === 'rejected' && rejectMessage && <span className={css.shareHint}>{rejectMessage}</span>}
     </div>
   );
@@ -74,12 +88,35 @@ function useCountUp(target: number, still: boolean, ms = 420): number {
 }
 
 /**
- * 결과와 복습(R4 U3 → R5 R1·R2 · WP-C2-03). 결과 창(성문 + 지킨 웨이브 + 한 줄 + 정답·처치·점수) 바로 아래에 다시 하기·홈이 붙는다.
- * '이번 판 기록'은 접어 두었다가 누르면 푼 문제·모르겠어요·만난 낱말을 보인다(퍼센트·숙련도는 없다, PRD §20.5).
- * 틀리거나 넘긴 낱말이 있을 때만 옆에 ‘틀린 낱말’ 창이 선다(없으면 빈 창을 그리지 않고 결과 창이 가운데에 선다).
- * 복습 재풀이는 보상이 없으므로(PRD §2.2) 여기서는 낱말 카드를 눌러 해설만 펼쳐 보인다.
+ * 결과와 복습(R4 U3 → R5 R1·R2 · R6 V8 웜 세라믹 아틀리에).
+ * - 전투 화면에서 이어지는 바이옴 웜 캔버스 + 바이옴 디오라마 배너 + 무드별 세라믹 메달리온
+ * - 고아 셀 없는 적응형 전장 성취 요약(주력 타워 초상화 웰 포함) + 3지표 세라믹 타일
+ * - 1-Click 바로 다시 하기, '이번 판 기록' 아코디언, 틀린·맞힌 낱말 복습 서랍
  */
-export function ResultScreen({ state, controller, reviewDelta = null, previousBest = null, onOpenNote, onAgain, onHome }: Props) {
+export function ResultScreen({
+  state,
+  controller,
+  reviewDelta = null,
+  previousBest = null,
+  lightTheme = true,
+  restarting = false,
+  onOpenNote,
+  onAgain,
+  onHome,
+}: Props) {
+  const isR6 = state.config.balanceVersion !== '1.0.0';
+  const biome = isR6 ? biomeForGrade(state.config.grade) : undefined;
+
+  useEffect(() => {
+    document.body.dataset.screen = 'result';
+    if (biome) document.body.dataset.biome = biome;
+    else delete document.body.dataset.biome;
+    return () => {
+      delete document.body.dataset.screen;
+      delete document.body.dataset.biome;
+    };
+  }, [biome]);
+
   const questions = reviewQuestions(state.config.grade);
   const rankable = isRankableRun({
     contentMode: state.config.contentMode,
@@ -102,9 +139,21 @@ export function ResultScreen({ state, controller, reviewDelta = null, previousBe
     : [];
 
   const hasReview = missedItems.length > 0 || correctItems.length > 0;
-  // R1 이번 판 기록(푼 문제·모르겠어요·만난 낱말), R2 만점 칭찬, WP-C2-03 R6 성취 요약.
   const log = runLog(state.stats, answers.filter(a => a.answer), id => questions.get(id)?.target.senseKey);
   const r6Summary = summarizeR6Run(state);
+  const preview = isR6 ? r6BiomePreview(state.config.grade, lightTheme, 'modal') : null;
+
+  const topTowerType = r6Summary?.topTower?.type;
+  let topTowerLevel = 1;
+  if (topTowerType) {
+    for (const tower of state.towers) {
+      if (tower.type === topTowerType && tower.level > topTowerLevel) topTowerLevel = tower.level;
+    }
+  }
+
+  const ownedTypes = topTowerType ? [topTowerType] : [];
+  const portraitManifest = useBattlePortraits(isR6 && ownedTypes.length > 0, ownedTypes);
+  const portraitCtx = useMemo(() => ({ r6: isR6, manifest: portraitManifest }), [isR6, portraitManifest]);
 
   const [still] = useState(prefersStill);
   const wave = useCountUp(state.completedWave, still);
@@ -121,138 +170,235 @@ export function ResultScreen({ state, controller, reviewDelta = null, previousBe
   const [allExpanded, setAllExpanded] = useState(false);
   const [hideAnswers, setHideAnswers] = useState(false);
 
+  const bestSteps = previousBest !== null && previousBest > 0 ? Math.min(10, previousBest) : 0;
+  const bestDone = bestSteps > 0 ? Math.min(bestSteps, Math.round((state.completedWave / previousBest!) * bestSteps)) : 0;
+
   return (
-    <main className={css.page}>
-      <div className={css.scroll}>
-        <div className={css.body} data-review={hasReview || undefined}>
-          {/* 결과 창과 그 바로 아래 단추 두 개가 한 칸이다. 틀린 낱말이 없으면 이 칸만 가운데에 선다. */}
-          <div className={css.resultCol}>
-            <Window as="section" className={css.summary} aria-labelledby="resultWave">
-              <div className={css.resultHead}>
-                <p className={css.meta}>{state.config.nickname} · {state.config.grade}학년 · {DIFFICULTY_COPY[state.config.difficulty].label}</p>
-                <ResultSaveStatus controller={controller} />
-              </div>
-              <Rule />
-              {/* 화면 읽기에는 처음부터 끝 값을 읽히고, 눈에 보이는 숫자만 올라간다. 움직임 줄이기면 올라가지 않고 투명도로만 나타난다. */}
-              <div className={css.waveRow}>
-                <LineIcon name="hud/wave" size={32} />
-                <h1 id="resultWave" className={css.wave}>
-                  <span className="sr-only">{T.waveSr} {state.completedWave}{T.wave}</span>
-                  <span aria-hidden="true" className={css.waveNum} data-still={still || undefined}>{wave}{T.wave}</span>
-                </h1>
-                <p className={css.line} data-kind={headline.kind} data-pop={headline.kind === 'newBest' || undefined}>{headline.text}</p>
-              </div>
-              {log.perfect && <p className={css.praise}>{X.perfect}</p>}
+    <BattlePortraits.Provider value={portraitCtx}>
+      <main className={css.page}>
+        <div className={css.scroll}>
+          <div className={css.body} data-review={hasReview || undefined}>
+            <div className={css.resultCol}>
+              <Window as="section" className={css.summary} data-mood={headline.kind} aria-labelledby="resultWave">
+                <div className={css.moodBar} aria-hidden="true" />
 
-              {r6Summary && (
-                <ul className={css.r6Strip} aria-label="전장 성취 요약">
-                  <li><span>도달 구간</span><strong>{r6Summary.chapter.name}</strong></li>
-                  <li><span>보스 격파</span><strong>{fmtNumber(r6Summary.bossKills)}기</strong></li>
-                  <li><span>최고 연속</span><strong>{fmtNumber(r6Summary.maxStreak)}문제</strong></li>
-                  {r6Summary.topTower && <li><span>주력 타워</span><strong>{r6Summary.topTower.name}</strong></li>}
+                {preview && (
+                  <div className={css.biomeBanner} aria-hidden="true">
+                    <img
+                      src={preview.src}
+                      onError={showMapDiagram}
+                      alt=""
+                      draggable={false}
+                      className={css.biomeBannerImg}
+                    />
+                  </div>
+                )}
+
+                <div className={css.resultHead}>
+                  <p className={css.meta}>
+                    {state.config.nickname} · {state.config.grade}학년 · {DIFFICULTY_COPY[state.config.difficulty].label}
+                  </p>
+                  <ResultSaveStatus controller={controller} />
+                </div>
+
+                <Rule />
+
+                {/* 화면 읽기에는 처음부터 끝 값을 읽히고, 눈에 보이는 숫자만 올라간다. 움직임 줄이기면 투명도로만 나타난다. */}
+                <div className={css.heroBlock}>
+                  <span className={css.heroMedallion} data-mood={headline.kind} aria-hidden="true">
+                    <LineIcon name={MOOD_ICON[headline.kind]} size={26} />
+                  </span>
+                  <div className={css.heroText}>
+                    <h1 id="resultWave" className={css.wave}>
+                      <span className="sr-only">{T.waveSr} {state.completedWave}{T.wave}</span>
+                      <span aria-hidden="true" className={css.waveNum} data-still={still || undefined}>{wave}{T.wave}</span>
+                    </h1>
+                    <p className={css.line} data-kind={headline.kind} data-pop={headline.kind === 'newBest' || undefined}>{headline.text}</p>
+                    {headline.kind === 'nearMiss' && bestSteps > 1 && (
+                      <div className={css.chaseSteps}>
+                        <ProgressSteps
+                          steps={bestSteps}
+                          completed={bestDone}
+                          label={`이전 최고 기록 ${previousBest}웨이브 중 ${state.completedWave}웨이브 도달`}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {log.perfect && (
+                  <p className={css.praise}>
+                    <LineIcon name="hud/check" size={16} />
+                    <span>{X.perfect}</span>
+                  </p>
+                )}
+
+                {r6Summary && (
+                  <ul className={css.r6Strip} data-count={r6Summary.topTower ? 4 : 3} aria-label="전장 성취 요약">
+                    <li>
+                      <span className={css.r6Label}>도달 구간</span>
+                      <strong className={css.r6Val}>
+                        {preview && <span className={css.biomeDot} aria-hidden="true" />}
+                        <span>{r6Summary.chapter.name}</span>
+                      </strong>
+                    </li>
+                    <li>
+                      <span className={css.r6Label}>보스 격파</span>
+                      <strong className={css.r6Val}>{fmtNumber(r6Summary.bossKills)}기</strong>
+                    </li>
+                    <li>
+                      <span className={css.r6Label}>최고 연속</span>
+                      <strong className={css.r6Val}>{fmtNumber(r6Summary.maxStreak)}문제</strong>
+                    </li>
+                    {r6Summary.topTower && (
+                      <li>
+                        <span className={css.r6Label}>주력 타워</span>
+                        <strong className={css.r6Val}>
+                          <span className={css.towerWell} data-tower={r6Summary.topTower.type} aria-hidden="true">
+                            <BattleTowerPortrait
+                              type={r6Summary.topTower.type as Parameters<typeof BattleTowerPortrait>[0]['type']}
+                              icons={{}}
+                              size={24}
+                              level={topTowerLevel}
+                            />
+                          </span>
+                          <span>{r6Summary.topTower.name}</span>
+                        </strong>
+                      </li>
+                    )}
+                  </ul>
+                )}
+
+                <div className={css.stats}>
+                  <Card sunk pad="sm" className={css.tile ?? ''}>
+                    <span className={css.tileIcon} data-tone="teal" aria-hidden="true"><LineIcon name="hud/check" size={16} /></span>
+                    <Stat icon={null} value={`${state.stats.correct}/${total}`} label={T.correct} className={css.stat ?? ''} />
+                  </Card>
+                  <Card sunk pad="sm" className={css.tile ?? ''}>
+                    <span className={css.tileIcon} data-tone="danger" aria-hidden="true"><LineIcon name="hud/enemies" size={16} /></span>
+                    <Stat icon={null} value={fmtNumber(state.stats.kills)} label={T.kills} className={css.stat ?? ''} />
+                  </Card>
+                  <Card sunk pad="sm" className={css.tile ?? ''}>
+                    <span className={css.tileIcon} data-tone="amber" aria-hidden="true"><LineIcon name="hud/score" size={16} /></span>
+                    <Stat icon={null} value={fmtNumber(state.pt)} label={T.score} className={css.stat ?? ''} />
+                  </Card>
+                </div>
+
+                {state.config.contentMode === 'published' && !rankable && (
+                  <div className={css.rankNotice}>
+                    <LineIcon name="hud/wave" size={16} />
+                    <p className={css.shareHint}>1웨이브 이상 지켜야 공개 랭킹에 올라가요.</p>
+                  </div>
+                )}
+
+                {onOpenNote && noteParts.length > 0 && (
+                  <div className={css.note}>
+                    <div className={css.noteHead}>
+                      <LineIcon name="hud/note" size={18} />
+                      <p className={css.noteText}>{noteParts.join(' · ')}</p>
+                    </div>
+                    <Button onClick={onOpenNote}>{T.openNote}</Button>
+                  </div>
+                )}
+
+                {/* 이번 판 기록: 접어 두었다가 누르면 푼 문제 · 모르겠어요 · 만난 낱말(퍼센트 없음). */}
+                <div className={css.log}>
+                  <Button variant="ghost" className={css.logBtn} aria-expanded={logOpen} aria-controls={logId} onClick={() => setLogOpen(v => !v)}>
+                    <span>{X.logTitle}</span>
+                    <span className={css.chevron} data-open={logOpen} aria-hidden="true"><LineIcon name="hud/chevron" size={18} /></span>
+                  </Button>
+                  <dl id={logId} className={css.logList} hidden={!logOpen}>
+                    <div><dt>{X.solved}</dt><dd>{log.solved}{X.unit}</dd></div>
+                    <div><dt>{X.skipped}</dt><dd>{log.skipped}{X.unit}</dd></div>
+                    <div><dt>{X.words}</dt><dd>{log.words}{X.unit}</dd></div>
+                  </dl>
+                </div>
+
+                {state.config.contentMode === 'development' && <p className={css.dev}>{T.dev}</p>}
+
+                <div className={css.actions}>
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    className={css.again}
+                    disabled={restarting}
+                    aria-busy={restarting || undefined}
+                    onClick={onAgain}
+                  >
+                    <LineIcon name="hud/play" size={18} />
+                    <span>{restarting ? '준비 중…' : T.again}</span>
+                  </Button>
+                  <Button size="lg" className={css.home} disabled={restarting} onClick={onHome}>
+                    <LineIcon name="hud/back" size={18} />
+                    <span>{T.home}</span>
+                  </Button>
+                </div>
+              </Window>
+            </div>
+
+            {hasReview && (
+              <Window as="section" className={css.review} aria-labelledby="resultReview">
+                <div className={css.reviewHead}>
+                  <h2 id="resultReview" className={css.reviewTitle}>{activeTab === 'missed' ? X.missedTitle : '맞힌 낱말'}</h2>
+                  <div className={css.reviewTools}>
+                    <Button
+                      size="md"
+                      aria-pressed={hideAnswers}
+                      onClick={() => setHideAnswers(v => !v)}
+                    >
+                      {hideAnswers ? '정답 보이기' : '정답 가리기'}
+                    </Button>
+                    <Button
+                      size="md"
+                      onClick={() => {
+                        setAllExpanded(v => !v);
+                        setExpandGen(g => g + 1);
+                      }}
+                    >
+                      {allExpanded ? '모두 접기' : '모두 펼치기'}
+                    </Button>
+                  </div>
+                </div>
+                {missedItems.length > 0 && correctItems.length > 0 && (
+                  <div className={css.reviewTabs} role="tablist" aria-label="낱말 구분">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === 'missed'}
+                      className={css.reviewTab}
+                      onClick={() => setReviewTab('missed')}
+                    >
+                      틀린 낱말 {missedItems.length}
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === 'correct'}
+                      className={css.reviewTab}
+                      onClick={() => setReviewTab('correct')}
+                    >
+                      맞힌 낱말 {correctItems.length}
+                    </button>
+                  </div>
+                )}
+                <Rule />
+                {/* 낱말·뜻·해설은 문제 내용이라 data-content로 표시한다(상시 문장 계측에서 뺀다). */}
+                <ul className={css.list} data-content>
+                  {shownItems.map(item => (
+                    <WordCard
+                      key={`${activeTab}-${item.id}-${expandGen}`}
+                      item={item}
+                      initialOpen={allExpanded}
+                      hideAnswer={hideAnswers}
+                    />
+                  ))}
                 </ul>
-              )}
-
-              <div className={css.stats}>
-                <Card sunk pad="sm" className={css.tile ?? ''}><Stat icon={null} value={`${state.stats.correct}/${total}`} label={T.correct} className={css.stat ?? ''} /></Card>
-                <Card sunk pad="sm" className={css.tile ?? ''}><Stat icon={null} value={fmtNumber(state.stats.kills)} label={T.kills} className={css.stat ?? ''} /></Card>
-                <Card sunk pad="sm" className={css.tile ?? ''}><Stat icon={null} value={fmtNumber(state.pt)} label={T.score} className={css.stat ?? ''} /></Card>
-              </div>
-
-              {state.config.contentMode === 'published' && !rankable && (
-                <p className={css.shareHint}>1웨이브 이상 지켜야 공개 랭킹에 올라가요.</p>
-              )}
-              {onOpenNote && noteParts.length > 0 && (
-                <div className={css.note}>
-                  <p className={css.noteText}>{noteParts.join(' · ')}</p>
-                  <Button onClick={onOpenNote}>{T.openNote}</Button>
-                </div>
-              )}
-
-              {/* 이번 판 기록: 접어 두었다가 누르면 푼 문제 · 모르겠어요 · 만난 낱말(퍼센트 없음). */}
-              <div className={css.log}>
-                <Button variant="ghost" className={css.logBtn} aria-expanded={logOpen} aria-controls={logId} onClick={() => setLogOpen(v => !v)}>
-                  <span>{X.logTitle}</span>
-                  <span className={css.chevron} data-open={logOpen} aria-hidden="true"><LineIcon name="hud/back" /></span>
-                </Button>
-                <dl id={logId} className={css.logList} hidden={!logOpen}>
-                  <div><dt>{X.solved}</dt><dd>{log.solved}{X.unit}</dd></div>
-                  <div><dt>{X.skipped}</dt><dd>{log.skipped}{X.unit}</dd></div>
-                  <div><dt>{X.words}</dt><dd>{log.words}{X.unit}</dd></div>
-                </dl>
-              </div>
-
-              {state.config.contentMode === 'development' && <p className={css.dev}>{T.dev}</p>}
-              {/* 주 버튼은 짙은 바탕이 아니라 결과 창 안에 둔다(ui-rules-v3 §2 버튼 바탕). */}
-              <div className={css.actions}>
-                <Button variant="primary" size="lg" className={css.again} onClick={onAgain}><LineIcon name="hud/play" />{T.again}</Button>
-                <Button size="lg" className={css.home} onClick={onHome}><LineIcon name="hud/back" />{T.home}</Button>
-              </div>
-            </Window>
+              </Window>
+            )}
           </div>
-
-          {hasReview && (
-            <Window as="section" className={css.review} aria-labelledby="resultReview">
-              <div className={css.reviewHead}>
-                <h2 id="resultReview" className={css.reviewTitle}>{activeTab === 'missed' ? X.missedTitle : '맞힌 낱말'}</h2>
-                <div className={css.reviewTools}>
-                  <Button
-                    size="md"
-                    aria-pressed={hideAnswers}
-                    onClick={() => setHideAnswers(v => !v)}
-                  >
-                    {hideAnswers ? '정답 보이기' : '정답 가리기'}
-                  </Button>
-                  <Button
-                    size="md"
-                    onClick={() => {
-                      setAllExpanded(v => !v);
-                      setExpandGen(g => g + 1);
-                    }}
-                  >
-                    {allExpanded ? '모두 접기' : '모두 펼치기'}
-                  </Button>
-                </div>
-              </div>
-              {missedItems.length > 0 && correctItems.length > 0 && (
-                <div className={css.reviewTabs} role="tablist" aria-label="낱말 구분">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'missed'}
-                    className={css.reviewTab}
-                    onClick={() => setReviewTab('missed')}
-                  >
-                    틀린 낱말 {missedItems.length}
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'correct'}
-                    className={css.reviewTab}
-                    onClick={() => setReviewTab('correct')}
-                  >
-                    맞힌 낱말 {correctItems.length}
-                  </button>
-                </div>
-              )}
-              <Rule />
-              {/* 낱말·뜻·해설은 문제 내용이라 data-content로 표시한다(상시 문장 계측에서 뺀다). */}
-              <ul className={css.list} data-content>
-                {shownItems.map(item => (
-                  <WordCard
-                    key={`${activeTab}-${item.id}-${expandGen}`}
-                    item={item}
-                    initialOpen={allExpanded}
-                    hideAnswer={hideAnswers}
-                  />
-                ))}
-              </ul>
-            </Window>
-          )}
         </div>
-      </div>
-    </main>
+      </main>
+    </BattlePortraits.Provider>
   );
 }
 
@@ -270,7 +416,7 @@ function WordCard({ item, initialOpen, hideAnswer }: { item: ResultReviewItem; i
               {hideAnswer && !open ? `${T.answer} (눌러서 확인)` : `${T.answer} ${item.answer}`}
             </span>
           </span>
-          <span className={css.chevron} data-open={open} aria-hidden="true"><LineIcon name="hud/back" /></span>
+          <span className={css.chevron} data-open={open} aria-hidden="true"><LineIcon name="hud/chevron" size={18} /></span>
         </Button>
         <div id={panelId} className={css.detail} hidden={!open}>
           <p className={css.stem}>{item.stem}</p>

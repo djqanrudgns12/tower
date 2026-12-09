@@ -174,6 +174,7 @@ export function HomeScreen({
               <button
                 id="guideBtn"
                 type="button"
+                aria-label="사용 설명서"
                 className={css.navGhostBtn}
                 onClick={() => setActiveModal('guide')}
               >
@@ -183,6 +184,7 @@ export function HomeScreen({
               <button
                 id="openQrModalBtn"
                 type="button"
+                aria-label="교실 QR"
                 className={css.navGhostBtn}
                 onClick={() => setActiveModal('qr')}
               >
@@ -192,6 +194,7 @@ export function HomeScreen({
               <button
                 id="settingsBtn"
                 type="button"
+                aria-label="설정"
                 className={css.navGhostBtn}
                 onClick={() => setActiveModal('settings')}
               >

@@ -82,9 +82,9 @@
 }
 
 .brandTitle {
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 800;
+  font-family: var(--font-accent);
+  font-size: 19px;
+  font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
   color: var(--text-strong);
@@ -646,13 +646,13 @@
   width: 100%;
   min-height: 48px;
   padding: 0 20px;
-  border: 1px solid #D97706;
+  border: 1px solid var(--cta-amber-lip);
   border-radius: 12px;
   background: var(--cta-amber);
   color: var(--cta-amber-ink);
-  font-family: var(--font-display);
+  font-family: var(--font-accent);
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
   display: inline-flex;
   align-items: center;
@@ -1074,7 +1074,7 @@
   object-fit: cover;
   display: block;
   border: 2px solid var(--home-control-border);
-  background: var(--r04-slate);
+  background: var(--bg-elevated);
 }
 
 .podiumCard[data-place='1'] .podiumAvatar {
@@ -1236,6 +1236,7 @@
 }
 
 .rankNum {
+  font-family: var(--font-num);
   font-size: 13px;
   font-weight: 800;
   text-align: center;
@@ -1257,7 +1258,7 @@
   border-radius: 999px;
   object-fit: cover;
   display: block;
-  background: var(--r04-slate);
+  background: var(--bg-elevated);
 }
 
 .rankInfo {
@@ -1304,6 +1305,7 @@
 }
 
 .rankScore {
+  font-family: var(--font-num);
   font-size: 14px;
   font-weight: 800;
   color: var(--text-strong);
@@ -1434,6 +1436,7 @@
 }
 
 .myRankValue {
+  font-family: var(--font-num);
   font-size: 14px;
   font-weight: 800;
   color: var(--home-text-muted);
@@ -1500,7 +1503,7 @@
   width: 196px;
   height: 196px;
   padding: 6px;
-  border-radius: var(--chamfer-sm);
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-hairline);
   background: #FFFFFF;
   display: grid;
@@ -1573,10 +1576,12 @@
 .compactSeg {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 2px;
+  gap: 4px;
+  max-width: 100%;
 }
 
 .compactSeg > button {
+  flex: 0 1 auto;
   min-width: var(--touch);
   padding: 0 var(--s2);
   font-size: var(--fs-1);
@@ -1604,6 +1609,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding: 4px 2px;
 }
 
 .rankListModal {

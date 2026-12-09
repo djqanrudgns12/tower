@@ -9,6 +9,7 @@ import {
 } from '../../../contracts/lobby';
 import { fetchRanking, flushPendingRunSyncs, subscribeRankingSync } from '../../../application/lobby';
 import { DIFFICULTY_COPY } from '../../copy';
+import { LineIcon } from '../../icons/LineIcon';
 import { Button, Card, Modal, ModalTabPanel, ModalTabs, ModalTabShell, Segmented, type ModalTabOption, type SegmentOption } from '../../kit';
 import { RANKING_EXTRA } from './homeCopy';
 import { avatarForNickname, formatPrimaryMetric, formatRankingSubLabel, TAB_LABELS } from './RankingBoard';
@@ -76,7 +77,7 @@ export function RankingModal({
   const remoteError = data?.source === 'remote_error';
 
   return (
-    <Modal titleId="rankingModalTitle" title="전체 랭킹 (상위 100위)" size="md" fixed initialFocus="close" onClose={onClose}>
+    <Modal titleId="rankingModalTitle" title="전체 랭킹 (상위 100위)" icon={<LineIcon name="hud/trophy" size={18} />} size="md" fixed initialFocus="close" onClose={onClose}>
       <ModalTabShell>
         <ModalTabs<HomeRankingTabId>
           label="랭킹 분류"

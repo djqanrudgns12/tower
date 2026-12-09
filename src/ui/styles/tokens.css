@@ -1,107 +1,132 @@
 /* ==========================================================================
-   디자인 토큰: R04/홈 기본(:root) + R6 V3 웜 세라믹 테이블탑(전투 스코프 격리)
-   기준: docs/renewal/r6/PRD-r6-v3-ui-craft.md §1~§3
-   원칙: 홈 v4(--home-*) 보존, 전투 스코프 웜 세라믹 & 크림 리넨, WCAG AA ≥ 4.5:1
+   디자인 토큰: R6 V8 전역 「웜 세라믹 아틀리에 (Warm Ceramic Tabletop Atelier)」
+   기본(야간): Cozy Espresso Cocoa & Warm Moonlight Paper
+   주간(:root[data-theme="light"]): Warm Ceramic & Cream Linen
+   전 화면(홈·새 게임·전투·일시정지·결과·오답 노트·전 모달) 일관 적용, WCAG AA ≥ 4.5:1
    ========================================================================== */
 
 :root {
-  /* 1. R04 기본 6색 팔레트 */
-  --r04-carbon: #12161B;
-  --r04-slate: #1D242C;
-  --r04-line: #4A5563;
-  --r04-silver: #B8C0C8;
-  --r04-amber: #E69F24;
-  --r04-teal: #2FB5A3;
+  /* 1. 기본 6색 레퍼런스 별칭 */
+  --r04-carbon: #1B1815;
+  --r04-slate: #24201C;
+  --r04-line: #49423A;
+  --r04-silver: #D6CEC3;
+  --r04-amber: #EAB04A;
+  --r04-teal: #45C7B3;
 
-  /* 2. 시맨틱 색 토큰 — 기본 어두운 테마 */
-  --bg-canvas: #0B1018;
-  --bg-panel: #121822;
-  --bg-card: #1A2331;
-  --bg-elevated: #243042;
-  --bg-pressed: #141B26;
-  --border-hairline: #4A5563;
-  --border-strong: #6B7787;
+  /* 2. 시맨틱 색 토큰 — 기본 야간 테마 (Cozy Espresso Cocoa) */
+  --bg-canvas: #1B1815;
+  --bg-canvas-meadow: #191D17;
+  --bg-canvas-river: #161C1E;
+  --bg-canvas-ochre: #1E1914;
+  --bg-canvas-snow: #171B22;
 
-  --text-strong: #E6ECF2;   /* #1D242C 대비 12.7:1 */
-  --text-body: #B8C0C8;     /* #1D242C 대비 8.2:1 */
-  --text-muted: #939EAB;    /* #1D242C 대비 5.8:1 (AA ≥ 4.5:1) */
+  --biome-dot-meadow: #78C46E;
+  --biome-dot-river: #4DBBD0;
+  --biome-dot-ochre: #E49D52;
+  --biome-dot-snow: #8BB3DE;
+  --biome-dot-color: var(--biome-dot-meadow);
 
-  --accent-amber: #E69F24;
-  --accent-amber-dim: #39352B;
-  --accent-amber-pressed: #CC8A1A;
+  --bg-panel: #24201C;
+  --bg-card: #2E2924;
+  --bg-elevated: #38322C;
+  --bg-pressed: #1E1A16;
+  --border-hairline: #49423A;
+  --border-strong: #6E655A;
 
-  --accent-teal: #2FB5A3;
-  --accent-teal-dim: #20383D;
-  --accent-teal-pressed: #249687;
+  --text-strong: #F4EFE6;   /* #2E2924 위 12.9:1 */
+  --text-body: #D6CEC3;     /* #2E2924 위 9.6:1 */
+  --text-muted: #B5ACA0;    /* #38322C 위 5.84:1 */
 
-  --status-danger: #F68D84;
-  --status-danger-bg: #3B2F34;
-  --status-success: #2FB5A3;
-  --status-warning: #E69F24;
+  --accent-amber: #EAB04A;
+  --accent-amber-dim: #362B19;
+  --accent-amber-pressed: #D29633;
+  --amber-border: #6E5020;
 
-  --on-accent: #12161B;
-  --on-danger: #12161B;
-  --focus-ring: var(--accent-teal);
-  --overlay: rgb(14 18 22 / 72%);
+  --accent-teal: #45C7B3;
+  --accent-teal-dim: #1A332F;
+  --accent-teal-pressed: #36A896;
 
-  /* 홈 v4 표면·입체 음영 토큰 (다크 모드 — 보존) */
-  --surface-shadow: 0 4px 16px rgb(0 0 0 / 34%), inset 0 1px 0 rgb(255 255 255 / 5%);
-  --amber-lip: #9A5B00;
-  --teal-border: #205B62;
-  --accent-teal-soft: #112B2F;
-  --control-border: #334459;
-  --track-bg: #10161F;
-  --cta-amber: #E69F24;
-  --cta-amber-hover: #F5B038;
-  --cta-amber-lip: #9A5B00;
-  --cta-amber-ink: #12161B;
+  --status-danger: #F49288;
+  --status-danger-bg: #3D2422;
+  --danger-border: #78423D;
+  --status-success: #45C7B3;
+  --status-warning: #EAB04A;
 
-  --home-canvas: #0B0F14;
-  --home-header-bg: #111720;
-  --home-card-bg: #17202B;
-  --home-card-border: #273445;
-  --home-elevated-bg: #1E2938;
-  --home-track-bg: #10161F;
-  --home-tab-active-bg: #253345;
-  --home-tab-active-border: rgb(226 232 240 / 12%);
-  --home-tab-active-ink: #4DD4C2;
-  --home-hover-bg: #222F40;
-  --home-control-border: #334459;
-  --home-control-border-hover: #4A607A;
-  --home-popover-bg: #1B2635;
+  --on-accent: #1F1912;
+  --on-danger: #1F1912;
+  --focus-ring: #45C7B3;
+  --overlay: rgb(16 13 10 / 74%);
+
+  /* 홈·공통 표면 및 3D 키캡 음영 토큰 (야간) */
+  --surface-shadow: 0 4px 14px -2px rgb(0 0 0 / 38%), inset 0 1px 0 rgb(255 255 255 / 6%);
+  --popover-shadow: 0 14px 32px -4px rgb(0 0 0 / 58%);
+  --amber-lip: #9E6208;
+  --teal-border: #2D6159;
+  --accent-teal-soft: #1A332F;
+  --control-border: #4E463E;
+  --track-bg: #1D1915;
+  --cta-amber: #E89D24;
+  --cta-amber-hover: #F2AD39;
+  --cta-amber-lip: #9E6208;
+  --cta-amber-ink: #1F1912;
+  --dot-off: #7E7366;
+
+  --home-canvas: #1B1815;
+  --home-header-bg: #211D19;
+  --home-card-bg: #2A2520;
+  --home-card-border: #433C34;
+  --home-elevated-bg: #342E28;
+  --home-track-bg: #1D1915;
+  --home-tab-active-bg: #38322C;
+  --home-tab-active-border: rgb(244 239 230 / 12%);
+  --home-tab-active-ink: #45C7B3;
+  --home-hover-bg: #3C3630;
+  --home-control-border: #4E463E;
+  --home-control-border-hover: #6E655A;
+  --home-popover-bg: #2E2924;
   --home-popover-shadow: 0 16px 36px rgb(0 0 0 / 56%), 0 2px 6px rgb(0 0 0 / 32%);
-  --home-quote-bg: #121A24;
-  --home-text-muted: #9FAAB8;
+  --home-surface-shadow: 0 6px 20px rgb(0 0 0 / 36%), inset 0 1px 0 rgb(255 255 255 / 5%);
+  --home-quote-bg: #201C18;
+  --home-text-muted: #B5ACA0;
 
   --tone-emerald: #34D399;
-  --tone-teal: #2DD4BF;
-  --tone-amber: #FBBF24;
-  --tone-coral: #FB7185;
-  --tone-slate: #94A3B8;
+  --tone-teal: #45C7B3;
+  --tone-amber: #EAB04A;
+  --tone-coral: #F49288;
+  --tone-slate: #B5ACA0;
 
-  /* 전술 솔리드 표면 (야간 기본 폴백) */
+  /* 전술 솔리드 표면 */
   --r6-glass-panel: var(--bg-panel);
   --r6-glass-card: var(--bg-card);
   --r6-glass-border: var(--border-hairline);
-  --r6-glass-shadow: 0 10px 28px rgb(0 0 0 / 42%), inset 0 1px 0 rgb(255 255 255 / 5%);
+  --r6-glass-shadow: var(--surface-shadow);
   --r6-portrait-well: var(--bg-elevated);
 
-  /* 3. 문제 패널 전용 표면 — 야간 소프트 문라이트 페이퍼 */
-  --quiz-bg: #E3EAF3;
-  --quiz-card: #F1F5FA;
-  --quiz-card-sunk: #D6E0EC;
-  --quiz-border: #55667B;
-  --quiz-ink: #101826;
-  --quiz-ink-muted: #38485C;
-  --quiz-amber: #8A4F00;
-  --quiz-amber-bg: #F9ECD2;
-  --quiz-teal: #0B6156;
-  --quiz-teal-bg: #DDF0EC;
-  --quiz-danger: #A62920;
-  --quiz-danger-bg: #F9E3E1;
-  --quiz-lip: rgb(35 50 70 / 22%);
+  /* 타워 6종 야간 솔리드 웰 */
+  --tower-well-rail: #1C302F;
+  --tower-well-mortar: #342820;
+  --tower-well-cryo: #1D2C3A;
+  --tower-well-prism: #2D2638;
+  --tower-well-hangar: #1F2F23;
+  --tower-well-bastion: #2E2A24;
 
-  /* 4. 형태·선·동심원 곡률 사다리 (홈/가이드는 <=10px 유지, 전투 스코프에서 세라믹 16/12/10px) */
+  /* 3. 문제·해설 전용 표면 — 따뜻한 문라이트 크림 페이퍼 */
+  --quiz-bg: #EFE8DB;
+  --quiz-card: #FAF6EE;
+  --quiz-card-sunk: #E3DAC8;
+  --quiz-border: #A89C87;
+  --quiz-ink: #231E18;       /* #FAF6EE 위 15.34:1 */
+  --quiz-ink-muted: #4B4237; /* #E3DAC8 위 7.09:1 */
+  --quiz-amber: #854E05;
+  --quiz-amber-bg: #FAF0D7;
+  --quiz-teal: #126B5D;
+  --quiz-teal-bg: #E1EFEA;
+  --quiz-danger: #A82E24;
+  --quiz-danger-bg: #FBEAE7;
+  --quiz-lip: #9C907B;
+
+  /* 4. 형태·선·동심원 곡률 사다리 (guide.spec.ts 계약: 홈 모달 <= 10px, 전투·결과·노트에서 16/12/10px) */
   --border-width: 1px;
   --radius-panel: 10px;
   --radius-card: 8px;
@@ -113,20 +138,20 @@
   --chamfer-md: 12px;
   --chamfer-lg: 14px;
 
-  /* 세라믹 표면 기본 별칭 (홈·보조 화면 호환) */
+  /* 세라믹 표면 & 키캡 립 토큰 */
   --ceramic-edge: var(--border-hairline);
   --ceramic-surface: var(--bg-card);
   --ceramic-shadow: var(--surface-shadow);
-  --keycap-edge: var(--border-hairline);
-  --keycap-lip: rgb(0 0 0 / 26%);
-  --keycap-lip-amber: var(--amber-lip);
-  --keycap-lip-teal: #18645B;
-  --keycap-lip-danger: #6F241E;
+  --keycap-edge: #574F46;
+  --keycap-lip: #120F0C;
+  --keycap-lip-amber: #9E6208;
+  --keycap-lip-teal: #24786A;
+  --keycap-lip-danger: #7D231B;
 
-  /* 5. 타이포그래피 (홈 기본 보존, 전투 스코프에서 3단 폰트 활성화) */
-  --font-display: 'Pretendard Variable', 'SUIT Variable', 'SUIT', -apple-system, sans-serif;
-  --font-accent: var(--font-display);
-  --font-num: var(--font-display);
+  /* 5. 3단 타이포그래피 체계 전역 승격 */
+  --font-display: 'Paperlogy', 'SUIT Variable', 'SUIT', -apple-system, sans-serif;
+  --font-accent: 'SchoolSafeNadeuriB', var(--font-display);
+  --font-num: 'Paperlogy', var(--font-display);
   --font-body: 'SUIT Variable', 'SUIT', -apple-system, sans-serif;
   --font-scale: 1;
   --fs-caption: calc(13px * var(--font-scale));
@@ -157,105 +182,126 @@
 :root[data-font="xlarge"],
 :root[data-font-scale="xlarge"] { --font-scale: 1.25; }
 
-/* "밝은 화면" 설정 대체 토큰 (홈 v4 Cool Mist Daylight — 보존) */
+/* "밝은 화면" 전역 토큰 — Warm Ceramic & Cream Linen */
 :root[data-theme="light"] {
-  --bg-canvas: #F4F6FA;
-  --bg-panel: #FFFFFF;
-  --bg-card: #FFFFFF;
-  --bg-elevated: #F8FAFC;
-  --bg-pressed: #EEF2F7;
-  --border-hairline: #DCE3EC;
-  --border-strong: #64748B;
+  --bg-canvas: #EFE9DC;
+  --bg-canvas-meadow: #EBF0E2;
+  --bg-canvas-river: #E7EFEF;
+  --bg-canvas-ochre: #F2EBD9;
+  --bg-canvas-snow: #ECF0F5;
 
-  --text-strong: #0F172A;
-  --text-body: #334155;
-  --text-muted: #59677B;
+  --biome-dot-meadow: #4F8A47;
+  --biome-dot-river: #2A7B88;
+  --biome-dot-ochre: #C2762B;
+  --biome-dot-snow: #5B7FA6;
 
-  --accent-amber: #9A5B00;
-  --accent-amber-dim: #FDF3DF;
-  --accent-amber-pressed: #7C4800;
+  --bg-panel: #F6F0E4;
+  --bg-card: #FFFDF8;
+  --bg-elevated: #F2EBD9;
+  --bg-pressed: #EAE1D0;
+  --border-hairline: #CBBFA9;
+  --border-strong: #93846D;
 
-  --accent-teal: #0E6E62;
-  --accent-teal-dim: #F0FDFA;
-  --accent-teal-pressed: #0A544A;
+  --text-strong: #231E18;   /* #FFFDF8 위 16.26:1 */
+  --text-body: #494036;     /* #FFFDF8 위 9.98:1 */
+  --text-muted: #62574A;    /* #FAF6EE 위 6.53:1 · #EAE1D0 위 5.43:1 */
 
-  --status-danger: #B83227;
-  --status-danger-bg: #FEF2F2;
-  --status-success: #0E6E62;
-  --status-warning: #9A5B00;
+  --accent-amber: #854E05;
+  --accent-amber-dim: #FAF0D7;
+  --accent-amber-pressed: #6E4004;
+  --amber-border: #DFBE7B;
 
-  --on-accent: #FFFFFF;
-  --on-danger: #FFFFFF;
-  --focus-ring: #0D9488;
-  --overlay: rgb(15 23 42 / 56%);
+  --accent-teal: #126B5D;
+  --accent-teal-dim: #E4F2EE;
+  --accent-teal-pressed: #0D5348;
 
-  --surface-shadow: 0 1px 2px rgb(15 23 42 / 4%), 0 12px 30px -14px rgb(15 23 42 / 10%);
-  --amber-lip: #C27803;
-  --teal-border: #99F6E4;
-  --accent-teal-soft: #F0FDFA;
-  --control-border: #CBD5E1;
-  --track-bg: #ECF1F7;
-  --cta-amber: #F59E0B;
-  --cta-amber-hover: #FBBF24;
-  --cta-amber-lip: #C27803;
-  --cta-amber-ink: #111827;
+  --status-danger: #A82E24;
+  --status-danger-bg: #FBEAE7;
+  --danger-border: #E2A49C;
+  --status-success: #126B5D;
+  --status-warning: #854E05;
 
-  --home-canvas: #F3F6FA;
-  --home-header-bg: #FFFFFF;
-  --home-card-bg: #FFFFFF;
-  --home-card-border: #DCE4EE;
-  --home-elevated-bg: #F8FAFC;
-  --home-track-bg: #ECF1F7;
-  --home-tab-active-bg: #FFFFFF;
-  --home-tab-active-border: rgb(15 23 42 / 7%);
-  --home-tab-active-ink: #0E6E62;
-  --home-hover-bg: #F1F5F9;
-  --home-control-border: #CBD5E1;
-  --home-control-border-hover: #94A3B8;
-  --home-popover-bg: #FFFFFF;
-  --home-popover-shadow: 0 14px 32px -6px rgb(15 23 42 / 14%), 0 2px 6px rgb(15 23 42 / 6%);
-  --home-quote-bg: #F6F8FB;
-  --home-text-muted: #59677B;
+  --on-accent: #FFFDF8;
+  --on-danger: #FFFDF8;
+  --focus-ring: #0F6D5E;
+  --overlay: rgb(35 30 24 / 52%);
+
+  --surface-shadow: 0 3px 10px -2px rgb(35 30 24 / 7%), inset 0 1px 0 rgb(255 255 255 / 78%);
+  --popover-shadow: 0 10px 28px -4px rgb(35 30 24 / 18%);
+  --amber-lip: #B5720C;
+  --teal-border: #88C0B4;
+  --accent-teal-soft: #E4F2EE;
+  --control-border: #C4B7A0;
+  --track-bg: #EAE1D0;
+  --cta-amber: #E89D24;
+  --cta-amber-hover: #F2AD39;
+  --cta-amber-lip: #B5720C;
+  --cta-amber-ink: #1F1912;
+  --dot-off: #8E806A;
+
+  --home-canvas: #EFE9DC;
+  --home-header-bg: #FAF6EC;
+  --home-card-bg: #FFFDF8;
+  --home-card-border: #D2C6B2;
+  --home-elevated-bg: #F6F0E4;
+  --home-track-bg: #EAE1D0;
+  --home-tab-active-bg: #FFFDF8;
+  --home-tab-active-border: rgb(35 30 24 / 10%);
+  --home-tab-active-ink: #126B5D;
+  --home-hover-bg: #F2EBD9;
+  --home-control-border: #C4B7A0;
+  --home-control-border-hover: #93846D;
+  --home-popover-bg: #FFFDF8;
+  --home-popover-shadow: 0 14px 32px -6px rgb(35 30 24 / 16%), 0 2px 6px rgb(35 30 24 / 8%);
+  --home-surface-shadow: 0 2px 6px rgb(35 30 24 / 5%), 0 12px 28px -12px rgb(35 30 24 / 11%), inset 0 1px 0 rgb(255 255 255 / 80%);
+  --home-quote-bg: #F6F0E4;
+  --home-text-muted: #5F5447;
 
   --tone-emerald: #10B981;
-  --tone-teal: #0D9488;
-  --tone-amber: #D97706;
-  --tone-coral: #E11D48;
-  --tone-slate: #64748B;
+  --tone-teal: #126B5D;
+  --tone-amber: #B5720C;
+  --tone-coral: #B83227;
+  --tone-slate: #62574A;
 
-  --r6-glass-panel: #FFFFFF;
-  --r6-glass-card: #F8FAFC;
-  --r6-glass-border: #CBD5E1;
-  --r6-glass-shadow: 0 4px 16px -4px rgb(15 23 42 / 10%), 0 1px 3px rgb(15 23 42 / 6%);
-  --r6-portrait-well: #EEF4FA;
+  --r6-glass-panel: var(--bg-panel);
+  --r6-glass-card: var(--bg-card);
+  --r6-glass-border: var(--border-hairline);
+  --r6-glass-shadow: var(--surface-shadow);
+  --r6-portrait-well: #F2EBD9;
 
-  --quiz-bg: #F4F6FA;
-  --quiz-card: #FFFFFF;
-  --quiz-card-sunk: #E7ECF1;
-  --quiz-border: #CBD5E1;
-  --quiz-ink: #0F172A;
-  --quiz-ink-muted: #475569;
-  --quiz-amber: #9A5B00;
-  --quiz-amber-bg: #FDF3DF;
-  --quiz-teal: #0E6E62;
-  --quiz-teal-bg: #E4F5F2;
-  --quiz-danger: #B83227;
-  --quiz-danger-bg: #FDECEB;
-  --quiz-lip: rgb(15 23 42 / 14%);
+  --tower-well-rail: #E6F2F0;
+  --tower-well-mortar: #F7ECE0;
+  --tower-well-cryo: #E8F2F8;
+  --tower-well-prism: #EFEBF7;
+  --tower-well-hangar: #E9F2E8;
+  --tower-well-bastion: #EFECE5;
+
+  --quiz-bg: #F6F0E4;
+  --quiz-card: #FFFDF8;
+  --quiz-card-sunk: #EAE1D0;
+  --quiz-border: #C4B7A0;
+  --quiz-ink: #231E18;
+  --quiz-ink-muted: #554B3F;
+  --quiz-amber: #854E05;
+  --quiz-amber-bg: #FAF0D7;
+  --quiz-teal: #126B5D;
+  --quiz-teal-bg: #E4F2EE;
+  --quiz-danger: #A82E24;
+  --quiz-danger-bg: #FBEAE7;
+  --quiz-lip: #AD9E82;
 
   --ceramic-edge: var(--border-hairline);
   --ceramic-surface: var(--bg-card);
   --ceramic-shadow: var(--surface-shadow);
-  --keycap-edge: #CBD5E1;
-  --keycap-lip: #B8C4D4;
-  --keycap-lip-amber: #C27803;
-  --keycap-lip-teal: #0A544A;
-  --keycap-lip-danger: #8D231B;
+  --keycap-edge: #BFB198;
+  --keycap-lip: #AD9E82;
+  --keycap-lip-amber: #B5720C;
+  --keycap-lip-teal: #0F5A4F;
+  --keycap-lip-danger: #8A241B;
 }
 
 /* ==========================================================================
-   전투 스코프 전용 — R6 V3 「웜 세라믹 테이블탑」
-   야간 기본(Cozy Espresso Cocoa) & 주간(Warm Ceramic & Cream Linen)
+   전투 · 결과 · 오답 노트 스코프 — 부드러운 세라믹 곡률(16/12/10px) 및 실측 계약 유지
    ========================================================================== */
 
 body[data-screen='battle'] {
@@ -444,8 +490,15 @@ body[data-screen='battle'] {
   --quiz-danger-bg: #FBEAE7;
 }
 
-/* 바이옴별 캔버스 바탕 & 도트 동기화 */
-body[data-screen='battle'][data-biome='meadow'] { --bg-canvas: var(--bg-canvas-meadow); --biome-dot-color: var(--biome-dot-meadow); }
-body[data-screen='battle'][data-biome='river'] { --bg-canvas: var(--bg-canvas-river); --biome-dot-color: var(--biome-dot-river); }
-body[data-screen='battle'][data-biome='ochre'] { --bg-canvas: var(--bg-canvas-ochre); --biome-dot-color: var(--biome-dot-ochre); }
-body[data-screen='battle'][data-biome='snow'] { --bg-canvas: var(--bg-canvas-snow); --biome-dot-color: var(--biome-dot-snow); }
+body[data-screen='result'],
+body[data-screen='note'] {
+  --radius-panel: 16px;
+  --radius-card: 12px;
+  --radius-control: 10px;
+}
+
+/* 바이옴별 캔버스 바탕 & 도트 동기화 (전투 · 결과 공통) */
+body[data-biome='meadow'] { --bg-canvas: var(--bg-canvas-meadow); --biome-dot-color: var(--biome-dot-meadow); }
+body[data-biome='river'] { --bg-canvas: var(--bg-canvas-river); --biome-dot-color: var(--biome-dot-river); }
+body[data-biome='ochre'] { --bg-canvas: var(--bg-canvas-ochre); --biome-dot-color: var(--biome-dot-ochre); }
+body[data-biome='snow'] { --bg-canvas: var(--bg-canvas-snow); --biome-dot-color: var(--biome-dot-snow); }

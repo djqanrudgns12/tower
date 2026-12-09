@@ -51,6 +51,11 @@ export function NoteScreen({ entries, onBack, loading = false, loadError = false
   });
 
   useEffect(() => {
+    document.body.dataset.screen = 'note';
+    return () => { delete document.body.dataset.screen; };
+  }, []);
+
+  useEffect(() => {
     titleRef.current?.focus({ preventScroll: true });
     const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); back(); } };
     window.addEventListener('keydown', onKeyDown);

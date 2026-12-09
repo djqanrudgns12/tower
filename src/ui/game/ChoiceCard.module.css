@@ -65,7 +65,7 @@
   height: 12%;
 }
 
-.ground ellipse { fill: var(--walnut-3); }
+.ground ellipse { fill: var(--border-strong); }
 
 /* 그림 칸은 무대 안에 크기가 정해진 상자(비율 높이가 비지 않게 inset으로 잡는다). */
 .art {
@@ -99,7 +99,7 @@
 .desc {
   font-size: var(--fs-2);
   font-weight: 400;
-  color: var(--ink-2);
+  color: var(--text-muted);
   line-height: 1.4;
 }
 
@@ -110,10 +110,9 @@
   margin-top: auto;
 }
 
-.price[data-short] { color: var(--red); }
+.price[data-short] { color: var(--status-danger); }
 
-/* 진화 수치 칩(R5 B9, pre-r4 04-choice): 막대 아래 "공격력 13.1 → 18.8" 1~2개. 칩은 카드 면(--parch-1) 위에 안쪽 테만 그려
-   새 면(겹)을 만들지 않는다(v4 §3.4 안쪽 테 대용, 결정 6). 반경 4px라 알약이 아니다(§7.2). 줄어드는 능력은 테 2px --red + 글 --red(parch-1 위 6.23, §4.8). */
+/* 진화 수치 칩(R5 B9, pre-r4 04-choice): 막대 아래 "공격력 13.1 → 18.8" 1~2개. */
 .deltas {
   display: flex;
   flex-wrap: wrap;
@@ -126,17 +125,17 @@
 .delta {
   padding: 3px var(--s2);
   border-radius: var(--radius-xs, 6px);
-  box-shadow: inset 0 0 0 1px var(--oak-2);
+  box-shadow: inset 0 0 0 1px var(--border-hairline);
   font-size: var(--fs-1);
   font-weight: 700;
   line-height: 1.4;
-  color: var(--ink);
+  color: var(--text-strong);
 }
 
 .delta[data-down] {
-  box-shadow: inset 0 0 0 1px var(--red);
+  box-shadow: inset 0 0 0 1px var(--status-danger);
   font-weight: 800;
-  color: var(--red);
+  color: var(--status-danger);
 }
 
 /* 휴대폰: 그림 | 이름·설명(·비용) 한 줄. */
@@ -178,7 +177,7 @@
 .reason {
   font-size: var(--fs-2);
   font-weight: 800;
-  color: var(--red);
+  color: var(--status-danger);
 }
 
 
