@@ -7,16 +7,21 @@ import { collectStatusBadges, hpBarDrawPriority, hpBarMetrics, hpFillColor, type
 import {
   attachR6SilhouetteOutline,
   isR6VisualFlyer,
+  r6CornerBankRad,
+  r6EnemyBodyTint,
   r6EnemyScale,
   r6EnemyStridePx,
   r6FlyerShadowSpec,
+  r6HitFlashSpec,
   r6MaxFallingSkeletons,
   r6TurnStep,
   r6VisualFlyerLiftCells,
   r6WalkTimeScale,
 } from '../r6/enemyDisplay';
+import { biomeForGrade, resolveRunGrade } from '../r6/mapPhase';
 import type { EnemyFootprint } from '../r6/padOutline';
 import { R6_HIT_MS } from '../r6/vfxTiming';
+import { SPECIES, type Species } from '../../contracts/balanceV2';
 import { positionAt } from '../../domain/geometry';
 import { enemyArtId } from '../../domain/factions';
 import { burrowed } from '../../domain/traits';
@@ -31,10 +36,13 @@ interface EnemyView {
   sprite: Phaser.GameObjects.Image | null; spine: EnemySpine | null; spineRevision: number; badge: Phaser.GameObjects.Image | null;
   /** 종족 특성 배지(prd-r4 §7.2 E): 원화 특성 아이콘. 특성이 없거나 그림을 못 실었으면 null. */
   trait: Phaser.GameObjects.Image | null;
+  shadow: Phaser.GameObjects.Image | null;
   kind: Enemy['kind']; entityId: string | undefined; art: EnemyArt;
   prev: number; cur: number; phase: number; flashUntil: number; flashAt: number; hitAt: number | null;
+  hitTint: number; knockPx: number;
   facing: 1 | -1; displayFacing: 1 | -1; turnStartMs: number;
-  prevX: number; prevY: number; emaSpeedPx: number; hasScreenPos: boolean;
+  prevX: number; prevY: number; prevMoveDx: number; prevMoveDy: number; bankRad: number; wasUnder: boolean;
+  emaSpeedPx: number; hasScreenPos: boolean;
   knockUntil: number; knockDirX: number; knockDirY: number;
   prevHp: number; trailHp: number; trailUntilMs: number;
   /** 지금 그린 길 위 위치(월드 px, 등장 연출 포함)와 비행 몸 높이(px). 효과 층이 맞힌 자리·기믹 위치를 맞출 때 쓴다. */
@@ -45,8 +53,20 @@ interface EnemyView {
   intro: (SpawnIntro & { start: number }) | null;
 }
 
+interface SpineHookState {
+  entityId: string | undefined;
+  flashUntil: number;
+  hitTint: number;
+  bodyTint: number | null;
+  falling: boolean;
+  lightGround: boolean;
+}
+
 interface EnemySpine {
   object: SpineGameObject;
+  rigKey: string;
+  species: Species;
+  hook: SpineHookState;
   scale: number;
   stridePx: number;
   headOffset: number;
@@ -54,6 +74,85 @@ interface EnemySpine {
   hit: string | undefined;
   fall: string | undefined;
   poseMs: number;
+}
+
+interface FallingEntry {
+  object: SpineGameObject;
+  rigKey: string;
+  species: Species;
+  hook: SpineHookState;
+  elapsedMs: number;
+  durationMs: number;
+  maxDurationMs: number;
+  poseMs: number;
+  baseAlpha: number;
+}
+
+interface PooledSpine {
+  object: SpineGameObject;
+  species: Species;
+}
+
+const POOL_PER_RIG_CAP = 8;
+const POOL_TOTAL_CAP = 64;
+
+/** 리소스 재사용용 Spine 오브젝트 풀(종족·리그별 최대 8기, 총 64기 상한). */
+class SpineRigPool {
+  private readonly buckets = new Map<string, PooledSpine[]>();
+  private total = 0;
+
+  get size(): number {
+    return this.total;
+  }
+
+  acquire(rigKey: string): SpineGameObject | null {
+    const list = this.buckets.get(rigKey);
+    while (list && list.length > 0) {
+      const entry = list.pop()!;
+      this.total--;
+      if (list.length === 0) this.buckets.delete(rigKey);
+      if (entry.object.scene && entry.object.skeleton) return entry.object;
+    }
+    return null;
+  }
+
+  release(rigKey: string, species: Species, object: SpineGameObject): boolean {
+    const list = this.buckets.get(rigKey);
+    if ((list && list.length >= POOL_PER_RIG_CAP) || this.total >= POOL_TOTAL_CAP) {
+      object.destroy();
+      return false;
+    }
+    object.setVisible(false).setActive(false).setAlpha(1).setRotation(0).setScale(1).setName(`r6:pool:${rigKey}`);
+    object.animationState.clearTracks();
+    object.animationState.timeScale = 0;
+    if (list) list.push({ object, species });
+    else this.buckets.set(rigKey, [{ object, species }]);
+    this.total++;
+    return true;
+  }
+
+  evictSpecies(species: Species): number {
+    let evicted = 0;
+    for (const [rigKey, list] of this.buckets) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i]!.species !== species) continue;
+        list[i]!.object.destroy();
+        list.splice(i, 1);
+        this.total--;
+        evicted++;
+      }
+      if (list.length === 0) this.buckets.delete(rigKey);
+    }
+    return evicted;
+  }
+
+  clear(): void {
+    for (const list of this.buckets.values()) {
+      for (const item of list) item.object.destroy();
+    }
+    this.buckets.clear();
+    this.total = 0;
+  }
 }
 
 /** 피격 점멸: 원화에 더하는 밝기(ADD, 약 25%)와 같은 적의 점멸 최소 간격(R4 PRD §9.2: 300ms에 한 번). */
@@ -69,8 +168,36 @@ const BURROW_ALPHA = 0.25;
 const FOOT = CELL_PX * 0.14;
 /** 비행 몸이 오르내릴 때 따라가는 시간(ms). */
 const LIFT_EASE_MS = 140;
-/** 대장 기믹 색: 방패 고리(강철), 겹방패 점(푸른 방패), 북소리 원(옅은 산호), 먼지(크림 + 갈색 외곽선). */
-const STANCE = PALETTE.stoneLight, WARD = PALETTE.ice, RALLY = PALETTE.flowerB, DUST = PALETTE.cream;
+const SOFT_SHADOW_KEY = 'r6.shadow.soft';
+
+function ensureSoftShadowTexture(scene: Phaser.Scene): boolean {
+  const textures = scene.textures as unknown as {
+    exists?: (key: string) => boolean;
+    createCanvas?: (key: string, w: number, h: number) => {
+      getContext: () => CanvasRenderingContext2D | null;
+      refresh: () => void;
+    } | null;
+  } | undefined;
+  if (!textures?.exists || typeof textures.createCanvas !== 'function') return false;
+  if (textures.exists(SOFT_SHADOW_KEY)) return true;
+  const canvasTex = textures.createCanvas(SOFT_SHADOW_KEY, 128, 64);
+  const ctx = canvasTex?.getContext?.();
+  if (!ctx) return false;
+  ctx.save();
+  ctx.translate(64, 32);
+  ctx.scale(1, 0.5);
+  const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, 62);
+  grad.addColorStop(0, 'rgba(18, 22, 27, 0.46)');
+  grad.addColorStop(0.55, 'rgba(18, 22, 27, 0.22)');
+  grad.addColorStop(1, 'rgba(18, 22, 27, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, 0, 62, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  canvasTex!.refresh();
+  return true;
+}
 
 /**
  * 적 층: 종족×역할 그림, 길 위 보간 위치, 걸음 자세, 피격 점멸·둔화 색, 정예 배지, 체력 막대.
@@ -85,8 +212,12 @@ export class EnemyLayer {
   private readonly footprints: EnemyFootprint[] = [];
   /** 아직 그리지 않은 적의 등장 연출(사건이 그림보다 먼저 온다). */
   private pendingIntros = new Map<number, SpawnIntro>();
-  /** 동시 낙하 재생 중인 쓰러진 Spine 스켈레톤(품질 상한 및 아웃라인 해제 관리). */
-  private readonly falling = new Set<SpineGameObject>();
+  /** 동시 낙하 재생 중인 쓰러진 Spine 스켈레톤(통합 루프 스로틀·풀 반환 관리). */
+  private readonly fallingEntries: FallingEntry[] = [];
+  private readonly spinePool = new SpineRigPool();
+  private readonly shadowPool: Phaser.GameObjects.Image[] = [];
+  private readonly hookStates = new WeakMap<SpineGameObject, SpineHookState>();
+  private readonly enteredBossIds = new Set<number>();
   private lastTick = -1;
   private lastTime: number | null = null;
   /** 체력 막대와 겹방패 점. 미니맵 카메라에서는 감춘다. */
@@ -111,7 +242,7 @@ export class EnemyLayer {
   }
 
   /** 같은 적의 피격 효과는 120ms 안에 다시 시작하지 않는다(PRD §11.4). */
-  onHit(enemyId: number) {
+  onHit(enemyId: number, towerType?: string) {
     const v = this.enemies.get(enemyId);
     const now = this.c.scene.time.now;
     if (this.assets && (v?.kind === 'boss' || (!v && this.c.bridge.controller.state.enemies.some(e => e.id === enemyId && e.kind === 'boss')))) {
@@ -124,6 +255,9 @@ export class EnemyLayer {
     }
     if (!v || !acceptsHit(v.hitAt, now)) return;
     v.hitAt = now;
+    const hitSpec = r6HitFlashSpec(towerType);
+    v.hitTint = hitSpec.tint;
+    v.knockPx = hitSpec.knockPx;
     const quality = this.c.bridge.controller.renderQuality.current;
     const spine = v.spine;
     if (spine?.hit && !this.c.bridge.reducedMotion && (quality < 2 || v.kind === 'boss')) {
@@ -134,7 +268,57 @@ export class EnemyLayer {
       v.knockUntil = now + 120;
     }
     // 밝게 섞는 점멸은 같은 적에 300ms에 한 번만: 계속 맞는 대장이 하얀 실루엣으로 깨져 보이지 않게 한다.
-    if (now - v.flashAt >= FLASH_GAP_MS) { v.flashAt = now; v.flashUntil = now + (this.assets ? R6_HIT_MS : HIT_MS); }
+    if (now - v.flashAt >= FLASH_GAP_MS) {
+      v.flashAt = now;
+      v.flashUntil = now + (this.assets ? R6_HIT_MS : HIT_MS);
+      if (v.spine) {
+        v.spine.hook.flashUntil = v.flashUntil;
+        v.spine.hook.hitTint = hitSpec.tint;
+      }
+    }
+  }
+
+  /** 아틀라스 LRU 해제 전 해당 종족의 풀·낙하 스파인 오브젝트를 정리한다. */
+  evictSpecies(species: Species): void {
+    for (let i = this.fallingEntries.length - 1; i >= 0; i--) {
+      const entry = this.fallingEntries[i]!;
+      if (entry.species !== species) continue;
+      entry.object.destroy();
+      this.fallingEntries.splice(i, 1);
+    }
+    this.spinePool.evictSpecies(species);
+  }
+
+  private acquireShadow(): Phaser.GameObjects.Image | null {
+    const { scene } = this.c;
+    if (!ensureSoftShadowTexture(scene)) return null;
+    const reused = this.shadowPool.pop();
+    if (reused) return reused.setVisible(true);
+    return scene.add.image(0, 0, SOFT_SHADOW_KEY).setDepth(DEPTH.overlay + 1.5);
+  }
+
+  private releaseShadow(v: EnemyView): void {
+    if (!v.shadow) return;
+    v.shadow.setVisible(false);
+    this.shadowPool.push(v.shadow);
+    v.shadow = null;
+  }
+
+  get pooledSpineCount(): number {
+    return this.spinePool.size;
+  }
+
+  private releaseSpine(rigKey: string, species: Species, object: SpineGameObject, hook?: SpineHookState): void {
+    if (hook) {
+      hook.falling = false;
+      hook.bodyTint = null;
+      hook.flashUntil = 0;
+    }
+    if (this.c.scene.sys?.isActive?.() === false) {
+      object.destroy();
+      return;
+    }
+    this.spinePool.release(rigKey, species, object);
   }
 
   onBossSkill(enemyId: number) {
@@ -148,18 +332,21 @@ export class EnemyLayer {
     const v = this.enemies.get(enemyId);
     const spine = v?.spine;
     if (!v || !spine?.fall || this.c.bridge.reducedMotion) return;
-    const { object, fall } = spine;
+    const { object, rigKey, species, hook, fall } = spine;
     const quality = this.c.bridge.controller.renderQuality.current;
     object.setName(`r6:fallen:${enemyId}`);
+    hook.falling = true;
     v.badge?.destroy();
     v.trait?.destroy();
+    v.sprite?.destroy();
+    this.releaseShadow(v);
+    this.enteredBossIds.delete(enemyId);
     this.enemies.delete(enemyId);
-    if (this.falling.size >= r6MaxFallingSkeletons(quality)) {
+    if (this.fallingEntries.length >= r6MaxFallingSkeletons(quality)) {
       object.animationState.timeScale = 0;
-      this.falling.add(object);
-      this.c.scene.tweens.add({
-        targets: object, alpha: 0, duration: 150,
-        onComplete: () => { this.falling.delete(object); object.destroy(); },
+      this.fallingEntries.push({
+        object, rigKey, species, hook,
+        elapsedMs: 0, durationMs: 150, maxDurationMs: 150, poseMs: 0, baseAlpha: object.alpha,
       });
       return;
     }
@@ -167,12 +354,11 @@ export class EnemyLayer {
     object.skeleton.setupPose();
     object.animationState.timeScale = 1;
     object.animationState.setAnimation(0, fall, false);
-    object.addToUpdateList();
-    this.falling.add(object);
-    const ms = object.skeleton.data.findAnimation(fall)!.duration * 1000;
-    this.c.scene.tweens.add({
-      targets: object, alpha: 0, delay: ms * 0.7, duration: ms * 0.3,
-      onComplete: () => { this.falling.delete(object); object.destroy(); },
+    object.updatePose(0);
+    const ms = Math.max(150, (object.skeleton.data.findAnimation(fall)?.duration ?? 0.5) * 1000);
+    this.fallingEntries.push({
+      object, rigKey, species, hook,
+      elapsedMs: 0, durationMs: ms, maxDurationMs: ms, poseMs: 0, baseAlpha: object.alpha,
     });
   }
 
@@ -223,6 +409,8 @@ export class EnemyLayer {
     const dt = this.lastTime === null ? 0 : Math.max(0, time - this.lastTime);
     this.lastTime = time;
     const palette = r6BattlePalette(isColorblind(bridge));
+    const colorblind = isColorblind(bridge);
+    const biome = biomeForGrade(resolveRunGrade({ ctx: bridge.controller.ctx, state: s }));
     const cssPerWorld = Math.max(0.01, (scene.cameras?.main?.zoom ?? 1) * (scene.scale?.zoom ?? 1));
     const hpQueue: Array<{
       enemy: Enemy;
@@ -244,6 +432,32 @@ export class EnemyLayer {
     this.footprints.length = 0;
     this.hpBars.clear();
     this.ground.clear();
+    const camWorld = scene.cameras?.main?.worldView;
+    const hasView = Boolean(camWorld && camWorld.width > 0 && camWorld.height > 0);
+    const cullMargin = 96;
+    if (s.pause.length === 0 && this.fallingEntries.length > 0) {
+      const fallIntervalMs = quality === 0 ? 33.3 : 66.7;
+      for (let i = this.fallingEntries.length - 1; i >= 0; i--) {
+        const entry = this.fallingEntries[i]!;
+        entry.elapsedMs += delta;
+        entry.poseMs += delta;
+        if (entry.durationMs > 150 && entry.poseMs >= fallIntervalMs && !reduced) {
+          entry.object.updatePose(entry.poseMs);
+          entry.poseMs = 0;
+        }
+        if (entry.elapsedMs >= entry.maxDurationMs) {
+          entry.object.setAlpha(1);
+          this.releaseSpine(entry.rigKey, entry.species, entry.object, entry.hook);
+          this.fallingEntries.splice(i, 1);
+          continue;
+        }
+        const fadeStart = entry.maxDurationMs <= 150 ? 0 : entry.maxDurationMs * 0.7;
+        if (entry.elapsedMs >= fadeStart) {
+          const t = (entry.elapsedMs - fadeStart) / Math.max(1, entry.maxDurationMs - fadeStart);
+          entry.object.setAlpha(Math.max(0, entry.baseAlpha * (1 - t)));
+        }
+      }
+    }
     for (const e of s.enemies) {
       if (!e.alive) continue;
       seen.add(e.id);
@@ -261,9 +475,11 @@ export class EnemyLayer {
         const initLift = this.assets && this.c.projected
           ? r6VisualFlyerLiftCells(e.entityId, e.flying, e.groundedUntilTick > s.tick) * CELL_PX
           : flyerLift(e, s.tick) * CELL_PX;
-        v = { sprite, spine: null, spineRevision: -1, badge, trait, kind: e.kind, entityId: e.entityId, art,
+        v = { sprite, spine: null, spineRevision: -1, badge, trait, shadow: null, kind: e.kind, entityId: e.entityId, art,
           prev: e.progress, cur: e.progress, phase: (e.id * 0.618034) % 1, flashUntil: 0, flashAt: -Infinity, hitAt: null,
-          facing: 1, displayFacing: 1, turnStartMs: -1, prevX: 0, prevY: 0, emaSpeedPx: 0, hasScreenPos: false,
+          hitTint: FLASH_TINT, knockPx: 2,
+          facing: 1, displayFacing: 1, turnStartMs: -1, prevX: 0, prevY: 0, prevMoveDx: 0, prevMoveDy: 0, bankRad: 0, wasUnder: false,
+          emaSpeedPx: 0, hasScreenPos: false,
           knockUntil: 0, knockDirX: -1, knockDirY: 0,
           prevHp: e.hp, trailHp: e.hp, trailUntilMs: 0,
           x: 0, y: 0, lift: initLift, bounds: null, intro: intro ? { ...intro, start: time } : null };
@@ -283,7 +499,8 @@ export class EnemyLayer {
       v.displayFacing = turn.displayFacing;
       v.turnStartMs = turn.turnStartMs;
 
-      const moving = v.cur !== v.prev && s.pause.length === 0;
+      const stunned = e.stunUntilTick > s.tick;
+      const moving = v.cur !== v.prev && s.pause.length === 0 && !stunned;
       const dtSec = dt / 1000;
       if (v.hasScreenPos && dtSec > 0.0005 && moving) {
         const dx = point.x - v.prevX;
@@ -292,11 +509,16 @@ export class EnemyLayer {
         if (dist > 0.01) {
           v.knockDirX = -dx / dist;
           v.knockDirY = -dy / dist;
+          const rawBank = reduced ? 0 : r6CornerBankRad(v.prevMoveDx, v.prevMoveDy, dx, dy);
+          v.bankRad += (rawBank - v.bankRad) * 0.25;
+          v.prevMoveDx = dx;
+          v.prevMoveDy = dy;
         }
         const inst = dist / dtSec;
         v.emaSpeedPx = v.emaSpeedPx > 0 ? v.emaSpeedPx * 0.72 + inst * 0.28 : inst;
       } else if (!moving) {
         v.emaSpeedPx = 0;
+        v.bankRad = reduced ? 0 : v.bankRad * 0.85;
       }
       v.prevX = point.x;
       v.prevY = point.y;
@@ -305,9 +527,12 @@ export class EnemyLayer {
       let { x, y } = point;
       const knockRemaining = v.knockUntil - scene.time.now;
       if (!reduced && knockRemaining > 0) {
-        const knockPx = 2 * (knockRemaining / 120);
+        const knockPx = v.knockPx * (knockRemaining / 120);
         x += v.knockDirX * knockPx;
         y += v.knockDirY * knockPx;
+      }
+      if (stunned && !reduced && s.pause.length === 0) {
+        x += Math.sin(time * 0.055 + e.id) * 1.1;
       }
       const foot = this.c.projected ? 0 : FOOT;
       // 비행 몸 높이: 끌어내려지면 내려앉고 다시 떠오른다. 움직임 줄이기면 바로 바뀐다.
@@ -330,30 +555,77 @@ export class EnemyLayer {
       }
       if (under) alphaK *= BURROW_ALPHA;
       v.x = x; v.y = y;
+      const visibleInView = !hasView || (
+        x >= camWorld!.x - cullMargin
+        && x <= camWorld!.right + cullMargin
+        && y >= camWorld!.y - cullMargin
+        && y <= camWorld!.bottom + cullMargin
+      );
+      if (!visibleInView) {
+        v.bounds = null;
+        v.spine?.object.setVisible(false);
+        v.sprite?.setVisible(false);
+        v.badge?.setVisible(false);
+        v.trait?.setVisible(false);
+        v.shadow?.setVisible(false);
+        v.prevHp = e.hp;
+        v.wasUnder = under;
+        continue;
+      }
+      v.spine?.object.setVisible(true);
+      v.sprite?.setVisible(true);
+      v.badge?.setVisible(true);
+      v.trait?.setVisible(true);
+      if (e.trait === 'burrow' && under !== v.wasUnder && !reduced && quality < 2) {
+        this.ground.lineStyle(1.5, palette.carbon, 0.45).strokeEllipse(x, y + foot, CELL_PX * 0.56, CELL_PX * 0.24);
+      }
+      v.wasUnder = under;
       const { art } = v;
       const visualFlyer = this.assets && this.c.projected ? isR6VisualFlyer(e.entityId, e.flying) : e.flying;
-      if (visualFlyer && (quality < 2 || e.kind === 'boss')) {
-        this.flyerShadow(x, y + foot, art.displayCells * scaleK, v.lift, palette);
-        if (!under && v.lift > 6) {
-          this.ground.lineStyle(1, palette.silver, 0.32 * alphaK).lineBetween(x, y + foot, x, y + foot - v.lift + 2);
-        }
-      }
-      else if (this.assets && this.c.projected && (quality === 0 || e.kind === 'boss')) this.groundShadow(x, y + foot, art.displayCells * scaleK, e.kind === 'boss');
       const meta = this.assets?.mapMeta;
       const remaining = path.length - progress;
       const enteringGate = Boolean(this.c.projected && meta && remaining <= 1000);
       const portalFade = enteringGate && remaining < 420 ? Math.max(0.18, remaining / 420) : 1;
       alphaK *= portalFade;
+      const showShadow = this.c.projected && Boolean(this.assets) && (quality === 0 || e.kind === 'boss' || visualFlyer);
+      if (showShadow) {
+        if (!v.shadow) v.shadow = this.acquireShadow();
+        if (v.shadow) {
+          const liftK = visualFlyer ? Math.max(0.45, 1 - v.lift / Math.max(12, CELL_PX * 0.45)) : 1;
+          const sw = CELL_PX * Math.min(e.kind === 'boss' ? 1.15 : 0.68, art.displayCells * (e.kind === 'boss' ? 0.56 : 0.48)) * scaleK * liftK;
+          const sh = sw * 0.48;
+          v.shadow.setPosition(x + 2.5, y + foot + 1.5).setDisplaySize(sw, sh)
+            .setAlpha((under ? 0.25 : 1) * portalFade * (visualFlyer ? 0.65 * liftK : 0.85))
+            .setVisible(true);
+        }
+      } else {
+        v.shadow?.setVisible(false);
+      }
+      if (visualFlyer && (quality < 2 || e.kind === 'boss')) {
+        if (!v.shadow) this.flyerShadow(x, y + foot, art.displayCells * scaleK, v.lift, palette);
+        if (!under && v.lift > 6) {
+          this.ground.lineStyle(1, palette.silver, 0.32 * alphaK).lineBetween(x, y + foot, x, y + foot - v.lift + 2);
+        }
+      } else if (!v.shadow && this.assets && this.c.projected && (quality === 0 || e.kind === 'boss')) {
+        this.groundShadow(x, y + foot, art.displayCells * scaleK, e.kind === 'boss');
+      }
       const depth = enteringGate && meta
         ? DEPTH.units + meta.gatePlaneY + 4
         : this.c.projected ? r6UnitDepth(y, 'enemy') : DEPTH.units + y + 0.5;
       if (v.spine) {
-        const { object, scale, stridePx, bounds } = v.spine;
+        const { object, scale, stridePx, bounds, hook } = v.spine;
+        hook.flashUntil = v.flashUntil;
+        hook.hitTint = v.hitTint;
+        hook.lightGround = bridge.lightTheme;
+        hook.bodyTint = this.c.projected ? r6EnemyBodyTint(e, biome, bridge.lightTheme, colorblind, s.tick) : null;
         const originY = y + foot - v.lift - hop;
         const sAbs = scale * scaleK;
         const widthFactor = portalFade < 1 ? 0.55 + 0.45 * portalFade : 1;
-        object.setPosition(x, originY).setDepth(depth)
-          .setScale(turn.scaleXFactor * widthFactor * sAbs, sAbs).setAlpha(alphaK);
+        const breathe = !moving && !reduced && !stunned ? 1 + Math.sin(time * 0.005 + v.phase * 6.28) * 0.015 : 1;
+        const burrowSquash = under ? 0.84 : 1;
+        const portalLean = portalFade < 1 && !reduced ? (1 - portalFade) * 0.12 * v.facing : 0;
+        object.setPosition(x, originY).setDepth(depth).setRotation(v.bankRad + portalLean)
+          .setScale(turn.scaleXFactor * widthFactor * sAbs, sAbs * burrowSquash * breathe).setAlpha(alphaK);
         const topPx = originY - bounds.top * sAbs;
         const leftPx = v.facing > 0 ? x + bounds.left * sAbs : x - (bounds.left + bounds.width) * sAbs;
         v.bounds = {
@@ -423,7 +695,7 @@ export class EnemyLayer {
       // 특성 배지: 체력 막대 왼쪽 끝 옆(막대 세로 중앙). 우측 상태 도형과 겹치지 않게 분리한다.
       if (v.trait) v.trait.setPosition(bx - TRAIT_BADGE_PX / 2 - 2, by + metrics.height / 2).setDepth(DEPTH.ui).setAlpha(alphaK);
       const status = bossStatus(balance, e, s.tick);
-      if (status) this.bossMarks(status, x, y, progress, time, moving);
+      if (status) this.bossMarks(status, x, y, progress, time, moving, palette);
       const badges = collectStatusBadges(e, s.tick);
       const showBar = e.hp < e.maxHp || r6Boss;
       if (showBar || badges.rightSlots.length > 0 || badges.stunned || badges.grounded) {
@@ -447,7 +719,15 @@ export class EnemyLayer {
     }
     hpQueue.sort((a, b) => a.priority - b.priority);
     for (const item of hpQueue) this.drawHpAndBadges(item, palette);
-    for (const [id, v] of this.enemies) if (!seen.has(id)) { v.sprite?.destroy(); v.spine?.object.destroy(); v.badge?.destroy(); v.trait?.destroy(); this.enemies.delete(id); }
+    for (const [id, v] of this.enemies) if (!seen.has(id)) {
+      v.sprite?.destroy();
+      if (v.spine) this.releaseSpine(v.spine.rigKey, v.spine.species, v.spine.object, v.spine.hook);
+      this.releaseShadow(v);
+      this.enteredBossIds.delete(id);
+      v.badge?.destroy();
+      v.trait?.destroy();
+      this.enemies.delete(id);
+    }
     // 그려지기 전에 사라진 적(같은 틱 처치 등)의 예약은 버린다.
     for (const id of this.pendingIntros.keys()) if (!s.enemies.some(e => e.id === id)) this.pendingIntros.delete(id);
   }
@@ -537,23 +817,54 @@ export class EnemyLayer {
     const art = this.assets?.enemyArt(enemy);
     if (!art) return;
     const { scene, bridge } = this.c;
+    const species = (SPECIES.find(sp => sp === enemy.faction) ?? 'human') as Species;
     let object: SpineGameObject | undefined;
+    let fromPool = false;
     try {
       const data = scene.spine.getSkeletonData(art.data, art.atlas);
       if (!data.findSkin(art.skin) || !data.findAnimation(art.rig.walk)) return;
-      object = scene.add.spine(0, 0, art.data, art.atlas, { renderer: 'phaser' }).setName(`r6:enemy:${enemy.id}`);
-      object.removeFromUpdateList();
-      if (this.c.projected) {
-        const fallenRef = object;
-        attachR6SilhouetteOutline(object, scene, () => bridge.controller.renderQuality.current, {
-          entityId: enemy.entityId,
-          getHitFlash: () => (scene.time.now < v.flashUntil ? 1 : 0),
-          isFalling: () => this.falling.has(fallenRef),
-          isLightGround: () => bridge.lightTheme,
+      const pooled = this.spinePool.acquire(art.data);
+      if (pooled) {
+        object = pooled;
+        fromPool = true;
+        object.setVisible(true).setActive(true).setAlpha(1).setRotation(0).setScale(1).setName(`r6:enemy:${enemy.id}`);
+      } else {
+        object = scene.add.spine(0, 0, art.data, art.atlas, { renderer: 'phaser' }).setName(`r6:enemy:${enemy.id}`);
+        object.removeFromUpdateList();
+      }
+      const spineObj = object;
+      const hook: SpineHookState = this.hookStates.get(spineObj) ?? {
+        entityId: enemy.entityId,
+        flashUntil: v.flashUntil,
+        hitTint: FLASH_TINT,
+        bodyTint: null,
+        falling: false,
+        lightGround: bridge.lightTheme,
+      };
+      hook.entityId = enemy.entityId;
+      hook.flashUntil = v.flashUntil;
+      hook.hitTint = FLASH_TINT;
+      hook.bodyTint = null;
+      hook.falling = false;
+      hook.lightGround = bridge.lightTheme;
+      this.hookStates.set(spineObj, hook);
+      if (!fromPool && this.c.projected) {
+        attachR6SilhouetteOutline(spineObj, scene, () => bridge.controller.renderQuality.current, {
+          getEntityId: () => this.hookStates.get(spineObj)?.entityId,
+          getHitFlash: () => {
+            const state = this.hookStates.get(spineObj);
+            return state && scene.time.now < state.flashUntil ? 1 : 0;
+          },
+          getHitFlashTint: () => this.hookStates.get(spineObj)?.hitTint ?? FLASH_TINT,
+          getBodyTint: () => this.hookStates.get(spineObj)?.bodyTint ?? null,
+          isFalling: () => Boolean(this.hookStates.get(spineObj)?.falling),
+          isLightGround: () => Boolean(this.hookStates.get(spineObj)?.lightGround),
         });
       }
+      object.animationState.clearTracks();
       object.skeleton.setSkin(art.skin);
       object.skeleton.setupPoseSlots();
+      object.skeleton.setupPose();
       const boundsKey = art.data + ':' + art.skin;
       let bounds = this.spineBounds.get(boundsKey);
       if (!bounds) {
@@ -565,12 +876,21 @@ export class EnemyLayer {
       }
       const baseScale = art.scale * (enemy.derived ? 0.8 : 1);
       const scale = this.c.projected ? r6EnemyScale(baseScale, bounds.height, enemy.kind === 'boss') : baseScale;
+      object.animationState.timeScale = 1;
       object.animationState.setAnimation(0, art.rig.walk, true).trackTime = bridge.reducedMotion ? 0 : v.phase;
+      if (enemy.kind === 'boss' && art.rig.bossEnter && !bridge.reducedMotion && !this.enteredBossIds.has(enemy.id) && data.findAnimation(art.rig.bossEnter)) {
+        this.enteredBossIds.add(enemy.id);
+        object.animationState.setAnimation(2, art.rig.bossEnter, false);
+        object.animationState.addEmptyAnimation(2, 0.1, 0);
+      }
       object.updatePose(0);
       v.spine = {
         object,
+        rigKey: art.data,
+        species,
+        hook,
         scale,
-        stridePx: r6EnemyStridePx(enemy.entityId),
+        stridePx: art.rig.stridePx ?? r6EnemyStridePx(enemy.entityId),
         headOffset: bounds.top * scale,
         bounds,
         hit: art.rig.hit && data.findAnimation(art.rig.hit) ? art.rig.hit : undefined,
@@ -580,7 +900,8 @@ export class EnemyLayer {
       v.sprite?.destroy();
       v.sprite = null;
     } catch {
-      object?.destroy();
+      if (object && !fromPool) object.destroy();
+      else if (object && fromPool) this.spinePool.release(art.data, species, object);
     }
   }
 
@@ -610,12 +931,12 @@ export class EnemyLayer {
   }
 
   /** 대장이 지금 하는 일(상태로 읽는다): 북소리 원, 방패 고리, 돌진 먼지 줄(땅), 겹방패 점(머리 위). */
-  private bossMarks(st: BossStatus, x: number, y: number, progress: number, time: number, moving: boolean) {
+  private bossMarks(st: BossStatus, x: number, y: number, progress: number, time: number, moving: boolean, palette: R6BattlePalette) {
     const g = this.ground;
     const path = this.c.bridge.controller.ctx.path;
     if (st.rallyMilli > 0) {
       const r = toWorld(st.rallyMilli);
-      g.fillStyle(RALLY, 0.14).fillCircle(x, y, r).lineStyle(2.5, RALLY, 0.75).strokeCircle(x, y, r);
+      g.fillStyle(palette.amber, 0.14).fillCircle(x, y, r).lineStyle(2.5, palette.amber, 0.78).strokeCircle(x, y, r);
     }
     if (st.dash && moving) {
       // 지나온 길 위, 대장 그림 뒤끝부터 먼지 세 덩이. 앞쪽이 진하고 뒤로 갈수록 옅다. 움직임 줄이기면 제자리에 둔다.
@@ -625,25 +946,25 @@ export class EnemyLayer {
         const r = CELL_PX * (0.17 - i * 0.025), a = (1 - i * 0.25) * (1 - 0.4 * drift);
         const backPoint = fieldPosition(this.c, back.x, back.y);
         const bx = backPoint.x, by = backPoint.y + (this.c.projected ? 0 : FOOT) - r * 0.4;
-        g.fillStyle(PALETTE.outline, 0.8 * a).fillEllipse(bx, by, r * 2 + 5, r * 1.3 + 5);
-        g.fillStyle(DUST, a).fillEllipse(bx, by, r * 2, r * 1.3);
+        g.fillStyle(palette.carbon, 0.8 * a).fillEllipse(bx, by, r * 2 + 5, r * 1.3 + 5);
+        g.fillStyle(palette.silver, a).fillEllipse(bx, by, r * 2, r * 1.3);
       }
     }
     if (st.stance) {
-      g.lineStyle(7, PALETTE.outline, 0.85).strokeEllipse(x, y + FOOT, CELL_PX * 1.25, CELL_PX * 0.44);
-      g.lineStyle(3.5, STANCE, 1).strokeEllipse(x, y + FOOT, CELL_PX * 1.25, CELL_PX * 0.44);
+      g.lineStyle(7, palette.carbon, 0.85).strokeEllipse(x, y + FOOT, CELL_PX * 1.25, CELL_PX * 0.44);
+      g.lineStyle(3.5, palette.slate, 1).strokeEllipse(x, y + FOOT, CELL_PX * 1.25, CELL_PX * 0.44);
     }
     if (st.wardDots > 0) {
       const cy = y - CELL_PX * 0.92;
-      for (const dx of wardDotOffsets(st.wardDots)) this.shieldDot(x + dx, cy);
+      for (const dx of wardDotOffsets(st.wardDots)) this.shieldDot(x + dx, cy, palette);
     }
   }
 
-  /** 작은 방패 점(위 네모 + 아래 뾰족), 짙은 갈색 외곽선. */
-  private shieldDot(x: number, y: number) {
+  /** 작은 방패 점(위 네모 + 아래 뾰족), R6 다크 카본 외곽선. */
+  private shieldDot(x: number, y: number, palette: R6BattlePalette) {
     const g = this.hpBars;
-    g.fillStyle(PALETTE.outline, 1).fillRoundedRect(x - 5.5, y - 6, 11, 8, 2.5).fillTriangle(x - 5.5, y + 1, x + 5.5, y + 1, x, y + 7);
-    g.fillStyle(WARD, 1).fillRoundedRect(x - 3.5, y - 4, 7, 5, 1.5).fillTriangle(x - 3.5, y + 0.5, x + 3.5, y + 0.5, x, y + 4.5);
+    g.fillStyle(palette.carbon, 1).fillRoundedRect(x - 5.5, y - 6, 11, 8, 2.5).fillTriangle(x - 5.5, y + 1, x + 5.5, y + 1, x, y + 7);
+    g.fillStyle(palette.teal, 1).fillRoundedRect(x - 3.5, y - 4, 7, 5, 1.5).fillTriangle(x - 3.5, y + 0.5, x + 3.5, y + 0.5, x, y + 4.5);
   }
 
   /** 종족 그림 id → 기존 enemy.<kind>.<n>(프레임을 더 납품하면 그만큼) → 임시 대역 순으로 고른다(assets.ts enemyArt). */

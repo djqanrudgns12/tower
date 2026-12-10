@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
 import { assetManifestSchema } from '../contracts/assetManifest';
 import { ENEMY_KINDS, TOWER_IDS } from '../contracts/balance';
+import { SPECIES, type Species } from '../contracts/balanceV2';
 import { MAPS } from '../content';
 import type { DomainEvent } from '../domain/events';
-import { evolutionAt, isR6Tower } from '../domain/r6Towers';
 import { positionAt } from '../domain/geometry';
+import { previewR6Wave } from '../domain/r6Mixer';
 import { drawSprites } from './art';
 import { applyManifest, ASSETS, CELL_PX, entriesForMap, WORLD_H, WORLD_W } from './assets';
 import type { FieldBridge } from './bridge';
@@ -18,6 +19,7 @@ import { DEPTH, fieldPosition, type LayerContext } from './layers/shared';
 import { TowerLayer } from './layers/TowerLayer';
 import { battlefieldDensity } from './quality';
 import { R6BattleAssets, R6_GROUND_KEY } from './r6/BattleAssets';
+import { evolutionAt, isR6Tower } from '../domain/r6Towers';
 import { resolveRunGrade } from './r6/mapPhase';
 import { isR6Battlefield } from './r6/manifest';
 import { projectField, r6Overview, R6_MAP_SCALE } from './r6/mapProjection';
@@ -198,7 +200,7 @@ export class BattleScene extends Phaser.Scene {
     const enemyLift = (id: number) => this.enemyLayer.liftOf(id);
     for (const e of events) {
       if (e.type === 'hit') {
-        this.enemyLayer.onHit(e.enemyId);
+        this.enemyLayer.onHit(e.enemyId, e.towerType);
         this.effects.onHit(e, enemyLift(e.enemyId));
       } else if (e.type === 'kill') {
         this.enemyLayer.onKill(e.enemyId);
@@ -240,7 +242,21 @@ export class BattleScene extends Phaser.Scene {
       } else if (e.type === 'leak') {
         this.effects.onLeak(e);
       } else if (e.type === 'phase') {
-        if (e.phase === 'PREP_QUIZ') this.ground.applyMood(false);
+        if (e.phase === 'PREP_QUIZ') {
+          this.ground.applyMood(false);
+          if (this.r6Assets && this.bridge.controller.ctx.balance.r6 && state.wave >= 1) {
+            const activeSpecies = new Set<Species>();
+            for (const live of state.enemies) {
+              if (!live.alive) continue;
+              const sp = SPECIES.find(s => s === live.faction);
+              if (sp) activeSpecies.add(sp);
+            }
+            for (const next of previewR6Wave(this.bridge.controller.ctx.balance.r6.rules, this.bridge.controller.ctx.map.id, state.config.seed, state.wave)) {
+              activeSpecies.add(next.species);
+            }
+            this.r6Assets.evictUnusedSpecies(activeSpecies, 3, sp => this.enemyLayer.evictSpecies(sp));
+          }
+        }
         if (e.phase === 'PREP_QUIZ' || e.phase === 'BATTLE') this.r6Assets?.prepareWave(this.bridge.controller.ctx, state);
         if (e.phase === 'PREP_QUIZ' || e.phase === 'BUILD') this.warmTowerStages();
       }

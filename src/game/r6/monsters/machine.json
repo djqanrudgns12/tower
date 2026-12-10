@@ -6,56 +6,88 @@
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "biped",
+      "fallStyle": "machine"
     },
     "machine-runner": {
       "file": "monsters/machine/machine-runner.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "quadruped",
+      "fallStyle": "machine"
     },
     "machine-armored": {
       "file": "monsters/machine/machine-armored.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "quadruped",
+      "fallStyle": "machine"
     },
     "machine-special": {
       "file": "monsters/machine/machine-special.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 44.0,
+      "archetype": "swarm",
+      "fallStyle": "machine"
     },
     "machine-boss-t1": {
       "file": "monsters/machine/machine-boss-t1.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "quadruped",
+      "fallStyle": "machine",
+      "bossSkillStyle": "stance",
+      "bossEnter": "boss-enter"
     },
     "machine-boss-t2": {
       "file": "monsters/machine/machine-boss-t2.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "quadruped",
+      "fallStyle": "machine",
+      "bossSkillStyle": "charge",
+      "bossEnter": "boss-enter"
     },
     "machine-boss-t3": {
       "file": "monsters/machine/machine-boss-t3.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "quadruped",
+      "fallStyle": "machine",
+      "bossSkillStyle": "summon",
+      "bossEnter": "boss-enter"
     },
     "machine-boss-t4": {
       "file": "monsters/machine/machine-boss-t4.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "quadruped",
+      "fallStyle": "machine",
+      "bossSkillStyle": "stance",
+      "bossEnter": "boss-enter"
     }
   },
   "entities": {

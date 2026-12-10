@@ -6,56 +6,88 @@
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "biped",
+      "fallStyle": "insect"
     },
     "insect-runner": {
       "file": "monsters/insect/insect-runner.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "quadruped",
+      "fallStyle": "insect"
     },
     "insect-armored": {
       "file": "monsters/insect/insect-armored.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "quadruped",
+      "fallStyle": "insect"
     },
     "insect-special": {
       "file": "monsters/insect/insect-special.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 44.0,
+      "archetype": "swarm",
+      "fallStyle": "insect"
     },
     "insect-boss-t1": {
       "file": "monsters/insect/insect-boss-t1.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "biped",
+      "fallStyle": "insect",
+      "bossSkillStyle": "charge",
+      "bossEnter": "boss-enter"
     },
     "insect-boss-t2": {
       "file": "monsters/insect/insect-boss-t2.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "quadruped",
+      "fallStyle": "insect",
+      "bossSkillStyle": "stance",
+      "bossEnter": "boss-enter"
     },
     "insect-boss-t3": {
       "file": "monsters/insect/insect-boss-t3.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "quadruped",
+      "fallStyle": "insect",
+      "bossSkillStyle": "summon",
+      "bossEnter": "boss-enter"
     },
     "insect-boss-t4": {
       "file": "monsters/insect/insect-boss-t4.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "quadruped",
+      "fallStyle": "insect",
+      "bossSkillStyle": "rally",
+      "bossEnter": "boss-enter"
     }
   },
   "entities": {

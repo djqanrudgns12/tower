@@ -6,56 +6,88 @@
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "biped",
+      "fallStyle": "human"
     },
     "human-runner": {
       "file": "monsters/human/human-runner.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "quadruped",
+      "fallStyle": "human"
     },
     "human-armored": {
       "file": "monsters/human/human-armored.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "biped",
+      "fallStyle": "human"
     },
     "human-special": {
       "file": "monsters/human/human-special.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 62.0,
+      "archetype": "wheeled",
+      "fallStyle": "human"
     },
     "human-boss-t1": {
       "file": "monsters/human/human-boss-t1.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "biped",
+      "fallStyle": "human",
+      "bossSkillStyle": "stance",
+      "bossEnter": "boss-enter"
     },
     "human-boss-t2": {
       "file": "monsters/human/human-boss-t2.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "quadruped",
+      "fallStyle": "human",
+      "bossSkillStyle": "charge",
+      "bossEnter": "boss-enter"
     },
     "human-boss-t3": {
       "file": "monsters/human/human-boss-t3.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "biped",
+      "fallStyle": "human",
+      "bossSkillStyle": "summon",
+      "bossEnter": "boss-enter"
     },
     "human-boss-t4": {
       "file": "monsters/human/human-boss-t4.json",
       "scale": 1,
       "walk": "walk",
       "hit": "hit",
-      "fall": "fall"
+      "fall": "fall",
+      "stridePx": 24.0,
+      "archetype": "biped",
+      "fallStyle": "human",
+      "bossSkillStyle": "rally",
+      "bossEnter": "boss-enter"
     }
   },
   "entities": {

@@ -125,6 +125,9 @@ export class R6BattleAssets {
   private readonly failedTowerSheets = new Set<string>();
   private readonly sheetLastUsed = new Map<string, number>();
   private readonly sheetVramBytes = new Map<string, number>();
+  private readonly speciesOrder = new Map<Species, number>();
+  private readonly speciesKeys = new Map<Species, { atlases: Set<string>; rigs: Set<string> }>();
+  private speciesTouchSeq = 0;
   private lastKeepNowMs = 0;
   private currentTerrainKey = R6_GROUND_KEY;
   private currentTerrainSpec = '';
@@ -520,22 +523,89 @@ export class R6BattleAssets {
       if (!active.has(species)) continue;
       const pack = manifest.species[species];
       if (!pack) continue;
-      this.queue(atlasKey(pack.atlas), () => load.spineAtlas(atlasKey(pack.atlas), BASE + manifest.atlases[pack.atlas]!));
+      this.speciesOrder.set(species, ++this.speciesTouchSeq);
+      let entryKeys = this.speciesKeys.get(species);
+      if (!entryKeys) {
+        entryKeys = { atlases: new Set(), rigs: new Set() };
+        this.speciesKeys.set(species, entryKeys);
+      }
+      const primaryAtlas = atlasKey(pack.atlas);
+      entryKeys.atlases.add(primaryAtlas);
+      this.queue(primaryAtlas, () => load.spineAtlas(primaryAtlas, BASE + manifest.atlases[pack.atlas]!));
       const monsters = monsterPacks.get(species);
       if (monsters && pack.atlas !== species && Object.keys(monsters.rigs).length) {
-        this.queue(atlasKey(species), () => load.spineAtlas(atlasKey(species), BASE + monsters.atlas));
+        const spAtlas = atlasKey(species);
+        entryKeys.atlases.add(spAtlas);
+        this.queue(spAtlas, () => load.spineAtlas(spAtlas, BASE + monsters.atlas));
         for (const [id, rig] of Object.entries(monsters.rigs)) {
-          this.queue(rigKey(id), () => load.spineSkeleton(rigKey(id), BASE + rig.file));
+          const rk = rigKey(id);
+          entryKeys.rigs.add(rk);
+          this.queue(rk, () => load.spineSkeleton(rk, BASE + rig.file));
         }
       }
       // 분열·호위 파생체도 같은 종족 묶음에서 준비한다.
       for (const child of [pack.fallback, ...Object.values(pack.entities)]) {
-        this.queue(rigKey(child.rig), () => load.spineSkeleton(rigKey(child.rig), BASE + manifest.rigs[child.rig]!.file));
+        const rk = rigKey(child.rig);
+        entryKeys.rigs.add(rk);
+        this.queue(rk, () => load.spineSkeleton(rk, BASE + manifest.rigs[child.rig]!.file));
       }
     }
     if (this.requested.size === before) return;
     load.once('complete', () => this.revision++);
     if (!load.isLoading()) load.start();
+  }
+
+  /** 최근 사용하지 않은 미활성 종족 아틀라스·리그 캐시를 LRU 순으로 회수한다(활성·로딩 중 종족 보호). */
+  evictUnusedSpecies(
+    activeSpecies: ReadonlySet<Species>,
+    maxCached = 3,
+    onBeforeEvict?: (species: Species) => void,
+  ): Species[] {
+    if (this.speciesOrder.size <= maxCached) return [];
+    const candidates = [...this.speciesOrder.keys()]
+      .filter(sp => !activeSpecies.has(sp))
+      .sort((a, b) => (this.speciesOrder.get(a) ?? 0) - (this.speciesOrder.get(b) ?? 0));
+    const spinePlugin = this.scene.spine as unknown as {
+      atlasCache?: { remove?: (k: string) => void };
+      skeletonDataCache?: { remove?: (k: string) => void };
+    } | undefined;
+    const evicted: Species[] = [];
+    for (const sp of candidates) {
+      if (this.speciesOrder.size <= maxCached) break;
+      onBeforeEvict?.(sp);
+      const keys = this.speciesKeys.get(sp);
+      if (keys) {
+        const usedElsewhere = (kind: 'atlases' | 'rigs', keyStr: string) => {
+          for (const [otherSp, otherKeys] of this.speciesKeys) {
+            if (otherSp !== sp && otherKeys[kind].has(keyStr)) return true;
+          }
+          return false;
+        };
+        for (const aKey of keys.atlases) {
+          if (usedElsewhere('atlases', aKey)) continue;
+          this.requested.delete(aKey);
+          spinePlugin?.atlasCache?.remove?.(aKey);
+          this.scene.cache?.text?.remove?.(aKey);
+          if (this.scene.textures?.getTextureKeys && this.scene.textures?.remove) {
+            for (const texKey of this.scene.textures.getTextureKeys()) {
+              if (texKey.startsWith(`${aKey}!`)) this.scene.textures.remove(texKey);
+            }
+          }
+        }
+        for (const rKey of keys.rigs) {
+          if (usedElsewhere('rigs', rKey)) continue;
+          this.requested.delete(rKey);
+          this.scene.cache?.json?.remove?.(rKey);
+          for (const aKey of keys.atlases) {
+            spinePlugin?.skeletonDataCache?.remove?.(`${rKey}\0${aKey}`);
+          }
+        }
+      }
+      this.speciesKeys.delete(sp);
+      this.speciesOrder.delete(sp);
+      evicted.push(sp);
+    }
+    return evicted;
   }
 
   enemyArt(enemy: Enemy) {
