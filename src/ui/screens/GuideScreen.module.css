@@ -47,6 +47,32 @@
 @media (max-width: 639px) {
   .headSep { display: none; }
   .chapterTitle { white-space: normal; }
+  .guideTabs [role='tablist'] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .guideTabs [role='tab'] {
+    border-radius: var(--radius-sm, 8px);
+    padding: 6px 8px;
+    font-size: var(--fs-1);
+    white-space: nowrap;
+  }
+  .guideTabs [role='tab']:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .guidePanel {
+    border-top: 1px solid var(--border-hairline);
+    border-radius: var(--radius-panel, 10px);
+    margin-top: 6px;
+  }
+}
+@media (max-width: 359px) {
+  .guideTabs [role='tab'] {
+    white-space: normal;
+    word-break: keep-all;
+    padding: 6px 4px;
+  }
 }
 .headline {
   margin: 0;
@@ -339,6 +365,11 @@
 .stage[data-chapter='3'] .tacticalMap { width: min(100%, 176px); justify-self: center; }
 .chapter[data-r6] .stageCol { justify-content: start; padding: var(--sp-2); }
 .chapter[data-r6] .rows { align-content: start; }
+@media (max-width: 1024px) {
+  .weaponStages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 519px) {
   .towerOptions, .weaponStages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .towerOptions > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .chipLabel { flex: 1 0 100%; }
 }

@@ -118,31 +118,33 @@ export function NoteScreen({ entries, onBack, loading = false, loadError = false
               controls="note-tabpanel"
               aside={T.hint}
             />
-            <div className={css.toolbar}>
-              <input
-                type="search"
-                className={css.searchInput}
-                aria-label="낱말 검색"
-                placeholder="낱말·뜻 찾기"
-                value={query}
-                onChange={e => setQuery(e.target.value)}
-              />
-              <Segmented<NoteSortMode>
-                label="정렬 방식"
-                options={SORT_OPTIONS}
-                value={sortMode}
-                onChange={setSortMode}
-              />
-              <Button
-                variant="primary"
-                size="md"
-                disabled={visibleEntries.length === 0}
-                onClick={() => setFlashOpen(true)}
-              >
-                카드 복습
-              </Button>
-            </div>
-            <ModalTabPanel id="note-tabpanel" labelledBy={`note-tab-${tab}`} pad="sm">
+            <ModalTabPanel id="note-tabpanel" labelledBy={`note-tab-${tab}`} pad="sm" className={css.tabPanel}>
+              <div className={css.toolbar}>
+                <input
+                  type="search"
+                  className={css.searchInput}
+                  aria-label="낱말 검색"
+                  placeholder="낱말·뜻 찾기"
+                  value={query}
+                  onChange={e => setQuery(e.target.value)}
+                />
+                <Segmented<NoteSortMode>
+                  className={css.sortSeg}
+                  label="정렬 방식"
+                  options={SORT_OPTIONS}
+                  value={sortMode}
+                  onChange={setSortMode}
+                />
+                <Button
+                  className={css.flashBtn}
+                  variant="primary"
+                  size="md"
+                  disabled={visibleEntries.length === 0}
+                  onClick={() => setFlashOpen(true)}
+                >
+                  카드 복습
+                </Button>
+              </div>
               {visibleEntries.length === 0 ? (
                 <Card sunk className={css.tabEmpty}>
                   <p className={css.tabEmptyText}>

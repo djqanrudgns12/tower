@@ -1,7 +1,7 @@
 /* 오답 노트. 낱말 카드와 복습 진행을 2열로 표시한다. */
 .page {
   min-height: 100dvh;
-  padding: var(--s4);
+  padding: max(var(--s4), env(safe-area-inset-top, 0px)) max(var(--s4), env(safe-area-inset-right, 0px)) max(var(--s4), env(safe-area-inset-bottom, 0px)) max(var(--s4), env(safe-area-inset-left, 0px));
   display: grid;
   place-items: center;
   background: var(--bg-canvas);
@@ -26,6 +26,12 @@
 .title:focus { outline: none; }
 .count { margin: 0 0 0 auto; font-size: var(--fs-2); font-weight: 700; color: var(--text-muted); }
 
+.tabPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -43,6 +49,33 @@
   color: var(--text-strong);
   font: inherit;
   font-size: var(--fs-2);
+}
+.sortSeg {
+  flex: 0 0 auto;
+}
+.sortSeg > button {
+  flex: 1 0 auto;
+  white-space: nowrap;
+  padding-inline: var(--s3);
+}
+.flashBtn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .page {
+    padding: max(var(--s3), env(safe-area-inset-top, 0px)) max(var(--s3), env(safe-area-inset-right, 0px)) max(var(--s3), env(safe-area-inset-bottom, 0px)) max(var(--s3), env(safe-area-inset-left, 0px));
+  }
+  .notebook {
+    min-height: calc(100dvh - 2 * var(--s3));
+  }
+  .searchInput {
+    flex: 1 0 100%;
+    font-size: 16px;
+  }
+  .sortSeg {
+    flex: 1 1 auto;
+  }
 }
 .lemmaRow {
   display: flex;
@@ -85,7 +118,12 @@
   --card-face: var(--bg-pressed);
 }
 .top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
-.lemma { font-size: var(--fs-3); font-weight: 800; overflow-wrap: anywhere; }
+.lemma {
+  font-size: var(--fs-3);
+  font-weight: 800;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
 .dots { flex: none; display: inline-flex; gap: var(--s1); color: var(--accent-teal); }
 .meaning { margin: 0; font-size: var(--read-font); font-weight: 700; line-height: 1.35; }
 .example {

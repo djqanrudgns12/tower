@@ -15,7 +15,7 @@
   width: min(1080px, 100%);
   min-height: 100%;
   margin-inline: auto;
-  padding: var(--sp-5) var(--sp-4);
+  padding: max(var(--sp-5), env(safe-area-inset-top, 0px)) max(var(--sp-4), env(safe-area-inset-right, 0px)) max(var(--sp-5), env(safe-area-inset-bottom, 0px)) max(var(--sp-4), env(safe-area-inset-left, 0px));
   display: grid;
   grid-template-columns: minmax(0, 520px);
   justify-content: center;
@@ -67,6 +67,14 @@
   object-position: 50% 48%;
 }
 @media (max-height: 700px) {
+  .biomeBanner {
+    height: 68px;
+  }
+}
+@media (max-width: 480px) {
+  .body {
+    padding-block: max(var(--sp-3), env(safe-area-inset-top, 0px)) max(var(--sp-4), env(safe-area-inset-bottom, 0px));
+  }
   .biomeBanner {
     height: 68px;
   }
@@ -234,7 +242,8 @@
   font-size: var(--fs-body);
   font-weight: 800;
   color: var(--text-strong);
-  overflow-wrap: anywhere;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 .biomeDot {
   width: 8px;
@@ -261,12 +270,17 @@
 .towerWell[data-tower='hangar'] { background: var(--tower-well-hangar); }
 .towerWell[data-tower='bastion'] { background: var(--tower-well-bastion); }
 
-@container result-summary (max-width: 360px) {
-  .r6Strip[data-count='3'] {
-    grid-template-columns: minmax(0, 1fr);
+@container result-summary (max-width: 380px) {
+  .r6Strip {
+    padding: 10px;
+    gap: 6px 8px;
+  }
+  .r6Val {
+    font-size: var(--fs-caption);
   }
 }
-@container result-summary (max-width: 320px) {
+@container result-summary (max-width: 270px) {
+  .r6Strip[data-count='3'],
   .r6Strip {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -321,7 +335,8 @@
 }
 .stats .stat > span {
   max-width: 100%;
-  overflow-wrap: anywhere;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 @container result-summary (max-width: 280px) {
   .stats {
@@ -523,7 +538,8 @@
   font-size: var(--read-font);
   font-weight: 400;
   color: var(--text-muted);
-  overflow-wrap: anywhere;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 .detail {
   display: grid;

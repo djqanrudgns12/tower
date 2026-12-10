@@ -34,6 +34,13 @@
   gap: var(--s2);
 }
 
+.gate > svg,
+.gold > svg,
+.stat > svg,
+.flames svg {
+  flex: none;
+}
+
 .track {
   position: relative;
   flex: 1;
@@ -435,26 +442,6 @@
   .hudIconBtn { display: none; }
 }
 
-@media (max-width: 560px) {
-  .tactical {
-    height: auto;
-    min-height: 48px;
-    gap: var(--sp-1);
-    padding-inline: var(--sp-2);
-    justify-content: space-between;
-  }
-  .tactical .gate { flex-basis: auto; }
-  .tactical .waveCell,
-  .tactical .flames { margin-inline-start: 0; }
-  .tactical .track { flex: 0 0 28px; min-width: 28px; height: 8px; }
-  .tactical .best,
-  .tactical .streakDots,
-  .tactical .stagePlaque { display: none; }
-  .tactical .gold { padding: 3px 8px; }
-  .tactical .gold > svg,
-  .tactical .stat > svg { width: 16px; }
-}
-
 :global([data-r6]:not([data-fit-battle])) .tactical {
   height: 46px;
   min-height: 46px;
@@ -463,4 +450,60 @@
 
 :global([data-short-landscape]) .tactical {
   padding: 0 8px;
+}
+
+@media (max-width: 560px) {
+  .tactical {
+    height: auto;
+    min-height: 46px;
+    gap: 4px;
+    padding: 3px 8px;
+    justify-content: space-between;
+    font-size: var(--fs-caption);
+  }
+  .tactical .gate {
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 4px;
+  }
+  .tactical .waveCell,
+  .tactical .flames {
+    margin-inline-start: 0;
+    flex: none;
+  }
+  .tactical .track {
+    flex: 0 0 22px;
+    min-width: 22px;
+    height: 8px;
+  }
+  .tactical .best,
+  .tactical .streakDots,
+  .tactical .stagePlaque {
+    display: none;
+  }
+  .tactical .gold {
+    padding: 3px 7px;
+    gap: 3px;
+  }
+  .tactical .flames {
+    padding: 3px 7px;
+  }
+  .tactical .goldBig,
+  .tactical .goldNum,
+  .tactical .gateNum,
+  .tactical .stat {
+    font-size: var(--fs-caption);
+  }
+  .tactical .gate > svg,
+  .tactical .gold > svg,
+  .tactical .stat > svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+@media (max-width: 380px) {
+  .tactical .track {
+    display: none;
+  }
 }

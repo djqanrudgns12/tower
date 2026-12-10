@@ -315,3 +315,34 @@
   padding: 1px 5px;
   gap: 2px;
 }
+
+:global([data-short-landscape]) .dock {
+  gap: 3px;
+}
+:global([data-short-landscape]) .rail[data-r6] {
+  gap: 3px;
+}
+:global([data-short-landscape]) .rail[data-r6] :is(.socket, .locked) {
+  grid-template: auto / 30px minmax(0, 1fr) auto;
+  min-height: var(--touch);
+  padding: 3px 6px;
+  gap: 5px;
+}
+:global([data-short-landscape]) .rail[data-r6] .art,
+:global([data-short-landscape]) .rail[data-r6] .lockWell {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-xs, 6px);
+}
+:global([data-short-landscape]) .rail[data-r6] .lockWell {
+  border-radius: 50%;
+}
+:global([data-short-landscape]) .rail[data-r6] .identity > span:not(.nameLine) {
+  display: none;
+}
+:global([data-short-landscape]) .rail[data-r6] .nameLine strong {
+  font-size: var(--fs-caption);
+}
+:global([data-short-landscape]) .rail[data-r6] .price {
+  padding: 2px 6px;
+}

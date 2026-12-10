@@ -202,7 +202,7 @@
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 18px 20px 24px;
+  padding: 18px max(20px, env(safe-area-inset-right, 0px)) 24px max(20px, env(safe-area-inset-left, 0px));
   display: grid;
   grid-template-columns: minmax(0, 1.32fr) minmax(380px, 1fr);
   gap: 18px;
@@ -301,10 +301,12 @@
 
 .readoutCaption {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.35;
+  text-wrap: balance;
   color: var(--home-text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -312,6 +314,7 @@
 .readoutDot {
   width: 7px;
   height: 7px;
+  margin-top: 0.45em;
   border-radius: 999px;
   background: var(--tone-teal);
   flex-shrink: 0;
@@ -359,7 +362,7 @@
   border-radius: 11px 0 0 11px;
   background: transparent;
   color: var(--text-strong);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
 }
 
@@ -1530,6 +1533,11 @@
   align-items: center;
   gap: var(--s2);
 }
+@media (max-width: 420px) {
+  .qrUrlBox {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
 .qrUrlText {
   font-size: var(--fs-1);
@@ -1586,6 +1594,46 @@
   padding: 0 var(--s2);
   font-size: var(--fs-1);
   white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .modalFilterBar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    min-height: 0;
+  }
+  .modalFilterBar > .compactSeg {
+    display: grid;
+    width: 100%;
+    gap: 4px;
+  }
+  .modalFilterBar > .compactSeg:first-of-type {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .modalFilterBar > .compactSeg:first-of-type > button {
+    min-width: 0;
+    padding: 0 2px;
+  }
+  .modalFilterBar > .compactSeg:nth-of-type(2) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .modalFilterBar > .compactSeg:nth-of-type(2) > button {
+    min-width: 0;
+    padding: 0 4px;
+    grid-column: span 2;
+  }
+  .modalFilterBar > .compactSeg:nth-of-type(2) > button:nth-child(4),
+  .modalFilterBar > .compactSeg:nth-of-type(2) > button:nth-child(5) {
+    grid-column: span 3;
+  }
+}
+
+@media (max-height: 520px) {
+  .rankModalPanel,
+  .rankScrollModal {
+    overflow: visible;
+  }
 }
 
 .filterMeta {
@@ -1706,7 +1754,7 @@
   .homeGrid {
     grid-template-columns: 1fr;
     max-width: 720px;
-    padding: 14px 16px 20px;
+    padding: 14px max(16px, env(safe-area-inset-right, 0px)) 20px max(16px, env(safe-area-inset-left, 0px));
   }
   .stageViewport {
     height: auto;
@@ -1764,7 +1812,7 @@
     right: 6px;
   }
   .homeGrid {
-    padding: 10px 12px 18px;
+    padding: 10px max(12px, env(safe-area-inset-right, 0px)) 18px max(12px, env(safe-area-inset-left, 0px));
     gap: 12px;
   }
   .launchCard {
@@ -1798,6 +1846,18 @@
   }
 }
 
+@media (max-width: 400px) {
+  .podiumGrid {
+    gap: 6px;
+  }
+  .podiumCard {
+    padding: 6px 4px;
+  }
+  .podiumCard[data-place='1'] {
+    padding: 8px 4px;
+  }
+}
+
 @media (max-width: 359px) {
   .navLabel {
     display: none;
@@ -1816,5 +1876,64 @@
   }
   .podiumGrid {
     gap: 4px;
+  }
+}
+
+/* ── 7. 휴대폰 짧은 가로 (667×375 · 844×390: 1줄 슬림 헤더 + 2열 런치 카드로 첫 화면에 CTA 수납) ── */
+@media (max-height: 480px) and (orientation: landscape) {
+  .headerInner {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px max(12px, env(safe-area-inset-right, 0px)) 4px max(12px, env(safe-area-inset-left, 0px));
+  }
+  .headerActions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .navGhostBtn {
+    flex-direction: row;
+    min-height: var(--touch);
+    padding: 0 8px;
+    font-size: 13px;
+    background: transparent;
+    border-color: transparent;
+  }
+  .navCount {
+    position: static;
+  }
+  .homeGrid {
+    max-width: 840px;
+    padding: 8px max(12px, env(safe-area-inset-right, 0px)) 14px max(12px, env(safe-area-inset-left, 0px));
+    gap: 10px;
+  }
+  .launchCard {
+    display: grid;
+    grid-template-columns: minmax(180px, 38%) minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+  }
+  .stageViewport {
+    height: 100%;
+    min-height: 160px;
+    aspect-ratio: auto;
+  }
+  .launchBody {
+    gap: 8px;
+    padding: 0;
+  }
+  .controlRow {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .ctaStack {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+  .ctaPrimary,
+  .ctaSecondary {
+    min-height: 44px;
   }
 }

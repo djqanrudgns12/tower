@@ -66,7 +66,7 @@
   padding: var(--s3) var(--s4);
 }
 :global([data-r6]) .panel.seam {
-  grid-template-columns: minmax(0, 1fr) var(--quiz-side-w, clamp(150px, 23%, 216px));
+  grid-template-columns: minmax(0, 1fr) var(--quiz-side-w, clamp(184px, 26%, 232px));
   column-gap: 8px;
   min-height: 100%;
   padding: 8px 12px;
@@ -95,13 +95,21 @@
   gap: var(--s2);
   padding: var(--s3);
 }
+.panel.narrow[data-stacked-header] {
+  grid-template-columns: minmax(0, 1fr) 112px;
+  grid-template-areas:
+    'meta side'
+    'stem stem'
+    'opts opts';
+}
 :global([data-r6]) .panel.narrow {
-  padding: 8px 10px;
+  padding: 8px;
   gap: 6px;
 }
 :global([data-short-landscape]) .panel.narrow {
-  padding: 6px 10px;
+  padding: 4px 8px;
   gap: 4px 8px;
+  min-height: var(--q-h);
 }
 
 :global(:root[data-font='large']) .panel.narrow,
@@ -121,9 +129,35 @@
 }
 
 .narrow .main { display: contents; }
+.stemMeta {
+  grid-area: meta;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: center;
+  gap: 4px 6px;
+  min-height: var(--touch);
+  min-width: 0;
+}
+.stemMeta .tag,
+.stemMeta .badge,
+.stemMeta .review,
+.stemMeta .dots,
+.stemMeta .stakeTag,
+.stemMeta .wrapupHint,
+.stemMeta .recentCorrectBtn {
+  margin: 0;
+  vertical-align: middle;
+}
 .narrow .stem { grid-area: stem; align-self: center; }
+.panel.narrow[data-stacked-header] .stem { align-self: start; }
 .narrow .options { grid-area: opts; }
 .narrow .side { grid-area: side; align-self: start; min-height: var(--touch); }
+.panel.narrow[data-stacked-header] .side {
+  height: var(--touch);
+  min-height: var(--touch);
+  align-self: center;
+}
 
 /* 문제 지문: 현행 20px 유지. 2줄 초과 극단 지문은 내부 스크롤로 격리해 보기 크기를 보호한다. */
 .stem {
@@ -152,11 +186,19 @@
   line-height: 1.25;
 }
 :global([data-short-landscape]) .narrow .stem {
-  font-size: max(16px, var(--fs-2));
-  line-height: 1.25;
+  font-size: max(14px, var(--fs-caption));
+  line-height: 1.22;
+  max-height: 44px;
+  overflow-y: auto;
 }
 :global([data-short-landscape]) .narrow .options {
   gap: 4px;
+}
+:global([data-short-landscape]) .narrow .option {
+  min-height: var(--touch);
+  padding: 2px 20px 2px 8px;
+  font-size: max(14px, var(--fs-caption));
+  line-height: 1.15;
 }
 
 .tag,
@@ -246,6 +288,7 @@
 }
 
 :global([data-r6]) .seam .options { gap: 6px; }
+:global([data-r6]) .narrow .options { gap: 6px; }
 
 .options[data-cols='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .options[data-cols='1'] { grid-template-columns: 1fr; }
@@ -335,7 +378,8 @@
 .optionText {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 .seal {
@@ -399,6 +443,11 @@
 }
 :global([data-r6]) .seam .side { padding: 6px 10px; gap: 6px; }
 :global([data-r6]) .seam .explainBox { gap: 4px; }
+:global([data-r6]) .seam .explainBox button {
+  white-space: nowrap;
+  font-size: var(--fs-caption);
+  padding-inline: 8px;
+}
 :global([data-r6]) .seam .explainText { gap: 3px; }
 :global([data-r6]) .seam .why,
 :global([data-r6]) .seam .explain {
@@ -494,7 +543,12 @@
   color: var(--green);
 }
 
-.narrow .good { min-height: var(--touch); font-size: var(--fs-3); justify-content: center; }
+.narrow .good {
+  min-height: var(--touch);
+  font-size: var(--fs-3);
+  line-height: 1.1;
+  justify-content: center;
+}
 
 .explainBox {
   display: grid;
@@ -637,13 +691,20 @@
   min-height: 0;
 }
 
-[data-short-landscape] .panel.narrow { padding-block: var(--s1); }
-[data-short-landscape] .narrow .stem { line-height: 1.25; }
-[data-short-landscape] .narrow .options { gap: var(--s1); }
-[data-short-landscape] .narrow .explainBox {
-  top: auto;
-  bottom: max(var(--s1), env(safe-area-inset-bottom));
-  max-height: min(200px, 52dvh);
+:global([data-short-landscape]) .narrow .explainBox {
+  position: absolute;
+  inset: 0;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 6px 10px;
+  gap: 4px;
+  border-radius: inherit;
+  box-shadow: none;
 }
 
 @keyframes rise {

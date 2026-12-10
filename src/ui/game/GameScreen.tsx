@@ -782,6 +782,7 @@ export function GameScreen({
         prep={view.question.label.startsWith('준비') ? view.prep : null}
         correctGold={view.stakes.correctGold}
         variant={shortLandscape ? 'narrow' : layout.mode === 'R' ? 'seam' : layout.wideQuestion ? 'wide' : 'narrow'}
+        stackedHeader={!shortLandscape && layout.mode !== 'R' && !layout.wideQuestion}
         keepTwoColumns={fitBattle}
         twoByTwoMinPx={DEFAULTS.layout.optionGrid.twoByTwoMinCellWidthPx}
         showKeyHints={showKeyHints}
@@ -892,9 +893,12 @@ export function GameScreen({
     </div>
   );
 
+  const safePad = (px: number) =>
+    `max(${px}px, env(safe-area-inset-top, 0px)) max(${px}px, env(safe-area-inset-right, 0px)) max(${px}px, env(safe-area-inset-bottom, 0px)) max(${px}px, env(safe-area-inset-left, 0px))`;
+
   const mainStyle: CSSProperties = fitBattle
     ? ({
-        padding: battleFit.pad,
+        padding: safePad(battleFit.pad),
         '--map-w': `${battleFit.fitW}px`,
         '--map-h': `${battleFit.fitH}px`,
         '--rail-w': `${battleFit.railW}px`,
@@ -903,13 +907,13 @@ export function GameScreen({
       } as CSSProperties)
     : sideDock
       ? ({
-          padding: shortLandscape ? 8 : layout.pad,
+          padding: safePad(shortLandscape ? 8 : layout.pad),
           '--map-w': `${boardWidth}px`,
           '--map-h': `${mapH}px`,
           '--rail-w': `${layout.railW}px`,
           '--q-h': `${layout.q}px`,
         } as CSSProperties)
-      : { padding: layout.pad };
+      : { padding: safePad(layout.pad) };
 
   const themeLabel = r6 ? mapThemeLabel(Math.max(1, view.wave), runGrade) : null;
   const hud = (

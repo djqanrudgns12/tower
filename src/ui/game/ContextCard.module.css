@@ -187,7 +187,7 @@
   border-radius: var(--radius-control, 10px);
   border: 2px solid var(--border-strong);
   background: var(--bg-pressed);
-  overflow: hidden;
+  overflow: clip;
   flex: none;
 }
 
@@ -267,14 +267,14 @@
 .counterBtns {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   align-items: center;
 }
 
 .counterBtn {
   min-width: var(--touch);
   min-height: var(--touch);
-  padding: 0 10px;
+  padding: 0 8px;
   display: inline-flex;
   align-items: center;
   gap: 6px;

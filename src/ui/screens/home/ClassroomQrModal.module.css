@@ -2,6 +2,26 @@
   display: grid;
   gap: var(--s1);
 }
+.difficultyWrap [role='radiogroup'] {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.difficultyWrap [role='radio'] {
+  grid-column: span 2;
+  white-space: nowrap;
+  font-size: var(--fs-caption);
+  padding: 4px 6px;
+}
+.difficultyWrap [role='radio']:nth-child(4),
+.difficultyWrap [role='radio']:nth-child(5) {
+  grid-column: span 3;
+}
+@media (max-width: 359px) {
+  .difficultyWrap [role='radio'] {
+    white-space: normal;
+  }
+}
 .projectorWrap {
   display: grid;
   justify-items: center;

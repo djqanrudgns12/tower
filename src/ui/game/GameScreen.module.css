@@ -300,6 +300,8 @@
 .coach {
   margin: 0;
   padding: var(--s2) var(--s3);
+  border-radius: var(--radius-control, 10px);
+  border: 1px solid var(--border-strong);
 
   background: var(--paper);
   color: var(--ink);
@@ -421,14 +423,14 @@
 .modeR[data-r6] .bottom {
   grid-column: 1;
   --rail-w: clamp(200px, 19vw, 236px);
-  --quiz-side-w: clamp(150px, 23%, 216px);
+  --quiz-side-w: clamp(184px, 26%, 232px);
   --quiz-option-min: var(--touch);
 }
 .modeR[data-r6]:not([data-fit-battle]) .bottom {
   --q-h: var(--desktop-quiz-height);
 }
 .modeR[data-r6] .build.seamR {
-  grid-template-columns: minmax(0, 1fr) var(--quiz-side-w, clamp(150px, 23%, 216px));
+  grid-template-columns: minmax(0, 1fr) var(--quiz-side-w, clamp(184px, 26%, 232px));
 }
 .modeR[data-r6] .rail {
   grid-column: 2;
@@ -488,7 +490,14 @@
   gap: var(--s1) var(--s2);
 }
 
-.modeR[data-short-landscape] .rail { grid-row: 2; }
+.modeR[data-short-landscape] .rail {
+  grid-row: 2;
+  height: var(--map-h);
+  max-height: var(--map-h);
+  padding: 4px 6px;
+  gap: 4px;
+  overflow-y: auto;
+}
 .modeR[data-short-landscape] .context[data-forecast] { order: 1; }
 .modeR[data-short-landscape] .bottom { grid-column: 1 / -1; min-height: var(--q-h); }
 .modeR[data-short-landscape] .build { min-height: 0; padding: var(--s2) var(--s3); }

@@ -24,6 +24,8 @@ interface Props {
   correctGold: number;
   /** seam: R 모드(오른쪽 열이 레일과 수직선을 맞춘다), wide: 태블릿 두 칸, narrow: 휴대폰. */
   variant: 'seam' | 'wide' | 'narrow';
+  /** 휴대폰 세로 등에서 태그·보상 줄을 상단(모르겠어요 왼쪽)으로 분리해 지문에 가로 전폭을 준다. */
+  stackedHeader?: boolean;
   keepTwoColumns?: boolean;
   showKeyHints?: boolean;
   /** 문항 숫자 단축키(1~4)가 현재 활성 상태인지(전장 초점 중에는 false). */
@@ -52,6 +54,7 @@ export function QuestionPanel({
   prep,
   correctGold,
   variant,
+  stackedHeader = false,
   keepTwoColumns = false,
   showKeyHints = true,
   hotkeyActive = true,
@@ -260,12 +263,58 @@ export function QuestionPanel({
   ) : null;
 
   const panelClass = variant === 'seam' ? css.seam : variant === 'wide' ? css.wide : css.narrow;
+  const metaBadges = (
+    <>
+      <span className={css.tag} data-tone={phase.tone}>{phase.text}</span>
+      {(question.wrapup || phase.text === '마무리') && (
+        <span className={css.wrapupHint}>방어 성공 · 풀면 다음 웨이브</span>
+      )}
+      {prep && (
+        <span className={css.dots} role="img" aria-label={question.label}>
+          {Array.from({ length: prep.target }, (_, i) => (
+            <span key={i} className={css.dot} data-on={i < prep.done || undefined} data-now={i === prep.done || undefined} />
+          ))}
+        </span>
+      )}
+      {question.isReview && (
+        <span className={css.review} title={REVIEW_BADGE_LABEL}>
+          <BattleIcon name="note" size={16} />
+          {REVIEW_BADGE}
+        </span>
+      )}
+      {question.badge && <span className={css.badge}>{question.badge}</span>}
+      {narrow && (
+        // 좁은 문제 줄을 덜 꺾도록 금화 + "+N"만 보이고(금화가 곧 골드), 화면 읽기는 "정답이면 +N 골드" → 채점 뒤 "받은 골드 +N 골드".
+        // 채점 뒤에는 받은 골드를 보인다. 두 값을 같은 칸에 겹쳐 두어 칩 너비가 그대로라 문제 줄이 다시 흐르지 않는다(제출 흔들림 0).
+        <span className={css.stakeTag} data-stake data-missed={earned === 0 || undefined}>
+          <span className="sr-only">{earned === null ? `${STAKES_LABEL} ${stakesGold(stakeGold)}` : `${EARNED_LABEL} ${stakesGold(earned)}`}</span>
+          <BattleIcon name="coin" size={14} />
+          <span className={css.stakeNums} aria-hidden="true">
+            <span data-shown={earned === null || undefined}>+{stakeGold}</span>
+            <span data-shown={earned !== null || undefined}>+{earned ?? 0}</span>
+          </span>
+        </span>
+      )}
+    </>
+  );
+  const recentReviewButton = prevCorrectReview ? (
+    <button
+      ref={reviewBtnRef}
+      type="button"
+      className={css.recentCorrectBtn}
+      aria-expanded={reviewOpen}
+      onClick={() => setReviewOpenFor(cur => (cur === question.encounterId ? null : question.encounterId))}
+    >
+      직전 정답 뜻
+    </button>
+  ) : null;
 
   return (
     <Card
       as="section"
       float
       className={`${css.panel} ${panelClass}`}
+      data-stacked-header={stackedHeader || undefined}
       data-hotkey-muted={(showKeyHints && !hotkeyActive) || undefined}
       aria-label="어휘 문제"
     >
@@ -274,49 +323,16 @@ export function QuestionPanel({
         {showKeyHints && !hotkeyActive && (
           <span className="sr-only">전장에 초점이 있어 숫자키는 타워 고르기에 쓰여요.</span>
         )}
+        {stackedHeader && (
+          <div className={css.stemMeta}>
+            {metaBadges}
+            {recentReviewButton}
+          </div>
+        )}
         <p className={css.stem}>
-          <span className={css.tag} data-tone={phase.tone}>{phase.text}</span>
-          {(question.wrapup || phase.text === '마무리') && (
-            <span className={css.wrapupHint}>방어 성공 · 풀면 다음 웨이브</span>
-          )}
-          {prep && (
-            <span className={css.dots} role="img" aria-label={question.label}>
-              {Array.from({ length: prep.target }, (_, i) => (
-                <span key={i} className={css.dot} data-on={i < prep.done || undefined} data-now={i === prep.done || undefined} />
-              ))}
-            </span>
-          )}
-          {question.isReview && (
-            <span className={css.review} title={REVIEW_BADGE_LABEL}>
-              <BattleIcon name="note" size={16} />
-              {REVIEW_BADGE}
-            </span>
-          )}
-          {question.badge && <span className={css.badge}>{question.badge}</span>}
-          {narrow && (
-            // 좁은 문제 줄을 덜 꺾도록 금화 + "+N"만 보이고(금화가 곧 골드), 화면 읽기는 "정답이면 +N 골드" → 채점 뒤 "받은 골드 +N 골드".
-            // 채점 뒤에는 받은 골드를 보인다. 두 값을 같은 칸에 겹쳐 두어 칩 너비가 그대로라 문제 줄이 다시 흐르지 않는다(제출 흔들림 0).
-            <span className={css.stakeTag} data-stake data-missed={earned === 0 || undefined}>
-              <span className="sr-only">{earned === null ? `${STAKES_LABEL} ${stakesGold(stakeGold)}` : `${EARNED_LABEL} ${stakesGold(earned)}`}</span>
-              <BattleIcon name="coin" size={14} />
-              <span className={css.stakeNums} aria-hidden="true">
-                <span data-shown={earned === null || undefined}>+{stakeGold}</span>
-                <span data-shown={earned !== null || undefined}>+{earned ?? 0}</span>
-              </span>
-            </span>
-          )}
+          {!stackedHeader && metaBadges}
           <Stem text={question.stem} />
-          {prevCorrectReview && (
-            <button
-              ref={reviewBtnRef}
-              type="button"
-              className={css.recentCorrectBtn}
-              aria-expanded={reviewOpen}
-              onClick={() => setReviewOpenFor(cur => (cur === question.encounterId ? null : question.encounterId))}
-            >
-              직전 정답 뜻
-            </button>
-          )}
+          {!stackedHeader && recentReviewButton}
         </p>
         <div ref={optionsRef} className={css.options} data-cols={cols} role="group" aria-label="보기">
           {question.options.map((o, i) => {
