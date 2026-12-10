@@ -4,16 +4,16 @@ type: entity
 title: 기술스택 및 고정 의존성
 status: active
 updated: 2026-11-25
-verified: { commit: "3d7672b2", date: 2026-11-30 }
+verified: { commit: "64c54dac", date: 2026-12-10 }
 sources:
   - path: package.json
-    sha256: abf8b7fb181005b015354b61b6381bf89422b817574b31a879f41c0abb93fd1b
+    sha256: abc2ab0c544edbd17036de027cb2cbf44b432af1fa4d2450fcde4126b144f6a2
   - path: tsconfig.json
     sha256: "782c53129e65d07acefd18d5f606559a1293347daeea4375b8504263a445d154"
   - path: eslint.config.js
     sha256: c31e0b81c328afa95f60c55519946283ed1101feb66424f0009d0a19a87cf4aa
   - path: server/wrangler.toml
-    sha256: "37a0e1c6461d48846c233b2d02bb282723a8c39c19468f214e2963f58ba161e2"
+    sha256: "19ac31d213ff267ae88c66436144f9e51c9f56af97d091e3da8660aa16ac7087"
   - path: docs/renewal/r6/tech/G2-spike.md
     sha256: "741013a9c3f010dafe49b23789095f6f36116d69412428d6ef1b4048aa76ef01"
 ---

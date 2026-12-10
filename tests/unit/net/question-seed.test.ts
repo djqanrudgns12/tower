@@ -28,7 +28,8 @@ describe('서버 공개 정답 키 seed', () => {
       { ...published, grade: 4, bankVersion: 'candidate-secret', status: 'verified_candidate' },
     ], { entries: [{ questionId: first.id, revision: first.revision }] });
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain('set active=0 where grade in (3,4,5,6)');
+    expect(result.stdout).toContain('set active=0 where grade in (4,5,6)');
+    expect(result.stdout).not.toContain('grade in (3,4,5,6)');
     expect(result.stdout).not.toContain('candidate-secret');
     expect(result.stdout).not.toContain(`values('${published.bankVersion}','${first.id}'`);
     expect(result.stdout).toContain(`values('${published.bankVersion}','${second.id}'`);
@@ -47,6 +48,27 @@ describe('서버 공개 정답 키 seed', () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain('중복 정답 키');
     expect(result.stdout).toBe('');
+  });
+  it('공개 학년의 문항이 갱신되어 새 bankVersion 시드를 넣어도 기존 공개 은행의 active=1이 유지된다', () => {
+    const db = new DatabaseSync(':memory:');
+    try {
+      db.exec(readFileSync('server/migrations/0001_init.sql', 'utf8'));
+      const older = [{ ...published, bankVersion: 'pub-g3-old', questions: [published.questions[0]!] }];
+      const newer = [{ ...published, bankVersion: 'pub-g3-new', questions: [published.questions[1]!] }];
+      const r1 = generate(older);
+      const r2 = generate(newer);
+      expect(r1.status, r1.stderr).toBe(0);
+      expect(r2.status, r2.stderr).toBe(0);
+      db.exec(r1.stdout);
+      db.exec(r2.stdout);
+      const activeBanks = db.prepare('SELECT bank_version, active FROM approved_run_conditions WHERE grade = 3 ORDER BY bank_version').all();
+      expect(activeBanks).toEqual([
+        { bank_version: 'pub-g3-new', active: 1 },
+        { bank_version: 'pub-g3-old', active: 1 },
+      ]);
+    } finally {
+      db.close();
+    }
   });
 });
 

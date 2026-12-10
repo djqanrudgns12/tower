@@ -23,10 +23,10 @@ generated_by: tools/wiki/gen.mjs
 
 | 학년 | 은행 ID | 은행 판 (`bankVersion`) | 자기 학년 문항 | 공유 유입 문항 | 총 출제 풀 |
 | ---: | --- | --- | ---: | ---: | ---: |
-| 3학년 | `g3` | `pub-g3-bb3755cc2e06` | 1,140 | 0 | **1,140** |
-| 4학년 | `g4` | `pub-g4-85e64d1e76b4` | 1,261 | 302 | **1,563** |
-| 5학년 | `g5` | `pub-g5-061017459d44` | 1,508 | 361 | **1,869** |
-| 6학년 | `g6` | `pub-g6-19ead5b7ab8d` | 1,638 | 373 | **2,011** |
+| 3학년 | `g3` | `pub-g3-27ae217f6479` | 1,140 | 0 | **1,140** |
+| 4학년 | `g4` | `pub-g4-da8642ac75ad` | 1,261 | 302 | **1,563** |
+| 5학년 | `g5` | `pub-g5-e6b6cc04a368` | 1,508 | 361 | **1,869** |
+| 6학년 | `g6` | `pub-g6-5e534d3df425` | 1,638 | 373 | **2,011** |
 | **합계** | - | 연습 `4`문항 · 철회 `0`건 | **5,547** | 1,036 | **6,583** |
 
 ## 3. 난이도 4단계 수치 (`balance.candidate.v0.4.json`)
@@ -93,20 +93,20 @@ generated_by: tools/wiki/gen.mjs
 
 ## 7. 기록·랭킹 서버 API 및 Cloudflare D1 스키마 (`server/`)
 
-- Worker: `vocabulary-td-api` · 도메인: `https://voca-api.ssamuniverse.com` · 허용 출처: `https://voca.ssamuniverse.com` · 랭킹 캐시: `20초` · D1: `vocabulary-td` · 정리 Cron: `0 19 * * *`
+- Worker: `vocabulary-td-api` · 도메인: `https://voca-api.ssamuniverse.com` · 허용 출처: `https://voca.ssamuniverse.com,https://www.voca.ssamuniverse.com,https://djqanrudgns12.github.io` · 랭킹 캐시: `20초` · D1: `vocabulary-td` · 정리 Cron: `0 19 * * *`
 
 ### 7.1 HTTP 엔드포인트 (`server/src/app.ts`)
 
 | 메서드 | 경로 | 기기 토큰 인증 | 핸들러 | 위치 |
 | --- | --- | :---: | --- | --- |
-| `GET` | `/v1/health` | 불필요 | `healthCheck` | [server/src/app.ts#L32](../server/src/app.ts#L32) |
-| `GET` | `/v1/schools` | 불필요 | `searchSchools` | [server/src/app.ts#L33](../server/src/app.ts#L33) |
-| `POST` | `/v1/device` | 불필요 | `issueDevice` | [server/src/app.ts#L34](../server/src/app.ts#L34) |
-| `POST` | `/v1/lobby-visit` | 필수(`Bearer`) | `recordLobbyVisit` | [server/src/app.ts#L35](../server/src/app.ts#L35) |
-| `POST` | `/v1/runs/start` | 필수(`Bearer`) | `recordRunStart` | [server/src/app.ts#L36](../server/src/app.ts#L36) |
-| `POST` | `/v1/runs/submit` | 필수(`Bearer`) | `submitCompletedRun` | [server/src/app.ts#L37](../server/src/app.ts#L37) |
-| `GET` | `/v1/leaderboard` | 필수(`Bearer`) | `getLeaderboard` | [server/src/app.ts#L38](../server/src/app.ts#L38) |
-| `GET` | `/v1/my-runs` | 필수(`Bearer`) | `getMyRuns` | [server/src/app.ts#L39](../server/src/app.ts#L39) |
+| `GET` | `/v1/health` | 불필요 | `healthCheck` | [server/src/app.ts#L35](../server/src/app.ts#L35) |
+| `GET` | `/v1/schools` | 불필요 | `searchSchools` | [server/src/app.ts#L36](../server/src/app.ts#L36) |
+| `POST` | `/v1/device` | 불필요 | `issueDevice` | [server/src/app.ts#L37](../server/src/app.ts#L37) |
+| `POST` | `/v1/lobby-visit` | 필수(`Bearer`) | `recordLobbyVisit` | [server/src/app.ts#L38](../server/src/app.ts#L38) |
+| `POST` | `/v1/runs/start` | 필수(`Bearer`) | `recordRunStart` | [server/src/app.ts#L39](../server/src/app.ts#L39) |
+| `POST` | `/v1/runs/submit` | 필수(`Bearer`) | `submitCompletedRun` | [server/src/app.ts#L40](../server/src/app.ts#L40) |
+| `GET` | `/v1/leaderboard` | 필수(`Bearer`) | `getLeaderboard` | [server/src/app.ts#L41](../server/src/app.ts#L41) |
+| `GET` | `/v1/my-runs` | 필수(`Bearer`) | `getMyRuns` | [server/src/app.ts#L42](../server/src/app.ts#L42) |
 
 ### 7.2 D1 SQLite 테이블 (`server/migrations/0001_init.sql`)
 

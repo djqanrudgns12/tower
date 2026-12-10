@@ -168,10 +168,17 @@ export async function listQuestionHistory(): Promise<QuestionHistory[]> {
   return (await database.getAll('questionHistory')).sort((a, b) => a.questionId < b.questionId ? -1 : a.questionId > b.questionId ? 1 : 0);
 }
 
+const historyClearHooks = new Set<() => void>();
+export function onLocalHistoryCleared(hook: () => void): () => void {
+  historyClearHooks.add(hook);
+  return () => { historyClearHooks.delete(hook); };
+}
+
 /** 환경설정의 ‘이 기기 로컬 기록 정리’: 완료 기록·문항 이력·대기 동기화 큐와 오답 노트를 모두 비운다. */
 export async function clearLocalHistory(): Promise<void> {
   // 오답 노트는 IndexedDB가 아니라 localStorage에 있어 같은 트랜잭션에 묶을 수 없다. 먼저 지워 IndexedDB 실패와 무관하게 비운다.
   clearReviewNote();
+  for (const hook of historyClearHooks) hook();
   try { localStorage.removeItem('vocabulary-td.pendingAbandonRuns'); } catch { /* 저장소 차단 무시 */ }
   const database = await db();
   const tx = database.transaction(['records', 'syncQueue', 'questionHistory'], 'readwrite', { durability: 'strict' });
@@ -186,7 +193,7 @@ export async function enqueueRunSync(
   record: RunRecord,
   playerId: string,
   requireLocalRecord = false,
-  startConfirmed = false,
+  startConfirmed?: boolean,
 ): Promise<boolean> {
   const database = await db();
   const tx = database.transaction(requireLocalRecord ? ['records', 'syncQueue'] : ['syncQueue'], 'readwrite', { durability: 'strict' });
@@ -202,9 +209,9 @@ export async function enqueueRunSync(
           playerId,
           attempts: 0,
           queuedAt: new Date().toISOString(),
-          ...(startConfirmed ? { startConfirmed: true } : {}),
+          ...(startConfirmed !== undefined ? { startConfirmed } : {}),
         });
-      } else if (startConfirmed && !existing.startConfirmed) {
+      } else if (startConfirmed === true && !existing.startConfirmed) {
         await queue.put({ ...existing, startConfirmed: true });
       }
     }

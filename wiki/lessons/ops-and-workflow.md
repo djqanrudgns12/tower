@@ -4,14 +4,14 @@ type: lessons
 title: 운영·워크플로 교훈 원장
 status: active
 updated: 2026-11-16
-verified: { commit: "3d7672b2", date: 2026-11-30 }
+verified: { commit: "64c54dac", date: 2026-12-10 }
 sources:
   - path: AGENTS.md
     sha256: "6a114bb3e7c1c01e63f75603742e3aa7811719234dc84c2471b0d045fbb26bf4"
   - path: docs/DEPLOY.md
     sha256: ddaf762fa130c340599cddb9a93d3d32e40f81ff5e4a76f96ebe4cec54bfc66f
   - path: server/wrangler.toml
-    sha256: "37a0e1c6461d48846c233b2d02bb282723a8c39c19468f214e2963f58ba161e2"
+    sha256: "19ac31d213ff267ae88c66436144f9e51c9f56af97d091e3da8660aa16ac7087"
   - path: tools/validate-plan.mjs
     sha256: "9335404b1bac48dccf79827a06dfcbf61ee4ba9b00824559507710b93ea192d9"
 ---

@@ -24,13 +24,14 @@ import {
   type TelemetrySnapshot,
 } from '../contracts/lobby';
 import {
-  countPendingRunSyncs,
   deferPendingRunSync,
   enqueueRunSync,
   getPendingRunSync,
   listPendingRunSyncs,
   listRecords,
+  onLocalHistoryCleared,
   removePendingRunSync,
+  type PendingRunSync,
   type RunRecord,
 } from './db';
 
@@ -55,7 +56,18 @@ class PermanentRpcError extends Error {
   constructor(readonly reason?: string) { super('RPC_REJECTED'); }
 }
 class RetryableRpcError extends Error {
-  constructor(readonly retryAfterMs = 30_000) { super('RETRY_LATER'); }
+  constructor(readonly retryAfterMs = 30_000, readonly status?: number) { super('RETRY_LATER'); }
+}
+
+/** IndexedDB가 차단되거나 쓰기에 실패한 환경(시크릿 모드·인앱 브라우저 등)에서도 서버 제출을 이어가기 위한 메모리 폴백 큐. */
+const volatileSyncQueue = new Map<string, PendingRunSync>();
+onLocalHistoryCleared(() => {
+  volatileSyncQueue.clear();
+});
+
+export async function isRunSyncPending(runId: string): Promise<boolean> {
+  if (volatileSyncQueue.has(runId)) return true;
+  return Boolean(await getPendingRunSync(runId).catch(() => undefined));
 }
 
 function retryAfterMs(response: Response): number {
@@ -89,7 +101,7 @@ async function callApi<T>(env: ApiEnv, method: 'GET' | 'POST', path: string, bod
         const detail = await res.json().catch(() => null) as { error?: unknown } | null;
         throw new PermanentRpcError(typeof detail?.error === 'string' ? detail.error : undefined);
       }
-      throw new RetryableRpcError(retryAfterMs(res));
+      throw new RetryableRpcError(retryAfterMs(res), res.status);
     }
     if (res.headers?.get?.('Content-Type')?.toLowerCase().includes('text/html')) {
       throw new RetryableRpcError();
@@ -107,6 +119,35 @@ async function callApi<T>(env: ApiEnv, method: 'GET' | 'POST', path: string, bod
   }
 }
 
+/** 401(토큰 만료/오염)은 즉시 1회 재발급 후 재조회하고, 네트워크/5xx 일시 장애는 350ms 뒤 1회 재시도한다(429는 재시도하지 않는다). */
+async function callApiWithTransientRetry<T>(
+  env: ApiEnv,
+  method: 'GET' | 'POST',
+  path: string,
+  body?: Record<string, unknown>,
+  canSend?: () => Promise<boolean>,
+): Promise<T | null> {
+  let immediate = false;
+  try {
+    const first = await callApi<T>(env, method, path, body, canSend);
+    if (first !== null) return first;
+  } catch (error) {
+    if (error instanceof PermanentRpcError) throw error;
+    if (error instanceof RetryableRpcError) {
+      if (error.status === 429) throw error;
+      immediate = error.status === 401;
+    } else {
+      throw error;
+    }
+  }
+  if (!immediate) {
+    await new Promise<void>(resolve => {
+      const t = setTimeout(resolve, 350);
+      (t as unknown as { unref?: () => void }).unref?.();
+    });
+  }
+  return callApi<T>(env, method, path, body, canSend);
+}
 function normalizeGradeValue(g: number): 3 | 4 | 5 | 6 {
   return g === 4 || g === 5 || g === 6 ? g : 3;
 }
@@ -269,7 +310,7 @@ async function fetchMyRunsRanking(env: ApiEnv, query: RankingQuery, currentNickn
   if (cleanCode) params.set('p_school_code', cleanCode);
   else if (cleanName) params.set('p_school_name', cleanName);
 
-  const raw = await callApi<unknown>(env, 'GET', `/v1/my-runs?${params}`).catch(() => null);
+  const raw = await callApiWithTransientRetry<unknown>(env, 'GET', `/v1/my-runs?${params}`).catch(() => null);
   const parsed = myRunsResponseSchema.safeParse(raw);
   if (!parsed.success) {
     return buildLocalRanking(query, currentNickname);
@@ -278,7 +319,7 @@ async function fetchMyRunsRanking(env: ApiEnv, query: RankingQuery, currentNickn
   const serverRuns = parsed.data.runs.filter(r => query.difficulty === 'all' || r.difficulty === query.difficulty);
   const serverIds = new Set(serverRuns.map(r => r.runId));
   const pendingItems = query.offset === 0
-    ? (await listPendingRunSyncs().catch(() => []))
+    ? (await listAllPendingSyncs())
         .map(p => p.record)
         .filter(r =>
           !serverIds.has(r.runId) &&
@@ -416,7 +457,7 @@ export async function fetchRanking(query: RankingQuery, _playerId: string, curre
     let raw: unknown = null;
     let rejectedInvalidQuery = false;
     try {
-      raw = await callApi<unknown>(env, 'GET', `/v1/leaderboard?${params}`);
+      raw = await callApiWithTransientRetry<unknown>(env, 'GET', `/v1/leaderboard?${params}`);
     } catch (error) {
       if (error instanceof PermanentRpcError && error.reason === 'INVALID_QUERY' && query.difficulty === 'all') {
         rejectedInvalidQuery = true;
@@ -425,7 +466,7 @@ export async function fetchRanking(query: RankingQuery, _playerId: string, curre
     if (rejectedInvalidQuery) {
       const sliceResponses = await Promise.all(
         DIFFICULTY_IDS.map(diff =>
-          callApi<unknown>(env, 'GET', `/v1/leaderboard?${buildLeaderboardParams(query, diff, 100, 0)}`).catch(() => null),
+          callApiWithTransientRetry<unknown>(env, 'GET', `/v1/leaderboard?${buildLeaderboardParams(query, diff, 100, 0)}`).catch(() => null),
         ),
       );
       const parsedSlices: z.infer<typeof rankingSliceResponseSchema>[] = [];
@@ -513,9 +554,10 @@ interface PendingStartRetry {
   attempts: number;
   timer: ReturnType<typeof setTimeout> | null;
   onOnline: (() => void) | null;
+  onVisibility: (() => void) | null;
 }
 
-const START_RETRY_DELAYS_MS = [1000, 3000, 7000, 15000] as const;
+const START_RETRY_DELAYS_MS = [1000, 3000, 7000, 15000, 30000, 60000] as const;
 const activeStartRetries = new Map<string, PendingStartRetry>();
 const inFlightStarts = new Map<string, Promise<'ok' | 'permanent' | 'retry'>>();
 const confirmedStarts = new Set<string>();
@@ -528,6 +570,7 @@ export function cancelRunStartRetry(runId: string): void {
   if (!entry) return;
   if (entry.timer !== null) clearTimeout(entry.timer);
   if (entry.onOnline && typeof window !== 'undefined') window.removeEventListener('online', entry.onOnline);
+  if (entry.onVisibility && typeof document !== 'undefined') document.removeEventListener('visibilitychange', entry.onVisibility);
   activeStartRetries.delete(runId);
 }
 
@@ -537,7 +580,16 @@ async function sendRunStartOnce(env: ApiEnv, runId: string): Promise<'ok' | 'per
   if (existing) return existing;
   const promise = (async (): Promise<'ok' | 'permanent' | 'retry'> => {
     try {
-      const res = await callApi<{ counted?: boolean }>(env, 'POST', '/v1/runs/start', { p_run_id: runId });
+      let res: { counted?: boolean } | null = null;
+      try {
+        res = await callApi<{ counted?: boolean }>(env, 'POST', '/v1/runs/start', { p_run_id: runId });
+      } catch (error) {
+        if (error instanceof RetryableRpcError && error.status === 401) {
+          res = await callApi<{ counted?: boolean }>(env, 'POST', '/v1/runs/start', { p_run_id: runId });
+        } else {
+          throw error;
+        }
+      }
       if (res) {
         confirmedStarts.add(runId);
         return 'ok';
@@ -560,7 +612,7 @@ async function ensureRunStarted(env: ApiEnv, runId: string): Promise<'ok' | 'per
 
 function scheduleRunStartRetry(runId: string): void {
   cancelRunStartRetry(runId);
-  const state: PendingStartRetry = { attempts: 0, timer: null, onOnline: null };
+  const state: PendingStartRetry = { attempts: 0, timer: null, onOnline: null, onVisibility: null };
   activeStartRetries.set(runId, state);
 
   const step = () => {
@@ -573,11 +625,11 @@ function scheduleRunStartRetry(runId: string): void {
     }
     void sendRunStartOnce(env, runId).then(outcome => {
       if (!activeStartRetries.has(runId)) return;
-      if (outcome === 'ok' || outcome === 'permanent' || state.attempts >= START_RETRY_DELAYS_MS.length) {
+      if (outcome === 'ok' || outcome === 'permanent') {
         cancelRunStartRetry(runId);
         return;
       }
-      const delay = START_RETRY_DELAYS_MS[state.attempts] ?? 15000;
+      const delay = START_RETRY_DELAYS_MS[Math.min(state.attempts, START_RETRY_DELAYS_MS.length - 1)] ?? 60000;
       state.attempts += 1;
       const t = setTimeout(step, delay);
       (t as unknown as { unref?: () => void }).unref?.();
@@ -596,6 +648,14 @@ function scheduleRunStartRetry(runId: string): void {
       step();
     };
     window.addEventListener('online', state.onOnline);
+  }
+  if (typeof document !== 'undefined') {
+    state.onVisibility = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (state.timer !== null) clearTimeout(state.timer);
+      step();
+    };
+    document.addEventListener('visibilitychange', state.onVisibility);
   }
 }
 
@@ -669,28 +729,94 @@ export function getRejectionMessage(runId: string): string | null {
 
 export type QueueFlushOutcome = 'synced' | 'pending' | 'rejected' | 'skipped' | 'deleted';
 
+type QueuedItem = PendingRunSync & { source: 'idb' | 'volatile' };
+
+async function listAllPendingSyncs(): Promise<QueuedItem[]> {
+  const idbList = await listPendingRunSyncs().catch(() => [] as PendingRunSync[]);
+  const byId = new Map<string, QueuedItem>();
+  for (const entry of idbList) {
+    byId.set(entry.runId, { ...entry, source: 'idb' });
+  }
+  for (const [runId, entry] of volatileSyncQueue) {
+    if (!byId.has(runId)) byId.set(runId, { ...entry, source: 'volatile' });
+  }
+  return [...byId.values()].sort((a, b) => a.queuedAt.localeCompare(b.queuedAt) || a.runId.localeCompare(b.runId));
+}
+
+async function isItemStillQueued(item: QueuedItem): Promise<boolean> {
+  if (item.source === 'volatile') {
+    return volatileSyncQueue.get(item.runId)?.queuedAt === item.queuedAt;
+  }
+  return (await getPendingRunSync(item.runId).catch(() => undefined))?.queuedAt === item.queuedAt;
+}
+
+async function removePendingItem(runId: string): Promise<void> {
+  volatileSyncQueue.delete(runId);
+  await removePendingRunSync(runId).catch(() => undefined);
+}
+
+async function deferPendingItem(item: QueuedItem, delayMs = 30_000): Promise<void> {
+  if (item.source === 'idb') {
+    await deferPendingRunSync(item.runId, delayMs).catch(() => undefined);
+    return;
+  }
+  const current = volatileSyncQueue.get(item.runId);
+  if (current) {
+    const retryDelayMs = Math.max(delayMs, Math.min(3_600_000, (current.retryDelayMs ?? 0) * 2));
+    volatileSyncQueue.set(item.runId, { ...current, retryDelayMs, retryAt: Date.now() + retryDelayMs });
+  }
+}
+
+async function markItemStartConfirmed(item: QueuedItem): Promise<void> {
+  if (item.source === 'volatile') {
+    const current = volatileSyncQueue.get(item.runId);
+    if (current) volatileSyncQueue.set(item.runId, { ...current, startConfirmed: true });
+    return;
+  }
+  await enqueueRunSync(item.record, item.playerId, false, true).catch(() => undefined);
+}
+
 /** 정규 판 종료·유효 중단 시 큐에 적재하고 즉시 전송을 시도한다. 0점·개발 판은 폐기한다. */
-export async function queueAndFlushCompletedRun(record: RunRecord, playerId: string): Promise<QueueFlushOutcome> {
+export async function queueAndFlushCompletedRun(
+  record: RunRecord,
+  playerId: string,
+  opts?: { requireLocalRecord?: boolean },
+): Promise<QueueFlushOutcome> {
   if (!isRankableRun(record)) {
     cancelRunStartRetry(record.runId);
     return 'skipped';
   }
   const env = readApiEnv();
-  if (env && (inFlightStarts.has(record.runId) || activeStartRetries.has(record.runId))) {
+  if (env && !confirmedStarts.has(record.runId)) {
     await ensureRunStarted(env, record.runId);
   }
   cancelRunStartRetry(record.runId);
   rejectionMessages.delete(record.runId);
-  if (!await enqueueRunSync(record, playerId, true, confirmedStarts.has(record.runId))) return 'deleted';
+  let queued: boolean;
+  const startConfirmed = confirmedStarts.has(record.runId);
+  try {
+    queued = await enqueueRunSync(record, playerId, opts?.requireLocalRecord ?? true, startConfirmed);
+  } catch (error) {
+    if (!env) throw error;
+    volatileSyncQueue.set(record.runId, {
+      runId: record.runId,
+      record,
+      playerId,
+      attempts: 0,
+      queuedAt: new Date().toISOString(),
+      startConfirmed,
+    });
+    queued = true;
+  }
+  if (!queued) return 'deleted';
   await flushPendingRunSyncs({ priorityRunId: record.runId });
   if (rejectionMessages.has(record.runId)) return 'rejected';
-  const pending = await getPendingRunSync(record.runId).catch(() => undefined);
-  return pending ? 'pending' : 'synced';
+  return (await isRunSyncPending(record.runId)) ? 'pending' : 'synced';
 }
 
 export async function getPendingSyncCount(): Promise<number> {
   await drainAbandonedRunStash().catch(() => undefined);
-  return countPendingRunSyncs().catch(() => 0);
+  return (await listAllPendingSyncs()).length;
 }
 
 function reportSubmissionRejection(runId: string, reason?: string): void {
@@ -739,10 +865,11 @@ export async function flushPendingRunSyncs(opts?: { force?: boolean; priorityRun
     try {
       await drainAbandonedRunStash().catch(() => undefined);
       const skippedIds = new Set<string>();
+      const authRetriedIds = new Set<string>();
       // 각 전송 뒤 저장소를 다시 읽어 삭제된 항목과 새로 들어온 항목을 반영한다.
       while (true) {
         const now = Date.now();
-        const allPending = await listPendingRunSyncs();
+        const allPending = await listAllPendingSyncs();
         const candidates = allPending.filter(entry =>
           !skippedIds.has(entry.runId) && (force || !entry.retryAt || entry.retryAt <= now || entry.runId === priorityRunId),
         );
@@ -750,23 +877,24 @@ export async function flushPendingRunSyncs(opts?: { force?: boolean; priorityRun
         if (!item) break;
         const r = item.record;
         if (!isRankableRun(r)) {
-          await removePendingRunSync(item.runId);
+          await removePendingItem(item.runId);
           continue;
         }
-        const isStillQueued = async () => (await getPendingRunSync(item.runId))?.queuedAt === item.queuedAt;
+        const isStillQueued = () => isItemStillQueued(item);
         const inflightStart = inFlightStarts.get(r.runId);
-        if (inflightStart) {
-          const startOutcome = await inflightStart;
+        if (inflightStart || (item.startConfirmed === false && !confirmedStarts.has(r.runId))) {
+          const startOutcome = inflightStart ? await inflightStart : await ensureRunStarted(env, r.runId);
           if (!await isStillQueued()) continue;
           if (startOutcome === 'permanent') {
             reportSubmissionRejection(item.runId, 'OWNER_REJECTED');
-            await removePendingRunSync(item.runId);
+            await removePendingItem(item.runId);
             continue;
           }
           if (startOutcome === 'retry') {
-            await deferPendingRunSync(item.runId);
+            await deferPendingItem(item);
             break;
           }
+          await markItemStartConfirmed(item);
         }
         try {
           const res = await callApi<{ ok?: boolean; status?: string; error?: string }>(
@@ -774,23 +902,26 @@ export async function flushPendingRunSyncs(opts?: { force?: boolean; priorityRun
           );
           if (!await isStillQueued()) continue;
           if (res?.ok === true) {
-            await removePendingRunSync(item.runId);
+            await removePendingItem(item.runId);
             syncedAny = true;
             lastSyncedAt = Date.now();
           } else if (res?.error && res.error !== 'RATE_LIMITED') {
             reportSubmissionRejection(item.runId, res.error);
-            await removePendingRunSync(item.runId);
+            await removePendingItem(item.runId);
           } else {
-            await deferPendingRunSync(item.runId);
+            await deferPendingItem(item);
             break;
           }
         } catch (error) {
           if (!await isStillQueued()) continue;
           if (error instanceof PermanentRpcError) {
             reportSubmissionRejection(item.runId, error.reason);
-            await removePendingRunSync(item.runId);
+            await removePendingItem(item.runId);
+          } else if (error instanceof RetryableRpcError && error.status === 401 && !authRetriedIds.has(item.runId)) {
+            authRetriedIds.add(item.runId);
+            continue;
           } else {
-            await deferPendingRunSync(item.runId, error instanceof RetryableRpcError ? error.retryAfterMs : undefined);
+            await deferPendingItem(item, error instanceof RetryableRpcError ? error.retryAfterMs : undefined);
             break;
           }
         }

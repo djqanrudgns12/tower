@@ -37,21 +37,30 @@ export function buildSharedQuestionKeySeed(input) {
 function buildSeed({ banks, balance, balanceV2, maps, retractions }, belongs) {
   const sql = [HEADER];
   const balances = balanceV2 ? [balance, balanceV2] : [balance];
-  // 파일이 없어지거나 published가 아니게 된 학년도 이전 승인을 남기지 않는다.
-  sql.push(`update approved_run_conditions set active=0 where grade in (3,4,5,6) and balance_version in (${balances.map(b => quote(b.balanceVersion)).join(',')});`);
   const retracted = new Set();
   for (const entry of retractions.entries) {
     if (!Number.isSafeInteger(entry.revision) || entry.revision < 1) throw new Error('잘못된 철회 revision');
     retracted.add(`${entry.questionId}@${entry.revision}`);
     sql.push(`delete from question_keys where question_id=${quote(entry.questionId)} and revision=${entry.revision};`);
   }
-  const seen = new Set();
+  const publishedBanks = [];
+  const publishedGrades = new Set();
   for (const bank of banks) {
     if (bank.status !== 'published') continue;
     const grade = bank.grade;
     if (![3, 4, 5, 6].includes(grade)) throw new Error('잘못된 공개 학년');
     const questions = bank.questions.filter(q => q.status === 'published' && !retracted.has(`${q.id}@${q.revision}`));
     if (questions.length === 0) continue;
+    publishedGrades.add(grade);
+    publishedBanks.push({ bank, grade, questions });
+  }
+  // 공개 문항이 사라진 미공개 학년만 비활성화하고, 이미 공개된 학년의 기존 승인 조건은 누적 랭킹·진행 중 판을 위해 유지한다.
+  const unpublishedGrades = [3, 4, 5, 6].filter(g => !publishedGrades.has(g));
+  if (unpublishedGrades.length > 0) {
+    sql.push(`update approved_run_conditions set active=0 where grade in (${unpublishedGrades.join(',')}) and balance_version in (${balances.map(b => quote(b.balanceVersion)).join(',')});`);
+  }
+  const seen = new Set();
+  for (const { bank, grade, questions } of publishedBanks) {
     for (const q of questions) {
       if (!belongs(q, bank) || !Number.isSafeInteger(q.revision) || q.revision < 1 || !['a', 'b', 'c', 'd'].includes(q.correctOptionId)) throw new Error(`잘못된 정답 키: ${q.id}`);
       const key = `${bank.bankVersion}:${q.id}@${q.revision}`;

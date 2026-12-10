@@ -7,6 +7,7 @@ import { createRun } from '../domain/run';
 import type { RunState } from '../domain/types';
 import { clearLocalHistory, listQuestionHistory, listRecords, type RunRecord } from '../persistence/db';
 import { reportRunStarted } from '../persistence/lobbyClient';
+import { generateUuidV4 } from '../persistence/uuid';
 import { listReviewNoteItems, loadReviewNote, reviewSensesForRun, type ReviewDelta, type ReviewNoteItem } from '../persistence/reviewNote';
 import {
   BGM_STEPS,
@@ -60,7 +61,7 @@ export async function startNewRun(
   const schoolName = cleanPublicSchoolName(input.schoolName);
   const schoolCode = schoolName ? cleanPublicSchoolCode(input.schoolCode) : '';
   const { ctx, state } = localBalanceSession(input.balanceVersion ?? '2.0.0', input.grade, input.difficulty, {
-    runId: crypto.randomUUID(), playerId: input.playerId, nickname: input.nickname, seed,
+    runId: generateUuidV4(), playerId: input.playerId, nickname: input.nickname, seed,
     rankingEligibility: 'personal', createdAt: new Date().toISOString(),
     ...(schoolName ? { schoolName } : {}),
     ...(schoolCode ? { schoolCode } : {}),
@@ -106,7 +107,7 @@ export function reviewNoteItems(grade: number): ReviewNoteItem[] {
 export function startPractice(playerId: string): RunController {
   const ctx = practiceContext();
   const state = createRun(ctx, {
-    runId: `practice-${crypto.randomUUID()}`, playerId, nickname: '연습', grade: PRACTICE.grade, difficulty: PRACTICE.difficulty,
+    runId: `practice-${generateUuidV4()}`, playerId, nickname: '연습', grade: PRACTICE.grade, difficulty: PRACTICE.difficulty,
     mapId: ctx.map.id, seed: PRACTICE.seed, bankId: PRACTICE_BANK.bankId, bankVersion: PRACTICE_BANK.bankVersion,
     contentMode: 'development', availableTowers: [...R6_TOWERS], rankingEligibility: 'personal', createdAt: new Date().toISOString(),
   });

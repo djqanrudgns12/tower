@@ -1,3 +1,5 @@
+import { generateUuidV4 } from './uuid';
+
 // 환경설정은 기기에 따로 저장하며 전투 판정에 영향을 주지 않는다(PRD §2, §17.1).
 export type FontScale = 'base' | 'large' | 'xlarge';
 export type MotionMode = 'full' | 'simple' | 'minimal';
@@ -77,7 +79,7 @@ const defaults = (): Settings => ({
   reducedMotion: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
   lastDifficulty: 'Normal',
   lastNickname: '',
-  playerId: crypto.randomUUID(),
+  playerId: generateUuidV4(),
   practiceSeen: false,
   soundOn: true,
   lastGrade: 3,

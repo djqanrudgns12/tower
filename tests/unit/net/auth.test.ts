@@ -94,4 +94,15 @@ describe('기기 토큰(POST /v1/device)', () => {
     expect(await getAccessToken({ base: 'https://always-on.example' })).toBe(token(DEVICE));
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('AbortSignal.timeout이 없는 구형 브라우저에서도 기기 토큰을 정상 발급한다', async () => {
+    vi.stubGlobal('AbortSignal', {});
+    const fetchSpy = vi.fn(async (_url: string, init: RequestInit) => {
+      expect(typeof (init.signal as AbortSignal | undefined)?.aborted).toBe('boolean');
+      return issued();
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    expect(await getAccessToken({ base: 'https://legacy-browser.example' })).toBe(token(DEVICE));
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
 });

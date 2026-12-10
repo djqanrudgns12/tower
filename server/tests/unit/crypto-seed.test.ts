@@ -57,7 +57,7 @@ describe('D1 정답 키 seed(tools/build-question-keys.mjs)', () => {
     const result = generate([{ ...published, questions: published.questions.slice(0, 2) }], { entries: [{ questionId: first.id, revision: first.revision }] });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).not.toMatch(/public\.|^begin;|^commit;|::jsonb|active=(true|false)/m);
-    expect(result.stdout).toContain("update approved_run_conditions set active=0 where grade in (3,4,5,6) and balance_version in ('1.0.0');");
+    expect(result.stdout).toContain("update approved_run_conditions set active=0 where grade in (4,5,6) and balance_version in ('1.0.0');");
     expect(result.stdout).toContain(`delete from question_keys where question_id='${first.id}' and revision=${first.revision};`);
     expect(result.stdout).toMatch(/do update set active=1;/);
   });

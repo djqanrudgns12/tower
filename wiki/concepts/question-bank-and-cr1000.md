@@ -4,16 +4,16 @@ type: hub
 title: "3~6학년 문제은행 및 CR-1000 공동검수"
 status: active
 updated: 2026-11-25
-verified: { commit: "3d7672b2", date: 2026-11-30 }
+verified: { commit: "64c54dac", date: 2026-12-10 }
 sources:
   - path: src/content/questions/manifest.json
-    sha256: a450a6db9097bba40c7c11c6ee806700816c4d7526564c1cffd837905bfbcfe0
+    sha256: cfaecad2ebb057bbd22479ca773dfe137975bcb943624983a1c0902322f64472
   - path: src/content/gradeLoader.ts
     sha256: ab0efaee2bf225d5d7304754c38e7b215bcec3f1c7274c575b2507c0d59746dd
   - path: tools/build-bank.mjs
     sha256: "2d93c6ccc2c6de30eb4d90a9d64c22d6574618cc01e4b2d584916fde3d61e5fb"
   - path: tools/build-question-keys.mjs
-    sha256: d660b1311678ce9b376c72143a6dbb42801e7849360523d719ea261dd23b784f
+    sha256: e1a6d318c957ea425c719f5b7e29e3497edb32dc710540715989aab8f71018a3
   - path: tools/content/gradeSharing.ts
     sha256: "41e7a7accbb709f6ca5722eef56db6b10910818ff0d8dea1d0031bf8ab49f37e"
   - path: tools/orchestrate/commit-lock.mjs
@@ -52,7 +52,7 @@ sources:
    - 잠금 밖에서 일부 파일만 고치면 초안·검토 보고서·`registry.json` 해시가 어긋나 `bank-build.test`가 깨진다(과거 `wp/WP-CORE` 격리 보관 사유).
 2. **은행 빌드와 시즌별 서버 정답 키·승인 조건 생성**:
    - `npm run build:bank`([build-bank.mjs](../../tools/build-bank.mjs))가 공개 은행 JSON을 다시 만들면, [build-question-keys.mjs](../../tools/build-question-keys.mjs)가 서버 재채점용 `server/seed/question_keys.sql`을 생성한다.
-   - R6 대응으로 `build-question-keys.mjs`는 **v1(`balance.candidate.v0.4.json`, `1.0.0` × 학년별 맵 4종)과 v2(`balance.v2.json`, `2.0.0` × 전 학년 `prototypeMap: garden_u`)를 함께 읽어** `approved_run_conditions` 8행(시즌별 4학년)과 `run_verification_rules` 8행(시즌별 4난이도)을 출력한다. 같은 판 번호에 다른 규칙을 덮어쓰려 하면 `NOT NULL` 제약으로 시드를 중단해 규칙 변조를 막는다.
+   - R6 대응으로 `build-question-keys.mjs`는 **v1(`balance.candidate.v0.4.json`, `1.0.0` × 학년별 맵 4종)과 v2(`balance.v2.json`, `2.0.0` × 전 학년 `prototypeMap: garden_u`)를 함께 읽어** `approved_run_conditions` 8행(시즌별 4학년)과 `run_verification_rules` 8행(시즌별 4난이도)을 출력한다. 미공개 학년만 `active=0`으로 내리고 이미 공개된 학년의 기존 승인 `bank_version`은 유지해 문항 교정 후에도 누적 랭킹·진행 중 판이 끊기지 않으며, 같은 판 번호에 다른 규칙을 덮어쓰려 하면 `NOT NULL` 제약으로 시드를 중단해 규칙 변조를 막는다.
    - 운영 반영 시에는 정적 은행 배포 전에 원격 D1에 시드를 적용한다(시즌 2 최초 반영은 [G5-server.md](../../docs/renewal/r6/tech/G5-server.md) 절차 따름, 현재 운영 미반영).
 
 ## 4. 자주 쓰는 조회 · 검증 명령

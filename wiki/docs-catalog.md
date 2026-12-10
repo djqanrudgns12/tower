@@ -10,15 +10,15 @@ generated_by: tools/wiki/gen.mjs
 
 > 이 파일은 `npm run wiki:sync` (`tools/wiki/gen.mjs`)가 코드·계약 JSON·SQL에서 결정적으로 자동 생성합니다. 직접 수정하지 마세요.
 
-- 스캔된 마크다운 총계: **231개 파일** · **2,107,528자** · 추정 **약 1,370,006 토큰**
+- 스캔된 마크다운 총계: **242개 파일** · **2,400,426자** · 추정 **약 1,560,393 토큰**
 - **경고**: `해시 고정(validate-plan)` 문서는 1바이트도 수정·이동하면 안 되며, `링크·참조 검사(validate-plan)` 및 `코드·시험 경로 참조` 문서도 기존 경로를 그대로 유지해야 합니다.
 
 ## 분류별 요약
 
 | 분류 | 파일 수 | 글자 수 | 추정 토큰 |
 | --- | ---: | ---: | ---: |
-| 01. 진입·규약 및 LLM Wiki | 35 | 169,946 | 110,482 |
-| 02. 리뉴얼 현행 기준 (PRD보다 우선) | 92 | 795,296 | 516,988 |
+| 01. 진입·규약 및 LLM Wiki | 35 | 172,460 | 112,116 |
+| 02. 리뉴얼 현행 기준 (PRD보다 우선) | 103 | 1,085,680 | 705,741 |
 | 03. 호스팅·배포·운영 기준 | 3 | 36,412 | 23,669 |
 | 04. 문제은행 CR-1000 공동검수 | 6 | 201,954 | 131,272 |
 | 05. 제작 PRD v0.5 및 계약 기준 | 6 | 143,424 | 93,229 |
@@ -34,7 +34,7 @@ generated_by: tools/wiki/gen.mjs
 | [AGENTS.md](../AGENTS.md) | 현행 활성 | Reference / Navigation | - | 9 | 4,085 |
 | [CLAUDE.md](../CLAUDE.md) | 현행 활성 | Reference / Navigation | - | 1 | 211 |
 | [docs/READ_FIRST.md](../docs/READ_FIRST.md) | 현행 활성 | Reference / Navigation | 링크·참조 검사(validate-plan) | 1 | 1,275 |
-| [docs/README.md](../docs/README.md) | 현행 활성 | Reference / Navigation | - | 9 | 4,531 |
+| [docs/README.md](../docs/README.md) | 현행 활성 | Reference / Navigation | - | 9 | 4,534 |
 | [docs/WIKI_PLAN.md](../docs/WIKI_PLAN.md) | 현행 활성 | Reference / Navigation | - | 8 | 11,851 |
 | [docs/WIKI_PRD.md](../docs/WIKI_PRD.md) | 현행 활성 | Reference / Navigation | - | 11 | 9,115 |
 | [README.md](../README.md) | 현행 활성 | Reference / Navigation | 링크·참조 검사(validate-plan) | 5 | 2,917 |
@@ -42,17 +42,17 @@ generated_by: tools/wiki/gen.mjs
 | [wiki/_inbox/2026-11-25-antigravity-브라우저-fps저사양-계측은-일반-우선순위접속-0명-조건--8f2258.md](../wiki/_inbox/2026-11-25-antigravity-브라우저-fps저사양-계측은-일반-우선순위접속-0명-조건--8f2258.md) | 현행 활성 | Reference / Navigation | - | 1 | 769 |
 | [wiki/_inbox/2026-11-25-antigravity-이미지-생성-한도429-대비-예약-및-작업-전환-e14595.md](../wiki/_inbox/2026-11-25-antigravity-이미지-생성-한도429-대비-예약-및-작업-전환-e14595.md) | 현행 활성 | Reference / Navigation | - | 1 | 717 |
 | [wiki/_inbox/2026-11-30-agent-r6-공용-지형에서-ctxmapgrade-대신-resolv-eb9206.md](../wiki/_inbox/2026-11-30-agent-r6-공용-지형에서-ctxmapgrade-대신-resolv-eb9206.md) | 현행 활성 | Reference / Navigation | - | 1 | 779 |
-| [wiki/codemap.md](../wiki/codemap.md) | 현행 활성 | Reference / Navigation | - | 15 | 14,252 |
-| [wiki/commands.md](../wiki/commands.md) | 현행 활성 | Reference / Navigation | - | 3 | 6,343 |
-| [wiki/concepts/architecture-and-layers.md](../wiki/concepts/architecture-and-layers.md) | 현행 활성 | Explanation | - | 5 | 4,582 |
+| [wiki/codemap.md](../wiki/codemap.md) | 현행 활성 | Reference / Navigation | - | 15 | 14,305 |
+| [wiki/commands.md](../wiki/commands.md) | 현행 활성 | Reference / Navigation | - | 3 | 6,614 |
+| [wiki/concepts/architecture-and-layers.md](../wiki/concepts/architecture-and-layers.md) | 현행 활성 | Explanation | - | 5 | 4,586 |
 | [wiki/concepts/combat-towers-and-balance.md](../wiki/concepts/combat-towers-and-balance.md) | 현행 활성 | Explanation | - | 6 | 4,449 |
 | [wiki/concepts/deploy-and-verification.md](../wiki/concepts/deploy-and-verification.md) | 현행 활성 | Explanation | - | 4 | 3,867 |
-| [wiki/concepts/persistence-and-ranking-server.md](../wiki/concepts/persistence-and-ranking-server.md) | 현행 활성 | Explanation | - | 5 | 4,216 |
-| [wiki/concepts/question-bank-and-cr1000.md](../wiki/concepts/question-bank-and-cr1000.md) | 현행 활성 | Explanation | - | 5 | 3,976 |
-| [wiki/concepts/ui-phaser-and-assets.md](../wiki/concepts/ui-phaser-and-assets.md) | 현행 활성 | Explanation | - | 6 | 6,061 |
-| [wiki/contracts.md](../wiki/contracts.md) | 현행 활성 | Reference / Navigation | - | 11 | 8,274 |
+| [wiki/concepts/persistence-and-ranking-server.md](../wiki/concepts/persistence-and-ranking-server.md) | 현행 활성 | Explanation | - | 5 | 4,588 |
+| [wiki/concepts/question-bank-and-cr1000.md](../wiki/concepts/question-bank-and-cr1000.md) | 현행 활성 | Explanation | - | 5 | 4,071 |
+| [wiki/concepts/ui-phaser-and-assets.md](../wiki/concepts/ui-phaser-and-assets.md) | 현행 활성 | Explanation | - | 6 | 6,063 |
+| [wiki/contracts.md](../wiki/contracts.md) | 현행 활성 | Reference / Navigation | - | 11 | 8,340 |
 | [wiki/decisions-index.md](../wiki/decisions-index.md) | 현행 활성 | Reference / Navigation | - | 1 | 2,901 |
-| [wiki/docs-catalog.md](../wiki/docs-catalog.md) | 현행 활성 | Reference / Navigation | - | 10 | 31,616 |
+| [wiki/docs-catalog.md](../wiki/docs-catalog.md) | 현행 활성 | Reference / Navigation | - | 10 | 33,262 |
 | [wiki/entities/tech-stack.md](../wiki/entities/tech-stack.md) | 현행 활성 | Reference / Navigation | - | 4 | 3,794 |
 | [wiki/entities/vocabulary-td.md](../wiki/entities/vocabulary-td.md) | 현행 활성 | Reference / Navigation | - | 5 | 3,523 |
 | [wiki/glossary.md](../wiki/glossary.md) | 현행 활성 | Reference / Navigation | - | 1 | 5,403 |
@@ -61,7 +61,7 @@ generated_by: tools/wiki/gen.mjs
 | [wiki/lessons/ops-and-workflow.md](../wiki/lessons/ops-and-workflow.md) | 현행 활성 | Reference / Navigation | - | 5 | 2,627 |
 | [wiki/lessons/ui-art-and-balance.md](../wiki/lessons/ui-art-and-balance.md) | 현행 활성 | Reference / Navigation | - | 5 | 2,487 |
 | [wiki/log.md](../wiki/log.md) | 현행 활성 | Reference / Navigation | - | 3 | 2,012 |
-| [wiki/projects/roadmap-and-status.md](../wiki/projects/roadmap-and-status.md) | 현행 활성 | Reference / Navigation | - | 4 | 6,358 |
+| [wiki/projects/roadmap-and-status.md](../wiki/projects/roadmap-and-status.md) | 현행 활성 | Reference / Navigation | - | 4 | 6,360 |
 | [wiki/SCHEMA.md](../wiki/SCHEMA.md) | 현행 활성 | Reference / Navigation | - | 6 | 5,453 |
 | [wiki/templates/hub.md](../wiki/templates/hub.md) | 현행 활성 | Reference / Navigation | - | 5 | 666 |
 | [wiki/templates/lesson.md](../wiki/templates/lesson.md) | 현행 활성 | Reference / Navigation | - | 2 | 957 |
@@ -101,7 +101,13 @@ generated_by: tools/wiki/gen.mjs
 | [docs/renewal/r6/PRD-r6-v2-companion.md](../docs/renewal/r6/PRD-r6-v2-companion.md) | 현행 우선 기준 | Explanation / Spec | - | 5 | 5,541 |
 | [docs/renewal/r6/PRD-r6-v2-grade-biome-ssot.md](../docs/renewal/r6/PRD-r6-v2-grade-biome-ssot.md) | 현행 우선 기준 | Explanation / Spec | - | 7 | 7,615 |
 | [docs/renewal/r6/PRD-r6-v2.md](../docs/renewal/r6/PRD-r6-v2.md) | 현행 우선 기준 | Explanation / Spec | - | 45 | 38,526 |
-| [docs/renewal/r6/PRD-r6-v3-ui-craft.md](../docs/renewal/r6/PRD-r6-v3-ui-craft.md) | 현행 우선 기준 | Explanation / Spec | - | 24 | 24,896 |
+| [docs/renewal/r6/PRD-r6-v3-ui-craft.md](../docs/renewal/r6/PRD-r6-v3-ui-craft.md) | 현행 우선 기준 | Explanation / Spec | - | 24 | 24,374 |
+| [docs/renewal/r6/PRD-r6-v4-audio-craft.md](../docs/renewal/r6/PRD-r6-v4-audio-craft.md) | 현행 우선 기준 | Explanation / Spec | - | 48 | 60,095 |
+| [docs/renewal/r6/PRD-r6-v5-beta-ux-readability.md](../docs/renewal/r6/PRD-r6-v5-beta-ux-readability.md) | 현행 우선 기준 | Explanation / Spec | - | 27 | 26,681 |
+| [docs/renewal/r6/PRD-r6-v5-pause-sanctuary.md](../docs/renewal/r6/PRD-r6-v5-pause-sanctuary.md) | 현행 우선 기준 | Explanation / Spec | - | 11 | 8,815 |
+| [docs/renewal/r6/PRD-r6-v6-monster-craft.md](../docs/renewal/r6/PRD-r6-v6-monster-craft.md) | 현행 우선 기준 | Explanation / Spec | - | 25 | 29,815 |
+| [docs/renewal/r6/PRD-r6-v7-map-craft.md](../docs/renewal/r6/PRD-r6-v7-map-craft.md) | 현행 우선 기준 | Explanation / Spec | - | 25 | 29,386 |
+| [docs/renewal/r6/PRD-r6-v8-tower-vfx-craft.md](../docs/renewal/r6/PRD-r6-v8-tower-vfx-craft.md) | 현행 우선 기준 | Explanation / Spec | - | 34 | 36,163 |
 | [docs/renewal/r6/PRD-r6.md](../docs/renewal/r6/PRD-r6.md) | 현행 우선 기준 | Explanation / Spec | - | 21 | 9,906 |
 | [docs/renewal/r6/R6_QUALITY_UPGRADE_PLAN.md](../docs/renewal/r6/R6_QUALITY_UPGRADE_PLAN.md) | 현행 우선 기준 | Explanation / Spec | - | 21 | 13,425 |
 | [docs/renewal/r6/README.md](../docs/renewal/r6/README.md) | 현행 우선 기준 | Explanation / Spec | - | 9 | 4,398 |
@@ -139,7 +145,7 @@ generated_by: tools/wiki/gen.mjs
 | [docs/renewal/r6/tech/G5-perf.md](../docs/renewal/r6/tech/G5-perf.md) | 현행 우선 기준 | Explanation / Spec | - | 5 | 4,260 |
 | [docs/renewal/r6/tech/G5-readiness.md](../docs/renewal/r6/tech/G5-readiness.md) | 현행 우선 기준 | Explanation / Spec | - | 8 | 8,249 |
 | [docs/renewal/r6/tech/G5-server.md](../docs/renewal/r6/tech/G5-server.md) | 현행 우선 기준 | Explanation / Spec | - | 8 | 6,508 |
-| [docs/renewal/r6/tech/monster-pipeline.md](../docs/renewal/r6/tech/monster-pipeline.md) | 현행 우선 기준 | Explanation / Spec | - | 14 | 24,293 |
+| [docs/renewal/r6/tech/monster-pipeline.md](../docs/renewal/r6/tech/monster-pipeline.md) | 현행 우선 기준 | Explanation / Spec | - | 14 | 24,297 |
 | [docs/renewal/r6/tech/monsters/g4-rig-fix.md](../docs/renewal/r6/tech/monsters/g4-rig-fix.md) | 현행 우선 기준 | Explanation / Spec | - | 10 | 9,222 |
 | [docs/renewal/r6/tech/towers/bastion/review.md](../docs/renewal/r6/tech/towers/bastion/review.md) | 현행 우선 기준 | Explanation / Spec | - | 3 | 1,037 |
 | [docs/renewal/r6/tech/towers/bastion/six-towers-evidence.md](../docs/renewal/r6/tech/towers/bastion/six-towers-evidence.md) | 현행 우선 기준 | Explanation / Spec | - | 3 | 6,317 |
@@ -155,7 +161,12 @@ generated_by: tools/wiki/gen.mjs
 | [docs/renewal/r6/v2/DETAILED_EXECUTION_PLAN.md](../docs/renewal/r6/v2/DETAILED_EXECUTION_PLAN.md) | 현행 우선 기준 | Explanation / Spec | - | 21 | 15,683 |
 | [docs/renewal/r6/v2/MASTER_PLAN.md](../docs/renewal/r6/v2/MASTER_PLAN.md) | 현행 우선 기준 | Explanation / Spec | - | 10 | 9,004 |
 | [docs/renewal/r6/v2/RENDERING_QUALITY_ARCHITECTURE.md](../docs/renewal/r6/v2/RENDERING_QUALITY_ARCHITECTURE.md) | 현행 우선 기준 | Explanation / Spec | - | 12 | 7,969 |
-| [docs/renewal/r6/v3/DETAILED_EXECUTION_PLAN.md](../docs/renewal/r6/v3/DETAILED_EXECUTION_PLAN.md) | 현행 우선 기준 | Explanation / Spec | - | 10 | 20,648 |
+| [docs/renewal/r6/v3/DETAILED_EXECUTION_PLAN.md](../docs/renewal/r6/v3/DETAILED_EXECUTION_PLAN.md) | 현행 우선 기준 | Explanation / Spec | - | 10 | 20,724 |
+| [docs/renewal/r6/v4/DETAILED_EXECUTION_PLAN.md](../docs/renewal/r6/v4/DETAILED_EXECUTION_PLAN.md) | 현행 우선 기준 | Explanation / Spec | - | 10 | 20,495 |
+| [docs/renewal/r6/v5/DETAILED_EXECUTION_PLAN.md](../docs/renewal/r6/v5/DETAILED_EXECUTION_PLAN.md) | 현행 우선 기준 | Explanation / Spec | - | 10 | 14,399 |
+| [docs/renewal/r6/v6/DETAILED_EXECUTION_PLAN.md](../docs/renewal/r6/v6/DETAILED_EXECUTION_PLAN.md) | 현행 우선 기준 | Explanation / Spec | - | 12 | 22,399 |
+| [docs/renewal/r6/v7/DETAILED_EXECUTION_PLAN.md](../docs/renewal/r6/v7/DETAILED_EXECUTION_PLAN.md) | 현행 우선 기준 | Explanation / Spec | - | 11 | 19,618 |
+| [docs/renewal/r6/v8/DETAILED_EXECUTION_PLAN.md](../docs/renewal/r6/v8/DETAILED_EXECUTION_PLAN.md) | 현행 우선 기준 | Explanation / Spec | - | 11 | 22,960 |
 | [docs/renewal/r6-baseline/README.md](../docs/renewal/r6-baseline/README.md) | 현행 우선 기준 | Explanation / Spec | - | 9 | 8,773 |
 | [docs/renewal/r6-direction.md](../docs/renewal/r6-direction.md) | 현행 우선 기준 | Explanation / Spec | - | 8 | 4,215 |
 | [docs/renewal/README.md](../docs/renewal/README.md) | 현행 우선 기준 | Explanation / Spec | 코드·시험 경로 참조 | 6 | 3,098 |

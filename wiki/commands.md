@@ -50,12 +50,15 @@ generated_by: tools/wiki/gen.mjs
 | `npm run wiki:delta` | 위키·문서 | - | `node tools/wiki/delta.mjs` | 다중 에이전트 무충돌 교훈 델타 파일 생성 (wiki/_inbox/) |
 | `npm run wiki:curate` | 위키·문서 | - | `node tools/wiki/curate.mjs` | 교훈 수신함 현황 보고 및 원장 병합 (--apply) |
 | `npm run wiki:hooks:install` | 위키·문서 | - | `node tools/wiki/hooks/install.mjs` | Git pre-commit / post-commit / post-merge / post-checkout 자동 동기화 훅 설치 |
+| `npm run audio:prepare-bgm` | 문제은행·콘텐츠 도구 | - | `node tools/audio/prepare-bgm.mjs` | - |
+| `npm run audio:build-sfx` | 문제은행·콘텐츠 도구 | - | `node tools/audio/build-sfx-sprite.mjs` | - |
+| `npm run audio:audit` | 문제은행·콘텐츠 도구 | - | `node tools/audio/audit-audio.mjs` | - |
 
 ## 2. `tools/` 주요 독립 CLI 스크립트
 
 | 경로 | 줄 수 | 역할 요약 |
 | --- | ---: | --- |
-| [tools/build-question-keys.mjs](../tools/build-question-keys.mjs) | 99 | 내부 실행 도구 |
+| [tools/build-question-keys.mjs](../tools/build-question-keys.mjs) | 108 | 내부 실행 도구 |
 | [tools/assets/to-webp.mjs](../tools/assets/to-webp.mjs) | 171 | PNG → WebP 변환 도구 (docs/HOSTING_IMPL_PLAN.md §2). |
 | [tools/assets/webp-compare.mjs](../tools/assets/webp-compare.mjs) | 174 | PNG\|WebP 비교판(접촉판)과 화질 수치를 만든다 |
 | [tools/content/coverage-report.mjs](../tools/content/coverage-report.mjs) | 76 | 내부 실행 도구 |

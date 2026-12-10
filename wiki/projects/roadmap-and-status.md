@@ -4,10 +4,10 @@ type: project
 title: 프로젝트 계보 및 현행 코드 실체 판정
 status: active
 updated: 2026-11-26
-verified: { commit: "3d7672b2", date: 2026-11-30 }
+verified: { commit: "64c54dac", date: 2026-12-10 }
 sources:
   - path: package.json
-    sha256: abf8b7fb181005b015354b61b6381bf89422b817574b31a879f41c0abb93fd1b
+    sha256: abc2ab0c544edbd17036de027cb2cbf44b432af1fa4d2450fcde4126b144f6a2
   - path: AGENTS.md
     sha256: "6a114bb3e7c1c01e63f75603742e3aa7811719234dc84c2471b0d045fbb26bf4"
   - path: docs/renewal/r6/PRD-r6.md
@@ -17,7 +17,7 @@ sources:
   - path: docs/renewal/r6/review/G4-towers-fix.md
     sha256: "87b41052a8a094586a2afbeb9a15a9c9a58fb17b5bf1acb6e48bc9ff893a4631"
   - path: docs/renewal/r6/tech/monster-pipeline.md
-    sha256: f8d401512a957ade873e4934494e830c5a61329d532bfbca9eafa3e6ebe9ff1f
+    sha256: "396d2baba30c2f7ebab6041e70dc2589c630417bdfe5b37b78c6c45af8c07a0f"
   - path: docs/renewal/r6/tech/G3-precheck.md
     sha256: "906225d8dbbf4156b53f4c1b771be93367f9fe4eb12995c8599b2f817b86db5e"
   - path: docs/renewal/r6/tech/G5-perf.md

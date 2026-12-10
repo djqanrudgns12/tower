@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addRecord, clearLocalHistory, db, enqueueRunSync, listPendingRunSyncs, listRecords, resetDbConnection, type RunRecord } from '../../../src/persistence/db';
-import { buildLocalRanking, fetchInitialTelemetry, fetchRanking, flushPendingRunSyncs, reportRunStarted } from '../../../src/persistence/lobbyClient';
+import { buildLocalRanking, fetchInitialTelemetry, fetchRanking, flushPendingRunSyncs, queueAndFlushCompletedRun, reportRunStarted } from '../../../src/persistence/lobbyClient';
 import { getPublicRecordNotice, setPublicRecordNotice } from '../../../src/persistence/auth';
 import { loadSettings } from '../../../src/persistence/settings';
 
@@ -253,5 +253,46 @@ describe('일시 장애 동기화 보존', () => {
     vi.stubGlobal('fetch',vi.fn(async ()=>new Response('{}',{status:422})));
     await enqueueRunSync(record('permanent'),'local'); await flushPendingRunSyncs();
     expect(await listPendingRunSyncs()).toEqual([]);
+  });
+
+  it('IndexedDB가 차단된 환경에서도 인메모리 큐를 통해 서버 랭킹에 정상 등록한다', async () => {
+    await resetDbConnection();
+    vi.stubGlobal('indexedDB', undefined);
+    const fetchSpy = vi.fn(async (url: string) => {
+      if (url.endsWith('/v1/runs/start')) return new Response('{"counted":true}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response('{"ok":true,"status":"recorded"}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    const runId = '33333333-3333-4333-8333-333333333333';
+    const outcome = await queueAndFlushCompletedRun(record(runId), 'local', { requireLocalRecord: false });
+    expect(outcome).toBe('synced');
+    expect(fetchSpy.mock.calls.map(([u]) => u)).toEqual([`${API}/v1/runs/start`, `${API}/v1/runs/submit`]);
+    vi.unstubAllGlobals();
+    await resetDbConnection();
+  });
+
+  it('판 시작 시 일시 장애로 시작 티켓을 못 받아도 종료 시 시작 티켓을 재확보한 뒤 제출한다', async () => {
+    const runId = '44444444-4444-4444-8444-444444444444';
+    const r = record(runId);
+    await addRecord(r);
+    let startAttempts = 0;
+    const called: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      called.push(url);
+      if (url.endsWith('/v1/runs/start')) {
+        startAttempts += 1;
+        if (startAttempts === 1) return new Response('{}', { status: 503 });
+        return new Response('{"counted":true}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response('{"ok":true,"status":"recorded"}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+    await reportRunStarted(runId, 'local', { maxWaitMs: 50 });
+    const outcome = await queueAndFlushCompletedRun(r, 'local');
+    expect(outcome).toBe('synced');
+    expect(called).toEqual([
+      `${API}/v1/runs/start`,
+      `${API}/v1/runs/start`,
+      `${API}/v1/runs/submit`,
+    ]);
   });
 });

@@ -4,6 +4,7 @@ import type { GameContext } from '../domain/context';
 import { buildPath } from '../domain/geometry';
 import { advanceTick, applyCommand, createRun, type Command } from '../domain/run';
 import type { RunState } from '../domain/types';
+import { generateUuidV4 } from '../persistence/uuid';
 import { RunController } from './RunController';
 
 // 개발 빌드 전용 맵 미리보기(R3 P3, docs/renewal/prd-r3-phases.md §5.4).
@@ -96,7 +97,7 @@ export async function startMapPreview(req: MapPreviewRequest, playerId: string):
   const ctx: GameContext = { ...base, map, path: buildPath(map) };
   const { bank } = gradeContent(3);
   const s = createRun(ctx, {
-    runId: `preview-${map.id}-${crypto.randomUUID()}`, playerId, nickname: '미리보기', grade: map.grade, difficulty: 'Normal', mapId: map.id, seed: PREVIEW_SEED,
+    runId: `preview-${map.id}-${generateUuidV4()}`, playerId, nickname: '미리보기', grade: map.grade, difficulty: 'Normal', mapId: map.id, seed: PREVIEW_SEED,
     bankId: bank!.bankId, bankVersion: bank!.bankVersion, contentMode: 'development', availableTowers: [...PILOT_TOWERS], rankingEligibility: 'personal', createdAt: new Date().toISOString(),
   });
   if (req.towers > 0 || req.wave > 1 || req.ticks > 0) prepare(ctx, s, req);

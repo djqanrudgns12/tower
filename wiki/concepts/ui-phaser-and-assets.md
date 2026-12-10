@@ -4,18 +4,18 @@ type: hub
 title: 화면(R04 UI)·전장(Phaser/Spine)·제작 공정
 status: active
 updated: 2026-11-26
-verified: { commit: "3d7672b2", date: 2026-11-30 }
+verified: { commit: "64c54dac", date: 2026-12-10 }
 sources:
   - path: src/game/bridge.ts
-    sha256: "95c2c963bc0f6c26be93c58d9c2f88a3cd07b55af0235710350bb58ed77821d6"
+    sha256: "44d2808164217bbb79317d174e00ca8ec923854e168cf1f4afb3a245254fd55d"
   - path: src/game/r6/manifest.ts
-    sha256: "9c09e539b001571173004021b1bdb90fe4c367179672def27eed3580214fd13d"
+    sha256: "3f7d54c7a700dd988b9a4701ee741b2104359a434088f05414b445871d4b1c08"
   - path: docs/renewal/r6/map-spec.md
     sha256: "9b36b9d3b65f57ae8c17d1995e36e642a91d520f42cce302699089f9ae2e46f5"
   - path: docs/renewal/r6/tech/G2-spike.md
     sha256: "741013a9c3f010dafe49b23789095f6f36116d69412428d6ef1b4048aa76ef01"
   - path: docs/renewal/r6/tech/monster-pipeline.md
-    sha256: f8d401512a957ade873e4934494e830c5a61329d532bfbca9eafa3e6ebe9ff1f
+    sha256: "396d2baba30c2f7ebab6041e70dc2589c630417bdfe5b37b78c6c45af8c07a0f"
   - path: docs/renewal/r6/tech/G5-perf.md
     sha256: "16b0d22d3fe0532d0cfa718fb55e71e4b9fa7b650ca7ea5bdb5549b69914e452"
   - path: docs/renewal/r6/ui/system.md

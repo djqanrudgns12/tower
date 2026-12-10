@@ -112,9 +112,12 @@ export async function getAccessToken(env: ApiEnv): Promise<string | null> {
       rejectedAfterReissue.delete(env.base);
     }
     clearLegacySessions();
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    (timer as unknown as { unref?: () => void }).unref?.();
     try {
       const response = await fetch(`${env.base}/v1/device`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(8000),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: ctrl.signal,
       });
       // 429·5xx·캡티브 포털 HTML·연결 실패는 다음 기회에 다시 받는다.
       if (!response.ok) return null;
@@ -126,6 +129,7 @@ export async function getAccessToken(env: ApiEnv): Promise<string | null> {
       saveSession(env, session);
       return session.token;
     } catch { return null; }
+    finally { clearTimeout(timer); }
   })();
   try { return await pending; } finally { pending = null; }
 }

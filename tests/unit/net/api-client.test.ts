@@ -146,4 +146,41 @@ describe('새 서버 연결(VITE_API_BASE)', () => {
       [`${API}/v1/lobby-visit`, `Bearer v1.${other}.${'B'.repeat(43)}`],
     ]);
   });
+
+  it('fetchRanking은 401 응답 시 새 기기 토큰을 재발급받아 자동으로 1회 재조회한다', async () => {
+    const retryApi = 'https://retry-auth.example';
+    localStorage.setItem(`vocabulary-td.device:${retryApi}`, JSON.stringify({ deviceId: DEVICE, token: TOKEN }));
+    vi.stubEnv('VITE_API_BASE', retryApi);
+    const other = '22222222-2222-4222-8222-222222222222';
+    const freshToken = `v1.${other}.${'C'.repeat(43)}`;
+    const entry = { rank: 1, playerIdHash: 'p-1', isMe: true, nickname: '솔방울', grade: 3, difficulty: 'Normal', primaryValue: 100, secondaryLabel: '1웨이브', achievedAtIso: '2026-12-10T00:00:00.000Z' };
+    let rankCalls = 0;
+    const fetchSpy = vi.fn(async (url: string) => {
+      if (url.endsWith('/v1/device')) {
+        return new Response(JSON.stringify({ deviceId: other, token: freshToken }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      rankCalls += 1;
+      if (rankCalls === 1) return new Response('{"error":"AUTH_REQUIRED"}', { status: 401 });
+      return new Response(JSON.stringify({ entries: [entry], totalCount: 1, myEntry: entry }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    const result = await fetchRanking({ tab: 'single_score', grade: 3, difficulty: 'Normal', limit: 8, offset: 0 }, 'local', '솔방울');
+    expect(result.source).toBe('remote');
+    expect(result.entries).toHaveLength(1);
+    expect(rankCalls).toBe(2);
+  });
+
+  it('fetchRanking은 일시적 503 장애 시 자동으로 1회 재시도해 랭킹을 불러온다', async () => {
+    const entry = { rank: 1, playerIdHash: 'p-1', isMe: false, nickname: '바다별', grade: 4, difficulty: 'Hard', primaryValue: 450, secondaryLabel: '5웨이브', achievedAtIso: '2026-12-10T00:00:00.000Z' };
+    let calls = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) return new Response('{"error":"TEMP_DOWN"}', { status: 503 });
+      return new Response(JSON.stringify({ entries: [entry], totalCount: 1, myEntry: null }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+    const result = await fetchRanking({ tab: 'single_score', grade: 'all', difficulty: 'all', limit: 8, offset: 0 }, 'local', '솔방울');
+    expect(result.source).toBe('remote');
+    expect(result.totalCount).toBe(1);
+    expect(calls).toBe(2);
+  });
 });

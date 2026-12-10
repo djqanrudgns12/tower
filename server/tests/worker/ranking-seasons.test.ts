@@ -84,4 +84,32 @@ describe('공개 은행의 시즌 전환', () => {
     expect((await late.submit()).status).toBe(503);
     expect(await ranking('single_score', 4, 'Normal')).toMatchObject({ primaryValue: 105, runIds: [fresh.runId] });
   });
+
+  it('문항 은행이 새 버전으로 갱신돼도 기존 공개 은행 기록은 통합 랭킹에 남고 진행 중이던 이전 은행 판도 제출된다', async () => {
+    const { token } = await server.newDevice();
+    const now = Date.now();
+    const [q] = await rows(server.db, `SELECT q.* FROM question_keys q JOIN approved_run_conditions c USING(bank_version,grade)
+      WHERE grade=5 AND c.balance_version='2.0.0' AND active=1 LIMIT 1`);
+    const prevBank = String(q!.bank_version);
+    const oldRunId = crypto.randomUUID();
+    const inFlightRunId = crypto.randomUUID();
+    for (const rid of [oldRunId, inFlightRunId]) {
+      expect((await server.direct('/v1/runs/start', { token, now: now - 2 * MINUTE, body: { p_run_id: rid } })).status).toBe(200);
+    }
+    const baseBody = (rid: string, score: number) => submitBody(rid, {
+      p_grade: 5, p_map_id: 'garden_u', p_balance_version: '2.0.0', p_bank_version: prevBank,
+      p_correct: 5, p_wrong: 0, p_skipped: 0,
+      p_answers: Array.from({ length: 5 }, (_, i) => ({
+        encounterId: i + 1, questionId: q!.question_id, revision: q!.revision, choice: q!.correct_option, phase: 'prep', wave: 1,
+      })),
+      p_pt: score, p_ended_at: new Date(now).toISOString(),
+    });
+    expect((await server.direct('/v1/runs/submit', { token, now, body: baseBody(oldRunId, 95) })).body.status).toBe('recorded');
+
+    // 새 버전의 은행 조건이 추가 활성화돼도(기존 공개 학년 active=0 초기화 없음) 이전 은행의 기록과 진행 중 판은 유지된다.
+    await exec(server.db, "INSERT INTO approved_run_conditions (bank_version, grade, balance_version, map_id, active) VALUES ('pub-g5-next', 5, '2.0.0', 'garden_u', 1)");
+    const unified = await server.direct('/v1/leaderboard?p_tab=single_score&p_grade=0&p_difficulty=all', { token, now });
+    expect((unified.body.entries as Array<{ runIds?: string[]; primaryValue: number }>).some(e => e.runIds?.includes(oldRunId))).toBe(true);
+    expect((await server.direct('/v1/runs/submit', { token, now, body: baseBody(inFlightRunId, 105) })).body.status).toBe('recorded');
+  });
 });

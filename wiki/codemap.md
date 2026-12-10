@@ -25,15 +25,15 @@ generated_by: tools/wiki/gen.mjs
 | --- | ---: | ---: | --- |
 | `src/domain` | 21 | 3,960 | 30Hz 고정 틱 전투·경제·징집·보물·퀴즈·시드 PRNG 순수 도메인 |
 | `src/contracts` | 8 | 1,543 | 밸런스·맵·문제은행·초안·로비·원화 manifest Zod 런타임 계약 |
-| `src/content` | 4 | 485 | 학년별 문제은행 지연 로더·의미 검사·철회 목록 적용 |
-| `src/application` | 12 | 2,087 | RunController(유일한 상태 작성자)·세션·로비·NEIS·QA 장면 상태 |
-| `src/persistence` | 5 | 1,608 | IndexedDB 로컬 기록·오답 노트·기기 인증·서버 동기화 큐 |
-| `src/game` | 30 | 6,688 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
-| `src/ui` | 77 | 13,851 | React 19 화면(홈·새 게임·전투 HUD/카드·오답 노트·설명서·결과) 및 오디오 |
-| `server/src` | 14 | 1,706 | Cloudflare Workers + D1 기기 발급·판 재채점·통합 랭킹·일일 정리 서버 |
+| `src/content` | 4 | 542 | 학년별 문제은행 지연 로더·의미 검사·철회 목록 적용 |
+| `src/application` | 13 | 2,164 | RunController(유일한 상태 작성자)·세션·로비·NEIS·QA 장면 상태 |
+| `src/persistence` | 5 | 1,752 | IndexedDB 로컬 기록·오답 노트·기기 인증·서버 동기화 큐 |
+| `src/game` | 31 | 9,259 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
+| `src/ui` | 90 | 18,250 | React 19 화면(홈·새 게임·전투 HUD/카드·오답 노트·설명서·결과) 및 오디오 |
+| `server/src` | 15 | 1,891 | Cloudflare Workers + D1 기기 발급·판 재채점·통합 랭킹·일일 정리 서버 |
 | `tools/content & orchestrate` | 20 | 4,980 | 공개 은행 컴파일러·학년 띠 공유·CR-1000 다중 모델 공동검수 및 commit-lock |
 | `tools/sim, qa & assets` | 14 | 3,542 | 밸런스 봇 시뮬레이터·관문 평가기·성능/장면 QA·WebP 알파 보존 변환기 |
-| `tests/unit & e2e` | 143 | 25,008 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
+| `tests/unit & e2e` | 163 | 28,360 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
 
 ## 3. 영역별 대표 진입 모듈
 
@@ -67,8 +67,8 @@ generated_by: tools/wiki/gen.mjs
 
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
-| [src/content/lint.ts](../src/content/lint.ts) | 232 | `LintInput`, `lintQuestion`, `lintBatchStrict`, `loadOf`, `lintBatchForGrade` | - |
-| [src/content/index.ts](../src/content/index.ts) | 150 | `BALANCE`, `MAPS`, `DEFAULTS`, `PILOT_TOWERS`, `RETRACTIONS` | - |
+| [src/content/lint.ts](../src/content/lint.ts) | 284 | `LintInput`, `lintQuestion`, `lintBatchStrict`, `loadOf`, `lintBatchForGrade` | - |
+| [src/content/index.ts](../src/content/index.ts) | 155 | `BALANCE`, `MAPS`, `DEFAULTS`, `PILOT_TOWERS`, `RETRACTIONS` | - |
 | [src/content/theme/index.ts](../src/content/theme/index.ts) | 54 | `loadR6Theme` | - |
 | [src/content/gradeLoader.ts](../src/content/gradeLoader.ts) | 49 | `GradeLoadState`, `BankLoader`, `createGradeLoader` | - |
 
@@ -77,49 +77,49 @@ generated_by: tools/wiki/gen.mjs
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
 | [src/application/lobby.ts](../src/application/lobby.ts) | 828 | `subscribeRecordSharing`, `fnv1a32`, `loadAllStudyCards`, `pickRandomInitialStudyIndex`, `selectDailySteleCards` | - |
-| [src/application/RunController.ts](../src/application/RunController.ts) | 361 | `TICK_MS`, `USER_CLEARABLE`, `RunControllerOptions`, `RunSaveStatus`, `RunController` | - |
+| [src/application/RunController.ts](../src/application/RunController.ts) | 380 | `TICK_MS`, `USER_CLEARABLE`, `RunControllerOptions`, `RunSaveStatus`, `RunController` | - |
+| [src/application/view.ts](../src/application/view.ts) | 190 | `QuestionView`, `TowerView`, `QuestionStakesView`, `LastCorrectReview`, `GameView` | - |
 | [src/application/neis.ts](../src/application/neis.ts) | 182 | `NeisSchool`, `SearchOptions`, `searchNeisSchools` | NEIS(교육부 나이스) 오픈 API 학교 정보 연동 서비스. |
-| [src/application/view.ts](../src/application/view.ts) | 157 | `QuestionView`, `TowerView`, `QuestionStakesView`, `GameView`, `Notice` | - |
 | [src/application/entryUrl.ts](../src/application/entryUrl.ts) | 144 | `ParsedEntryUrl`, `parseEntrySearchParams`, `consumeEntryUrlPatch`, `buildClassroomShareUrl`, `detectInAppBrowser` | - |
-| [src/application/session.ts](../src/application/session.ts) | 113 | `StartResult`, `startNewRun`, `bestWaveOf`, `bestWaveFor`, `reviewNoteItems` | - |
-| [src/application/mapPreview.ts](../src/application/mapPreview.ts) | 111 | `PREVIEW_PARAM`, `SAMPLE_TOWERS`, `MapPreviewRequest`, `parseMapPreview`, `startMapPreview` | - |
+| [src/application/session.ts](../src/application/session.ts) | 115 | `StartResult`, `startNewRun`, `bestWaveOf`, `bestWaveFor`, `reviewNoteItems` | - |
+| [src/application/mapPreview.ts](../src/application/mapPreview.ts) | 112 | `PREVIEW_PARAM`, `SAMPLE_TOWERS`, `MapPreviewRequest`, `parseMapPreview`, `startMapPreview` | - |
 | [src/application/balanceSession.ts](../src/application/balanceSession.ts) | 64 | `LocalBalanceVersion`, `getR6Battle`, `localBalanceContext`, `localBalanceSession` | - |
 
 ### src/persistence
 
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
-| [src/persistence/lobbyClient.ts](../src/persistence/lobbyClient.ts) | 815 | `subscribeRankingSync`, `buildLocalRanking`, `fetchRanking`, `computeLocalPlayCounts`, `fetchInitialTelemetry` | - |
-| [src/persistence/db.ts](../src/persistence/db.ts) | 260 | `RunRecord`, `RunAnswer`, `PendingRunSync`, `QuestionHistory`, `db` | - |
+| [src/persistence/lobbyClient.ts](../src/persistence/lobbyClient.ts) | 946 | `subscribeRankingSync`, `isRunSyncPending`, `buildLocalRanking`, `fetchRanking`, `computeLocalPlayCounts` | - |
+| [src/persistence/db.ts](../src/persistence/db.ts) | 267 | `RunRecord`, `RunAnswer`, `PendingRunSync`, `QuestionHistory`, `db` | - |
 | [src/persistence/reviewNote.ts](../src/persistence/reviewNote.ts) | 218 | `REVIEW_NOTE_KEY`, `REVIEW_NOTE_MAX`, `REVIEW_GRADUATE_CLEARS`, `ReviewNoteItem`, `ReviewNote` | - |
-| [src/persistence/settings.ts](../src/persistence/settings.ts) | 184 | `FontScale`, `MotionMode`, `VolumeStepBgm`, `VolumeStepSfx`, `BGM_STEPS` | 환경설정은 기기에 따로 저장하며 전투 판정에 영향을 주지 않는다(PRD §2, §17.1). |
-| [src/persistence/auth.ts](../src/persistence/auth.ts) | 131 | `ApiEnv`, `PublicRecordNotice`, `getPublicRecordNotice`, `subscribePublicRecordNotice`, `setPublicRecordNotice` | 기록·랭킹 서버(server/, Cloudflare Workers) 주소. |
+| [src/persistence/settings.ts](../src/persistence/settings.ts) | 186 | `FontScale`, `MotionMode`, `VolumeStepBgm`, `VolumeStepSfx`, `BGM_STEPS` | - |
+| [src/persistence/auth.ts](../src/persistence/auth.ts) | 135 | `ApiEnv`, `PublicRecordNotice`, `getPublicRecordNotice`, `subscribePublicRecordNotice`, `setPublicRecordNotice` | 기록·랭킹 서버(server/, Cloudflare Workers) 주소. |
 
 ### src/game
 
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
-| [src/game/r6/CombatVfx.ts](../src/game/r6/CombatVfx.ts) | 598 | `R6CombatVfx` | - |
-| [src/game/layers/EnemyLayer.ts](../src/game/layers/EnemyLayer.ts) | 552 | `EnemyLayer` | - |
-| [src/game/layers/EffectLayer.ts](../src/game/layers/EffectLayer.ts) | 479 | `EffectLayer` | - |
-| [src/game/art.ts](../src/game/art.ts) | 448 | `PALETTE`, `rand01`, `isTreeCell`, `GroundSkip`, `GROUND_ART` | - |
-| [src/game/layers/GroundLayer.ts](../src/game/layers/GroundLayer.ts) | 440 | `GroundLayer` | - |
-| [src/game/r6/enemyDisplay.ts](../src/game/r6/enemyDisplay.ts) | 388 | `OutlineStyle`, `r6OutlineStyle`, `r6EnemyStridePx`, `r6WalkTimeScale`, `TurnStepResult` | - |
-| [src/game/r6/BattleAssets.ts](../src/game/r6/BattleAssets.ts) | 375 | `R6_GROUND_KEY`, `R6_PAD_KEY`, `R6_GATE_BACK_KEY`, `R6_GATE_FRONT_KEY`, `R6_AURA_KEY` | - |
-| [src/game/layers/TowerLayer.ts](../src/game/layers/TowerLayer.ts) | 369 | `TowerLayer` | - |
+| [src/game/r6/CombatVfx.ts](../src/game/r6/CombatVfx.ts) | 1170 | `VFX_POOL_SIZE`, `VFX_FRAMES`, `VfxFrame`, `IndexPool`, `ensureVfxAtlas` | - |
+| [src/game/layers/EnemyLayer.ts](../src/game/layers/EnemyLayer.ts) | 988 | `EnemyLayer` | - |
+| [src/game/r6/TowerPlayback.ts](../src/game/r6/TowerPlayback.ts) | 699 | `TOWER_TURN_PROFILES`, `wrapAngle`, `bearingAngleOf`, `directionAngle`, `stepTowerAngle` | - |
+| [src/game/layers/GroundLayer.ts](../src/game/layers/GroundLayer.ts) | 661 | `GroundLayer` | - |
+| [src/game/r6/BattleAssets.ts](../src/game/r6/BattleAssets.ts) | 657 | `R6_GROUND_KEY`, `R6_PAD_KEY`, `R6_GATE_BACK_KEY`, `R6_GATE_FRONT_KEY`, `R6_AURA_KEY` | - |
+| [src/game/layers/EffectLayer.ts](../src/game/layers/EffectLayer.ts) | 537 | `EffectLayer` | - |
+| [src/game/layers/TowerLayer.ts](../src/game/layers/TowerLayer.ts) | 494 | `TowerLayer` | - |
+| [src/game/r6/enemyDisplay.ts](../src/game/r6/enemyDisplay.ts) | 468 | `OutlineStyle`, `r6OutlineStyle`, `r6EnemyStridePx`, `r6WalkTimeScale`, `TurnStepResult` | - |
 
 ### src/ui
 
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
-| [src/ui/game/GameScreen.tsx](../src/ui/game/GameScreen.tsx) | 1027 | `GameScreen` | - |
+| [src/ui/audio/sound.ts](../src/ui/audio/sound.ts) | 1383 | `AudioConfig`, `UiSfx`, `Sfx`, `Voice`, `admit` | - |
+| [src/ui/game/GameScreen.tsx](../src/ui/game/GameScreen.tsx) | 1070 | `GameScreen` | - |
 | [src/ui/screens/home/MiniStageCanvas.tsx](../src/ui/screens/home/MiniStageCanvas.tsx) | 718 | `DemoEnemy`, `DemoProjectile`, `StageDemoSnapshot`, `sampleStageDemo`, `MiniStageCanvas` | - |
+| [src/ui/audio/bgmManifest.ts](../src/ui/audio/bgmManifest.ts) | 582 | `AppAudioScreen`, `BgmTrackId`, `AmbientId`, `CreditDisplayRule`, `BgmTrackMeta` | - |
+| [src/ui/audio/bgmStreamer.ts](../src/ui/audio/bgmStreamer.ts) | 577 | `BgmEngineMode`, `selectStreamExtension`, `StreamerCallbacks`, `BgmStreamer` | - |
 | [src/ui/screens/guide/guideModel.ts](../src/ui/screens/guide/guideModel.ts) | 560 | `GUIDE_CHAPTER_IDS`, `GuideChapterId`, `GuideRowIconId`, `GuideSummaryRow`, `GuideChapterSpec` | - |
 | [src/ui/screens/home/RankingBoard.tsx](../src/ui/screens/home/RankingBoard.tsx) | 516 | `TAB_LABELS`, `formatPrimaryMetric`, `formatRankingSubLabel`, `formatPodiumMeta`, `avatarForNickname` | - |
 | [src/ui/screens/home/terrainBaker.ts](../src/ui/screens/home/terrainBaker.ts) | 501 | `TonePool`, `SplineSample`, `ArcSample`, `hash2d`, `lowFreqNoise` | - |
-| [src/ui/audio/sound.ts](../src/ui/audio/sound.ts) | 500 | `AudioConfig`, `Sfx`, `Voice`, `admit`, `sfxFor` | - |
-| [src/ui/utils/qr.ts](../src/ui/utils/qr.ts) | 452 | `canEncodeQr`, `encodeQrMatrix`, `qrMatrixToSvgPath` | 외부 의존성 없는 순수 TypeScript ISO/IEC 18004 QR 코드 행렬 생성기 (Byte 모드 · 오류 복원 수준 M · 버전 1~10). |
-| [src/ui/kit/index.tsx](../src/ui/kit/index.tsx) | 422 | `Button`, `IconButton`, `Card`, `Panel`, `Badge` | - |
 
 ### server/src
 
@@ -128,11 +128,11 @@ generated_by: tools/wiki/gen.mjs
 | [server/src/handlers.ts](../server/src/handlers.ts) | 420 | `Context`, `healthCheck`, `searchSchools`, `issueDevice`, `recordLobbyVisit` | 엔드포인트 판단. |
 | [server/src/store.ts](../server/src/store.ts) | 290 | `VERIFIED_LEVEL`, `RateLimit`, `DEVICE_RATE_LIMITS`, `RateAction`, `IP_RATE_LIMITS` | 요청마다 |
 | [server/src/validate.ts](../server/src/validate.ts) | 234 | `MAX_ANSWERS_JSON_BYTES`, `MAX_ANSWERS`, `parseRunId`, `parseTimestamp`, `SubmitClaim` | - |
+| [server/src/audio.ts](../server/src/audio.ts) | 179 | `R2Range`, `R2ObjectLike`, `R2BucketLike`, `AudioEnv`, `handleAudioRequest` | - |
 | [server/src/ranking-cache.ts](../server/src/ranking-cache.ts) | 115 | `CacheLike`, `CacheScope`, `RankingCache`, `cacheSeconds` | 랭킹 응답 캐시(Workers Cache API, 거점별). |
-| [server/src/app.ts](../server/src/app.ts) | 100 | `Env`, `Deps`, `handleRequest`, `runScheduledCleanup` | - |
+| [server/src/app.ts](../server/src/app.ts) | 106 | `Env`, `Deps`, `handleRequest`, `runScheduledCleanup` | - |
 | [server/src/http.ts](../server/src/http.ts) | 100 | `BODY_LIMIT_SMALL`, `BODY_LIMIT_SUBMIT`, `PREFLIGHT_MAX_AGE_SECONDS`, `HttpError`, `parseAllowedOrigins` | 응답 모양·CORS·요청 본문 크기 제한. |
 | [server/src/graphemes.ts](../server/src/graphemes.ts) | 99 | `countGraphemes` | 사용자 인식 문자 수(UAX #29, Unicode 17.0). |
-| [server/src/crypto.ts](../server/src/crypto.ts) | 98 | `KEY_LABELS`, `MIN_SALT_LENGTH`, `ServerKeys`, `isUsableSalt`, `deriveKeys` | 비밀값은 PLAYER_SALT 하나다. |
 
 ### tools/content & orchestrate
 

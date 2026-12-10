@@ -4,11 +4,13 @@ import { isRankableRun } from '../contracts/lobby';
 import { NumericLimitError } from '../domain/num';
 import { advanceTick, applyCommand, type Command, type CommandResult } from '../domain/run';
 import type { PauseReason, RunState } from '../domain/types';
-import { addRecord, getPendingRunSync, type RunRecord } from '../persistence/db';
+import { readApiEnv } from '../persistence/auth';
+import { addRecord, type RunRecord } from '../persistence/db';
 import {
   cancelRunStartRetry,
   flushPendingRunSyncs,
   getRejectionMessage,
+  isRunSyncPending,
   queueAndFlushCompletedRun,
 } from '../persistence/lobbyClient';
 import { recordFinishedRun, type ReviewDelta } from '../persistence/reviewNote';
@@ -93,7 +95,7 @@ export class RunController {
         this.saveRejectMessage = msg;
         this.setSaveStatus('rejected');
       } else {
-        const still = await getPendingRunSync(this.s.config.runId).catch(() => undefined);
+        const still = await isRunSyncPending(this.s.config.runId).catch(() => false);
         this.setSaveStatus(still ? 'pending' : 'synced');
       }
     }
@@ -312,7 +314,6 @@ export class RunController {
       this.publish([]);
       return;
     }
-    cancelRunStartRetry(s.config.runId);
     this.completedRecord = { record, localSaved: false };
     this.publish([]);
     void this.persistCompletedRecord();
@@ -328,17 +329,34 @@ export class RunController {
     const completed = this.completedRecord;
     if (!completed) return;
     this.setSaveStatus('saving');
-    try {
-      if (!completed.localSaved) {
+    let localError: unknown = null;
+    if (!completed.localSaved) {
+      try {
         await addRecord(completed.record);
         completed.localSaved = true;
+      } catch (error) {
+        localError = error;
       }
+    }
+    if (completed.localSaved) {
       this.setSaveStatus('saved');
-      if (!isRankableRun(completed.record)) {
+    }
+    if (!isRankableRun(completed.record)) {
+      if (localError) {
+        this.setSaveStatus('failed');
+      } else {
         this.completedRecord = null;
-        return;
       }
-      const outcome = await queueAndFlushCompletedRun(completed.record, this.s.config.playerId);
+      return;
+    }
+    if (localError && !readApiEnv()) {
+      this.setSaveStatus('failed');
+      return;
+    }
+    try {
+      const outcome = completed.localSaved
+        ? await queueAndFlushCompletedRun(completed.record, this.s.config.playerId)
+        : await queueAndFlushCompletedRun(completed.record, this.s.config.playerId, { requireLocalRecord: false });
       if (outcome === 'synced') this.setSaveStatus('synced');
       else if (outcome === 'pending') this.setSaveStatus('pending');
       else if (outcome === 'rejected') {

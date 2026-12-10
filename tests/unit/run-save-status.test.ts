@@ -181,4 +181,21 @@ describe('완주 기록 저장 상태', () => {
     expect(await listRecords()).toEqual([]);
     expect(await listPendingRunSyncs()).toEqual([]);
   });
+
+  it('서버 연동 환경에서는 로컬 IndexedDB 저장이 실패해도 서버 랭킹 등록(synced)은 완료된다', async () => {
+    const api = 'https://api.example';
+    const device = '459d7cbc-0b34-4e94-82a5-26fe45038796';
+    localStorage.setItem(`vocabulary-td.device:${api}`, JSON.stringify({ deviceId: device, token: `v1.${device}.${'A'.repeat(43)}` }));
+    vi.stubEnv('VITE_API_BASE', api);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true, counted: true }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })));
+
+    abortAfterPut('questionHistory');
+    const controller = finishRun();
+    await vi.waitFor(() => expect(controller.getSaveStatus()).toBe('synced'));
+    expect(await listRecords()).toEqual([]);
+    expect(await listPendingRunSyncs()).toEqual([]);
+  });
 });

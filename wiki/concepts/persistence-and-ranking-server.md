@@ -4,12 +4,12 @@ type: hub
 title: 로컬 저장(IndexedDB) 및 기록·랭킹 서버(Workers/D1)
 status: active
 updated: 2026-11-25
-verified: { commit: "3d7672b2", date: 2026-11-30 }
+verified: { commit: "64c54dac", date: 2026-12-10 }
 sources:
   - path: src/persistence/reviewNote.ts
     sha256: "729abb95daffa0b758340070f97fd326647b7e00f7d23f1e0eb34734e6fcad41"
   - path: server/wrangler.toml
-    sha256: "37a0e1c6461d48846c233b2d02bb282723a8c39c19468f214e2963f58ba161e2"
+    sha256: "19ac31d213ff267ae88c66436144f9e51c9f56af97d091e3da8660aa16ac7087"
   - path: server/migrations/0001_init.sql
     sha256: "071a8e211e35bc76c762b12986cf7b0e8f1c5a4fb9411e2830125bf50e881cc2"
   - path: server/migrations/0004_ranking_seasons.sql
@@ -30,12 +30,12 @@ sources:
 
 - **IndexedDB 저장소** ([db.ts](../../src/persistence/db.ts)): 최고 기록, 판별 요약(`balanceVersion` 포함), 설정([settings.ts](../../src/persistence/settings.ts): `lightTheme`·`lightGraphics` 포함), 미전송 제출 큐를 영속화한다.
 - **오답 노트** ([reviewNote.ts](../../src/persistence/reviewNote.ts)): 판 도중 틀렸거나 ‘모르겠어요’를 선택한 문항을 누적 기록해 홈 오답 노트에서 복습한다.
-- **항상 서버 랭킹 연동 및 3탭 통합** ([lobbyClient.ts](../../src/persistence/lobbyClient.ts), [lobby.ts](../../src/contracts/lobby.ts)): 동의 모달을 없애고 서버 기록 연동을 기본(Always-On)으로 통일했다. 홈·전체 랭킹 모두 3탭(`최고 점수`·`최고 웨이브`·`내 기록`)과 학년(`전체`·3~6학년)·난이도(`전체`·4단계) 통합 필터를 제공하며(시즌·주간·랭킹 점수 탭 폐지), API 오류 시 가짜 로컬 순위 대신 `remote_error`와 재시도 UI를 표시한다.
+- **항상 서버 랭킹 연동 및 전 환경 등록 안정화** ([lobbyClient.ts](../../src/persistence/lobbyClient.ts), [RunController.ts](../../src/application/RunController.ts), [auth.ts](../../src/persistence/auth.ts), [uuid.ts](../../src/persistence/uuid.ts)): 동의 모달을 없애고 서버 기록 연동을 기본(Always-On)으로 통일했다. IndexedDB가 차단된 환경에서도 인메모리 대기 큐로 제출을 이어가며, 판 시작 알림(`reportRunStarted`)은 종료 직전 `ensureRunStarted`까지 유지하고 401·일시 5xx 재시도와 `generateUuidV4`/`AbortController` 구형 브라우저 폴백을 갖췄다. 홈·전체 랭킹 모두 3탭(`최고 점수`·`최고 웨이브`·`내 기록`)과 학년(`전체`·3~6학년)·난이도(`전체`·4단계) 통합 필터를 제공하며, API 오류 시 가짜 로컬 순위 대신 `remote_error`와 재시도 UI를 표시한다.
 
 ## 2. 기록·랭킹 서버 아키텍처 (`server/` · `DEC-08`)
 
-- **단일 도메인 및 비밀값 분리** ([wrangler.toml](../../server/wrangler.toml)):
-  - 운영 주소는 `https://voca-api.ssamuniverse.com` 하나뿐이며, WAF·거점 캐시 우회를 막기 위해 `workers_dev = false`로 고정한다(`L-TD-202`).
+- **단일 도메인·허용 출처 및 비밀값 분리** ([wrangler.toml](../../server/wrangler.toml)):
+  - API 주소는 `https://voca-api.ssamuniverse.com` 하나뿐이며, WAF·거점 캐시 우회를 막기 위해 `workers_dev = false`로 고정한다(`L-TD-202`). `ALLOWED_ORIGINS`는 `voca.ssamuniverse.com`·`www.voca.ssamuniverse.com`·`djqanrudgns12.github.io`를 허용한다.
   - 유일한 비밀값 `PLAYER_SALT`는 기기 토큰 HMAC 서명에만 쓰며 저장소·대화·시험 코드에 절대 적지 않는다(로컬은 `server/.dev.vars`).
 - **HTTP 엔드포인트 8종** ([app.ts](../../server/src/app.ts)):
   1. `GET /v1/health` (무인증, 상태 확인) · 2. `GET /v1/schools` (무인증, NEIS 학교 검색) · 3. `POST /v1/device` (익명 기기 ID·`Bearer` 토큰 발급) · 4. `POST /v1/lobby-visit` (로비 방문·접속 수) · 5. `POST /v1/runs/start` (판 시작 티켓 발급) · 6. `POST /v1/runs/submit` (`question_keys` 대조 **서버 재채점 `question_regraded_combat_bounded`**) · 7. `GET /v1/leaderboard` (랭킹 조회, 거점 캐시 20초 및 제출 직후 `fresh` 우회) · 8. `GET /v1/my-runs` (내 기기 서버 제출 판 조회).
