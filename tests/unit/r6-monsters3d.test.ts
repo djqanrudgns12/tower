@@ -11,6 +11,7 @@ import {
   monster3dWalkFrame,
   MONSTER3D_HI_BUDGET,
   monster3dPortrait,
+  monster3dWavePlan,
   pickMonster3dDensity,
   pickWaveMonster3dDensity,
 } from '../../src/game/r6/monsters3d';
@@ -128,5 +129,19 @@ describe('3D 몬스터 VRAM 예산·초상화', () => {
       expect(createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, portrait.hash.length), id).toBe(portrait.hash);
       expect(monster3dPortrait(id)).toBe(portrait.image);
     }
+  });
+});
+
+describe('3D 종족 웨이브 적재 계획', () => {
+  it('개체가 모두 3D면 Spine을 건너뛰고, 대장이 있으면 호위 개체를 함께 싣는다', () => {
+    const three = monster3dEntities().filter(id => id.startsWith('machine-'));
+    expect(three.length).toBeGreaterThan(0);
+    expect(monster3dWavePlan('machine', [three[0]!])).toEqual({ load3d: [three[0]!], skipSpine: true });
+    // 3D가 아닌 개체(옛 판 대장 등)가 섞이면 Spine이 필요하다.
+    const plan = monster3dWavePlan('machine', [three[0]!, 'machine-boss-t9']);
+    expect(plan.skipSpine).toBe(false);
+    expect(plan.load3d).toContain('machine-infantry-t1');
+    expect(monster3dWavePlan('machine', [undefined]).skipSpine).toBe(false);
+    expect(monster3dWavePlan('machine', []).skipSpine).toBe(false);
   });
 });

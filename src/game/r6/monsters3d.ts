@@ -132,3 +132,27 @@ export function pickWaveMonster3dDensity(
   const total = metas.reduce((sum, m) => sum + monster3dVram(m, 'hi'), 0);
   return total <= budget ? 'hi' : 'lo';
 }
+
+/**
+ * 한 종족의 웨이브 개체 중 3D로 실을 것과, 옛 Spine 아틀라스·리그를 건너뛸 수 있는지.
+ * 대장은 체력 문턱마다 `<종족>-infantry-t1` 호위를 부르므로 그 개체도 함께 싣고, 그것까지 3D여야 Spine을 건너뛴다.
+ * 개체 id가 없는 적(옛 판)이 하나라도 있으면 Spine이 필요하다.
+ */
+export function monster3dWavePlan(
+  species: string,
+  entityIds: ReadonlyArray<string | undefined>,
+): { load3d: string[]; skipSpine: boolean } {
+  const wanted = new Set<string>();
+  let missing = entityIds.length === 0;
+  for (const id of entityIds) {
+    if (!id) { missing = true; continue; }
+    wanted.add(id);
+    if (id.includes('-boss-')) wanted.add(`${species}-infantry-t1`);
+  }
+  const load3d: string[] = [];
+  for (const id of wanted) {
+    if (monster3dMeta(id)) load3d.push(id);
+    else missing = true;
+  }
+  return { load3d, skipSpine: !missing };
+}
