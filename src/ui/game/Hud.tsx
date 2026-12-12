@@ -51,20 +51,33 @@ export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, r
   const waveNo = Math.max(1, view.wave);
   const { burning, lit } = streakGems(view, rule);
   const speed = `공격 속도 +${rule.attackSpeedBP / 100}%`;
-  const [gate, setGate] = useState({ hp: view.gateHp, hits: 0 });
-  if (gate.hp !== view.gateHp) setGate({ hp: view.gateHp, hits: view.gateHp < gate.hp ? gate.hits + 1 : gate.hits });
+  const [gate, setGate] = useState({ hp: view.gateHp, hits: 0, lost: 0 });
+  if (gate.hp !== view.gateHp) {
+    const lost = view.gateHp < gate.hp;
+    setGate({ hp: view.gateHp, hits: lost ? gate.hits + 1 : gate.hits, lost: lost ? gate.hp - view.gateHp : gate.lost });
+  }
+  // 골드 증감 표식(+19 / −60): 값이 바뀔 때마다 칩 위로 잠깐 떠올랐다 사라진다. 화면 읽기는 골드 칸의 aria-label이 맡는다.
+  const [goldFx, setGoldFx] = useState({ gold: view.gold, delta: 0, n: 0 });
+  if (goldFx.gold !== view.gold) setGoldFx({ gold: view.gold, delta: view.gold - goldFx.gold, n: goldFx.n + 1 });
   const phone = mode === 'S';
   const big = !phone && !compactRail;
+  const low = ratio <= 0.34;
+  // 피격 흔들림은 짝·홀 두 키프레임을 번갈아 걸어 연속으로 맞아도 다시 재생된다.
+  const hitPhase = gate.hits > 0 ? (gate.hits % 2 ? 'a' : 'b') : undefined;
 
   const gateMeter = (
-    <div className={css.gate} role="meter" aria-label="성문" aria-valuemin={0} aria-valuemax={view.gateMaxHp} aria-valuenow={view.gateHp} title="성문">
+    <div className={css.gate} role="meter" aria-label="성문" aria-valuemin={0} aria-valuemax={view.gateMaxHp} aria-valuenow={view.gateHp} title="성문"
+      data-low={(r6 && low) || undefined} data-hit={r6 && !reducedMotion ? hitPhase : undefined}>
       <BattleIcon name="gate" size={phone ? 18 : 20} />
       {r6 && !phone && <span className={css.metricLabel} aria-hidden="true">성문</span>}
       <span className={css.track}>
-        <span className={css.fill} data-low={ratio <= 0.34 || undefined} style={{ transform: `scaleX(${Math.max(0, Math.min(1, ratio))})` }} />
+        <span className={css.fill} data-low={low || undefined} style={{ transform: `scaleX(${Math.max(0, Math.min(1, ratio))})` }} />
         {gate.hits > 0 && <span key={gate.hits} className={css.hit} />}
       </span>
-      <span className={css.gateNum}>{view.gateHp}<span className={css.of}>/{view.gateMaxHp}</span></span>
+      <span className={css.gateNum}>
+        {view.gateHp}<span className={css.of}>/{view.gateMaxHp}</span>
+        {r6 && !reducedMotion && gate.hits > 0 && <span key={gate.hits} className={css.delta} data-sign="hurt" aria-hidden="true">−{gate.lost}</span>}
+      </span>
     </div>
   );
   const pause = <IconButton label="일시정지" icon={<LineIcon name="hud/pause" />} showLabel={r6 && !phone} variant="secondary" still={!phone} className={css.pause} onClick={onPause} />;
@@ -73,6 +86,11 @@ export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, r
       <BattleIcon name="coin" size={big && !r6 ? 26 : 18} />
       {r6 && !phone && <span className={css.metricLabel} aria-hidden="true">골드</span>}
       <RollingNumber ref={goldRef} value={view.gold} className={big ? css.goldBig : css.goldNum} reducedMotion={reducedMotion} />
+      {r6 && !reducedMotion && goldFx.n > 0 && goldFx.delta !== 0 && (
+        <span key={goldFx.n} className={css.delta} data-sign={goldFx.delta > 0 ? 'gain' : 'spend'} aria-hidden="true">
+          {goldFx.delta > 0 ? '+' : '−'}{fmtNumber(Math.abs(goldFx.delta))}
+        </span>
+      )}
     </span>
   );
   const best = bestLine(bestWave, waveNo, view.completedWave, phone || !big);
@@ -82,6 +100,7 @@ export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, r
         <BattleIcon name="wave" size={phone ? 16 : 18} />
         {r6 && !phone && <span className={css.metricLabel} aria-hidden="true">웨이브</span>}
         <strong>{waveNo}{r6 && waveNo <= 20 ? <span className={css.waveMax}> / 20</span> : ''}</strong>
+        {r6 && !phone && view.milestoneWave && <span className={css.bossChip} aria-hidden="true">보스</span>}
       </span>
       {best && <span className={css.best} data-kind={best.kind} data-calm={reducedMotion || undefined}>{best.text}</span>}
     </span>
@@ -94,6 +113,7 @@ export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, r
       title={`점수 · 문제 ${fmtNumber(view.stats.ptFromQuestions)} · 처치 ${fmtNumber(view.stats.ptFromKills)}`}
     >
       <BattleIcon name="star" size={16} />
+      {r6 && !phone && <span className={css.metricLabel} aria-hidden="true">점수</span>}
       <span>{fmtNumber(view.pt)}</span>
     </span>
   );
@@ -111,7 +131,8 @@ export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, r
       <span className={css.gems}>
         {r6 ? (
           <>
-            <LineIcon name="hud/streak" size={flameSize} />
+            <LineIcon name="status/burn" size={flameSize} />
+            {!phone && <span className={css.metricLabel} aria-hidden="true">연속</span>}
             <span className={css.streakDots} aria-hidden="true">
               {Array.from({ length: rule.streak }, (_, i) => (
                 <span key={i} className={css.streakDot} data-lit={i < lit || undefined} />
@@ -135,7 +156,7 @@ export function Hud({ view, burning: rule, mode, compactRail = false, goldRef, r
 
   if (r6) {
     return (
-      <Card as="section" material="plaque" className={`${css.hud} ${css.tactical}`} aria-label="전투 상태">
+      <Card as="section" material="plaque" className={`${css.hud} ${css.tactical}`} data-gate-low={low || undefined} aria-label="전투 상태">
         {gateMeter}
         {gold}
         {wave}

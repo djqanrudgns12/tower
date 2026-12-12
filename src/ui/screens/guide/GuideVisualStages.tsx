@@ -49,7 +49,7 @@ export function GuideRowIcon({ icon }: { icon: GuideRowIconId }) {
     case 'gold': return <LineIcon name="hud/gold" />;
     case 'gate': return <LineIcon name="hud/gate" />;
     case 'score': return <LineIcon name="hud/score" />;
-    case 'flame': return <LineIcon name="hud/streak" />;
+    case 'flame': return <LineIcon name="status/burn" />;
     case 'chest': return <LineIcon name="hud/chest" />;
     case 'note': return <NoteIcon size={20} />;
     case 'play': return <PlayIcon size={20} />;
@@ -178,7 +178,7 @@ function Chapter2Stage({ animate, balance }: { animate: boolean; balance: Balanc
           <span className={css.hudItem}><LineIcon name="hud/score" />{active.scoreText}</span>
           <span className={css.hudItem} role="img" aria-label={`연속 정답 ${active.litCount}/${streak}칸, ${active.gateNote}`}>
             {Array.from({ length: streak }, (_, i) => (
-              <LineIcon key={i} name="hud/streak" className={i < active.litCount ? css.lit : css.unlit} />
+              <LineIcon key={i} name="status/burn" className={i < active.litCount ? css.lit : css.unlit} />
             ))}
             <span aria-hidden="true">{active.gateNote}</span>
           </span>

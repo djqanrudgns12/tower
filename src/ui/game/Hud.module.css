@@ -285,7 +285,8 @@
   color: var(--text-muted);
 }
 
-/* ── R6 웜 세라믹 상단 HUD (54px 단일 줄 · 3-클러스터 리듬) ── */
+/* ── R6 디오라마 상단 HUD (54px 단일 줄 · 3-클러스터: 생존 자원 | 웨이브 여정 | 전투 지표·제어) ──
+   칩마다 1px 윗면 하이라이트 + 아랫면 그늘로 살짝 솟은 판을 만들고, 숫자는 굵은 표 숫자(크게)·라벨은 작고 조용하게 둔다. */
 .metricLabel {
   font: 600 var(--fs-caption)/1.2 var(--font-body);
   color: var(--text-muted);
@@ -295,66 +296,211 @@
 .tactical {
   --radius: var(--radius-panel, 16px);
   --ceramic-surface: var(--bg-panel);
+  --chip-h: 36px;
   height: var(--hud-h, 54px);
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
   gap: var(--sp-2);
-  padding: 4px 12px;
+  padding: 4px 8px 4px 9px;
   font-size: var(--fs-body);
   background: var(--bg-panel);
   border: 1px solid var(--ceramic-edge, var(--border-hairline));
-  box-shadow: var(--ceramic-shadow);
+  box-shadow: var(--elev-2);
+  transition: border-color var(--dur-3) var(--ease-out);
+}
+
+.tactical[data-gate-low] { border-color: var(--danger-border, var(--status-danger)); }
+
+/* 지표 칩 공통 판 */
+.tactical > :is(.gate, .gold, .flames, .stat) {
+  position: relative;
+  height: var(--chip-h);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: var(--radius-control, 10px);
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--hi-inset), var(--lo-inset);
 }
 
 .tactical .gate {
-  flex: 0 1 168px;
+  flex: 0 1 232px;
   min-width: 72px;
   color: var(--accent-teal);
 }
 
+.tactical .track {
+  height: 10px;
+  min-width: 36px;
+  background: var(--bg-pressed);
+  box-shadow: inset 0 1px 2px var(--key-drop);
+}
+
+.tactical .gateNum,
+.tactical .goldBig,
+.tactical .goldNum {
+  position: relative;
+  font-family: var(--font-num, var(--font-display));
+  font-size: calc(17px * var(--font-scale, 1));
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.tactical .gateNum { color: var(--text-strong); }
+.tactical .of { font-size: var(--fs-caption); }
+
+/* 성문 위험: 칩 전체가 붉은 면으로 바뀐다(정적 — 대기 중 무한 애니메이션 0). */
+.tactical .gate[data-low] {
+  background: var(--status-danger-bg);
+  border-color: var(--danger-border, var(--status-danger));
+  color: var(--status-danger);
+}
+.tactical .gate[data-low] .gateNum,
+.tactical .gate[data-low] .metricLabel { color: var(--status-danger); }
+
+/* 피격: 짧은 흔들림 + 붉은 테 번쩍(짝·홀 키프레임을 번갈아 다시 재생) */
+.tactical .gate[data-hit='a'] { animation: gateHitA 340ms var(--ease-out) 1; }
+.tactical .gate[data-hit='b'] { animation: gateHitB 340ms var(--ease-out) 1; }
+
+@keyframes gateHitA {
+  0% { translate: 0; box-shadow: 0 0 0 3px var(--flash-danger); }
+  20% { translate: -3px 0; }
+  40% { translate: 3px 0; }
+  60% { translate: -2px 0; }
+  80% { translate: 1px 0; }
+  100% { translate: 0; box-shadow: var(--hi-inset), var(--lo-inset); }
+}
+@keyframes gateHitB {
+  0% { translate: 0; box-shadow: 0 0 0 3px var(--flash-danger); }
+  20% { translate: -3px 0; }
+  40% { translate: 3px 0; }
+  60% { translate: -2px 0; }
+  80% { translate: 1px 0; }
+  100% { translate: 0; box-shadow: var(--hi-inset), var(--lo-inset); }
+}
+
 .tactical .gold {
-  padding: 5px 10px;
-  border-radius: 999px;
+  padding-inline: 10px 12px;
   background: var(--accent-amber-dim);
-  border: 1px solid var(--amber-border, var(--border-hairline));
+  border-color: var(--amber-border, var(--border-hairline));
   color: var(--accent-amber);
 }
 
-.tactical .goldBig,
-.tactical .goldNum,
-.tactical .gateNum {
-  font-size: var(--fs-body);
+/* 증감 표식: 숫자 오른쪽 위로 떠올랐다 사라진다(0.9초, 한 번). */
+.delta {
+  position: absolute;
+  z-index: 2;
+  right: -4px;
+  top: -12px;
+  padding: 2px 6px;
+  border-radius: var(--radius-xs, 6px);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--elev-1);
+  font: 800 var(--fs-caption)/1 var(--font-num, var(--font-display));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  animation: deltaUp 900ms var(--ease-settle) 1 both;
+}
+.delta[data-sign='gain'] { color: var(--accent-teal); }
+.delta[data-sign='spend'] { color: var(--text-muted); }
+.delta[data-sign='hurt'] { color: var(--status-danger); }
+
+@keyframes deltaUp {
+  0% { opacity: 0; translate: 0 6px; }
+  18% { opacity: 1; translate: 0 0; }
+  70% { opacity: 1; translate: 0 -6px; }
+  100% { opacity: 0; translate: 0 -12px; }
 }
 
-/* 1~3 클러스터 간 시각적 구분 여백 */
+/* 2 클러스터: 웨이브 여정(가운데 기준) */
 .tactical .waveCell {
   margin-inline-start: auto;
+  gap: var(--sp-2);
 }
 
-.tactical .flames {
+.tactical .waveCell .stat {
+  gap: 6px;
+  color: var(--text-strong);
+}
+
+.tactical .waveCell .stat > svg { color: var(--accent-teal); }
+
+.tactical .waveCell strong {
+  font-size: calc(20px * var(--font-scale, 1));
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.tactical .waveMax {
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+.bossChip {
+  margin-inline-start: 2px;
+  padding: 2px 7px;
+  border-radius: var(--radius-xs, 6px);
+  background: var(--status-danger-bg);
+  border: 1px solid var(--danger-border, var(--status-danger));
+  color: var(--status-danger);
+  font: 800 var(--fs-caption)/1.3 var(--font-display);
+}
+
+/* 3 클러스터: 전투 지표 · 제어 */
+.tactical > .stat:not(.score):not(.wrapup) {
   margin-inline-start: auto;
-  padding: 4px 10px;
-  border: 1px solid var(--border-hairline);
-  border-radius: 999px;
-  background: var(--bg-card);
+  color: var(--text-strong);
+}
+
+.tactical > .stat > svg { color: var(--text-muted); }
+.tactical > .stat strong,
+.tactical > .score > span:last-child {
+  font-family: var(--font-num, var(--font-display));
+  font-size: calc(16px * var(--font-scale, 1));
+  font-weight: 800;
+}
+
+.tactical > .flames {
+  display: inline-grid;
+  padding: 0 10px;
+  color: var(--text-strong);
+}
+.tactical .flames .gems { gap: 6px; }
+
+.tactical .flames .gems > svg { color: var(--accent-amber); }
+.tactical .flames strong {
+  font-family: var(--font-num, var(--font-display));
+  font-weight: 800;
+}
+
+.tactical .flames[data-burning] {
+  background: var(--accent-amber-dim);
+  border-color: var(--amber-border, var(--accent-amber));
+  color: var(--accent-amber);
 }
 
 .tactical .score {
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: var(--bg-pressed);
-  border: 1px solid var(--border-hairline);
+  padding: 0 10px;
+  color: var(--text-strong);
 }
 
+.tactical .score > svg { color: var(--accent-amber); }
+
 .tactical .wrapup {
-  padding: 4px 10px;
-  border-radius: 999px;
+  margin-inline-start: auto;
   background: var(--accent-teal-dim);
-  border: 1px solid var(--teal-border, var(--border-hairline));
+  border-color: var(--teal-border, var(--border-hairline));
   color: var(--accent-teal);
   white-space: nowrap;
 }
+
+.tactical .wrapup .metricLabel { color: var(--accent-teal); }
 
 .streakDots {
   display: inline-flex;
@@ -363,16 +509,23 @@
 }
 
 .streakDot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  border: 1px solid var(--dot-off, var(--border-strong));
+  border: 1.5px solid var(--dot-off, var(--border-strong));
   background: transparent;
+  transition: background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
 }
 
 .streakDot[data-lit] {
   background: var(--accent-amber);
   border-color: var(--accent-amber);
+  animation: dotPop var(--dur-3) var(--ease-pop) 1;
+}
+
+@keyframes dotPop {
+  0% { scale: 0.4; }
+  100% { scale: 1; }
 }
 
 .hudIconBtn { flex: none; }
@@ -383,10 +536,12 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 12px;
-  border-radius: 999px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-control, 10px);
   background: var(--bg-pressed);
   border: 1px solid var(--border-hairline);
+  box-shadow: inset 0 1px 2px var(--key-drop);
   white-space: nowrap;
   flex: none;
 }
@@ -396,6 +551,7 @@
   height: 8px;
   border-radius: 50%;
   background: var(--biome-dot-color, var(--accent-teal));
+  box-shadow: 0 0 0 2px var(--bg-card);
   flex: none;
 }
 
@@ -423,10 +579,16 @@
 }
 
 /* HUD 실제 너비 기준 컨테이너 쿼리 반응형 */
+@container hud (max-width: 1300px) {
+  .tactical .score .metricLabel,
+  .tactical .flames .metricLabel { display: none; }
+}
+
 @container hud (max-width: 1160px) {
-  .tactical { gap: 6px; padding-inline: 10px; }
+  .tactical { gap: 6px; padding-inline: 8px; }
   .tactical .metricLabel { display: none; }
-  .tactical .gate { flex-basis: 128px; }
+  .tactical .gate { flex-basis: 150px; }
+  .tactical > :is(.gate, .gold, .flames, .stat) { padding-inline: 8px; }
 }
 
 @container hud (max-width: 860px) {
