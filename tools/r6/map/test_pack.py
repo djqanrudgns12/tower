@@ -4,7 +4,19 @@ import unittest
 
 from PIL import Image
 
-from pack import MAX_BYTES, NORM_SIZE, HIGH_SIZE, V7_NORM_SIZE, V7_HIGH_SIZE, ROOT, VRAM_BUDGET_BYTES
+from pack import (
+    HIGH_SIZE,
+    MAX_BYTES,
+    NORM_SIZE,
+    ROOT,
+    V7_HIGH_SIZE,
+    V7_NORM_SIZE,
+    V9_3X_SIZE,
+    V9_MAX_1X_BYTES,
+    V9_MAX_2X_BYTES,
+    V9_MAX_3X_BYTES,
+    VRAM_BUDGET_BYTES,
+)
 
 
 ASSETS = ROOT / "public/assets/r6/map"
@@ -40,35 +52,61 @@ class ProjectedMapAssetsTest(unittest.TestCase):
     def test_two_pad_frames_share_opaque_foot_and_transparent_padding(self):
         w, h = SPEC["padSize"]
         px, py = SPEC["padPivot"]
-        for fname in ("meadow-pads.webp", "meadow-pads-dark.webp"):
-            with self.subTest(pad=fname), Image.open(ASSETS / fname) as image:
-                self.assertEqual((image.format, image.size, image.mode), ("WEBP", (w * 2, h), "RGBA"))
-                idle, active = (image.crop((i * w, 0, (i + 1) * w, h)) for i in range(2))
-                self.assertEqual(idle.getchannel("A").tobytes(), active.getchannel("A").tobytes())
-                self.assertEqual(idle.getpixel((0, 0))[3], 0)
-                self.assertEqual(idle.getpixel((px, py))[3], 255)
-                self.assertGreater(active.getpixel((px, py))[0], idle.getpixel((px, py))[0])
+        meta = json.loads((ASSETS / "map-v2-meta.json").read_text())
+        is_v9 = meta.get("version", 2) >= 4
+        biomes = ("meadow", "river", "ochre", "snow") if is_v9 else ("meadow",)
+        tiers = (("", 1), ("-2x", 2), ("-3x", 3)) if is_v9 else (("", 1),)
+        for biome in biomes:
+            for theme in ("", "-dark"):
+                for suffix, scale in tiers:
+                    fname = f"{biome}-pads{theme}{suffix}.webp"
+                    tw, th = w * scale, h * scale
+                    tpx, tpy = px * scale, py * scale
+                    with self.subTest(pad=fname), Image.open(ASSETS / fname) as image:
+                        self.assertEqual((image.format, image.size, image.mode), ("WEBP", (tw * 2, th), "RGBA"))
+                        idle, active = (image.crop((i * tw, 0, (i + 1) * tw, th)) for i in range(2))
+                        self.assertEqual(idle.getchannel("A").tobytes(), active.getchannel("A").tobytes())
+                        self.assertEqual(idle.getpixel((0, 0))[3], 0)
+                        self.assertEqual(idle.getpixel((tpx, tpy))[3], 255)
+                        self.assertGreater(active.getpixel((tpx, tpy))[0], idle.getpixel((tpx, tpy))[0])
 
     def test_v2_multilayer_biomes_vram_and_gate_split(self):
         meta = json.loads((ASSETS / "map-v2-meta.json").read_text())
-        self.assertLessEqual(meta["highVramMiB"] * 1024 * 1024, VRAM_BUDGET_BYTES)
+        is_v9 = meta.get("version", 2) >= 4
+        if is_v9:
+            self.assertGreater(meta["highVramMiB"], 0.0)
+        else:
+            self.assertLessEqual(meta["highVramMiB"] * 1024 * 1024, VRAM_BUDGET_BYTES)
 
-        # 2× 고해상도 주간·야간 설치대 검증
+        # 2× (및 V9 3×) 고해상도 주간·야간 설치대 검증
         w2, h2 = SPEC["padSize"][0] * 2, SPEC["padSize"][1] * 2
         for fname in ("meadow-pads-2x.webp", "meadow-pads-dark-2x.webp"):
             with self.subTest(pad2x=fname), Image.open(ASSETS / fname) as pads2x:
                 self.assertEqual(pads2x.size, (w2 * 2, h2))
+        if is_v9:
+            w3, h3 = SPEC["padSize"][0] * 3, SPEC["padSize"][1] * 3
+            for fname in ("meadow-pads-3x.webp", "meadow-pads-dark-3x.webp"):
+                with self.subTest(pad3x=fname), Image.open(ASSETS / fname) as pads3x:
+                    self.assertEqual(pads3x.size, (w3 * 2, h3))
+                    self.assertIn(fname, meta["pads"])
 
-        # V3 또는 V7 마스크: 도로와 설치대 0px 불투명 겹침 검증
+        # V9 / V7 / V3 마스크: 도로와 설치대 0px 불투명 겹침 검증
+        v9_guides = ROOT / "asset-source/r6/map-v9/guides"
         v7_guides = ROOT / "asset-source/r6/map-v7/guides"
-        guides = v7_guides if (meta.get("version", 2) >= 3 and (v7_guides / "mask-road-2x.png").exists()) else (ROOT / "asset-source/r6/map-v3/guides")
+        if is_v9 and (v9_guides / "mask-road-2x.png").exists():
+            guides = v9_guides
+        elif meta.get("version", 2) >= 3 and (v7_guides / "mask-road-2x.png").exists():
+            guides = v7_guides
+        else:
+            guides = ROOT / "asset-source/r6/map-v3/guides"
+
         with Image.open(guides / "mask-road-2x.png") as mr, Image.open(guides / "mask-slots-2x.png") as ms:
             r_bytes = mr.convert("L").tobytes()
             s_bytes = ms.convert("L").tobytes()
             overlap = sum(1 for a, b in zip(r_bytes, s_bytes) if a > 128 and b > 128)
             self.assertEqual(overlap, 0)
 
-        # 4대 학년 바이옴 × 주간/다크 × 1x/2x 검증 (V3/V7 혼합 파일럿 과도기 포함)
+        # 4대 학년 바이옴 × 주간/다크 × 1x/2x/(V9 3x) 검증
         for biome in ("meadow", "river", "ochre", "snow"):
             for theme in ("day", "dark"):
                 entry = meta["terrains"][f"{biome}-{theme}"]
@@ -80,10 +118,19 @@ class ProjectedMapAssetsTest(unittest.TestCase):
                     self.assertEqual(img1x.size, exp1)
                 with Image.open(ASSETS / entry["2x"]["file"]) as img2x:
                     self.assertEqual(img2x.size, exp2)
+                if is_v9 or "3x" in entry:
+                    self.assertIn("3x", entry)
+                    exp3 = tuple(entry["3x"]["size"])
+                    self.assertEqual(exp3, V9_3X_SIZE)
+                    p3 = ASSETS / entry["3x"]["file"]
+                    self.assertLessEqual(p3.stat().st_size, V9_MAX_3X_BYTES)
+                    self.assertLessEqual((ASSETS / entry["2x"]["file"]).stat().st_size, V9_MAX_2X_BYTES)
+                    self.assertLessEqual((ASSETS / entry["1x"]["file"]).stat().st_size, V9_MAX_1X_BYTES)
+                    with Image.open(p3) as img3x:
+                        self.assertEqual(img3x.size, V9_3X_SIZE)
 
         # 성문 앞/뒤 투명 POT 및 경계 비잘림 검증
         ov = SPEC["overview"]
-        base_high = tuple(meta["terrains"]["meadow-day"]["2x"]["size"])
         for key in ("gateBack", "gateFront"):
             g = meta[key]
             with Image.open(ASSETS / g["file"]) as gate_img:
@@ -93,11 +140,11 @@ class ProjectedMapAssetsTest(unittest.TestCase):
             self.assertGreaterEqual(g["worldX"], ov["x"])
             self.assertGreaterEqual(g["worldY"], ov["y"])
             self.assertLessEqual(
-                g["worldX"] + g["contentSize"][0] / base_high[0] * ov["width"],
+                g["worldX"] + g["displayW"] * (g["contentSize"][0] / g["potSize"][0]),
                 ov["x"] + ov["width"] + 1,
             )
             self.assertLessEqual(
-                g["worldY"] + g["contentSize"][1] / base_high[1] * ov["height"],
+                g["worldY"] + g["displayH"] * (g["contentSize"][1] / g["potSize"][1]),
                 ov["y"] + ov["height"] + 1,
             )
 

@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "overview": {
     "x": 135,
     "y": 43,
@@ -11,40 +11,40 @@
     15.7,
     7.5
   ],
-  "highVramMiB": 11.078,
+  "highVramMiB": 24.342,
   "gateBack": {
     "file": "gate-back.webp",
     "potSize": [
-      256,
+      512,
       256
     ],
     "contentSize": [
-      223,
-      129
+      332,
+      193
     ],
-    "worldX": 651.489,
-    "worldY": 423.947,
-    "displayW": 91.25,
-    "displayH": 91.228,
-    "bytes": 16888,
-    "vramBytes": 262144
+    "worldX": 651.846,
+    "worldY": 424.065,
+    "displayW": 121.667,
+    "displayH": 60.818,
+    "bytes": 36138,
+    "vramBytes": 524288
   },
   "gateFront": {
     "file": "gate-front.webp",
     "potSize": [
       256,
-      256
+      512
     ],
     "contentSize": [
-      132,
-      172
+      197,
+      258
     ],
-    "worldX": 658.262,
-    "worldY": 421.808,
-    "displayW": 91.25,
-    "displayH": 91.228,
-    "bytes": 11020,
-    "vramBytes": 262144
+    "worldX": 658.024,
+    "worldY": 421.927,
+    "displayW": 60.833,
+    "displayH": 121.637,
+    "bytes": 26508,
+    "vramBytes": 524288
   },
   "aura": {
     "file": "wave-aura.webp",
@@ -135,66 +135,66 @@
     "meadow-day": {
       "meanRgb": [
         188,
-        193,
-        186
+        191,
+        182
       ],
-      "hex": "#BCC1BA"
+      "hex": "#BCBFB6"
     },
     "meadow-dark": {
       "meanRgb": [
-        58,
+        54,
         72,
-        86
+        89
       ],
-      "hex": "#3A4856"
+      "hex": "#364859"
     },
     "river-day": {
       "meanRgb": [
-        178,
-        191,
-        188
+        179,
+        189,
+        186
       ],
-      "hex": "#B2BFBC"
+      "hex": "#B3BDBA"
     },
     "river-dark": {
       "meanRgb": [
-        58,
-        72,
-        85
+        53,
+        71,
+        87
       ],
-      "hex": "#3A4855"
+      "hex": "#354757"
     },
     "ochre-day": {
       "meanRgb": [
         199,
         176,
-        149
+        150
       ],
-      "hex": "#C7B095"
+      "hex": "#C7B096"
     },
     "ochre-dark": {
       "meanRgb": [
-        71,
+        68,
         56,
-        48
+        52
       ],
-      "hex": "#473830"
+      "hex": "#443834"
     },
     "snow-day": {
       "meanRgb": [
-        177,
-        188,
-        198
+        179,
+        189,
+        199
       ],
-      "hex": "#B1BCC6"
+      "hex": "#B3BDC7"
     },
     "snow-dark": {
       "meanRgb": [
-        61,
+        57,
         78,
-        97
+        99
       ],
-      "hex": "#3D4E61"
+      "hex": "#394E63"
     }
   },
   "lanternSpots": [
@@ -426,6 +426,13 @@
       ],
       "vramBytes": 98304
     },
+    "meadow-pads-3x.webp": {
+      "size": [
+        384,
+        144
+      ],
+      "vramBytes": 221184
+    },
     "meadow-pads-dark.webp": {
       "size": [
         128,
@@ -439,6 +446,13 @@
         96
       ],
       "vramBytes": 98304
+    },
+    "meadow-pads-dark-3x.webp": {
+      "size": [
+        384,
+        144
+      ],
+      "vramBytes": 221184
     },
     "river-pads.webp": {
       "size": [
@@ -454,6 +468,13 @@
       ],
       "vramBytes": 98304
     },
+    "river-pads-3x.webp": {
+      "size": [
+        384,
+        144
+      ],
+      "vramBytes": 221184
+    },
     "river-pads-dark.webp": {
       "size": [
         128,
@@ -467,6 +488,13 @@
         96
       ],
       "vramBytes": 98304
+    },
+    "river-pads-dark-3x.webp": {
+      "size": [
+        384,
+        144
+      ],
+      "vramBytes": 221184
     },
     "ochre-pads.webp": {
       "size": [
@@ -482,6 +510,13 @@
       ],
       "vramBytes": 98304
     },
+    "ochre-pads-3x.webp": {
+      "size": [
+        384,
+        144
+      ],
+      "vramBytes": 221184
+    },
     "ochre-pads-dark.webp": {
       "size": [
         128,
@@ -495,6 +530,13 @@
         96
       ],
       "vramBytes": 98304
+    },
+    "ochre-pads-dark-3x.webp": {
+      "size": [
+        384,
+        144
+      ],
+      "vramBytes": 221184
     },
     "snow-pads.webp": {
       "size": [
@@ -510,6 +552,13 @@
       ],
       "vramBytes": 98304
     },
+    "snow-pads-3x.webp": {
+      "size": [
+        384,
+        144
+      ],
+      "vramBytes": 221184
+    },
     "snow-pads-dark.webp": {
       "size": [
         128,
@@ -523,6 +572,13 @@
         96
       ],
       "vramBytes": 98304
+    },
+    "snow-pads-dark-3x.webp": {
+      "size": [
+        384,
+        144
+      ],
+      "vramBytes": 221184
     }
   },
   "terrains": {
@@ -533,7 +589,7 @@
           1440,
           896
         ],
-        "bytes": 79966,
+        "bytes": 310570,
         "vramBytes": 5160960
       },
       "2x": {
@@ -542,8 +598,17 @@
           2048,
           1274
         ],
-        "bytes": 148576,
+        "bytes": 556188,
         "vramBytes": 10436608
+      },
+      "3x": {
+        "file": "meadow-day-3x.webp",
+        "size": [
+          3072,
+          1911
+        ],
+        "bytes": 999404,
+        "vramBytes": 23482368
       }
     },
     "meadow-dark": {
@@ -553,7 +618,7 @@
           1440,
           896
         ],
-        "bytes": 58316,
+        "bytes": 218398,
         "vramBytes": 5160960
       },
       "2x": {
@@ -562,8 +627,17 @@
           2048,
           1274
         ],
-        "bytes": 106988,
+        "bytes": 368136,
         "vramBytes": 10436608
+      },
+      "3x": {
+        "file": "meadow-dark-3x.webp",
+        "size": [
+          3072,
+          1911
+        ],
+        "bytes": 664438,
+        "vramBytes": 23482368
       }
     },
     "river-day": {
@@ -573,7 +647,7 @@
           1440,
           896
         ],
-        "bytes": 87362,
+        "bytes": 320374,
         "vramBytes": 5160960
       },
       "2x": {
@@ -582,8 +656,17 @@
           2048,
           1274
         ],
-        "bytes": 156994,
+        "bytes": 550980,
         "vramBytes": 10436608
+      },
+      "3x": {
+        "file": "river-day-3x.webp",
+        "size": [
+          3072,
+          1911
+        ],
+        "bytes": 1006782,
+        "vramBytes": 23482368
       }
     },
     "river-dark": {
@@ -593,7 +676,7 @@
           1440,
           896
         ],
-        "bytes": 68518,
+        "bytes": 205048,
         "vramBytes": 5160960
       },
       "2x": {
@@ -602,8 +685,17 @@
           2048,
           1274
         ],
-        "bytes": 115904,
+        "bytes": 351704,
         "vramBytes": 10436608
+      },
+      "3x": {
+        "file": "river-dark-3x.webp",
+        "size": [
+          3072,
+          1911
+        ],
+        "bytes": 631384,
+        "vramBytes": 23482368
       }
     },
     "ochre-day": {
@@ -613,7 +705,7 @@
           1440,
           896
         ],
-        "bytes": 75130,
+        "bytes": 319596,
         "vramBytes": 5160960
       },
       "2x": {
@@ -622,8 +714,17 @@
           2048,
           1274
         ],
-        "bytes": 138620,
+        "bytes": 542620,
         "vramBytes": 10436608
+      },
+      "3x": {
+        "file": "ochre-day-3x.webp",
+        "size": [
+          3072,
+          1911
+        ],
+        "bytes": 1030524,
+        "vramBytes": 23482368
       }
     },
     "ochre-dark": {
@@ -633,7 +734,7 @@
           1440,
           896
         ],
-        "bytes": 47698,
+        "bytes": 167336,
         "vramBytes": 5160960
       },
       "2x": {
@@ -642,8 +743,17 @@
           2048,
           1274
         ],
-        "bytes": 88176,
+        "bytes": 283868,
         "vramBytes": 10436608
+      },
+      "3x": {
+        "file": "ochre-dark-3x.webp",
+        "size": [
+          3072,
+          1911
+        ],
+        "bytes": 493122,
+        "vramBytes": 23482368
       }
     },
     "snow-day": {
@@ -653,7 +763,7 @@
           1440,
           896
         ],
-        "bytes": 63404,
+        "bytes": 248908,
         "vramBytes": 5160960
       },
       "2x": {
@@ -662,8 +772,17 @@
           2048,
           1274
         ],
-        "bytes": 111864,
+        "bytes": 399340,
         "vramBytes": 10436608
+      },
+      "3x": {
+        "file": "snow-day-3x.webp",
+        "size": [
+          3072,
+          1911
+        ],
+        "bytes": 698530,
+        "vramBytes": 23482368
       }
     },
     "snow-dark": {
@@ -673,7 +792,7 @@
           1440,
           896
         ],
-        "bytes": 60628,
+        "bytes": 224202,
         "vramBytes": 5160960
       },
       "2x": {
@@ -682,8 +801,17 @@
           2048,
           1274
         ],
-        "bytes": 110122,
+        "bytes": 375342,
         "vramBytes": 10436608
+      },
+      "3x": {
+        "file": "snow-dark-3x.webp",
+        "size": [
+          3072,
+          1911
+        ],
+        "bytes": 675492,
+        "vramBytes": 23482368
       }
     }
   }

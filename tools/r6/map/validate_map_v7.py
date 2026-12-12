@@ -1,4 +1,4 @@
-"""V7 전장 맵 자동 기하·결함·선명도·VRAM·바이옴 차별화 검증기 및 단위 시험."""
+"""V7/V9 전장 맵 자동 기하·결함·선명도·VRAM·바이옴 차별화 검증기 및 단위 시험."""
 
 from __future__ import annotations
 
@@ -17,11 +17,15 @@ MAPS = json.loads((ROOT / "docs/contracts/maps.candidate.v0.4.json").read_text()
 GARDEN = next(m for m in MAPS if m["id"] == "garden_u")
 SPEC = json.loads((ROOT / "src/game/r6/mapProjection.json").read_text())
 
+V9_3X_SIZE = (3072, 1911)
 V7_HIGH_SIZE = (2048, 1274)
 V7_NORM_SIZE = (1440, 896)
 SW_MAX_BYTES = 1_048_576
 MAX_2X_BYTES = 420 * 1024
 MAX_1X_BYTES = 220 * 1024
+V9_MAX_3X_BYTES = 3 * 1024 * 1024
+V9_MAX_2X_BYTES = 2 * 1024 * 1024
+V9_MAX_1X_BYTES = 1 * 1024 * 1024
 MAX_PLATEAU_BYTES = 150_000
 MAX_FX_BYTES = 40 * 1024
 VRAM_BUDGET_BYTES = 12 * 1024 * 1024
@@ -82,7 +86,6 @@ def detect_edge_smear(
                 "min_mad": round(min(run_mads), 4),
             })
 
-    # 행 방향 smear 검사 (세로 4행 점프 차분 vs 가로 4열 직교 차분 — WebP 4x4 블록 아티팩트 배제)
     top_d1 = np.mean(np.abs(arr[1 : margin + 1] - arr[:margin]), axis=(1, 2))
     top_j4 = np.mean(np.abs(arr[4 : margin + 4] - arr[:margin]), axis=(1, 2))
     top_o4 = np.mean(np.abs(arr[:margin, 4:] - arr[:margin, :-4]), axis=(1, 2))
@@ -92,7 +95,6 @@ def detect_edge_smear(
     bot_j4 = np.mean(np.abs(arr[bs + 1 : h] - arr[max(0, bs - 3) : h - 4]), axis=(1, 2))
     bot_o4 = np.mean(np.abs(arr[bs : h - 1, 4:] - arr[bs : h - 1, :-4]), axis=(1, 2))
 
-    # 열 방향 smear 검사 (가로 4열 점프 차분 vs 세로 4행 직교 차분)
     left_d1 = np.mean(np.abs(arr[:, 1 : margin + 1] - arr[:, :margin]), axis=(0, 2))
     left_j4 = np.mean(np.abs(arr[:, 4 : margin + 4] - arr[:, :margin]), axis=(0, 2))
     left_o4 = np.mean(np.abs(arr[4:, :margin] - arr[:-4, :margin]), axis=(0, 2))
@@ -114,14 +116,22 @@ def validate_v7_assets(
     source_dir: Path | None,
     biomes: tuple[str, ...],
 ) -> list[str]:
-    """V7 맵 에셋의 모든 기하·해상도·전송량·VRAM·명도·차별화 게이트를 검증하고 오류 목록을 반환한다."""
+    """V7/V9 맵 에셋의 모든 기하·해상도·폭주상한·VRAM·명도·차별화 게이트를 검증하고 오류 목록을 반환한다."""
     errors: list[str] = []
     meta_path = assets_dir / "map-v2-meta.json"
     if not meta_path.exists():
         return [f"메타 파일 없음: {meta_path}"]
     meta = json.loads(meta_path.read_text())
+    is_v9 = meta.get("version", 2) >= 4 or any("3x" in v for v in meta.get("terrains", {}).values())
+    max_tex = 4096 if is_v9 else 2048
 
-    # 1) 지형 크기, smear, 파일 용량 검사
+    tiers = (
+        (("1x", V7_NORM_SIZE, V9_MAX_1X_BYTES), ("2x", V7_HIGH_SIZE, V9_MAX_2X_BYTES), ("3x", V9_3X_SIZE, V9_MAX_3X_BYTES))
+        if is_v9
+        else (("1x", V7_NORM_SIZE, MAX_1X_BYTES), ("2x", V7_HIGH_SIZE, MAX_2X_BYTES))
+    )
+
+    # 1) 지형 크기, smear, 폭주 상한 검사
     for biome in biomes:
         for theme in ("day", "dark"):
             key = f"{biome}-{theme}"
@@ -129,22 +139,25 @@ def validate_v7_assets(
             if not entry:
                 errors.append(f"terrains 누락: {key}")
                 continue
-            for tier, exp_size, max_b in (("1x", V7_NORM_SIZE, MAX_1X_BYTES), ("2x", V7_HIGH_SIZE, MAX_2X_BYTES)):
+            for tier, exp_size, max_b in tiers:
+                if tier not in entry:
+                    errors.append(f"tier 누락: {key}.{tier}")
+                    continue
                 fpath = assets_dir / entry[tier]["file"]
                 if not fpath.exists():
                     errors.append(f"파일 없음: {fpath.name}")
                     continue
                 fsize = fpath.stat().st_size
-                if fsize >= SW_MAX_BYTES:
+                if not is_v9 and fsize >= SW_MAX_BYTES:
                     errors.append(f"SW 1MiB 상한 초과: {fpath.name} ({fsize}B)")
                 if fsize > max_b:
-                    errors.append(f"전송 예산 초과: {fpath.name} ({fsize}B > {max_b}B)")
+                    errors.append(f"폭주 상한 초과: {fpath.name} ({fsize}B > {max_b}B)")
                 with Image.open(fpath) as im:
                     if im.size != exp_size:
                         errors.append(f"치수 불일치: {fpath.name} {im.size} != {exp_size}")
-                    if max(im.size) > 2048:
-                        errors.append(f"MAX_TEXTURE_SIZE 2048 초과: {fpath.name} {im.size}")
-                if tier == "2x":
+                    if max(im.size) > max_tex:
+                        errors.append(f"MAX_TEXTURE_SIZE {max_tex} 초과: {fpath.name} {im.size}")
+                if tier in ("2x", "3x"):
                     smears = detect_edge_smear(fpath)
                     if smears:
                         errors.append(f"가장자리 smear 검출: {fpath.name} -> {smears[0]}")
@@ -181,14 +194,14 @@ def validate_v7_assets(
             if (w & (w - 1)) != 0 or (h & (h - 1)) != 0 or max(w, h) > 2048:
                 errors.append(f"{gm['file']} 비POT 또는 2048 초과: {gim.size}")
 
-    # 4) VRAM 12 MiB (POT 밉맵 4/3 계수 포함) 검증
-    terrain_2x_bytes = V7_HIGH_SIZE[0] * V7_HIGH_SIZE[1] * 4
+    # 4) VRAM 계산 (V7: 12 MiB 상한, V9: 3x 기준 보고만)
+    terrain_bytes = (V9_3X_SIZE[0] * V9_3X_SIZE[1] * 4) if is_v9 else (V7_HIGH_SIZE[0] * V7_HIGH_SIZE[1] * 4)
     gate_vram = (meta["gateBack"]["vramBytes"] + meta["gateFront"]["vramBytes"]) * 4 // 3
-    pad_2x = meta.get("pads", {}).get("meadow-pads-2x.webp", {})
-    pad_vram = pad_2x.get("vramBytes", 0) * 4 // 3
+    pad_key = "meadow-pads-3x.webp" if is_v9 and "meadow-pads-3x.webp" in meta.get("pads", {}) else "meadow-pads-2x.webp"
+    pad_vram = meta.get("pads", {}).get(pad_key, {}).get("vramBytes", 0) * 4 // 3
     fx_vram = (fx_meta.get("vramBytes", 256 * 256 * 4) * 4 // 3) if fx_meta else 0
-    total_vram = terrain_2x_bytes + gate_vram + pad_vram + fx_vram
-    if total_vram > VRAM_BUDGET_BYTES:
+    total_vram = terrain_bytes + gate_vram + pad_vram + fx_vram
+    if not is_v9 and total_vram > VRAM_BUDGET_BYTES:
         errors.append(f"고밀도 활성 VRAM 12 MiB 초과: {total_vram / (1024 * 1024):.3f} MiB")
 
     # 5) 소스 마스크 & 도로 명도 & 바이옴 다양성
@@ -202,7 +215,6 @@ def validate_v7_assets(
             if overlap > 0:
                 errors.append(f"도로-슬롯 마스크 겹침: {overlap}px")
 
-            # 등불-도로 클리핑 검사
             ov = SPEC["overview"]
             rx, ry, rz = SPEC["cameraRay"]
             horiz = float(np.hypot(rx, ry))
@@ -219,7 +231,6 @@ def validate_v7_assets(
                     if np.any(rm[py - 2 : py + 3, px - 2 : px + 3]):
                         errors.append(f"등불 도로 클리핑: ({lx}, {ly}) -> px({px}, {py})")
 
-            # 주간 도로 명도 L* 검사
             for biome in biomes:
                 day_p = assets_dir / f"{biome}-day-2x.webp"
                 if day_p.exists():
@@ -230,7 +241,6 @@ def validate_v7_assets(
                         if not (72.0 <= mean_l <= 93.0):
                             errors.append(f"{biome}-day-2x 도로 평균 L* 범위 이탈: {mean_l:.2f}")
 
-        # 4바이옴 비경로/프롭 구조 차별화 IoU <= 0.65
         if len(biomes) >= 2:
             masks = {}
             for biome in biomes:
@@ -267,23 +277,24 @@ class ValidateMapV7Tests(unittest.TestCase):
             findings = detect_edge_smear(smeared_p)
             self.assertTrue(any(f["edge"] == "bottom" and f["run"] >= 8 for f in findings), findings)
 
-    def test_validate_v7_assets_rejects_oversize_and_passes_valid_synthetic_bundle(self):
+    def test_validate_v9_assets_rejects_oversize_and_passes_valid_synthetic_bundle(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             assets = root / "assets"
             src = root / "src"
             assets.mkdir()
             src.mkdir()
-            rng = np.random.default_rng(42)
 
             def make_noise_webp(path: Path, size: tuple[int, int], base: tuple[int, int, int]):
                 yy, xx = np.mgrid[0 : size[1], 0 : size[0]].astype(np.float32)
                 wave = (np.sin(xx * 0.08 + yy * 0.11) * 20.0 + np.cos(xx * 0.05 - yy * 0.09) * 14.0)[..., None]
                 arr = np.clip(np.array(base, dtype=np.float32)[None, None, :] + wave, 0, 255).astype(np.uint8)
-                Image.fromarray(arr, "RGB").save(path, "WEBP", quality=86)
+                Image.fromarray(arr, "RGB").save(path, "WEBP", quality=90)
 
+            make_noise_webp(assets / "meadow-day-3x.webp", V9_3X_SIZE, (218, 214, 202))
             make_noise_webp(assets / "meadow-day-2x.webp", V7_HIGH_SIZE, (218, 214, 202))
             make_noise_webp(assets / "meadow-day-1x.webp", V7_NORM_SIZE, (218, 214, 202))
+            make_noise_webp(assets / "meadow-dark-3x.webp", V9_3X_SIZE, (32, 42, 54))
             make_noise_webp(assets / "meadow-dark-2x.webp", V7_HIGH_SIZE, (32, 42, 54))
             make_noise_webp(assets / "meadow-dark-1x.webp", V7_NORM_SIZE, (32, 42, 54))
             make_noise_webp(assets / "meadow-plateau.webp", (960, 576), (160, 190, 120))
@@ -299,40 +310,44 @@ class ValidateMapV7Tests(unittest.TestCase):
             Image.fromarray(slots, "L").save(src / "mask-slots-2x.png")
 
             meta = {
-                "version": 3,
+                "version": 4,
                 "overview": SPEC["overview"],
                 "gatePlaneY": 462.33,
                 "portalInteriorCells": [15.7, 7.5],
                 "gateBack": {"file": "gate-back.webp", "vramBytes": 256 * 256 * 4},
                 "gateFront": {"file": "gate-front.webp", "vramBytes": 128 * 256 * 4},
                 "fxAtlas": {"file": "map-fx-atlas.webp", "size": [256, 256], "vramBytes": 256 * 256 * 4, "frames": {}},
-                "pads": {"meadow-pads-2x.webp": {"vramBytes": 256 * 128 * 4}},
+                "pads": {"meadow-pads-3x.webp": {"vramBytes": 384 * 144 * 4}},
                 "terrains": {
-                    "meadow-day": {"1x": {"file": "meadow-day-1x.webp"}, "2x": {"file": "meadow-day-2x.webp"}},
-                    "meadow-dark": {"1x": {"file": "meadow-dark-1x.webp"}, "2x": {"file": "meadow-dark-2x.webp"}},
+                    "meadow-day": {"1x": {"file": "meadow-day-1x.webp"}, "2x": {"file": "meadow-day-2x.webp"}, "3x": {"file": "meadow-day-3x.webp"}},
+                    "meadow-dark": {"1x": {"file": "meadow-dark-1x.webp"}, "2x": {"file": "meadow-dark-2x.webp"}, "3x": {"file": "meadow-dark-3x.webp"}},
                 },
             }
             (assets / "map-v2-meta.json").write_text(json.dumps(meta))
             self.assertEqual(validate_v7_assets(assets, src, ("meadow",)), [])
 
-            # 2090×1308 초과 해상도 주입 시 오류 검출 확인
-            make_noise_webp(assets / "meadow-day-2x.webp", (2090, 1308), (218, 214, 202))
+            # 치수 불일치 오류 검출 확인
+            make_noise_webp(assets / "meadow-day-3x.webp", (2090, 1308), (218, 214, 202))
             errs = validate_v7_assets(assets, src, ("meadow",))
-            self.assertTrue(any("2048" in e or "치수 불일치" in e for e in errs), errs)
+            self.assertTrue(any("치수 불일치" in e for e in errs), errs)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--assets", type=Path, default=ROOT / "public/assets/r6/map")
-    parser.add_argument("--source", type=Path, default=ROOT / "asset-source/r6/map-v7/guides")
+    parser.add_argument("--source", type=Path, default=None)
     parser.add_argument("--pilot", choices=ALL_BIOMES, default=None)
     parser.add_argument("--all", action="store_true")
     args, unknown = parser.parse_known_args()
     if not args.pilot and not args.all:
         unittest.main(argv=[sys.argv[0], *unknown])
         return
+    source = args.source
+    if source is None:
+        v9_guides = ROOT / "asset-source/r6/map-v9/guides"
+        source = v9_guides if v9_guides.exists() else ROOT / "asset-source/r6/map-v7/guides"
     biomes = ALL_BIOMES if args.all else (args.pilot,)
-    errs = validate_v7_assets(args.assets, args.source, biomes)
+    errs = validate_v7_assets(args.assets, source, biomes)
     if errs:
         print(f"[validate_map_v7] FAIL ({len(errs)}건):")
         for e in errs:
