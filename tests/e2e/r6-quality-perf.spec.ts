@@ -10,6 +10,7 @@ import type { RunState } from '../../src/domain/types';
 import type * as Battlefield from '../../src/game/battlefieldGame';
 import type * as Bridges from '../../src/game/bridge';
 import type * as EnemyDisplay from '../../src/game/r6/enemyDisplay';
+import { monster3dWavePlan } from '../../src/game/r6/monsters3d';
 import { expect, test } from './tower-browser';
 
 test.use({
@@ -54,6 +55,8 @@ interface QualityPerfReport {
   atlases: AtlasCheck[];
   allAtlasesPot: boolean;
   allAtlasesMipmapped: boolean;
+  /** 3D 프리렌더 몬스터 시트(밀도 포함 키). */
+  m3dTextures: Array<{ key: string; width: number; height: number }>;
   avgTexelPerCssPx: number;
   bossTexelDensityDpr2: number;
   errors: string[];
@@ -91,6 +94,8 @@ test('R6 전장 Q0/Q5 통합 성능·밉맵·드로우콜 계측(1366x768 · CPU
     `${sp}-special-t2`,
   ]) as Array<(typeof ENTITY_IDS)[number]>;
   const bossIds = ['stone-boss-t2', 'machine-boss-t4'] as Array<(typeof ENTITY_IDS)[number]>;
+  // 웨이브 개체(+대장 호위)가 모두 3D인 종족은 옛 Spine 아틀라스를 싣지 않는다.
+  const spineSpecies = SPECIES.filter(sp => !monster3dWavePlan(sp, [...regularIds, ...bossIds].filter(id => id.startsWith(`${sp}-`))).skipSpine);
 
   await page.evaluate(async ({ urls, towerIds, regularIds, bossIds }) => {
     const [content, sessions, run, qaGold, controllers, bridges, field, enemyDisplay] = await Promise.all([
@@ -187,7 +192,7 @@ test('R6 전장 Q0/Q5 통합 성능·밉맵·드로우콜 계측(1366x768 · CPU
     },
   });
 
-  // 5종족 아틀라스와 40기 스파인 객체가 모두 준비될 때까지 대기
+  // Spine이 필요한 종족 아틀라스와 40기 적 객체(3D 시트 또는 Spine)가 모두 준비될 때까지 대기
   await expect.poll(() => page.evaluate(() => {
     const qp = window.qaQualityPerf;
     if (!qp) return { spines: 0, atlases: 0 };
@@ -195,7 +200,7 @@ test('R6 전장 Q0/Q5 통합 성능·밉맵·드로우콜 계측(1366x768 · CPU
     const spines = qp.state.enemies.filter(e => scene?.children.getByName(`r6:enemy:${e.id}`)).length;
     const atlases = qp.game.textures.getTextureKeys().filter(k => k.startsWith('r6.atlas.') && k.endsWith('.webp') && !k.includes('g2-walker')).length;
     return { spines, atlases };
-  }), { timeout: 30_000 }).toEqual({ spines: 40, atlases: 5 });
+  }), { timeout: 30_000 }).toEqual({ spines: 40, atlases: spineSpecies.length });
 
   const cdp = await context.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
@@ -265,16 +270,18 @@ test('R6 전장 Q0/Q5 통합 성능·밉맵·드로우콜 계측(1366x768 · CPU
     const densities: number[] = [];
     const bossDensitiesDpr2: number[] = [];
     const zoom = scene.cameras.main.zoom * scene.scale.zoom;
+    // 3D 프리렌더 시트는 스켈레톤이 없다: 그림 1px이 곧 1 texel이므로 화면 배율의 역수가 텍셀 밀도다.
+    const ppuOf = (obj: SpineObjLike, slots: readonly string[]) => (obj.skeleton ? readPpu(obj, slots) : 1);
     const zDpr2 = Math.min((1031 * 2) / 730, (646 * 2) / 454);
     for (const e of state.enemies) {
       const obj = scene.children.getByName(`r6:enemy:${e.id}`) as SpineObjLike | undefined;
       if (!obj || !obj.scaleY || obj.scaleY <= 0) continue;
       if (densities.length < 10) {
-        const ppu = readPpu(obj, ['body', 'head']);
+        const ppu = ppuOf(obj, ['body', 'head']);
         densities.push(ppu / (Math.abs(obj.scaleY) * zoom));
       }
       if (e.kind === 'boss') {
-        const bossPpu = readPpu(obj, ['head', 'body']);
+        const bossPpu = ppuOf(obj, ['head', 'body']);
         bossDensitiesDpr2.push(bossPpu / (Math.abs(obj.scaleY) * zDpr2));
       }
     }
@@ -332,6 +339,10 @@ test('R6 전장 Q0/Q5 통합 성능·밉맵·드로우콜 계측(1366x768 · CPU
         atlases,
         allAtlasesPot: atlases.every(a => a.isPot),
         allAtlasesMipmapped: atlases.every(a => a.mipmapped),
+        m3dTextures: game.textures.getTextureKeys().filter(k => k.startsWith('r6.m3d.')).map(key => {
+          const src = game.textures.get(key).source[0];
+          return { key, width: src?.width ?? 0, height: src?.height ?? 0 };
+        }),
         avgTexelPerCssPx,
         bossTexelDensityDpr2,
       });
@@ -340,7 +351,7 @@ test('R6 전장 Q0/Q5 통합 성능·밉맵·드로우콜 계측(1366x768 · CPU
     game.events.on('prerender', onPreRender);
     game.events.on('postrender', onPostRender);
     controller.start();
-  }), { speciesList: [...SPECIES] });
+  }), { speciesList: spineSpecies });
 
   const report: QualityPerfReport = {
     timestamp: new Date().toISOString(),
@@ -357,7 +368,7 @@ test('R6 전장 Q0/Q5 통합 성능·밉맵·드로우콜 계측(1366x768 · CPU
   }
 
   console.log(
-    `[Q-Perf] ${report.fps}fps · p95=${report.p95Ms}ms · >50ms=${report.over50Ms} · >100ms=${report.over100Ms} · renderMesh=${report.avgRenderMeshPerFrame}/frame · texel=${report.avgTexelPerCssPx} · bossDpr2=${report.bossTexelDensityDpr2} · POT=${report.allAtlasesPot} · Mipmap=${report.allAtlasesMipmapped} · Q=${JSON.stringify(report.qualityLevels)}`,
+    `[Q-Perf] ${report.fps}fps · p95=${report.p95Ms}ms · >50ms=${report.over50Ms} · >100ms=${report.over100Ms} · renderMesh=${report.avgRenderMeshPerFrame}/frame · texel=${report.avgTexelPerCssPx} · bossDpr2=${report.bossTexelDensityDpr2} · POT=${report.allAtlasesPot} · Mipmap=${report.allAtlasesMipmapped} · Spine종족=${report.atlases.length} · 3D시트=${report.m3dTextures.length} · Q=${JSON.stringify(report.qualityLevels)}`,
   );
 
   expect(ENTITY_IDS.length).toBe(100);
@@ -365,7 +376,10 @@ test('R6 전장 Q0/Q5 통합 성능·밉맵·드로우콜 계측(1366x768 · CPU
   expect(report.enemies).toBe(40);
   expect(report.bosses).toBe(2);
   expect(report.frames).toBeGreaterThan(30);
-  expect(report.atlases).toHaveLength(5);
+  expect(report.atlases).toHaveLength(spineSpecies.length);
+  // 3D 종족만 옛 Spine을 건너뛰었는지: 3D 시트는 웨이브의 3D 개체 수만큼 실려 있어야 한다.
+  const m3dIds = new Set(SPECIES.flatMap(sp => monster3dWavePlan(sp, [...regularIds, ...bossIds].filter(id => id.startsWith(`${sp}-`))).load3d));
+  expect(report.m3dTextures.length).toBeGreaterThanOrEqual(m3dIds.size);
 
   if (process.env.R6_PERF_STRICT === '1') {
     expect(report.allAtlasesPot, '모든 종족 아틀라스 POT 규격').toBe(true);

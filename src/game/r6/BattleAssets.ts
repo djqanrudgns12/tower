@@ -10,7 +10,7 @@ import machine from './monsters/machine.json';
 import stone from './monsters/stone.json';
 import { biomeForGrade, type MapBiome } from './mapPhase';
 import { r6Pad } from './mapProjection';
-import { monster3dKey, monster3dMeta, pickMonster3dDensity, pickWaveMonster3dDensity, type Monster3dDensity, type Monster3dMeta } from './monsters3d';
+import { monster3dKey, monster3dMeta, monster3dWavePlan, pickMonster3dDensity, pickWaveMonster3dDensity, type Monster3dDensity, type Monster3dMeta } from './monsters3d';
 import { monsterPackSchema, r6ManifestSchema, r6TowerPackSchema, towerPackPath, type R6Manifest, type R6Sheet } from './manifest';
 import { pickVfx3dDensity, type Vfx3dDensity } from './vfxTiming';
 
@@ -623,6 +623,11 @@ export class R6BattleAssets {
       : previewR6Wave(ctx.balance.r6.rules, ctx.map.id, state.config.seed, state.wave).map(m => ({ faction: m.species, entityId: m.id }));
     const before = this.requested.size;
     const active = new Set(refs.map(ref => ref.faction));
+    // 종족마다: 이번 웨이브 개체(+대장 호위)가 모두 3D면 옛 Spine 아틀라스·리그를 내려받지 않는다.
+    const plans = new Map<Species, ReturnType<typeof monster3dWavePlan>>();
+    for (const species of SPECIES) {
+      if (active.has(species)) plans.set(species, monster3dWavePlan(species, refs.filter(r => r.faction === species).map(r => r.entityId)));
+    }
     for (const species of SPECIES) {
       if (!active.has(species)) continue;
       const pack = manifest.species[species];
@@ -633,6 +638,7 @@ export class R6BattleAssets {
         entryKeys = { atlases: new Set(), rigs: new Set(), m3d: new Set() };
         this.speciesKeys.set(species, entryKeys);
       }
+      if (plans.get(species)?.skipSpine) continue;
       const primaryAtlas = atlasKey(pack.atlas);
       entryKeys.atlases.add(primaryAtlas);
       this.queue(primaryAtlas, () => load.spineAtlas(primaryAtlas, BASE + manifest.atlases[pack.atlas]!));
@@ -656,17 +662,13 @@ export class R6BattleAssets {
     }
     // 3D 프리렌더 몬스터: 이번 웨이브에 나오는 개체만, 화면 밀도에 맞는 아틀라스 한 벌을 싣는다.
     // 서로 다른 개체의 고밀도 합이 VRAM 예산을 넘는 웨이브는 저밀도로 내린다.
-    const waveMetas = new Map<string, Monster3dMeta>();
-    for (const ref of refs) {
-      const meta = ref.entityId ? monster3dMeta(ref.entityId) : null;
-      if (meta && ref.entityId) waveMetas.set(ref.entityId, meta);
+    const waveMetas = new Map<string, { species: Species; meta: Monster3dMeta }>();
+    for (const [species, plan] of plans) {
+      for (const id of plan.load3d) waveMetas.set(id, { species, meta: monster3dMeta(id)! });
     }
-    const density = pickWaveMonster3dDensity(this.monster3dDensity(), [...waveMetas.values()]);
-    for (const ref of refs) {
-      const meta = monster3dMeta(ref.entityId);
-      const species = SPECIES.find(sp => sp === ref.faction);
-      if (!meta || !species || !ref.entityId) continue;
-      const key = monster3dKey(ref.entityId, density);
+    const density = pickWaveMonster3dDensity(this.monster3dDensity(), [...waveMetas.values()].map(w => w.meta));
+    for (const [id, { species, meta }] of waveMetas) {
+      const key = monster3dKey(id, density);
       this.speciesKeys.get(species)?.m3d.add(key);
       this.queue(key, () => load.atlas(key, BASE + meta[density].image, BASE + meta[density].atlas));
     }
