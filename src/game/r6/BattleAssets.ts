@@ -207,6 +207,87 @@ function fitModelAtlas(image: HTMLImageElement, atlas: ModelAtlas, limit: number
   return canvas;
 }
 
+/**
+ * 각 칸에서 알파가 1이라도 있는 픽셀과 선형 필터용 투명 테두리 1px을 보존한다.
+ * 높이가 비슷한 것끼리 한 줄에 놓고 GPU 한도 안에서 가장 작은 직사각형을 택한다.
+ * 원래 번호·크기·오프셋을 Phaser trim 정보로 돌려주므로 피벗과 방향 계산은 그대로다.
+ */
+export function towerAtlasLayout(
+  pixels: ImageData, w: number, h: number, count: number, limit: number,
+) {
+  const { width, height, data } = pixels;
+  const cols = width / w;
+  if (!Number.isInteger(cols) || Math.ceil(count / cols) * h > height) return null;
+  const cells = Array.from({ length: count }, (_, index) => {
+    const sx = (index % cols) * w, sy = Math.floor(index / cols) * h;
+    let left = w, top = h, right = -1, bottom = -1;
+    for (let y = 0; y < h; y++) {
+      const row = ((sy + y) * width + sx) * 4 + 3;
+      let x = 0;
+      while (x < w && !data[row + x * 4]) x++;
+      if (x === w) continue;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      bottom = y;
+      x = w - 1;
+      while (!data[row + x * 4]) x--;
+      right = Math.max(right, x);
+    }
+    const x = Math.max(0, left - 1), y = Math.max(0, top - 1);
+    const cw = Math.max(1, Math.min(w, right + 2) - x);
+    const ch = Math.max(1, Math.min(h, bottom + 2) - y);
+    return { index, sx: sx + x, sy: sy + y, x, y, w: cw, h: ch, dx: 0, dy: 0 };
+  }).sort((a, b) => b.h - a.h);
+
+  const arrange = (maxWidth: number) => {
+    let x = 0, y = 0, rowHeight = 0, used = 0;
+    for (const cell of cells) {
+      if (x + cell.w > maxWidth) {
+        x = 0;
+        y += rowHeight;
+      }
+      if (!x) rowHeight = cell.h;
+      cell.dx = x;
+      cell.dy = y;
+      x += cell.w;
+      used = Math.max(used, x);
+    }
+    return { width: used, height: y + rowHeight };
+  };
+  let best = 0, area = width * height;
+  for (let span = Math.max(...cells.map(c => c.w)); span <= Math.min(limit, 4096); span += 16) {
+    const box = arrange(span);
+    if (box.height > limit || box.width * box.height >= area) continue;
+    area = box.width * box.height;
+    best = span;
+  }
+  return best ? { ...arrange(best), cells } : null;
+}
+
+/** WebGL 업로드 전에 한 번만 재배치한다. 원본과 압축본을 GPU에 동시에 올리지 않는다. */
+function packTowerSheet(image: HTMLImageElement, w: number, h: number, count: number, limit: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(image, 0, 0);
+  const layout = towerAtlasLayout(ctx.getImageData(0, 0, image.width, image.height), w, h, count, limit);
+  if (!layout) return null;
+  canvas.width = layout.width;
+  canvas.height = layout.height;
+  const frames: Record<string, ModelAtlas['frames'][string] & { trimmed: true }> = {};
+  for (const cell of layout.cells) {
+    const { index, x, y, dx, dy, sx, sy, w: cw, h: ch } = cell;
+    ctx.drawImage(image, sx, sy, cw, ch, dx, dy, cw, ch);
+    frames[index] = {
+      trimmed: true, frame: { x: dx, y: dy, w: cw, h: ch },
+      sourceSize: { w, h }, spriteSourceSize: { x, y, w: cw, h: ch },
+    };
+  }
+  return { canvas, frames };
+}
+
 export class R6BattleAssets {
   private readonly maxTextureSize: number;
   private readonly jobs = new Map<string, ModelJob>();
@@ -238,7 +319,11 @@ export class R6BattleAssets {
   private currentBiome: MapBiome = 'meadow';
   private currentLight = true;
 
-  constructor(private readonly scene: Phaser.Scene, private readonly useHighSheets: () => boolean) {
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly useHighSheets: () => boolean,
+    private readonly SpriteSheetFile?: typeof Phaser.Loader.FileTypes.SpriteSheetFile,
+  ) {
     const renderer = scene.renderer as Phaser.Renderer.WebGL.WebGLRenderer | undefined;
     this.maxTextureSize = renderer?.getMaxTextureSize?.() || 4096;
     scene.load.on('loaderror', (file: Phaser.Loader.File) => {
@@ -577,7 +662,7 @@ export class R6BattleAssets {
     return 1;
   }
 
-  /** 다음 진화·공격 단계 시트를 미리 적재 큐에 올려 웨이브 중 첫 프레임 스터터링을 방지한다. */
+  /** 설치된 단계의 몸체와 모든 방향의 공격 시트를 미리 준비한다. */
   prepareTowerStage(towerId: R6TowerId, stageIndex: number, reduced: boolean) {
     const { manifest } = this;
     if (!manifest) return;
@@ -969,9 +1054,25 @@ export class R6BattleAssets {
     const h = spec.height * density;
     this.sheetVramBytes.set(key, w * h * spec.count * 4);
     const file = density === 3 ? spec.file3x! : density === 2 ? spec.file2x! : spec.file;
-    this.scene.load.spritesheet(key, BASE + file, {
-      frameWidth: w, frameHeight: h, endFrame: spec.count - 1,
-    });
+    const { load, textures } = this.scene;
+    const config = { frameWidth: w, frameHeight: h, endFrame: spec.count - 1 };
+    // 1x 아이콘과 일반 2x는 기존 경로를 유지한다. 3x가 없는 대형 공격 시트는 2x가 최고 밀도다.
+    if (!this.SpriteSheetFile || density === 1 || (density === 2 && spec.file3x)) {
+      load.spritesheet(key, BASE + file, config);
+      return;
+    }
+    const sheet = new this.SpriteSheetFile(load, key, BASE + file, config);
+    const original = sheet.addToCache.bind(sheet);
+    sheet.addToCache = () => {
+      const packed = packTowerSheet(sheet.data, w, h, spec.count, this.maxTextureSize);
+      if (!packed) return original();
+      const { canvas, frames } = packed;
+      const texture = textures.create(key, canvas);
+      if (!texture) return;
+      textures.addAtlas(key, texture, { frames });
+      this.sheetVramBytes.set(key, canvas.width * canvas.height * 4);
+    };
+    load.addFile(sheet);
   }
 
   private queue(key: string, add: () => void) {

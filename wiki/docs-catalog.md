@@ -10,15 +10,15 @@ generated_by: tools/wiki/gen.mjs
 
 > 이 파일은 `npm run wiki:sync` (`tools/wiki/gen.mjs`)가 코드·계약 JSON·SQL에서 결정적으로 자동 생성합니다. 직접 수정하지 마세요.
 
-- 스캔된 마크다운 총계: **246개 파일** · **2,411,872자** · 추정 **약 1,567,835 토큰**
+- 스캔된 마크다운 총계: **246개 파일** · **2,413,489자** · 추정 **약 1,568,886 토큰**
 - **경고**: `해시 고정(validate-plan)` 문서는 1바이트도 수정·이동하면 안 되며, `링크·참조 검사(validate-plan)` 및 `코드·시험 경로 참조` 문서도 기존 경로를 그대로 유지해야 합니다.
 
 ## 분류별 요약
 
 | 분류 | 파일 수 | 글자 수 | 추정 토큰 |
 | --- | ---: | ---: | ---: |
-| 01. 진입·규약 및 LLM Wiki | 37 | 175,207 | 113,902 |
-| 02. 리뉴얼 현행 기준 (PRD보다 우선) | 105 | 1,094,379 | 711,397 |
+| 01. 진입·규약 및 LLM Wiki | 37 | 175,208 | 113,903 |
+| 02. 리뉴얼 현행 기준 (PRD보다 우선) | 105 | 1,095,995 | 712,447 |
 | 03. 호스팅·배포·운영 기준 | 3 | 36,412 | 23,669 |
 | 04. 문제은행 CR-1000 공동검수 | 6 | 201,954 | 131,272 |
 | 05. 제작 PRD v0.5 및 계약 기준 | 6 | 143,424 | 93,229 |
@@ -44,7 +44,7 @@ generated_by: tools/wiki/gen.mjs
 | [wiki/_inbox/2026-11-30-agent-r6-공용-지형에서-ctxmapgrade-대신-resolv-eb9206.md](../wiki/_inbox/2026-11-30-agent-r6-공용-지형에서-ctxmapgrade-대신-resolv-eb9206.md) | 현행 활성 | Reference / Navigation | - | 1 | 779 |
 | [wiki/_inbox/2026-12-12-agent-phaser-카메라-흔들림을-css-px로-맞추는-계산-543662.md](../wiki/_inbox/2026-12-12-agent-phaser-카메라-흔들림을-css-px로-맞추는-계산-543662.md) | 현행 활성 | Reference / Navigation | - | 1 | 760 |
 | [wiki/_inbox/2026-12-12-claude-전투-ui-깊이채점-연출은-그라데이션보기-상자-이동-없이-7cf43b.md](../wiki/_inbox/2026-12-12-claude-전투-ui-깊이채점-연출은-그라데이션보기-상자-이동-없이-7cf43b.md) | 현행 활성 | Reference / Navigation | - | 1 | 883 |
-| [wiki/codemap.md](../wiki/codemap.md) | 현행 활성 | Reference / Navigation | - | 15 | 14,412 |
+| [wiki/codemap.md](../wiki/codemap.md) | 현행 활성 | Reference / Navigation | - | 15 | 14,413 |
 | [wiki/commands.md](../wiki/commands.md) | 현행 활성 | Reference / Navigation | - | 3 | 6,614 |
 | [wiki/concepts/architecture-and-layers.md](../wiki/concepts/architecture-and-layers.md) | 현행 활성 | Explanation | - | 5 | 4,586 |
 | [wiki/concepts/combat-towers-and-balance.md](../wiki/concepts/combat-towers-and-balance.md) | 현행 활성 | Explanation | - | 6 | 4,449 |
@@ -149,7 +149,7 @@ generated_by: tools/wiki/gen.mjs
 | [docs/renewal/r6/tech/G5-server.md](../docs/renewal/r6/tech/G5-server.md) | 현행 우선 기준 | Explanation / Spec | - | 8 | 6,508 |
 | [docs/renewal/r6/tech/monster-pipeline.md](../docs/renewal/r6/tech/monster-pipeline.md) | 현행 우선 기준 | Explanation / Spec | - | 14 | 24,297 |
 | [docs/renewal/r6/tech/monsters/g4-rig-fix.md](../docs/renewal/r6/tech/monsters/g4-rig-fix.md) | 현행 우선 기준 | Explanation / Spec | - | 10 | 9,222 |
-| [docs/renewal/r6/tech/quality-performance-phases.md](../docs/renewal/r6/tech/quality-performance-phases.md) | 현행 우선 기준 | Explanation / Spec | - | 6 | 5,217 |
+| [docs/renewal/r6/tech/quality-performance-phases.md](../docs/renewal/r6/tech/quality-performance-phases.md) | 현행 우선 기준 | Explanation / Spec | - | 7 | 6,833 |
 | [docs/renewal/r6/tech/towers/bastion/review.md](../docs/renewal/r6/tech/towers/bastion/review.md) | 현행 우선 기준 | Explanation / Spec | - | 3 | 1,037 |
 | [docs/renewal/r6/tech/towers/bastion/six-towers-evidence.md](../docs/renewal/r6/tech/towers/bastion/six-towers-evidence.md) | 현행 우선 기준 | Explanation / Spec | - | 3 | 6,317 |
 | [docs/renewal/r6/tech/towers/bastion/six-towers-iou.md](../docs/renewal/r6/tech/towers/bastion/six-towers-iou.md) | 현행 우선 기준 | Explanation / Spec | - | 1 | 1,989 |

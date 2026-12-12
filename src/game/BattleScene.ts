@@ -43,6 +43,7 @@ export class BattleScene extends Phaser.Scene {
   private miniFrame!: Phaser.GameObjects.Graphics;
   private offEvents: (() => void) | null = null;
   private cssCell = 0;
+  private canvasDensityLimit = 2;
   private cameraKey = '';
   private layoutKey = '';
   private lastLightTheme = true;
@@ -66,7 +67,7 @@ export class BattleScene extends Phaser.Scene {
     const mapId = ctx.map.id;
     if (isR6Battlefield(ctx)) {
       // 고해상도 시트는 화면 밀도로만 고른다. 화질 단계(프레임 저하)로 192px 시트에 떨어뜨리면 타워가 2배 확대돼 흐려진다.
-      this.r6Assets = new R6BattleAssets(this, () => window.devicePixelRatio > 4 / 3);
+      this.r6Assets = new R6BattleAssets(this, () => window.devicePixelRatio > 4 / 3, Phaser.Loader.FileTypes.SpriteSheetFile);
       this.r6Assets.preload(mapId, this.bridge.controller.state.owned, resolveRunGrade(this.bridge.controller), this.bridge.lightTheme);
       return;
     }
@@ -142,10 +143,6 @@ export class BattleScene extends Phaser.Scene {
       if (!isR6Tower(tower.type)) continue;
       const curStage = evolutionAt(tower.level).stage;
       this.r6Assets.prepareTowerStage(tower.type, curStage, reduced);
-      if (tower.level < 20) {
-        const nextStage = evolutionAt(Math.min(20, tower.level + 2)).stage;
-        if (nextStage !== curStage) this.r6Assets.prepareTowerStage(tower.type, nextStage, reduced);
-      }
     }
   }
 
@@ -158,13 +155,26 @@ export class BattleScene extends Phaser.Scene {
     this.bridge.onIcons?.(icons);
   }
 
+  private canvasDensity() {
+    const level = this.bridge.controller.renderQuality.current;
+    return level <= 1 && this.canvasDensityLimit > 2
+      ? Math.min(this.canvasDensityLimit, window.devicePixelRatio || 1)
+      : battlefieldDensity(level);
+  }
+
   /** 표시 크기는 유지하고 캔버스 내부 픽셀과 카메라를 함께 맞춘다. */
   resizeToHost(cssWidth?: number, cssHeight?: number) {
     const host = this.game.canvas.parentElement;
     const w = cssWidth ?? host?.clientWidth;
     const h = cssHeight ?? host?.clientHeight;
-    const zoom = 1 / battlefieldDensity(this.bridge.controller.renderQuality.current);
     if (w && h) {
+      // R6만 고밀도 화면에서 CSS 확대 없이 그린다. 한 변은 GPU 한도, 면적은 1280×800 DPR3까지.
+      // 낮은 화질 단계나 작은 GPU에서는 기존 배율을 그대로 쓴다.
+      if (this.r6Assets) {
+        const limit = (this.renderer as Phaser.Renderer.WebGL.WebGLRenderer).getMaxTextureSize();
+        this.canvasDensityLimit = Math.max(2, Math.min(3, limit / Math.max(w, h), Math.sqrt(3840 * 2400 / (w * h))));
+      }
+      const zoom = 1 / this.canvasDensity();
       const width = Math.max(1, Math.round(w / zoom));
       const height = Math.max(1, Math.round(h / zoom));
       if (this.scale.width !== width || this.scale.height !== height) this.scale.resize(width, height);
@@ -254,8 +264,8 @@ export class BattleScene extends Phaser.Scene {
         this.effects.onStrike(e, this.towerLayer.weaponLift(e.towerId), this.enemyLiftLookup, this.towerLayer.weaponOffset(e.towerId), this.towerMuzzleLookup);
       } else if (e.type === 'towerStage') {
         const tower = state.towers.find(t => t.id === e.towerId);
-        if (tower && isR6Tower(tower.type) && tower.level < 20) {
-          this.r6Assets?.prepareTowerStage(tower.type, evolutionAt(Math.min(20, tower.level + 2)).stage, this.bridge.reducedMotion);
+        if (tower && isR6Tower(tower.type)) {
+          this.r6Assets?.prepareTowerStage(tower.type, evolutionAt(tower.level).stage, this.bridge.reducedMotion);
         }
       } else if (e.type === 'towerUnlocked' && isR6Tower(e.tower)) {
         this.r6Assets?.towerUnlocked(e.tower, () => this.publishIcons());
@@ -292,7 +302,7 @@ export class BattleScene extends Phaser.Scene {
 
   override update(time: number, delta: number) {
     const { controller } = this.bridge;
-    if (this.scale.zoom !== 1 / battlefieldDensity(controller.renderQuality.current)) this.resizeToHost();
+    if (this.scale.zoom !== 1 / this.canvasDensity()) this.resizeToHost();
     if (this.layerContext.projected && this.r6Assets && (this.bridge.lightTheme !== this.lastLightTheme || this.r6Assets.terrainDensityChanged())) {
       this.lastLightTheme = this.bridge.lightTheme;
       const grade = resolveRunGrade(controller);

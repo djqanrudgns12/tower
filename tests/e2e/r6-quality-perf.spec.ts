@@ -19,9 +19,9 @@ test.use({
   ...(process.platform === 'darwin' ? { channel: 'chromium', launchOptions: { args: ['--use-angle=metal'] } } : {}),
 });
 
-/** 계측 구성: 저사양(DPR1·CPU 6배·Q0 허용)과 고사양(DPR2·감속 없음). 예산은 docs/renewal/r6/tech/quality-performance-phases.md §3. */
+/** 계측 구성: 저사양·고사양·DPR3 휴대폰 가로와 노트북. 예산은 docs/renewal/r6/tech/quality-performance-phases.md §3. */
 interface PerfProfile {
-  readonly name: 'low' | 'high';
+  readonly name: 'low' | 'high' | 'phone' | 'laptop';
   readonly width: number;
   readonly height: number;
   readonly dpr: number;
@@ -31,7 +31,9 @@ interface PerfProfile {
 }
 const PROFILES: readonly PerfProfile[] = [
   { name: 'low', width: 1366, height: 768, dpr: 1, cpuRate: 6, minFps: 45, maxVramMiB: 320 },
-  { name: 'high', width: 1440, height: 900, dpr: 2, cpuRate: 1, minFps: 58, maxVramMiB: 320 },
+  { name: 'high', width: 1440, height: 900, dpr: 2, cpuRate: 1, minFps: 58, maxVramMiB: 290 },
+  { name: 'phone', width: 844, height: 390, dpr: 3, cpuRate: 1, minFps: 58, maxVramMiB: 290 },
+  { name: 'laptop', width: 1280, height: 800, dpr: 3, cpuRate: 1, minFps: 58, maxVramMiB: 290 },
 ];
 
 const TOWER_IDS = ['rail', 'mortar', 'cryo', 'prism', 'hangar', 'bastion'] as const;
@@ -48,7 +50,13 @@ interface AtlasCheck {
   mipmapped: boolean;
 }
 
+type TextureGroup = 'terrain' | 'tower' | 'monster' | 'vfx' | 'ui' | 'other';
+
 interface QualityPerfReport {
+  canvas: { width: number; height: number };
+  textures: Array<{ key: string; group: TextureGroup; width: number; height: number; bytes: number }>;
+  groupMiB: Record<TextureGroup, number>;
+  displayedKeys: string[];
   timestamp: string;
   viewport: { width: number; height: number; dpr: number };
   cpuRate: number;
@@ -97,7 +105,8 @@ declare global {
 }
 
 for (const profile of PROFILES) {
-  test.describe(`${profile.name === 'low' ? '저사양' : '고사양'} ${profile.width}x${profile.height} DPR${profile.dpr}`, () => {
+  const label = { low: '저사양', high: '고사양', phone: '휴대폰 가로', laptop: '노트북' }[profile.name];
+  test.describe(`${label} ${profile.width}x${profile.height} DPR${profile.dpr}`, () => {
     test.use({ viewport: { width: profile.width, height: profile.height }, deviceScaleFactor: profile.dpr });
     test(`R6 전장 성능·VRAM·드로우콜 계측(CPU ${profile.cpuRate}배 · 40기+보스 2기)`, async ({ page, context }) => {
       await measure(page, context, profile);
@@ -108,6 +117,10 @@ for (const profile of PROFILES) {
 async function measure(page: Page, context: BrowserContext, profile: PerfProfile): Promise<void> {
   test.setTimeout(180_000);
   const errors: string[] = [];
+  const towerRequests: string[] = [];
+  page.on('request', req => {
+    if (req.url().includes('/assets/r6/towers/')) towerRequests.push(req.url());
+  });
   page.on('pageerror', err => errors.push(err.message));
   page.on('console', msg => {
     if (msg.type() === 'error') errors.push(msg.text());
@@ -115,7 +128,7 @@ async function measure(page: Page, context: BrowserContext, profile: PerfProfile
 
   await page.route('**/r6-quality-perf-fixture', route => route.fulfill({
     contentType: 'text/html',
-    body: `<!doctype html><html lang="ko"><title>R6 품질·성능 계측</title><div id="field" style="width:${profile.width}px;height:${profile.height}px"></div></html>`,
+    body: `<!doctype html><html lang="ko" style="margin:0;overflow:hidden"><style>body{margin:0}</style><title>R6 품질·성능 계측</title><div id="field" style="width:${profile.width}px;height:${profile.height}px"></div></html>`,
   }));
   await page.goto('/r6-quality-perf-fixture');
 
@@ -241,6 +254,10 @@ async function measure(page: Page, context: BrowserContext, profile: PerfProfile
   }), { timeout: 30_000 }).toEqual({ spines: 40, atlases: spineSpecies.length });
   const readyMs = await page.evaluate(() => performance.now() - window.qaQualityPerf!.bootStart);
 
+  // 전투 시계를 돌리기 전 같은 배치에서 기기 픽셀로 보관한다. 캡처 비용은 진입·프레임 시간에서 제외한다.
+  mkdirSync(OUT_DIR, { recursive: true });
+  const capture = `${OUT_DIR}/latest-${profile.name}.png`;
+  await page.screenshot({ path: capture, scale: 'device' });
   const cdp = await context.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: profile.cpuRate });
 
@@ -313,6 +330,19 @@ async function measure(page: Page, context: BrowserContext, profile: PerfProfile
     const ppuOf = (obj: SpineObjLike, slots: readonly string[]) => (obj.skeleton ? readPpu(obj, slots) : 1);
     const zDpr2 = Math.min((1031 * 2) / 730, (646 * 2) / 454);
     // 적재된 텍스처 VRAM: RGBA 4바이트, 밉맵이 있는 POT 텍스처는 4/3배.
+    const textures: QualityPerfReport['textures'] = [];
+    const groupMiB = { terrain: 0, tower: 0, monster: 0, vfx: 0, ui: 0, other: 0 };
+    const groupOf = (key: string): TextureGroup => {
+      if (/^r6\.(ground|map|gate)\b/.test(key)) return 'terrain';
+      if (key.startsWith('r6.sheet.')) return 'tower';
+      if (/^r6\.(m3d|atlas)\./.test(key)) return 'monster';
+      if (/^r6\.vfx/.test(key)) return 'vfx';
+      if (/^(badge|ui|r6\.ui)\./.test(key)) return 'ui';
+      return 'other';
+    };
+    const displayedKeys = [...new Set(scene.children.list
+      .filter(obj => /^r6:(tower|enemy):/.test(obj.name))
+      .map(obj => (obj as Phaser.GameObjects.Image).texture?.key).filter(Boolean))];
     let vram = 0;
     let m3dVram = 0;
     for (const key of game.textures.getTextureKeys()) {
@@ -320,6 +350,9 @@ async function measure(page: Page, context: BrowserContext, profile: PerfProfile
         const w = src.width;
         const h = src.height;
         const bytes = w * h * 4 * (isPot(w) && isPot(h) && src.isRenderTexture !== true ? 4 / 3 : 1);
+        const group = groupOf(key);
+        textures.push({ key, group, width: w, height: h, bytes });
+        groupMiB[group] += bytes / 2 ** 20;
         vram += bytes;
         if (key.startsWith('r6.m3d.')) m3dVram += bytes;
       }
@@ -373,6 +406,8 @@ async function measure(page: Page, context: BrowserContext, profile: PerfProfile
       const sorted = intervals.toSorted((a, b) => a - b);
       const totalMesh = meshCounts.reduce((a, b) => a + b, 0);
       resolve({
+        canvas: { width: game.canvas.width, height: game.canvas.height },
+        textures, groupMiB, displayedKeys,
         renderer: String(gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)),
         enemies: state.enemies.length,
         bosses: state.enemies.filter(e => e.kind === 'boss').length,
@@ -416,9 +451,9 @@ async function measure(page: Page, context: BrowserContext, profile: PerfProfile
     ...raw,
   };
 
-  mkdirSync(OUT_DIR, { recursive: true });
   writeFileSync(`${OUT_DIR}/latest-${profile.name}.json`, JSON.stringify(report, null, 2));
   if (process.env.R6_PERF_SAVE_BASELINE === '1') {
+    copyFileSync(capture, `${OUT_DIR}/baseline-${profile.name}.png`);
     copyFileSync(`${OUT_DIR}/latest-${profile.name}.json`, `${OUT_DIR}/baseline-${profile.name}.json`);
   }
 
@@ -431,12 +466,24 @@ async function measure(page: Page, context: BrowserContext, profile: PerfProfile
   expect(report.enemies).toBe(40);
   expect(report.bosses).toBe(2);
   expect(report.frames).toBeGreaterThan(30);
+  expect(report.canvas).toEqual({ width: profile.width * profile.dpr, height: profile.height * profile.dpr });
+  expect(towerRequests.filter(url => url.includes('-lv20-'))).toEqual([]);
+  for (const id of TOWER_IDS) {
+    const suffix = profile.dpr === 1 ? '2x' : '3x';
+    expect(report.displayedKeys).toContain(`r6.sheet.${id}-bodies.${suffix}`);
+    expect(report.displayedKeys).toContain(`r6.sheet.${id}-lv18-heads.${suffix}`);
+  }
+  if (profile.dpr >= 2) {
+    expect(report.displayedKeys.some(key => key.startsWith('r6.m3d.') && key.endsWith(profile.name === 'phone' ? '.md' : '.hi'))).toBe(true);
+  }
+  if (profile.name === 'high') await checkTowerPixels(page, towerRequests);
   expect(report.atlases).toHaveLength(spineSpecies.length);
   // 3D 종족만 옛 Spine을 건너뛰었는지: 3D 시트는 웨이브의 3D 개체 수만큼 실려 있어야 한다.
   expect(report.m3dTextures.length).toBeGreaterThanOrEqual(m3dCount);
 
   // VRAM 예산은 기기와 무관한 적재량이라 항상 강제한다.
-  expect(report.vramMiB, `전장 VRAM ${profile.maxVramMiB}MiB 이하`).toBeLessThanOrEqual(profile.maxVramMiB);
+  const totalBytes = report.textures.reduce((sum, t) => sum + t.bytes, 0);
+  expect(totalBytes / 2 ** 20, `전장 VRAM ${profile.maxVramMiB}MiB 이하`).toBeLessThanOrEqual(profile.maxVramMiB);
   expect(report.m3dVramMiB, '3D 몬스터 웨이브 VRAM 160MiB 이하').toBeLessThanOrEqual(160);
 
   if (process.env.R6_PERF_STRICT === '1') {
@@ -446,4 +493,51 @@ async function measure(page: Page, context: BrowserContext, profile: PerfProfile
     expect(report.avgRenderMeshPerFrame, '4방위 아웃라인 적용 평균 renderMesh').toBeLessThanOrEqual(1600);
     expect(report.fps, `CPU ${profile.cpuRate}배 ${profile.minFps}fps 이상`).toBeGreaterThanOrEqual(profile.minFps);
   }
+}
+
+
+/** 계측 뒤 원본 WebP와 Phaser 프레임을 원래 칸에 복원한 RGBA를 비교한다. 비어 있는 마지막 칸은 제외한다. */
+async function checkTowerPixels(page: Page, urls: string[]) {
+  const result = await page.evaluate(async requests => {
+    const { textures } = window.qaQualityPerf!.game;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    let frames = 0;
+    const mismatches: string[] = [];
+    for (const key of textures.getTextureKeys()) {
+      if (!key.startsWith('r6.sheet.') || !/\.[23]x$/.test(key)) continue;
+      const texture = textures.get(key);
+      const file = key.slice('r6.sheet.'.length).replace('.', '-') + '.webp';
+      const image = new Image();
+      image.src = requests.find(url => url.endsWith('/' + file))!;
+      await image.decode();
+      canvas.width = image.width;
+      canvas.height = image.height;
+      ctx.drawImage(image, 0, 0);
+      const original = ctx.getImageData(0, 0, image.width, image.height).data;
+      ctx.clearRect(0, 0, image.width, image.height);
+      const names = texture.getFrameNames();
+      for (const name of names) {
+        const f = texture.get(name);
+        const left = (Number(name) * f.realWidth) % image.width;
+        const top = Math.floor(Number(name) * f.realWidth / image.width) * f.realHeight;
+        ctx.drawImage(f.source.image as HTMLCanvasElement, f.cutX, f.cutY, f.cutWidth, f.cutHeight,
+          left + f.x, top + f.y, f.cutWidth, f.cutHeight);
+        frames++;
+      }
+      const restored = ctx.getImageData(0, 0, image.width, image.height).data;
+      const first = texture.get(0);
+      const bytes = first.realWidth * first.realHeight * names.length * 4;
+      for (let i = 0; i < bytes; i++) {
+        if (original[i] !== restored[i]) {
+          mismatches.push(key);
+          break;
+        }
+      }
+    }
+    return { frames, mismatches };
+  }, urls);
+  console.log(`[Q-Perf] 타워 ${result.frames}프레임 원본 대조 · 불일치 ${result.mismatches.length}장`);
+  expect(result.frames).toBeGreaterThan(600);
+  expect(result.mismatches).toEqual([]);
 }
