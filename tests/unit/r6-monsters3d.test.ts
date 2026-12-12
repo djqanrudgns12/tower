@@ -24,24 +24,28 @@ describe('3D 프리렌더 몬스터 색인', () => {
     expect(monster3dEntities().length).toBeGreaterThan(0);
     for (const id of monster3dEntities()) {
       const meta = monster3dMeta(id)!;
-      for (const d of ['hi', 'lo'] as const) {
+      for (const d of ['hi', 'md', 'lo'] as const) {
         const spec = meta[d];
+        if (!spec) continue;
         const image = join(ASSETS, spec.image);
         expect(existsSync(image), image).toBe(true);
         expect(statSync(image).size).toBe(spec.bytes);
         expect(createHash('sha256').update(readFileSync(image)).digest('hex').slice(0, 16)).toBe(spec.hash);
         const atlas = JSON.parse(readFileSync(join(ASSETS, spec.atlas), 'utf8')) as { frames: Record<string, unknown>; meta: { size: { w: number; h: number } } };
         expect([atlas.meta.size.w, atlas.meta.size.h]).toEqual(spec.pixels);
-        // WebGL 최대 텍스처 4096 안, 저밀도는 고밀도의 정확히 절반.
+        // WebGL 최대 텍스처 4096 안, 칸 크기는 밀도 비율(@4:@3:@2) 그대로.
         expect(Math.max(...spec.pixels)).toBeLessThanOrEqual(4096);
+        const cell = (atlas.frames['walk.s.0'] as { sourceSize: { w: number } }).sourceSize.w;
+        // 칸은 384px(고밀도)×구운 배율을 4의 배수로 반올림한 크기: world로 96×bakedScale ±1.
+        expect(Math.abs(cell / spec.texelPerWorld - 96 * meta.bakedScale), `${id} ${d}`).toBeLessThanOrEqual(1);
         for (const anim of ['walk', 'hit', 'fall'] as const) {
           for (const dir of meta.dirs) {
             for (let f = 0; f < meta.frames[anim]; f++) expect(atlas.frames[`${anim}.${dir}.${f}`], `${id} ${d} ${anim}.${dir}.${f}`).toBeDefined();
           }
         }
       }
-      expect(meta.lo.pixels).toEqual([meta.hi.pixels[0] / 2, meta.hi.pixels[1] / 2]);
       expect(meta.hi.texelPerWorld).toBe(meta.lo.texelPerWorld * 2);
+      if (meta.md) expect(meta.md.texelPerWorld).toBe(meta.hi.texelPerWorld * 0.75);
     }
   });
 
@@ -58,11 +62,13 @@ describe('3D 프리렌더 몬스터 색인', () => {
 });
 
 describe('3D 몬스터 표시 규칙', () => {
-  it('화면 밀도 2.3 물리px/world를 넘으면 고밀도, 모르면 고해상도 화면 여부로 고른다', () => {
-    expect(pickMonster3dDensity(1.5, true)).toBe('lo');
-    expect(pickMonster3dDensity(2.3, true)).toBe('lo');
-    expect(pickMonster3dDensity(3.0, false)).toBe('hi');
-    expect(pickMonster3dDensity(0, true)).toBe('hi');
+  it('화면 밀도에 확대 흐림 없는 가장 작은 단계(DPR1 저·DPR2 중·그 위 고), 모르면 고해상도 화면 여부로 고른다', () => {
+    expect(pickMonster3dDensity(1.6, true)).toBe('lo');
+    expect(pickMonster3dDensity(2.06, true)).toBe('lo');
+    expect(pickMonster3dDensity(2.7, false)).toBe('md');
+    expect(pickMonster3dDensity(3.09, false)).toBe('md');
+    expect(pickMonster3dDensity(3.3, false)).toBe('hi');
+    expect(pickMonster3dDensity(0, true)).toBe('md');
     expect(pickMonster3dDensity(0, false)).toBe('lo');
   });
 

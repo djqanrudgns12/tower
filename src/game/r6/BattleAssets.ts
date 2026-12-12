@@ -10,7 +10,7 @@ import machine from './monsters/machine.json';
 import stone from './monsters/stone.json';
 import { biomeForGrade, type MapBiome } from './mapPhase';
 import { r6Pad } from './mapProjection';
-import { monster3dKey, monster3dMeta, monster3dWavePlan, pickMonster3dDensity, planWaveMonster3dDensity, type Monster3dDensity, type Monster3dMeta } from './monsters3d';
+import { MONSTER3D_FALLBACK, monster3dKey, monster3dMeta, monster3dSheetDensity, monster3dWavePlan, pickMonster3dDensity, planWaveMonster3dDensity, type Monster3dDensity, type Monster3dMeta } from './monsters3d';
 import { monsterPackSchema, r6ManifestSchema, r6TowerPackSchema, towerPackPath, type R6Manifest, type R6Sheet } from './manifest';
 import { pickVfx3dDensity, type Vfx3dDensity } from './vfxTiming';
 
@@ -672,10 +672,11 @@ export class R6BattleAssets {
       id, meta, count: counts.get(id) ?? 1, boss: id.includes('-boss-'),
     })));
     for (const [id, { species, meta }] of waveMetas) {
-      const density = this.waveDensity.get(id) ?? 'lo';
+      const density = monster3dSheetDensity(meta, this.waveDensity.get(id) ?? 'lo');
+      const sheet = meta[density] ?? meta.hi;
       const key = monster3dKey(id, density);
       this.speciesKeys.get(species)?.m3d.add(key);
-      this.queue(key, () => load.atlas(key, BASE + meta[density].image, BASE + meta[density].atlas));
+      this.queue(key, () => load.atlas(key, BASE + sheet.image, BASE + sheet.atlas));
     }
     if (this.requested.size === before) return;
     load.once('complete', () => this.revision++);
@@ -758,10 +759,11 @@ export class R6BattleAssets {
     const species = SPECIES.find(id => id === enemy.faction);
     // 크기 배율은 Spine과 같은 종족 표(계급이 오를수록 크다)를 따른다.
     const scale = (species && monsterPacks.get(species)?.entities[enemy.entityId]?.scale) || 1;
-    const want = this.waveDensity.get(enemy.entityId) ?? this.monster3dDensity();
-    for (const d of want === 'hi' ? (['hi', 'lo'] as const) : (['lo', 'hi'] as const)) {
+    const want = monster3dSheetDensity(meta, this.waveDensity.get(enemy.entityId) ?? this.monster3dDensity());
+    for (const d of MONSTER3D_FALLBACK[want]) {
+      const sheet = meta[d];
       const key = monster3dKey(enemy.entityId, d);
-      if (this.scene.textures.exists(key)) return { key, meta, texelPerWorld: meta[d].texelPerWorld, scale };
+      if (sheet && this.scene.textures.exists(key)) return { key, meta, texelPerWorld: sheet.texelPerWorld, scale };
     }
     return null;
   }

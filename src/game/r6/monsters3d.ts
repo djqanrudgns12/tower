@@ -3,7 +3,8 @@ import raw from './monsters3d.json';
 
 /**
  * 3D 프리렌더 몬스터(tools/r6/monsters3d): 맵·타워와 같은 카메라·툰 셰이더로 그린 보행·피격·쓰러짐 시트.
- * 개체마다 고밀도(4 texel/world)와 저밀도(2) 아틀라스가 있고, 화면 밀도(물리 px/world)로 고른다.
+ * 개체마다 고밀도(4 texel/world)·중밀도(3)·저밀도(2) 아틀라스가 있고, 화면 밀도(물리 px/world)에 가장 가까운 것을 고른다.
+ * (Phaser는 WebGL1이라 2의 거듭제곱이 아닌 이 아틀라스엔 밉맵이 없다: 크게 줄여 그리면 계단이 생기므로 1:1에 가까운 단계를 둔다.)
  * 걷기 프레임은 시간 대신 길 위 이동 거리로 고른다(보폭 동기) — 발이 땅에서 미끄러지지 않는다.
  */
 
@@ -32,13 +33,15 @@ const entity = z.object({
   bodyHeight: z.number().positive(),
   bodyHalfWidth: z.number().positive(),
   hi: density,
+  /** 중밀도(3 texel/world). DPR2 화면에서 거의 1:1. 옛 색인에는 없을 수 있다(그때는 고밀도로 대신한다). */
+  md: density.optional(),
   lo: density,
   /** 남쪽 3/4 걷기 첫 프레임 256px 초상화(웨이브 예고·도감). 옛 색인에는 없다. */
   portrait: z.object({ image: z.string(), bytes: z.number().int().positive(), hash: z.string() }).optional(),
 });
 
 export type Monster3dMeta = z.infer<typeof entity>;
-export type Monster3dDensity = 'hi' | 'lo';
+export type Monster3dDensity = 'hi' | 'md' | 'lo';
 
 const index = z.object({ version: z.literal(1), entities: z.record(z.string(), entity) });
 const MONSTERS3D = index.parse(raw).entities;
@@ -51,13 +54,24 @@ export function monster3dKey(entityId: string, d: Monster3dDensity): string {
   return `r6.m3d.${entityId}.${d}`;
 }
 
+/** 이 개체에 실제로 있는 밀도(중밀도가 없는 옛 항목은 고밀도로 대신한다). */
+export function monster3dSheetDensity(meta: Pick<Monster3dMeta, 'md'>, d: Monster3dDensity): Monster3dDensity {
+  return d === 'md' && !meta.md ? 'hi' : d;
+}
+
+/** 원하는 밀도가 아직 없을 때 대신 쓸 순서(가까운 밀도부터). */
+export const MONSTER3D_FALLBACK: Readonly<Record<Monster3dDensity, readonly Monster3dDensity[]>> = {
+  hi: ['hi', 'md', 'lo'], md: ['md', 'hi', 'lo'], lo: ['lo', 'md', 'hi'],
+};
+
 /**
- * 화면 밀도로 아틀라스를 고른다. 저밀도(2 texel/world)를 2.3배 넘게 키워 그리면 흐려지므로 그 위는 고밀도.
- * 밀도를 아직 모르면(0) 고해상도 화면 여부로 정한다.
+ * 화면 밀도(물리 px/world)로 아틀라스를 고른다: 확대 흐림이 없는(3% 여유) 가장 작은 단계.
+ * DPR1 노트북(약 1.6) → 저밀도, DPR2(약 2.7~3.2) → 중밀도, 큰 DPR2·DPR3 → 고밀도. 모르면(0) 고해상도 화면 여부로 정한다.
  */
 export function pickMonster3dDensity(demand: number, high: boolean): Monster3dDensity {
-  if (!(demand > 0)) return high ? 'hi' : 'lo';
-  return demand > 2.3 ? 'hi' : 'lo';
+  if (!(demand > 0)) return high ? 'md' : 'lo';
+  const need = demand / 1.03;
+  return need <= 2 ? 'lo' : need <= 3 ? 'md' : 'hi';
 }
 
 /**
@@ -114,22 +128,22 @@ export function monster3dPortrait(entityId: string): string | null {
 export const MONSTER3D_HI_BUDGET = 160 * 1024 * 1024;
 
 /** 아틀라스 한 벌의 VRAM(RGBA, 밉맵 없음). */
-export function monster3dVram(meta: Pick<Monster3dMeta, 'hi' | 'lo'>, d: Monster3dDensity): number {
-  const [w, h] = meta[d].pixels;
+export function monster3dVram(meta: Pick<Monster3dMeta, 'hi' | 'md' | 'lo'>, d: Monster3dDensity): number {
+  const [w, h] = (meta[monster3dSheetDensity(meta, d)] ?? meta.hi).pixels;
   return w * h * 4;
 }
 
 /** 웨이브 밀도 배분에 넣는 개체: 시트 크기, 이번 웨이브 등장 수, 대장 여부. */
 export interface WaveMonster3dEntry {
   readonly id: string;
-  readonly meta: Pick<Monster3dMeta, 'hi' | 'lo'>;
+  readonly meta: Pick<Monster3dMeta, 'hi' | 'md' | 'lo'>;
   readonly count: number;
   readonly boss: boolean;
 }
 
 /**
- * 웨이브 개체별 밀도: 화면이 고밀도를 원하면 VRAM 예산 안에서 대장 → 많이 나오는 개체 → 시트가 작은 개체 순으로 고밀도를 주고,
- * 나머지는 저밀도로 싣는다(예산은 모든 개체의 저밀도 합 + 고밀도로 올린 개체의 차이로 센다).
+ * 웨이브 개체별 밀도: 화면이 원하는 밀도(중·고)를 VRAM 예산 안에서 대장 → 많이 나오는 개체 → 시트가 작은 개체 순으로 주고,
+ * 모자라면 고밀도는 중밀도로, 그래도 모자라면 저밀도로 싣는다(예산은 모든 개체의 저밀도 합 + 올린 개체의 차이로 센다).
  * 서로 다른 개체가 많은 웨이브가 통째로 저밀도로 떨어져 DPR2 화면에서 흐려지는 것을 막고, 학교 크롬북·태블릿의 GPU 메모리도 지킨다.
  */
 export function planWaveMonster3dDensity(
@@ -141,14 +155,13 @@ export function planWaveMonster3dDensity(
   let total = entries.reduce((sum, e) => sum + monster3dVram(e.meta, 'lo'), 0);
   const order = [...entries].sort((a, b) => Number(b.boss) - Number(a.boss) || b.count - a.count
     || monster3dVram(a.meta, 'hi') - monster3dVram(b.meta, 'hi') || a.id.localeCompare(b.id));
+  const lo = (m: WaveMonster3dEntry['meta']) => monster3dVram(m, 'lo');
   for (const e of order) {
-    const extra = monster3dVram(e.meta, 'hi') - monster3dVram(e.meta, 'lo');
-    if (base === 'hi' && total + extra <= budget) {
-      plan.set(e.id, 'hi');
-      total += extra;
-    } else {
-      plan.set(e.id, 'lo');
-    }
+    const tries: Monster3dDensity[] = base === 'hi' ? ['hi', 'md'] : base === 'md' ? ['md'] : [];
+    const fit = tries.map(d => monster3dSheetDensity(e.meta, d))
+      .find(d => total + monster3dVram(e.meta, d) - lo(e.meta) <= budget);
+    if (fit) total += monster3dVram(e.meta, fit) - lo(e.meta);
+    plan.set(e.id, fit ?? 'lo');
   }
   return plan;
 }
