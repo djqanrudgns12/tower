@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,6 +21,41 @@ import {
 const ASSETS = join(process.cwd(), 'public/assets/r6');
 
 describe('3D 프리렌더 몬스터 색인', () => {
+  it('중밀도가 없는 대장 뒤에도 패킹을 계속하고 색인에 두 개체를 모두 쓴다', () => {
+    // 이미지 처리 없이 패커의 실제 CLI 출력과 잠금·색인 저장 경로만 실행한다.
+    const output = execFileSync('python3', ['-B', '-c', `
+import json, sys, tempfile
+from pathlib import Path
+from unittest.mock import Mock
+sys.path.insert(0, 'tools/r6/monsters3d')
+sys.modules['numpy'] = sys.modules['PIL'] = Mock()
+import pack
+
+with tempfile.TemporaryDirectory() as tmp:
+    pack.INDEX = Path(tmp) / 'index.json'
+    def sheet(n):
+        return dict(pixels=[n, n], bytes=1024, texelPerWorld=n)
+    pack.frames_from_render = Mock(return_value=({}, []))
+    pack.pack_entity = Mock(side_effect=[
+        dict(hi=sheet(3), lo=sheet(2), bodyHeight=80),
+        dict(hi=sheet(4), md=sheet(3), lo=sheet(2), bodyHeight=50),
+    ])
+    sys.argv = ['pack.py', '--src', tmp, '--entity', 'boss', '--entity', 'normal']
+    pack.main()
+    sys.argv = ['pack.py', '--from-atlas']
+    pack.main()
+    print(json.dumps(json.loads(pack.INDEX.read_text())['entities']))
+`], { encoding: 'utf8' });
+    const [boss, normal, index] = output.trim().split('\n');
+    expect(boss).toMatch(/boss: hi .*lo /);
+    expect(boss).not.toContain('md');
+    expect(normal).toContain('md');
+    expect(JSON.parse(index!)).toMatchObject({
+      boss: { hi: { texelPerWorld: 3 }, lo: { texelPerWorld: 2 } },
+      normal: { md: { texelPerWorld: 3 } },
+    });
+  });
+
   it('색인의 모든 아틀라스가 실제 파일·크기·해시와 맞고 프레임이 빠짐없다', () => {
     expect(monster3dEntities().length).toBeGreaterThan(0);
     for (const id of monster3dEntities()) {

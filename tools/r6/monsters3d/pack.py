@@ -1,4 +1,4 @@
-"""몬스터 3D 렌더 격자를 제품 아틀라스(WebP 2밀도 + Phaser JSON Hash)와 색인으로 묶는다.
+"""몬스터 3D 렌더 격자를 제품 아틀라스(WebP 2~3밀도 + Phaser JSON Hash)와 색인으로 묶는다.
 
 사용: <spine venv python> tools/r6/monsters3d/pack.py --src <render.py 출력 폴더> [--entity <id> ...]
 - 칸마다 투명 여백을 잘라(trim) 선반 방식으로 채운다. 원래 칸 크기(sourceSize)와 위치(spriteSourceSize)를 남겨
@@ -242,9 +242,14 @@ def main() -> None:
     if args.from_atlas:
         index = json.loads(INDEX.read_text())["entities"]
         for entity in args.entity or sorted(k for k, v in index.items() if "md" not in v):
+            # @3이 최고 밀도인 대장은 이미 @3 파일을 쓴다. @4로 간주해 다시 줄이면 안 된다.
+            if index[entity]["hi"]["texelPerWorld"] != 4:
+                continue
             layout, frames = frames_from_atlas(entity, index[entity])
-            metas[entity] = {**index[entity], **pack_entity(entity, layout, frames, only=("md",))}
-            print(f"[monsters3d] {entity}: md {metas[entity]['md']['pixels']} {metas[entity]['md']['bytes'] // 1024}KiB")
+            added = pack_entity(entity, layout, frames, only=("md",))
+            if added:
+                metas[entity] = {**index[entity], **added}
+                print(f"[monsters3d] {entity}: md {added['md']['pixels']} {added['md']['bytes'] // 1024}KiB")
     else:
         if not args.src:
             raise SystemExit("--src 또는 --from-atlas가 필요합니다")
@@ -253,7 +258,13 @@ def main() -> None:
             layout, frames = frames_from_render(args.src, entity)
             meta = pack_entity(entity, layout, frames)
             metas[entity] = meta
-            print(f"[monsters3d] {entity}: hi {meta['hi']['pixels']} {meta['hi']['bytes'] // 1024}KiB · md {meta['md']['pixels']} · lo {meta['lo']['pixels']} {meta['lo']['bytes'] // 1024}KiB · 몸높이 {meta['bodyHeight']} world px")
+            sizes = " · ".join(
+                f"{key} {meta[key]['pixels']} {meta[key]['bytes'] // 1024}KiB"
+                for key, _ in DENSITIES if key in meta
+            )
+            print(f"[monsters3d] {entity}: {sizes} · 몸높이 {meta['bodyHeight']} world px")
+    if not metas:
+        return
     # 여러 작업자가 동시에 패킹해도 색인 항목을 잃지 않게: 잠근 채 다시 읽고 합쳐 원자적으로 쓴다.
     with open(INDEX.with_suffix(".lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
