@@ -834,15 +834,18 @@ export function GameScreen({
     if (!r.ok) showFlash(commandErrorText(r.error));
   };
 
-  const bossArt = band?.boss && band.kind === 'start' ? (() => {
+  // 배너가 떠 있는 동안 전투 화면은 자주 다시 그려지므로 보스 초상화는 배너(웨이브)마다 한 번만 고른다.
+  const bossWave = band?.boss && band.kind === 'start' ? band.wave : null;
+  const bossArt = useMemo(() => {
+    if (bossWave === null) return undefined;
     if (r6) {
       // R6: 이번 웨이브에 보스가 섞인 종족의 초상화.
-      const species = r6Runtime ? r6Forecast(r6Runtime, map.id, seed, band.wave).species.find(sp => sp.boss) : undefined;
+      const species = r6Runtime ? r6Forecast(r6Runtime, map.id, seed, bossWave).species.find(sp => sp.boss) : undefined;
       return species ? speciesPortraitUrl(species.id) : undefined;
     }
-    const foe = wavePreview(b, map.id, band.wave).bossFoe;
+    const foe = wavePreview(b, map.id, bossWave).bossFoe;
     return foe ? foeIconUrl(b, foe, urlOf, icons['enemy.boss.0']) : icons['enemy.boss.0'];
-  })() : undefined;
+  }, [bossWave, r6, r6Runtime, map.id, seed, b, urlOf, icons]);
 
   const field = (
     <div
