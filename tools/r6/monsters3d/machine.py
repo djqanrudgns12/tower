@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import math
 
+import hover
+import legged
 from biped import BipedBody, build_skeleton
-from kit import Rig, box, capsule, cylinder, ellipsoid, glow_material, toon_material
+from kit import Rig, box, capsule, cylinder, ellipsoid, glow_material, toon_material, torus
 
 # 밝은 초원·석판 길 위에서 읽히도록 중간 명도 강철 + 따뜻한 강조색 + 청록 발광.
 TIERS = {
@@ -81,4 +83,101 @@ def machine_infantry(tier: str = "t1") -> tuple[Rig, BipedBody]:
                 at=(0.13, 0.155 * k, 0.10), rot=(0.0, math.pi / 2, 0.0))
     if tier == "t4":
         rig.add("head", box("지휘 볏", 0.12, 0.03, 0.05, bevel=0.012), accent, at=(0.04, 0.0, 0.29 * k))
+    return rig, body
+
+
+def machine_runner(tier: str = "t1") -> tuple[Rig, "legged.LeggedBody"]:
+    """원화 정체성: 둥근 갑각 몸통 + 청록 눈 띠 머리 + 가늘고 긴 네 다리(무릎이 위로 솟는 거미 다리)."""
+    t = TIERS[tier]
+    k = t["bulk"]
+    legs = []
+    for name, sx, sy, phase in (("FL", 1, 1, 0.0), ("FR", 1, -1, 0.5), ("BL", -1, 1, 0.5), ("BR", -1, -1, 0.0)):
+        legs.append(legged.LegSpec(
+            name=name, hip=(0.085 * sx * k, 0.075 * sy * k, -0.01), foot=(0.25 * sx * k, 0.27 * sy * k),
+            upper=0.23 * k, lower=0.30 * k, pole=(0.25 * sx, 0.55 * sy, 1.0), phase=phase, ankle=0.012))
+    body = legged.LeggedBody(height=0.30 * k, legs=legs, stride=0.62 * k, duty=0.58, lift=0.09, bob=0.016, bob_waves=2,
+                             sway=0.035, pitch=0.025, head_counter=0.5, belly=0.09 * k)
+    rig = Rig()
+    legged.build_skeleton(rig, body, head_offset=(0.19 * k, 0.0, 0.0))
+
+    shell = toon_material(f"기계 갑각 {tier}", t["plate"], "metal")
+    dark = toon_material("기계 골격", (50, 56, 68), "metal")
+    accent = toon_material(f"기계 강조 {tier}", t["accent"], "plate")
+    rim = toon_material("기계 렌즈 테", (30, 36, 48), "metal")
+    glow = glow_material(f"기계 눈 {tier}", t["glow"], 1.5)
+    lamp = glow_material(f"기계 표시등 {tier}", t["accent"], 1.35)
+
+    rig.add("body", ellipsoid("갑각", 0.24 * k, 0.17 * k, 0.12 * k, segments=32, rings=18), shell, at=(-0.03, 0.0, 0.03))
+    rig.add("body", ellipsoid("갑각 이음", 0.245 * k, 0.03, 0.115 * k, segments=24, rings=12), dark, at=(-0.03, 0.0, 0.03))
+    rig.add("body", box("배판", 0.30 * k, 0.20 * k, 0.05, bevel=0.02), dark, at=(-0.02, 0.0, -0.04))
+    for y in (-1, 1):
+        rig.add("body", box("옆 표시등", 0.08, 0.01, 0.02, bevel=0.004), lamp, at=(-0.02, y * 0.165 * k, 0.02))
+    rig.add("head", ellipsoid("머리", 0.10 * k, 0.11 * k, 0.075 * k, segments=24, rings=14), shell, at=(0.0, 0.0, 0.0))
+    rig.add("head", box("눈 띠 테", 0.05, 0.17 * k, 0.045, bevel=0.014), rim, at=(0.07 * k, 0.0, 0.005))
+    rig.add("head", box("눈 띠", 0.02, 0.15 * k, 0.026, bevel=0.006), glow, at=(0.095 * k, 0.0, 0.006))
+    rig.add("head", box("턱", 0.06, 0.10 * k, 0.03, bevel=0.01), dark, at=(0.06 * k, 0.0, -0.05))
+    for leg in legs:
+        n = leg.name
+        rig.add(f"{n}_a", ellipsoid("다리 뿌리", 0.035, 0.035, 0.035, segments=14, rings=8), accent)
+        rig.add(f"{n}_a", capsule("윗다리", 0.022 * k, leg.upper - 0.01), dark, at=(0.0, 0.0, -0.005))
+        rig.add(f"{n}_a", box("윗다리 판", 0.028 * k, 0.045 * k, leg.upper * 0.55, bevel=0.01), shell, at=(0.012, 0.0, -leg.upper * 0.45))
+        rig.add(f"{n}_b", ellipsoid("무릎", 0.03, 0.03, 0.03, segments=14, rings=8), accent)
+        rig.add(f"{n}_b", cylinder("아랫다리", 0.018 * k, 0.008, leg.lower, segments=12), dark, at=(0.0, 0.0, -leg.lower / 2))
+        rig.add(f"{n}_c", ellipsoid("발끝", 0.014, 0.014, 0.012, segments=10, rings=6), rim)
+    if tier in ("t3", "t4"):
+        rig.add("body", box("등 포탑", 0.10, 0.08, 0.05, bevel=0.015), dark, at=(-0.06, 0.0, 0.15 * k))
+        rig.add("body", cylinder("등 포신", 0.012, 0.012, 0.10, segments=10), rim, at=(0.02, 0.0, 0.15 * k), rot=(0.0, math.pi / 2, 0.0))
+    if tier == "t4":
+        rig.add("body", box("등 볏", 0.20, 0.02, 0.04, bevel=0.008), accent, at=(-0.05, 0.0, 0.145 * k))
+    return rig, body
+
+
+def machine_special(tier: str = "t1") -> tuple[Rig, "hover.HoverBody"]:
+    """원화 정체성: 각진 동체 + 청록 눈, 좌우 보호 테 안의 두 프로펠러로 떠다니는 정찰 드론."""
+    t = TIERS[tier]
+    k = t["bulk"]
+    # 비행 높이(0.19칸)는 런타임이 더한다(끌어내리면 0). 여기서는 땅에 닿지 않을 만큼만 띄운다.
+    body = hover.HoverBody(height=0.17, stride=0.9, bob=0.025, lean=0.16, sway=0.05,
+                           spins={"rotor_L": (math.pi / 2, 5), "rotor_R": (math.pi / 2, -5)}, ground=0.06)
+    rig = Rig()
+    hover.build_skeleton(rig, body, {
+        "head": ("body", (0.15 * k, 0.0, 0.0)),
+        "rotor_L": ("body", (-0.02, 0.27 * k, 0.07)),
+        "rotor_R": ("body", (-0.02, -0.27 * k, 0.07)),
+    })
+    shell = toon_material(f"기계 동체 {tier}", t["plate"], "plate")
+    dark = toon_material("기계 골격", (50, 56, 68), "metal")
+    accent = toon_material(f"기계 강조 {tier}", t["accent"], "plate")
+    rim = toon_material("기계 렌즈 테", (30, 36, 48), "metal")
+    glow = glow_material(f"기계 눈 {tier}", t["glow"], 1.5)
+    lamp = glow_material(f"기계 표시등 {tier}", t["accent"], 1.35)
+    blade = toon_material("프로펠러 날", (196, 204, 216), "metal")
+
+    rig.add("body", box("동체", 0.30 * k, 0.17 * k, 0.12 * k, bevel=0.035, segments=3, taper=0.12), shell)
+    rig.add("body", box("동체 띠", 0.305 * k, 0.175 * k, 0.025, bevel=0.01), dark, at=(0.0, 0.0, -0.035))
+    rig.add("body", box("뒤 날개판", 0.08, 0.20 * k, 0.02, bevel=0.008), accent, at=(-0.16 * k, 0.0, 0.035))
+    rig.add("body", box("아래 센서", 0.08, 0.06, 0.04, bevel=0.012), dark, at=(0.03, 0.0, -0.08))
+    rig.add("body", ellipsoid("아래 센서 눈", 0.022, 0.022, 0.016, segments=12, rings=8), glow, at=(0.05, 0.0, -0.10))
+    for y in (-1, 1):
+        rig.add("body", box("팔", 0.05, 0.14 * k, 0.03, bevel=0.01), dark, at=(-0.02, y * 0.15 * k, 0.04))
+        rig.add("body", box("옆 표시등", 0.06, 0.01, 0.018, bevel=0.004), lamp, at=(0.03, y * 0.088 * k, 0.01))
+    rig.add("head", box("머리", 0.09, 0.14 * k, 0.09 * k, bevel=0.025), shell)
+    rig.add("head", box("눈 테", 0.03, 0.12 * k, 0.04, bevel=0.01), rim, at=(0.045, 0.0, 0.0))
+    rig.add("head", box("눈", 0.012, 0.10 * k, 0.022, bevel=0.005), glow, at=(0.058, 0.0, 0.0))
+    for side in ("L", "R"):
+        j = f"rotor_{side}"
+        rig.add(j, torus("보호 테", 0.15 * k, 0.016, segments=36, ring=10), dark)
+        rig.add(j, cylinder("축", 0.03, 0.025, 0.04, segments=14), accent)
+        for i in range(4):
+            a = i * math.pi / 2
+            rig.add(j, box("날", 0.13 * k, 0.03, 0.006, bevel=0.003), blade,
+                    at=(math.cos(a) * 0.07 * k, math.sin(a) * 0.07 * k, 0.012), rot=(0.12, 0.0, a))
+        for i in range(3):
+            a = i * 2 * math.pi / 3 + 0.5
+            rig.add(j, box("테 살", 0.13 * k, 0.012, 0.012, bevel=0.003), dark,
+                    at=(math.cos(a) * 0.08 * k, math.sin(a) * 0.08 * k, -0.01), rot=(0.0, 0.0, a))
+    if tier in ("t3", "t4"):
+        rig.add("body", cylinder("아래 포", 0.015, 0.015, 0.12, segments=10), rim, at=(0.10, 0.0, -0.07), rot=(0.0, math.pi / 2, 0.0))
+    if tier == "t4":
+        rig.add("body", box("등 안테나판", 0.10, 0.02, 0.06, bevel=0.008), accent, at=(-0.06, 0.0, 0.09))
     return rig, body

@@ -203,6 +203,26 @@ def cylinder(name: str, r1: float, r2: float, depth: float, segments: int = 18, 
     return _finish(bm, name, smooth=True, sharp_deg=40)
 
 
+def torus(name: str, major: float, minor: float, segments: int = 32, ring: int = 10) -> bpy.types.Mesh:
+    """XY 평면 고리(Z축 둘레): 프로펠러 보호 테·바퀴 테."""
+    bm = bmesh.new()
+    rows = []
+    for i in range(segments):
+        a = 2 * math.pi * i / segments
+        row = []
+        for j in range(ring):
+            b = 2 * math.pi * j / ring
+            r = major + minor * math.cos(b)
+            row.append(bm.verts.new((r * math.cos(a), r * math.sin(a), minor * math.sin(b))))
+        rows.append(row)
+    for i in range(segments):
+        for j in range(ring):
+            a, b = rows[i][j], rows[(i + 1) % segments][j]
+            c, d = rows[(i + 1) % segments][(j + 1) % ring], rows[i][(j + 1) % ring]
+            bm.faces.new((a, b, c, d))
+    return _finish(bm, name, smooth=True, sharp_deg=80)
+
+
 def capsule(name: str, radius: float, length: float, segments: int = 18) -> bpy.types.Mesh:
     """Z축 캡슐: 관절 사이 팔다리용. 원점은 윗 끝, -Z로 length만큼 내려간다."""
     bm = bmesh.new()
@@ -251,9 +271,9 @@ class Rig:
         for name in self.order:
             j = self.joints[name]
             parent = out[j.parent] if j.parent else root
-            rot = pose.rot.get(name, (0.0, 0.0, 0.0))
             move = pose.move.get(name, (0.0, 0.0, 0.0))
-            out[name] = parent @ Matrix.Translation(Vector(j.offset) + Vector(move)) @ euler(rot).to_4x4()
+            local = pose.mat[name] if name in pose.mat else euler(pose.rot.get(name, (0.0, 0.0, 0.0)))
+            out[name] = parent @ Matrix.Translation(Vector(j.offset) + Vector(move)) @ local.to_4x4()
         return out
 
 
@@ -267,6 +287,8 @@ def euler(rot) -> Matrix:
 class Pose:
     rot: dict[str, tuple[float, float, float]] = field(default_factory=dict)
     move: dict[str, tuple[float, float, float]] = field(default_factory=dict)
+    # 3D IK가 직접 푼 관절 회전(3×3, 부모 공간). 있으면 rot보다 먼저 쓴다.
+    mat: dict[str, Matrix] = field(default_factory=dict)
     root: Matrix = field(default_factory=lambda: Matrix.Identity(4))
 
 
@@ -403,3 +425,53 @@ def build_cells(pose_fn: Callable[[str, int, int], Pose], spec: MotionSpec, anim
             for f in range(frames[anim]):
                 cells.append(Cell(anim, d, f, pose_fn(anim, f, frames[anim])))
     return cells
+
+
+# ---------------------------------------------------------------- 3D 2관절 IK(여러 다리 공용)
+
+def solve_two_bone(hip: Vector, target: Vector, upper: float, lower: float, pole: Vector) -> tuple[Vector, Vector]:
+    """엉덩이→발 목표로 무릎 위치를 푼다(pole 쪽으로 굽힘). 반환: (무릎, 실제 발끝)."""
+    d = target - hip
+    dist = d.length
+    dist = min(max(dist, abs(upper - lower) + 1e-4), upper + lower - 1e-4)
+    dn = d.normalized()
+    along = (upper * upper - lower * lower + dist * dist) / (2 * dist)
+    h = math.sqrt(max(0.0, upper * upper - along * along))
+    perp = pole - dn * pole.dot(dn)
+    if perp.length < 1e-6:
+        perp = Vector((1.0, 0.0, 0.0)) - dn * dn.x
+    perp.normalize()
+    knee = hip + dn * along + perp * h
+    foot = hip + dn * dist
+    return knee, foot
+
+
+def aim(rest: Vector, direction: Vector, up_hint: Vector | None = None) -> Matrix:
+    """rest 방향(관절 공간)을 direction으로 돌리는 3×3 회전. up_hint가 있으면 비틀림을 그쪽(관절 +X)으로 고정한다."""
+    if up_hint is None:
+        return rest.rotation_difference(direction).to_matrix()
+    z = -direction.normalized()  # 관절 -Z가 뼈 방향
+    x = (up_hint - z * up_hint.dot(z))
+    if x.length < 1e-6:
+        return rest.rotation_difference(direction).to_matrix()
+    x.normalize()
+    y = z.cross(x)
+    return Matrix((x, y, z)).transposed()
+
+
+def leg_chain(pose: Pose, names: tuple[str, str, str], parent_world: Matrix, hip_local: Vector, target_world: Vector,
+              upper: float, lower: float, pole_world: Vector, foot_world_rot: Matrix | None = None) -> None:
+    """부모(몸) 세계 행렬 기준으로 허벅지·정강이·발 세 관절의 회전을 pose.mat에 넣는다. 발은 foot_world_rot(기본: 몸 방향)으로 둔다."""
+    pw3 = parent_world.to_3x3()
+    hip_world = parent_world @ hip_local
+    knee, foot = solve_two_bone(hip_world, target_world, upper, lower, pole_world)
+    inv_p = pw3.inverted()
+    up_hint = inv_p @ pole_world
+    thigh = aim(Vector((0, 0, -1)), inv_p @ (knee - hip_world), up_hint)
+    thigh_world = pw3 @ thigh
+    shin = aim(Vector((0, 0, -1)), thigh_world.inverted() @ (foot - knee), thigh_world.inverted() @ pole_world)
+    shin_world = thigh_world @ shin
+    flat = foot_world_rot if foot_world_rot is not None else pw3
+    pose.mat[names[0]] = thigh
+    pose.mat[names[1]] = shin
+    pose.mat[names[2]] = shin_world.inverted() @ flat

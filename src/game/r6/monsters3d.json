@@ -19,36 +19,36 @@
    "origin": {
     "move": [
      0.5,
-     0.8
+     0.72
     ],
     "fall": [
      0.5,
-     0.64
+     0.6
     ]
    },
-   "bodyHeight": 52.5,
+   "bodyHeight": 52.62,
    "bodyHalfWidth": 19.5,
    "hi": {
     "texelPerWorld": 4.0,
     "image": "monsters3d/machine/machine-infantry-t1@4.webp",
     "atlas": "monsters3d/machine/machine-infantry-t1@4.json",
-    "bytes": 814992,
+    "bytes": 814454,
     "pixels": [
-     1920,
-     1856
+     1856,
+     1870
     ],
-    "hash": "daf3c727f7fc717a"
+    "hash": "a134bc30f6439f8f"
    },
    "lo": {
     "texelPerWorld": 2.0,
     "image": "monsters3d/machine/machine-infantry-t1@2.webp",
     "atlas": "monsters3d/machine/machine-infantry-t1@2.json",
-    "bytes": 431850,
+    "bytes": 430810,
     "pixels": [
-     960,
-     928
+     928,
+     935
     ],
-    "hash": "78464fe80b095192"
+    "hash": "0febc491ba963c62"
    }
   },
   "machine-infantry-t2": {
@@ -69,36 +69,36 @@
    "origin": {
     "move": [
      0.5,
-     0.8
+     0.72
     ],
     "fall": [
      0.5,
-     0.64
+     0.6
     ]
    },
-   "bodyHeight": 54.0,
+   "bodyHeight": 53.62,
    "bodyHalfWidth": 20.0,
    "hi": {
     "texelPerWorld": 4.0,
     "image": "monsters3d/machine/machine-infantry-t2@4.webp",
     "atlas": "monsters3d/machine/machine-infantry-t2@4.json",
-    "bytes": 844594,
+    "bytes": 845446,
     "pixels": [
      1984,
-     1908
+     1912
     ],
-    "hash": "5100c479b29719d9"
+    "hash": "881e3c6effd952bd"
    },
    "lo": {
     "texelPerWorld": 2.0,
     "image": "monsters3d/machine/machine-infantry-t2@2.webp",
     "atlas": "monsters3d/machine/machine-infantry-t2@2.json",
-    "bytes": 446862,
+    "bytes": 446808,
     "pixels": [
      992,
-     954
+     956
     ],
-    "hash": "e74b52d40d8b4e66"
+    "hash": "66f2fe564a490caf"
    }
   },
   "machine-infantry-t3": {
@@ -119,36 +119,36 @@
    "origin": {
     "move": [
      0.5,
-     0.8
+     0.72
     ],
     "fall": [
      0.5,
-     0.64
+     0.6
     ]
    },
-   "bodyHeight": 55.0,
+   "bodyHeight": 55.12,
    "bodyHalfWidth": 20.5,
    "hi": {
     "texelPerWorld": 4.0,
     "image": "monsters3d/machine/machine-infantry-t3@4.webp",
     "atlas": "monsters3d/machine/machine-infantry-t3@4.json",
-    "bytes": 861198,
+    "bytes": 862192,
     "pixels": [
      2048,
-     1956
+     1960
     ],
-    "hash": "692f0ceeb41b8211"
+    "hash": "c3b09a4a3f222690"
    },
    "lo": {
     "texelPerWorld": 2.0,
     "image": "monsters3d/machine/machine-infantry-t3@2.webp",
     "atlas": "monsters3d/machine/machine-infantry-t3@2.json",
-    "bytes": 452934,
+    "bytes": 453982,
     "pixels": [
      1024,
-     978
+     980
     ],
-    "hash": "08fa58c222bea4ae"
+    "hash": "2c36d7938a636765"
    }
   },
   "machine-infantry-t4": {
@@ -169,36 +169,436 @@
    "origin": {
     "move": [
      0.5,
-     0.8
+     0.72
     ],
     "fall": [
      0.5,
-     0.64
+     0.6
     ]
    },
-   "bodyHeight": 57.0,
+   "bodyHeight": 57.12,
    "bodyHalfWidth": 21.5,
    "hi": {
     "texelPerWorld": 4.0,
     "image": "monsters3d/machine/machine-infantry-t4@4.webp",
     "atlas": "monsters3d/machine/machine-infantry-t4@4.json",
-    "bytes": 908366,
+    "bytes": 907560,
     "pixels": [
      2112,
      2040
     ],
-    "hash": "8aef0f35b9fee7fd"
+    "hash": "3e5c4c87bc11804f"
    },
    "lo": {
     "texelPerWorld": 2.0,
     "image": "monsters3d/machine/machine-infantry-t4@2.webp",
     "atlas": "monsters3d/machine/machine-infantry-t4@2.json",
-    "bytes": 483422,
+    "bytes": 483228,
     "pixels": [
      1056,
      1020
     ],
-    "hash": "53c125db569b1526"
+    "hash": "cf0763283552ddc0"
+   }
+  },
+  "machine-runner-t1": {
+   "archetype": "legged",
+   "strideCells": 0.7316,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 32.62,
+   "bodyHalfWidth": 32.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/machine/machine-runner-t1@4.webp",
+    "atlas": "monsters3d/machine/machine-runner-t1@4.json",
+    "bytes": 731124,
+    "pixels": [
+     2112,
+     2170
+    ],
+    "hash": "347e1299967d3a09"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/machine/machine-runner-t1@2.webp",
+    "atlas": "monsters3d/machine/machine-runner-t1@2.json",
+    "bytes": 424664,
+    "pixels": [
+     1056,
+     1085
+    ],
+    "hash": "b0eeb8832c262669"
+   }
+  },
+  "machine-runner-t2": {
+   "archetype": "legged",
+   "strideCells": 0.7755,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 34.62,
+   "bodyHalfWidth": 34.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/machine/machine-runner-t2@4.webp",
+    "atlas": "monsters3d/machine/machine-runner-t2@4.json",
+    "bytes": 768046,
+    "pixels": [
+     2240,
+     2286
+    ],
+    "hash": "50479bcda0eb5c73"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/machine/machine-runner-t2@2.webp",
+    "atlas": "monsters3d/machine/machine-runner-t2@2.json",
+    "bytes": 448666,
+    "pixels": [
+     1120,
+     1143
+    ],
+    "hash": "5298728949323582"
+   }
+  },
+  "machine-runner-t3": {
+   "archetype": "legged",
+   "strideCells": 0.8194,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 36.12,
+   "bodyHalfWidth": 36.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/machine/machine-runner-t3@4.webp",
+    "atlas": "monsters3d/machine/machine-runner-t3@4.json",
+    "bytes": 806080,
+    "pixels": [
+     2368,
+     2402
+    ],
+    "hash": "ee2f3d153a305b3c"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/machine/machine-runner-t3@2.webp",
+    "atlas": "monsters3d/machine/machine-runner-t3@2.json",
+    "bytes": 474472,
+    "pixels": [
+     1184,
+     1201
+    ],
+    "hash": "4229843c04c87ccf"
+   }
+  },
+  "machine-runner-t4": {
+   "archetype": "legged",
+   "strideCells": 0.8779,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 38.12,
+   "bodyHalfWidth": 39.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/machine/machine-runner-t4@4.webp",
+    "atlas": "monsters3d/machine/machine-runner-t4@4.json",
+    "bytes": 896468,
+    "pixels": [
+     2496,
+     2558
+    ],
+    "hash": "05306ea874e74f97"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/machine/machine-runner-t4@2.webp",
+    "atlas": "monsters3d/machine/machine-runner-t4@2.json",
+    "bytes": 515568,
+    "pixels": [
+     1248,
+     1279
+    ],
+    "hash": "389d141087e1a15f"
+   }
+  },
+  "machine-special-t1": {
+   "archetype": "hover",
+   "strideCells": 1.035,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 28.12,
+   "bodyHalfWidth": 24.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/machine/machine-special-t1@4.webp",
+    "atlas": "monsters3d/machine/machine-special-t1@4.json",
+    "bytes": 789884,
+    "pixels": [
+     1600,
+     1644
+    ],
+    "hash": "bccfa7ef91dfbb97"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/machine/machine-special-t1@2.webp",
+    "atlas": "monsters3d/machine/machine-special-t1@2.json",
+    "bytes": 397398,
+    "pixels": [
+     800,
+     822
+    ],
+    "hash": "80d7492fbebb6dba"
+   }
+  },
+  "machine-special-t2": {
+   "archetype": "hover",
+   "strideCells": 1.035,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 29.12,
+   "bodyHalfWidth": 25.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/machine/machine-special-t2@4.webp",
+    "atlas": "monsters3d/machine/machine-special-t2@4.json",
+    "bytes": 850170,
+    "pixels": [
+     1728,
+     1632
+    ],
+    "hash": "823f89ff1057b685"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/machine/machine-special-t2@2.webp",
+    "atlas": "monsters3d/machine/machine-special-t2@2.json",
+    "bytes": 430652,
+    "pixels": [
+     864,
+     816
+    ],
+    "hash": "25392aa22eefd9d0"
+   }
+  },
+  "machine-special-t3": {
+   "archetype": "hover",
+   "strideCells": 1.035,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 29.62,
+   "bodyHalfWidth": 26.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/machine/machine-special-t3@4.webp",
+    "atlas": "monsters3d/machine/machine-special-t3@4.json",
+    "bytes": 901770,
+    "pixels": [
+     1792,
+     1784
+    ],
+    "hash": "2ac444bb4e6dee8e"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/machine/machine-special-t3@2.webp",
+    "atlas": "monsters3d/machine/machine-special-t3@2.json",
+    "bytes": 461366,
+    "pixels": [
+     896,
+     892
+    ],
+    "hash": "e1b7ebb96284a8ca"
+   }
+  },
+  "machine-special-t4": {
+   "archetype": "hover",
+   "strideCells": 1.035,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 30.62,
+   "bodyHalfWidth": 28.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/machine/machine-special-t4@4.webp",
+    "atlas": "monsters3d/machine/machine-special-t4@4.json",
+    "bytes": 1001602,
+    "pixels": [
+     1856,
+     1910
+    ],
+    "hash": "89d3f28ca471267a"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/machine/machine-special-t4@2.webp",
+    "atlas": "monsters3d/machine/machine-special-t4@2.json",
+    "bytes": 512816,
+    "pixels": [
+     928,
+     955
+    ],
+    "hash": "e7b0e2c8135bbeb7"
    }
   }
  }

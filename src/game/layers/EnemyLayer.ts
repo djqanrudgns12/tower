@@ -88,6 +88,9 @@ interface FallingModel {
   dir: Monster3dDir;
   elapsedMs: number;
   baseAlpha: number;
+  /** 땅 위치(월드 px)와 죽을 때 떠 있던 높이: 비행 개체는 쓰러지며 땅까지 떨어진다. */
+  groundY: number;
+  lift: number;
 }
 
 /** 쓰러진 3D 몬스터를 다 눕힌 뒤 머무는 시간과 사라지는 시간(ms). */
@@ -399,7 +402,7 @@ export class EnemyLayer {
       this.releaseShadow(v);
       this.enteredBossIds.delete(enemyId);
       this.enemies.delete(enemyId);
-      this.fallingModels.push({ sprite, species, meta, dir: fallDir, elapsedMs: 0, baseAlpha: sprite.alpha });
+      this.fallingModels.push({ sprite, species, meta, dir: fallDir, elapsedMs: 0, baseAlpha: sprite.alpha, groundY: sprite.y + v.lift, lift: v.lift });
       return;
     }
     const spine = v?.spine;
@@ -958,6 +961,11 @@ export class EnemyLayer {
       const playMs = (f.meta.frames.fall / f.meta.fps) * 1000;
       const frame = monster3dOnceFrame(f.elapsedMs, f.meta.frames.fall, f.meta.fps, true) ?? f.meta.frames.fall - 1;
       f.sprite.setFrame(monster3dFrameName('fall', f.dir, frame));
+      if (f.lift > 0) {
+        // 중력처럼 점점 빨라지며 쓰러짐 동작 앞 60% 동안 땅에 닿는다.
+        const drop = Math.min(1, (f.elapsedMs / (playMs * 0.6)) ** 2);
+        f.sprite.setY(f.groundY - f.lift * (1 - drop));
+      }
       const fadeAt = playMs + FALL_HOLD_MS;
       if (f.elapsedMs >= fadeAt + FALL_FADE_MS) {
         f.sprite.destroy();

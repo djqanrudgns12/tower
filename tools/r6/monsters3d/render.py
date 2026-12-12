@@ -18,18 +18,23 @@ if str(THIS) not in sys.path:
 import bpy  # noqa: E402
 
 import biped  # noqa: E402
+import hover  # noqa: E402
+import legged  # noqa: E402
 import kit  # noqa: E402
 import machine  # noqa: E402
 
 # 개체 → (모델 함수, 골격 종류, 모델 배율). 배율은 화면 몸높이를 약 1칸(크기 배율 1 기준)에 맞춘다.
 BUILDERS = {
     "machine-infantry": (machine.machine_infantry, "biped", 1.18),
+    "machine-runner": (machine.machine_runner, "legged", 1.18),
+    "machine-special": (machine.machine_special, "hover", 1.15),
 }
+MOTION = {"biped": biped, "legged": legged, "hover": hover}
 
-MOVE_FRAME_PX = 320
-MOVE_ANCHOR = (0.5, 0.80)
-FALL_FRAME_PX = 448
-FALL_ANCHOR = (0.5, 0.64)
+MOVE_FRAME_PX = 384
+MOVE_ANCHOR = (0.5, 0.72)
+FALL_FRAME_PX = 512
+FALL_ANCHOR = (0.5, 0.60)
 
 
 def main() -> None:
@@ -50,10 +55,10 @@ def main() -> None:
     anims = [a for a in args.anims.split(",") if a]
     frames = {"walk": spec.walk_frames, "hit": spec.hit_frames, "fall": spec.fall_frames}
 
+    motion = MOTION[archetype]
+
     def pose(anim: str, f: int, n: int):
-        if archetype == "biped":
-            return {"walk": biped.walk, "hit": biped.hit, "fall": biped.fall}[anim](body, f, n)
-        raise ValueError(archetype)
+        return getattr(motion, anim)(body, f, n)
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

@@ -40,11 +40,14 @@ describe('3D 프리렌더 몬스터 색인', () => {
     }
   });
 
-  it('크기 배율 1에서 몸높이가 약 1칸(52 world px) 안팎이다', () => {
+  it('크기 배율 1에서 몸높이가 0.5~1.6칸(26~84 world px)이고 너비도 칸 안팎이다', () => {
+    // 낮고 넓은 거미·드론은 키가 작은 대신 너비가 넓다.
     for (const id of monster3dEntities()) {
-      const h = monster3dMeta(id)!.bodyHeight;
-      expect(h, id).toBeGreaterThan(40);
-      expect(h, id).toBeLessThan(80);
+      const { bodyHeight, bodyHalfWidth } = monster3dMeta(id)!;
+      expect(bodyHeight, id).toBeGreaterThan(26);
+      expect(bodyHeight, id).toBeLessThan(84);
+      expect(bodyHalfWidth * 2, id).toBeGreaterThan(20);
+      expect(bodyHalfWidth * 2, id).toBeLessThan(110);
     }
   });
 });
