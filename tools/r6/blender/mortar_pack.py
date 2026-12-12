@@ -1,4 +1,4 @@
-"""곡사 포대 렌더를 두 해상도의 WebP와 원화 비교판으로 묶는다."""
+"""곡사 포대 렌더를 1x·2x·3x WebP와 원화 비교판으로 묶는다."""
 
 import hashlib
 import json
@@ -119,11 +119,15 @@ def pack_mortar(source, out, reference=None, font=DEFAULT_FONT):
         raise ValueError("포두 시트에 레벨이 빠졌거나 순서가 다릅니다.")
     assets, forms = [], []
     out.mkdir(parents=True, exist_ok=True)
+    if raw_size not in (384, 576):
+        raise ValueError("기술 시트는 384px 또는 576px 원본이 필요합니다.")
+    raw_density = raw_size // 192
     for name, grid in layout["grids"].items():
         raw = read_cells(source, name, layout)
-        for density in (1, 2):
-            size = raw_size * density // 2
-            tiles = [finish_cell(img.resize((size, size), Image.Resampling.LANCZOS), outline_px=density)
+        for density in range(1, raw_density + 1):
+            size = 192 * density
+            tiles = [finish_cell(img if img.size == (size, size) else img.resize((size, size), Image.Resampling.LANCZOS),
+                                 outline_px=density)
                      for img in raw]
             if name == "forms":
                 if len({tile.tobytes() for tile in tiles}) != len(levels):
@@ -148,7 +152,7 @@ def pack_mortar(source, out, reference=None, font=DEFAULT_FONT):
                     if scene_difference(windup, fired)["changedPixels"] == 0:
                         raise ValueError(f"{size}px에서 발사 자세가 준비 자세와 같습니다.")
             sheet = pack_grid(tiles, grid["columns"])
-            asset_id = f"mortar-{name}" + ("-2x" if density == 2 else "")
+            asset_id = f"mortar-{name}" + (f"-{density}x" if density > 1 else "")
             path = out / f"{asset_id}.webp"
             sheet.save(path, lossless=True, method=6)
             pivot = layout["headPivot" if name in head_sheets else "bodyPivot"]
@@ -161,9 +165,13 @@ def pack_mortar(source, out, reference=None, font=DEFAULT_FONT):
 
     manifest = {
         "assets": assets, "levels": levels, "directions": layout["directions"],
-        "headSheets": [{"asset": f"mortar-{name}", "asset2x": f"mortar-{name}-2x", "levels": group}
-                       for name, group in head_sheets.items()],
-        "headAnchors2x": layout["headAnchors"],
+        "headSheets": [{
+            "asset": f"mortar-{name}", "asset2x": f"mortar-{name}-2x",
+            **({"asset3x": f"mortar-{name}-3x"} if raw_density >= 3 else {}),
+            "levels": group,
+        } for name, group in head_sheets.items()],
+        "headAnchors2x": [[round(c * 384 / raw_size) for c in anchor] for anchor in layout["headAnchors"]],
+        **({"headAnchors3x": layout["headAnchors"]} if raw_density >= 3 else {}),
         "reviewDirection": layout["reviewDirection"], "weapons": layout["weapons"],
         **({"muzzles": layout["muzzles"]} if "muzzles" in layout else {}),
     }
@@ -173,7 +181,7 @@ def pack_mortar(source, out, reference=None, font=DEFAULT_FONT):
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
     make_review(out, read_image(reference) if reference is not None else None, forms, levels, font)
     make_strip(out, forms, levels, font)
-    pivot = [round(coord / 2) for coord in layout["bodyPivot"]]
+    pivot = [round(coord * 192 / raw_size) for coord in layout["bodyPivot"]]
     overlaps, failures = check_evolution(forms, levels, pivot)
     print(json.dumps({"시트": len(assets), "48px 인접 단계 IoU": overlaps}, ensure_ascii=False))
     if failures:

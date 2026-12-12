@@ -50,7 +50,11 @@ def render(tower, kit_file, recipe_file, out):
     up_z = math.sqrt(1 - mortar_render.CAMERA_RAY.z ** 2)
     tile = mortar_render.TILE
     pivot = [tile // 2, round(tile * (.5 - (head_height - center) * up_z / mortar_render.VIEW))]
-    (out / "layout.json").write_text(json.dumps({"pivot2x": pivot}, indent=2) + "\n")
+    (out / "layout.json").write_text(json.dumps({
+        "tile": tile,
+        "pivot": pivot,
+        "pivot2x": [round(v * 384 / tile) for v in pivot],
+    }, indent=2) + "\n")
 
 
 if __name__ == "__main__":

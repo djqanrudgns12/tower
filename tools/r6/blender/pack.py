@@ -30,7 +30,7 @@ def finish_cell(cell, outline_px=1):
 
     # LANCZOS 리샘플링의 3% 미만 알파 링잉을 제거해 유령 테두리 번짐을 막는다.
     a_f = np.where(alpha >= 8, alpha, 0).astype(np.float32) / 255.0
-    radius = 1.35 if outline_px <= 1 else 2.25
+    radius = 1.35 if outline_px <= 1 else 1.125 * outline_px
     pad = int(math.ceil(radius))
     dilated = np.zeros_like(a_f)
     h, w = a_f.shape

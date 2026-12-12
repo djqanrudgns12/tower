@@ -120,11 +120,15 @@ def pack_tower(source, out, reference=None, font=DEFAULT_FONT):
         raise ValueError("포두 시트에 레벨이 빠졌거나 순서가 다릅니다.")
     out.mkdir(parents=True, exist_ok=True)
     assets = []
+    if raw_size not in (384, 576):
+        raise ValueError("기술 시트는 384px 또는 576px 원본이 필요합니다.")
+    raw_density = raw_size // 192
     for name, grid in layout["grids"].items():
         cells = read_cells(source, name, layout)
-        for density in (1, 2):
-            size = raw_size * density // 2
-            tiles = [finish_cell(cell.resize((size, size), Image.Resampling.LANCZOS), outline_px=density)
+        for density in range(1, raw_density + 1):
+            size = 192 * density
+            tiles = [finish_cell(cell if cell.size == (size, size) else cell.resize((size, size), Image.Resampling.LANCZOS),
+                                 outline_px=density)
                      for cell in cells]
             check_cells(name, tiles, layout)
             if name == "forms" and density == 1:
@@ -133,7 +137,7 @@ def pack_tower(source, out, reference=None, font=DEFAULT_FONT):
                     if not q["pass"]:
                         raise ValueError(f"{tower} Lv{lvl} V8 품질 기준 미달: {', '.join(q['reasons'])}")
             sheet = pack_grid(tiles, grid["columns"])
-            asset_id = f"{tower}-{name}" + ("-2x" if density == 2 else "")
+            asset_id = f"{tower}-{name}" + (f"-{density}x" if density > 1 else "")
             path = out / f"{asset_id}.webp"
             sheet.save(path, lossless=True, method=6)
             pivot = layout["headPivot" if name in head_sheets or name == "drone" else "bodyPivot"]
@@ -146,9 +150,13 @@ def pack_tower(source, out, reference=None, font=DEFAULT_FONT):
 
     manifest = {
         "assets": assets, "levels": levels, "directions": layout["directions"],
-        "headSheets": [{"asset": f"{tower}-{name}", "asset2x": f"{tower}-{name}-2x", "levels": group}
-                       for name, group in head_sheets.items() if name in layout["grids"]],
-        "headAnchors2x": layout["headAnchors"],
+        "headSheets": [{
+            "asset": f"{tower}-{name}", "asset2x": f"{tower}-{name}-2x",
+            **({"asset3x": f"{tower}-{name}-3x"} if raw_density >= 3 else {}),
+            "levels": group,
+        } for name, group in head_sheets.items() if name in layout["grids"]],
+        "headAnchors2x": [[round(c * 384 / raw_size) for c in anchor] for anchor in layout["headAnchors"]],
+        **({"headAnchors3x": layout["headAnchors"]} if raw_density >= 3 else {}),
         "reviewDirection": layout["reviewDirection"], "weapons": layout["weapons"],
         **({"muzzles": layout["muzzles"]} if "muzzles" in layout else {}),
     }

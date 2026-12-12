@@ -10,7 +10,7 @@ from mathutils import Matrix, Vector
 from mortar_kit import Part, SLOTS, YAW_HEIGHTS, build_kit
 
 
-TILE = 384
+TILE = 576
 VIEW = 7.04
 CENTER_HEIGHT = 1.67
 MORTAR_CENTER = 1.94
@@ -63,7 +63,8 @@ def project_offset_1x(point, head_pivot, center_height=CENTER_HEIGHT):
     vec = Vector(point)
     px = TILE * (0.5 + right.dot(vec) / VIEW)
     py = TILE * (0.5 - up.dot(vec - Vector((0, 0, center_height))) / VIEW)
-    return [round((px - head_pivot[0]) / 2, 1), round((py - head_pivot[1]) / 2, 1)]
+    scale = TILE / 192
+    return [round((px - head_pivot[0]) / scale, 1), round((py - head_pivot[1]) / scale, 1)]
 
 
 def toon_materials(palette, linear):
@@ -253,7 +254,7 @@ def configure(scene, cols=1, rows=1):
     settings.crease_angle = math.radians(48)
     line.linestyle = bpy.data.linestyles.new("R04 카본선")
     line.linestyle.color = (.015, .024, .044)
-    line.linestyle.thickness = .65
+    line.linestyle.thickness = 0.65 * (TILE / 384)
     scene.render.resolution_x = TILE * cols
     scene.render.resolution_y = TILE * rows
     scene.render.resolution_percentage = 100
@@ -428,7 +429,7 @@ def render(recipe_file, out, kit_file, palette, linear, forms_only=False):
         return [TILE // 2, round(TILE * (.5 - (z - center) * up_z / VIEW))]
 
     head_pivot = project(CENTER_HEIGHT, CENTER_HEIGHT)
-    # 384px 셀을 사용해도 시트의 가로·세로가 4096px 안에 들어간다.
+    # 576px 셀(3x) 기준으로 포두 시트를 두 장으로 분할해 렌더한다.
     head_groups = {"heads": [stage for stage in stages if stage["weaponStage"] <= 2],
                    "heads-armored": [stage for stage in stages if stage["weaponStage"] >= 3]}
     specs = {
