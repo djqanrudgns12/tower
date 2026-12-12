@@ -28,7 +28,7 @@ generated_by: tools/wiki/gen.mjs
 | `src/content` | 4 | 542 | 학년별 문제은행 지연 로더·의미 검사·철회 목록 적용 |
 | `src/application` | 13 | 2,164 | RunController(유일한 상태 작성자)·세션·로비·NEIS·QA 장면 상태 |
 | `src/persistence` | 6 | 1,775 | IndexedDB 로컬 기록·오답 노트·기기 인증·서버 동기화 큐 |
-| `src/game` | 32 | 9,643 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
+| `src/game` | 32 | 9,646 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
 | `src/ui` | 90 | 18,272 | React 19 화면(홈·새 게임·전투 HUD/카드·오답 노트·설명서·결과) 및 오디오 |
 | `server/src` | 15 | 1,891 | Cloudflare Workers + D1 기기 발급·판 재채점·통합 랭킹·일일 정리 서버 |
 | `tools/content & orchestrate` | 20 | 4,980 | 공개 은행 컴파일러·학년 띠 공유·CR-1000 다중 모델 공동검수 및 commit-lock |
@@ -101,7 +101,7 @@ generated_by: tools/wiki/gen.mjs
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
 | [src/game/r6/CombatVfx.ts](../src/game/r6/CombatVfx.ts) | 1170 | `VFX_POOL_SIZE`, `VFX_FRAMES`, `VfxFrame`, `IndexPool`, `ensureVfxAtlas` | - |
-| [src/game/layers/EnemyLayer.ts](../src/game/layers/EnemyLayer.ts) | 1151 | `EnemyLayer` | - |
+| [src/game/layers/EnemyLayer.ts](../src/game/layers/EnemyLayer.ts) | 1152 | `EnemyLayer` | - |
 | [src/game/r6/BattleAssets.ts](../src/game/r6/BattleAssets.ts) | 763 | `R6_GROUND_KEY`, `R6_PAD_KEY`, `R6_GATE_BACK_KEY`, `R6_GATE_FRONT_KEY`, `R6_AURA_KEY` | - |
 | [src/game/r6/TowerPlayback.ts](../src/game/r6/TowerPlayback.ts) | 699 | `TOWER_TURN_PROFILES`, `wrapAngle`, `bearingAngleOf`, `directionAngle`, `stepTowerAngle` | - |
 | [src/game/layers/GroundLayer.ts](../src/game/layers/GroundLayer.ts) | 661 | `GroundLayer` | - |

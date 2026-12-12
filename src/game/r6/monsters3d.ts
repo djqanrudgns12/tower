@@ -22,6 +22,8 @@ export type Monster3dDir = (typeof DIRS)[number];
 const entity = z.object({
   archetype: z.string(),
   strideCells: z.number().positive(),
+  /** 렌더에 구워 넣은 크기 배율(보스처럼 큰 개체). 보폭·몸 크기·텍셀은 이 크기 기준이다. */
+  bakedScale: z.number().positive().default(1),
   fps: z.number().positive(),
   frames: z.object({ walk: z.number().int().positive(), hit: z.number().int().positive(), fall: z.number().int().positive() }),
   dirs: z.array(z.enum(DIRS)).length(4),

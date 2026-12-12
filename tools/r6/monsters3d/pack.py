@@ -154,10 +154,12 @@ def pack_entity(src: Path, entity: str) -> dict:
     return {
         "archetype": layout["archetype"],
         "strideCells": layout["strideCells"],
+        "bakedScale": layout.get("bakedScale", 1.0),
         "fps": layout["fps"],
         "frames": layout["frames"],
         "dirs": layout["directions"],
         "origin": {name: [round(g["anchor"][0] / g["framePx"], 5), round(g["anchor"][1] / g["framePx"], 5)] for name, g in grids.items()},
+        # 아래 값은 모두 구운 크기(bakedScale) 기준이다. 런타임은 종족 표 배율 ÷ bakedScale만 더 곱한다.
         "bodyHeight": round((ay - top) / layout["texelPerWorld"], 2),
         "bodyHalfWidth": round(half / layout["texelPerWorld"], 2),
         **result,

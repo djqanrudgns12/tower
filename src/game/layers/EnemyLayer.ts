@@ -68,7 +68,7 @@ interface EnemyModel3d {
   sprite: Phaser.GameObjects.Image;
   species: Species;
   meta: Monster3dMeta;
-  /** 크기 배율(종족 표 × 파생체 0.8). */
+  /** 시트 대비 크기 배율(종족 표 × 파생체 0.8 ÷ 구운 배율). */
   scale: number;
   texelPerWorld: number;
   dir: Monster3dDir | null;
@@ -801,7 +801,7 @@ export class EnemyLayer {
       const r6Boss = Boolean(this.assets && boss);
       const metrics = hpBarMetrics(cssPerWorld, boss, e.elite !== null);
       const bx = x - metrics.width / 2;
-      const bossBarY = top + foot - (v.spine?.headOffset ?? CELL_PX * .78) - 9;
+      const bossBarY = v.m3d ? v.m3d.headTop - metrics.height - 9 : top + foot - (v.spine?.headOffset ?? CELL_PX * .78) - 9;
       const by = r6Boss ? Math.max(scene.cameras.main.worldView.y + 4, bossBarY)
         : v.m3d ? v.m3d.headTop - metrics.height - 6
         : top - CELL_PX * (boss ? .78 : .44);
@@ -945,7 +945,8 @@ export class EnemyLayer {
     }
     v.sprite?.destroy();
     v.sprite = null;
-    const scale = model.scale * (enemy.derived ? 0.8 : 1);
+    // 시트는 이미 bakedScale 크기로 그려져 있다: 남은 배율만 곱한다.
+    const scale = (model.scale * (enemy.derived ? 0.8 : 1)) / meta.bakedScale;
     v.m3d = {
       sprite, species, meta, scale, texelPerWorld: model.texelPerWorld, dir: null, frame,
       hitStart: -Infinity, headTop: 0, baseScale: scale / model.texelPerWorld,

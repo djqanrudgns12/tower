@@ -31,6 +31,10 @@ BUILDERS = {
 }
 MOTION = {"biped": biped, "legged": legged, "hover": hover}
 
+# 종족 표 크기 배율 중 이 값을 넘는 부분은 렌더에 굽는다(런타임 확대로 흐려지지 않게). 보스 2.2 → 1.69배로 렌더.
+BAKE_ABOVE = 1.3
+CATALOG = Path(__file__).resolve().parents[3] / "src/game/r6/monsters"
+
 MOVE_FRAME_PX = 384
 MOVE_ANCHOR = (0.5, 0.72)
 FALL_FRAME_PX = 512
@@ -50,6 +54,13 @@ def main() -> None:
     base, tier = args.entity.rsplit("-", 1)
     builder, archetype, model_scale = BUILDERS[base]
     rig, body = builder(tier)
+    species = args.entity.split("-", 1)[0]
+    entities = json.loads((CATALOG / f"{species}.json").read_text())["entities"]
+    catalog_scale = entities.get(args.entity, {}).get("scale", 1.0)
+    baked = round(max(1.0, catalog_scale / BAKE_ABOVE), 3)
+    move_px = int(round(MOVE_FRAME_PX * baked / 4) * 4)
+    fall_px = int(round(FALL_FRAME_PX * baked / 4) * 4)
+    total_scale = model_scale * baked
     spec = kit.MotionSpec(stride=body.stride)
     dirs = [d for d in args.dirs.split(",") if d]
     anims = [a for a in args.anims.split(",") if a]
@@ -65,15 +76,15 @@ def main() -> None:
     grids = {}
     move = [kit.Cell(a, d, f, pose(a, f, frames[a])) for a in anims if a != "fall" for d in dirs for f in range(frames[a])]
     if move:
-        grids["move"] = kit.render_grid(rig, move, out / f"{args.entity}-move.png", MOVE_FRAME_PX, MOVE_ANCHOR,
-                                        line_px=1.3, cols=max(frames[a] for a in anims if a != "fall"), model_scale=model_scale)
+        grids["move"] = kit.render_grid(rig, move, out / f"{args.entity}-move.png", move_px, MOVE_ANCHOR,
+                                        line_px=1.3, cols=max(frames[a] for a in anims if a != "fall"), model_scale=total_scale)
     if "fall" in anims:
         fall = [kit.Cell("fall", d, f, pose("fall", f, frames["fall"])) for d in dirs for f in range(frames["fall"])]
-        grids["fall"] = kit.render_grid(rig, fall, out / f"{args.entity}-fall.png", FALL_FRAME_PX, FALL_ANCHOR,
-                                        line_px=1.3, cols=frames["fall"], model_scale=model_scale)
+        grids["fall"] = kit.render_grid(rig, fall, out / f"{args.entity}-fall.png", fall_px, FALL_ANCHOR,
+                                        line_px=1.3, cols=frames["fall"], model_scale=total_scale)
     layout = {
         "entity": args.entity, "archetype": archetype, "texelPerWorld": kit.TEXEL_PER_WORLD,
-        "pxPerUnit": kit.PX_PER_UNIT, "strideCells": round(body.stride * model_scale, 4), "modelScale": model_scale, "fps": spec.fps,
+        "pxPerUnit": kit.PX_PER_UNIT, "strideCells": round(body.stride * total_scale, 4), "modelScale": model_scale, "bakedScale": baked, "fps": spec.fps,
         "frames": {a: frames[a] for a in anims}, "directions": dirs, "grids": grids,
     }
     (out / f"{args.entity}.layout.json").write_text(json.dumps(layout, ensure_ascii=False, indent=2) + "\n")
