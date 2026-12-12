@@ -10,15 +10,15 @@ generated_by: tools/wiki/gen.mjs
 
 > 이 파일은 `npm run wiki:sync` (`tools/wiki/gen.mjs`)가 코드·계약 JSON·SQL에서 결정적으로 자동 생성합니다. 직접 수정하지 마세요.
 
-- 스캔된 마크다운 총계: **242개 파일** · **2,400,532자** · 추정 **약 1,560,462 토큰**
+- 스캔된 마크다운 총계: **243개 파일** · **2,404,168자** · 추정 **약 1,562,826 토큰**
 - **경고**: `해시 고정(validate-plan)` 문서는 1바이트도 수정·이동하면 안 되며, `링크·참조 검사(validate-plan)` 및 `코드·시험 경로 참조` 문서도 기존 경로를 그대로 유지해야 합니다.
 
 ## 분류별 요약
 
 | 분류 | 파일 수 | 글자 수 | 추정 토큰 |
 | --- | ---: | ---: | ---: |
-| 01. 진입·규약 및 LLM Wiki | 35 | 172,566 | 112,185 |
-| 02. 리뉴얼 현행 기준 (PRD보다 우선) | 103 | 1,085,680 | 705,741 |
+| 01. 진입·규약 및 LLM Wiki | 35 | 172,720 | 112,285 |
+| 02. 리뉴얼 현행 기준 (PRD보다 우선) | 104 | 1,089,162 | 708,005 |
 | 03. 호스팅·배포·운영 기준 | 3 | 36,412 | 23,669 |
 | 04. 문제은행 CR-1000 공동검수 | 6 | 201,954 | 131,272 |
 | 05. 제작 PRD v0.5 및 계약 기준 | 6 | 143,424 | 93,229 |
@@ -52,7 +52,7 @@ generated_by: tools/wiki/gen.mjs
 | [wiki/concepts/ui-phaser-and-assets.md](../wiki/concepts/ui-phaser-and-assets.md) | 현행 활성 | Explanation | - | 6 | 6,063 |
 | [wiki/contracts.md](../wiki/contracts.md) | 현행 활성 | Reference / Navigation | - | 11 | 8,340 |
 | [wiki/decisions-index.md](../wiki/decisions-index.md) | 현행 활성 | Reference / Navigation | - | 1 | 2,901 |
-| [wiki/docs-catalog.md](../wiki/docs-catalog.md) | 현행 활성 | Reference / Navigation | - | 10 | 33,262 |
+| [wiki/docs-catalog.md](../wiki/docs-catalog.md) | 현행 활성 | Reference / Navigation | - | 10 | 33,416 |
 | [wiki/entities/tech-stack.md](../wiki/entities/tech-stack.md) | 현행 활성 | Reference / Navigation | - | 4 | 3,794 |
 | [wiki/entities/vocabulary-td.md](../wiki/entities/vocabulary-td.md) | 현행 활성 | Reference / Navigation | - | 5 | 3,523 |
 | [wiki/glossary.md](../wiki/glossary.md) | 현행 활성 | Reference / Navigation | - | 1 | 5,403 |
@@ -155,6 +155,7 @@ generated_by: tools/wiki/gen.mjs
 | [docs/renewal/r6/tech/towers/mortar/review.md](../docs/renewal/r6/tech/towers/mortar/review.md) | 현행 우선 기준 | Explanation / Spec | - | 4 | 2,638 |
 | [docs/renewal/r6/tech/towers/prism/review.md](../docs/renewal/r6/tech/towers/prism/review.md) | 현행 우선 기준 | Explanation / Spec | - | 1 | 654 |
 | [docs/renewal/r6/tech/towers/rail/review.md](../docs/renewal/r6/tech/towers/rail/review.md) | 현행 우선 기준 | Explanation / Spec | - | 5 | 2,927 |
+| [docs/renewal/r6/tech/visual-quality-overhaul.md](../docs/renewal/r6/tech/visual-quality-overhaul.md) | 현행 우선 기준 | Explanation / Spec | - | 9 | 3,482 |
 | [docs/renewal/r6/ui/review.md](../docs/renewal/r6/ui/review.md) | 현행 우선 기준 | Explanation / Spec | - | 5 | 4,047 |
 | [docs/renewal/r6/ui/system.md](../docs/renewal/r6/ui/system.md) | 현행 우선 기준 | Explanation / Spec | - | 10 | 5,112 |
 | [docs/renewal/r6/v2/COMPOSITION_AND_PLACEMENT_LOGIC.md](../docs/renewal/r6/v2/COMPOSITION_AND_PLACEMENT_LOGIC.md) | 현행 우선 기준 | Explanation / Spec | - | 20 | 15,393 |
