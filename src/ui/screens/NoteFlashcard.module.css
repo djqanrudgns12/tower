@@ -23,15 +23,23 @@
   gap: var(--s2);
 }
 .progress {
-  font-size: var(--fs-2);
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--teal-border);
+  background: var(--accent-teal-dim);
+  box-shadow: var(--hi-inset);
+  font-family: var(--font-num);
+  font-size: var(--fs-body);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--accent-teal);
 }
 .card, .finishCard {
+  --card-edge: var(--border-strong);
   display: grid;
   gap: var(--s3);
   padding: var(--s4);
+  box-shadow: var(--elev-2);
 }
 .cardHead {
   display: flex;
@@ -49,6 +57,11 @@
   overflow-wrap: break-word;
 }
 .clearTag {
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--teal-border);
+  background: var(--accent-teal-dim);
+  box-shadow: var(--hi-inset);
   font-size: var(--fs-1);
   font-weight: 700;
   color: var(--accent-teal);
@@ -74,6 +87,7 @@
   padding: var(--s2) var(--s3);
   border-radius: var(--radius-xs);
   border: 1px solid var(--quiz-border);
+  box-shadow: inset 0 1px 2px var(--key-drop);
   font-size: var(--read-font);
   background: var(--quiz-bg);
   color: var(--quiz-ink);

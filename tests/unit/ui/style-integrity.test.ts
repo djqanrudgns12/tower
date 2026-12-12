@@ -80,13 +80,24 @@ describe('UI CSS 모듈·토큰·패딩 무결성 (Zero-Clip 정적 가드)', ()
     expect(undefinedVars).toEqual([]);
   });
 
-  it('.window 기본 패딩이 0px로 회귀하지 않고 UI Kit·결과 화면에 gradient/backdrop-filter가 없다', () => {
+  it('.window 기본 패딩이 0px로 회귀하지 않고 UI Kit·전투 밖 화면·결과 화면에 gradient/backdrop-filter가 없다', () => {
     const uiCss = stripCssComments(readFileSync(path.join(UI_ROOT, 'kit/ui.module.css'), 'utf8'));
-    const resultCss = stripCssComments(readFileSync(path.join(UI_ROOT, 'screens/ResultScreen.module.css'), 'utf8'));
     expect(uiCss).toMatch(/\.window\s*\{[^}]*padding\s*:/);
-    for (const [label, css] of [['ui.module.css', uiCss], ['ResultScreen.module.css', resultCss]] as const) {
-      expect(css, `${label} gradient`).not.toMatch(/gradient\s*\(/i);
-      expect(css, `${label} backdrop-filter`).not.toMatch(/backdrop-filter\s*:/i);
+    const guarded = [
+      'kit/ui.module.css',
+      'screens/ResultScreen.module.css',
+      'screens/home/home.module.css',
+      'screens/home/lobby.module.css',
+      'screens/SettingsModal.module.css',
+      'screens/GuideScreen.module.css',
+      'screens/NoteScreen.module.css',
+      'screens/NoteFlashcard.module.css',
+      'game/PauseOverlay.module.css',
+    ];
+    for (const rel of guarded) {
+      const css = stripCssComments(readFileSync(path.join(UI_ROOT, rel), 'utf8'));
+      expect(css, `${rel} gradient`).not.toMatch(/gradient\s*\(/i);
+      expect(css, `${rel} backdrop-filter`).not.toMatch(/backdrop-filter\s*:/i);
     }
   });
 });

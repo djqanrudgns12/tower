@@ -21,26 +21,27 @@
 .newGameControls [role='radiogroup'] > button { padding-inline: 6px; white-space: nowrap; }
 .group { display: grid; gap: var(--s2); min-width: 0; }
 .groupHead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
-.groupLabel { font-size: var(--fs-2); font-weight: 700; color: var(--text-muted); }
+.groupLabel { font-family: var(--font-display); font-size: var(--fs-2); font-weight: 700; color: var(--text-muted); }
 .groupWarn { margin: 0; font-size: var(--fs-1); font-weight: 700; color: var(--status-danger); }
 .groupNote { margin: 0; font-size: var(--fs-2); font-weight: 700; color: var(--text-strong); }
 /* N3: 고른 난이도 설명 아래 판독 한 줄(성문 · 정답 골드 · 낱말 범위). 음각 카드로 묶는다. */
 .difficultyInfo { display: grid; gap: var(--s1); }
-.readout { margin: 0; font-size: var(--fs-1); font-weight: 700; color: var(--text-muted); }
+.readout { margin: 0; font-size: var(--fs-1); font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 /* 지도 카드(오른쪽 열 상단 정렬). 좁은 화면에서는 고르기 아래 가운데에 선다. */
 .mapFigure {
   margin: 0;
   padding: var(--s2);
   border-radius: var(--radius-sm);
-  background: var(--bg-pressed);
-  border: 1px solid var(--border-hairline);
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--elev-1);
   display: grid;
   gap: var(--s2);
   width: 100%;
   max-width: 240px;
   justify-self: center;
 }
-.mapThumb { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3; border-radius: var(--radius-xs); background: var(--bg-pressed); }
+.mapThumb { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3; border-radius: var(--radius-xs); border: 1px solid var(--border-hairline); background: var(--bg-pressed); }
 .mapName { font-size: var(--fs-2); font-weight: 800; text-align: center; color: var(--text-strong); }
 
 /* ── 시작 줄: 스크롤 영역 밖이라 내용이 길어도 창 아래에 붙어 늘 보인다. ── */
@@ -83,4 +84,13 @@
 @media (max-width: 440px) {
   .unit { display: none; }
   .newGameControls [role='radiogroup'] > button { white-space: normal; padding-inline: 4px; font-size: var(--fs-1); }
+}
+
+@media (max-height: 520px) {
+  .newGameScroll {
+    overflow-y: visible;
+    flex: none;
+    padding: 0;
+    margin: 0;
+  }
 }

@@ -237,7 +237,7 @@ export function PauseOverlay(p: Props) {
                   </span>
                 </dd>
               </div>
-              <div className={css.metricWell}>
+              <div className={css.metricWell} data-low={gatePct <= 34 || undefined}>
                 <dt className={css.metricLabel}>성문</dt>
                 <dd className={`${css.metricValue} num`}>
                   <span>

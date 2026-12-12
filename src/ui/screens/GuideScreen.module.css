@@ -33,6 +33,7 @@
 }
 .chapterTitle {
   margin: 0;
+  font-family: var(--font-accent);
   font-size: var(--fs-3);
   font-weight: 800;
   line-height: 1.25;
@@ -95,10 +96,12 @@
 
 /* 왼쪽 시연 무대 카드 */
 .stageCol {
+  --card-edge: var(--border-strong);
   display: flex;
   flex-direction: column;
   justify-content: center;
   min-width: 0;
+  box-shadow: inset 0 1px 2px var(--key-drop);
 }
 @media (max-width: 479px) {
   .stageCol { padding: var(--s2); }
@@ -180,20 +183,35 @@
   gap: var(--s1);
   padding: 2px var(--s2);
   border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
   background: var(--bg-card);
-  box-shadow: inset 0 0 0 2px var(--border-hairline);
+  box-shadow: var(--hi-inset);
   font-size: var(--fs-1);
   font-weight: 700;
   line-height: 1.4;
 }
-.readScope[data-advanced='true'] { color: var(--accent-amber); box-shadow: inset 0 0 0 2px var(--accent-amber); }
+.readScope[data-advanced='true'] {
+  border-color: var(--amber-border);
+  background: var(--accent-amber-dim);
+  color: var(--accent-amber);
+}
 .keyRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .keycaps { display: inline-flex; gap: 6px; }
 @media (max-width: 399px) {
   .keycaps { gap: 4px; }
 }
-.keycap { width: var(--touch); padding: 0; font-variant-numeric: tabular-nums; }
-.keycap[aria-pressed='true'] { --face: var(--accent-amber); --text: var(--on-accent); transform: translateY(4px); box-shadow: inset 0 0 0 2px var(--border-hairline); }
+.keycap {
+  width: var(--touch);
+  padding: 0;
+  box-shadow: inset 0 1px 0 var(--key-hi), 0 2px 0 var(--keycap-lip);
+  font-variant-numeric: tabular-nums;
+}
+.keycap[aria-pressed='true'] {
+  --face: var(--accent-amber);
+  --text: var(--on-accent);
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 18%), 0 1px 0 var(--keycap-lip-amber), 0 0 0 2px var(--ring-amber-soft);
+}
 .keyHint { font-size: var(--fs-1); font-weight: 700; color: var(--text-muted); }
 .miniKey { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 2px solid currentColor; border-radius: var(--radius-sm); font-size: var(--fs-1); font-weight: 800; line-height: 1; }
 
@@ -246,8 +264,9 @@
   gap: 2px;
   padding: 6px 10px;
   border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  box-shadow: inset 0 0 0 2px var(--border-hairline);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-panel);
+  box-shadow: var(--elev-1);
 }
 .rowHead {
   display: flex;
@@ -261,13 +280,16 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  color: var(--text-strong);
+  border-radius: var(--radius-xs, 6px);
+  border: 1px solid var(--teal-border);
+  background: var(--accent-teal-dim);
+  color: var(--accent-teal);
 }
 .rowBadge {
   padding: 1px 6px;
   border-radius: var(--radius-sm);
-  background: var(--bg-pressed);
-  box-shadow: inset 0 0 0 1px var(--border-hairline);
+  background: var(--accent-amber-dim);
+  border: 1px solid var(--amber-border);
   font-size: var(--fs-1);
   font-weight: 800;
   line-height: 1.25;
@@ -296,7 +318,9 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--elev-1);
   background: var(--r04-carbon);
 }
 .tacticalMap img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3; }
@@ -316,7 +340,7 @@
   display: grid;
   place-items: center;
   border: 1px dashed var(--r04-teal);
-  border-radius: 50%;
+  border-radius: 999px;
   background: rgb(47 181 163 / 14%);
 }
 .rangeMarker svg { background: var(--r04-carbon); }
@@ -326,7 +350,16 @@
 .towerOptions button { display: flex; gap: 4px; align-items: center; justify-content: center; padding-inline: 4px; font-size: var(--fs-1); }
 .towerOptions svg { flex: none; }
 .weaponStages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
-.weaponStages li, .speciesReadout { display: grid; gap: 4px; padding: 6px; border: 1px solid var(--border-hairline); background: var(--bg-card); font-size: var(--fs-1); }
+.weaponStages li, .speciesReadout {
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-card);
+  box-shadow: var(--elev-1);
+  font-size: var(--fs-1);
+}
 .weaponStages li { gap: 2px; padding: 5px; }
 .weaponStages li > span:first-child { color: var(--accent-amber); font-variant-numeric: tabular-nums; font-size: var(--fs-1); white-space: nowrap; }
 .weaponStages li > span:last-child, .speciesReadout p { color: var(--text-body); }
@@ -348,8 +381,9 @@
   gap: 4px;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
-  background: var(--bg-pressed);
-  border: 1px solid var(--border-hairline);
+  background: var(--accent-teal-dim);
+  border: 1px solid var(--teal-border);
+  color: var(--accent-teal);
   font-size: var(--fs-1);
   font-weight: 800;
 }
@@ -357,8 +391,10 @@
   display: grid;
   gap: 2px;
   padding: var(--s2) var(--s3);
+  border-radius: var(--radius-sm, 8px);
   border: 1px solid var(--border-hairline);
   background: var(--bg-card);
+  box-shadow: var(--elev-1);
   font-size: var(--fs-1);
 }
 .fieldTraitsBox p { margin: 0; color: var(--text-body); line-height: 1.35; }

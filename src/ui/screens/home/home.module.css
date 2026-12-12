@@ -38,6 +38,7 @@
   width: 100%;
   background: var(--home-header-bg);
   border-bottom: 1px solid var(--home-card-border);
+  box-shadow: var(--elev-1);
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
 }
 
@@ -61,6 +62,10 @@
 .crestWrap {
   width: 38px;
   height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--home-card-border);
+  background: var(--home-elevated-bg);
+  box-shadow: var(--elev-1);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -68,8 +73,8 @@
 }
 
 .crestImg {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   object-fit: contain;
   display: block;
 }
@@ -115,14 +120,22 @@
   justify-content: center;
   gap: 6px;
   white-space: nowrap;
-  transition: background-color 120ms, color 120ms, border-color 120ms;
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 
 @media (hover: hover) {
   .navGhostBtn:hover {
     background: var(--home-hover-bg);
+    border-color: var(--home-control-border);
+    box-shadow: var(--hi-inset);
     color: var(--text-strong);
   }
+}
+
+.navGhostBtn:active {
+  background: var(--bg-pressed);
+  border-color: var(--home-control-border);
+  box-shadow: inset 0 1px 2px var(--key-drop);
 }
 
 .navIconImg {
@@ -150,6 +163,7 @@
   border-radius: 999px;
   background: var(--accent-teal);
   color: var(--on-accent);
+  box-shadow: 0 0 0 2px var(--ring-teal-soft);
   font-size: 13px;
   font-weight: 800;
   line-height: 20px;
@@ -174,23 +188,26 @@
   border: 1px solid var(--home-control-border);
   border-radius: 12px;
   background: var(--home-elevated-bg);
+  box-shadow: inset 0 1px 0 var(--key-hi), 0 2px 0 var(--keycap-lip);
   color: var(--text-strong);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: background-color 120ms, border-color 120ms, transform 120ms;
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 
 @media (hover: hover) {
   .themeToggleBtn:hover {
     background: var(--home-hover-bg);
     border-color: var(--home-control-border-hover);
+    box-shadow: var(--elev-hover), 0 2px 0 var(--keycap-lip);
   }
 }
 
 .themeToggleBtn:active {
-  transform: scale(0.96);
+  background: var(--bg-pressed);
+  box-shadow: inset 0 1px 2px var(--key-drop), 0 1px 0 var(--keycap-lip);
 }
 
 .themeToggleSvg {
@@ -220,7 +237,7 @@
   background: var(--home-card-bg);
   border: 1px solid var(--home-card-border);
   border-radius: 22px;
-  box-shadow: var(--home-surface-shadow);
+  box-shadow: var(--elev-2);
 }
 
 /* ── 2A. 플레이 허브 (Swappable Stage Slot + 원스톱 시작) ── */
@@ -240,7 +257,8 @@
   width: 100%;
   height: 256px;
   border-radius: 12px;
-  border: 1px solid var(--home-card-border);
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 0 1px 0 var(--key-hi), 0 2px 8px -2px rgb(0 0 0 / 16%);
   background: #CBE5C8;
   overflow: hidden;
   flex-shrink: 0;
@@ -267,7 +285,9 @@
   right: 10px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgb(15 23 42 / 78%);
+  border: 1px solid rgb(255 255 255 / 18%);
+  background: rgb(15 23 42 / 84%);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 28%);
   color: #F8FAFC;
   font-size: 13px;
   font-weight: 700;
@@ -303,6 +323,11 @@
   display: inline-flex;
   align-items: flex-start;
   gap: 6px;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--home-card-border);
+  background: var(--home-elevated-bg);
+  box-shadow: var(--hi-inset);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.35;
@@ -341,16 +366,18 @@
   border: 1px solid var(--home-control-border);
   border-radius: 12px;
   background: var(--home-elevated-bg);
-  transition: border-color 120ms, box-shadow 120ms;
+  box-shadow: inset 0 1px 2px var(--key-drop);
+  transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 
 .nickCompound:focus-within {
   border-color: var(--focus-ring);
-  box-shadow: 0 0 0 2px rgb(47 181 163 / 18%);
+  box-shadow: inset 0 1px 2px var(--key-drop), 0 0 0 3px var(--ring-teal-soft);
 }
 
 .nickCompound[data-invalid='true'] {
   border-color: var(--status-danger);
+  box-shadow: inset 0 1px 2px var(--key-drop), 0 0 0 2px var(--ring-danger-soft);
 }
 
 .nickInputField {
@@ -408,6 +435,10 @@
   }
 }
 
+.diceBtn:active:not(:disabled) {
+  background: var(--bg-pressed);
+}
+
 .diceIcon {
   width: 20px;
   height: 20px;
@@ -435,6 +466,7 @@
   border: 1px solid var(--home-control-border);
   border-radius: 12px;
   background: var(--home-elevated-bg);
+  box-shadow: inset 0 1px 0 var(--key-hi), 0 2px 0 var(--keycap-lip);
   color: var(--text-strong);
   font-size: 14px;
   font-weight: 700;
@@ -442,7 +474,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  transition: background-color 120ms, border-color 120ms;
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 
 .selectWrap[data-compact='true'] .selectTrigger {
@@ -455,11 +487,18 @@
   .selectTrigger:hover:not(:disabled) {
     background: var(--home-hover-bg);
     border-color: var(--home-control-border-hover);
+    box-shadow: var(--elev-hover), 0 2px 0 var(--keycap-lip);
   }
+}
+
+.selectTrigger:active:not(:disabled) {
+  background: var(--bg-pressed);
+  box-shadow: inset 0 1px 2px var(--key-drop), 0 1px 0 var(--keycap-lip);
 }
 
 .selectWrap[data-open='true'] .selectTrigger {
   border-color: var(--focus-ring);
+  box-shadow: inset 0 1px 0 var(--key-hi), 0 0 0 3px var(--ring-teal-soft);
 }
 
 .selectValueWrap {
@@ -516,7 +555,7 @@
   border-radius: 14px;
   border: 1px solid var(--home-control-border);
   background: var(--home-popover-bg);
-  box-shadow: var(--home-popover-shadow);
+  box-shadow: var(--elev-3);
   display: grid;
   gap: 2px;
 }
@@ -661,8 +700,8 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  box-shadow: 0 4px 0 var(--amber-lip), inset 0 1px 0 rgb(255 255 255 / 45%);
-  transition: transform 80ms var(--ease-out), background-color 120ms, box-shadow 80ms;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 38%), 0 3px 0 var(--keycap-lip-amber, var(--amber-lip)), 0 8px 16px -8px var(--key-drop);
+  transition: transform var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 
 @media (hover: hover) {
@@ -672,8 +711,8 @@
 }
 
 .ctaPrimary:active:not(:disabled, [aria-disabled='true']) {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--amber-lip);
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 18%), 0 1px 0 var(--keycap-lip-amber, var(--amber-lip));
 }
 
 .ctaPrimary[aria-disabled='true'] {
@@ -688,6 +727,7 @@
   border: 1px solid var(--home-control-border);
   border-radius: 12px;
   background: var(--home-elevated-bg);
+  box-shadow: inset 0 1px 0 var(--key-hi), 0 2px 0 var(--keycap-lip), 0 4px 8px -4px var(--key-drop);
   color: var(--text-strong);
   font-size: 14px;
   font-weight: 700;
@@ -696,14 +736,20 @@
   justify-content: center;
   gap: 6px;
   white-space: nowrap;
-  transition: background-color 120ms, border-color 120ms;
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 
 @media (hover: hover) {
   .ctaSecondary:hover:not(:disabled) {
     background: var(--home-hover-bg);
     border-color: var(--home-control-border-hover);
+    box-shadow: var(--elev-hover), 0 2px 0 var(--keycap-lip);
   }
+}
+
+.ctaSecondary:active:not(:disabled) {
+  background: var(--bg-pressed);
+  box-shadow: inset 0 1px 2px var(--key-drop), 0 1px 0 var(--keycap-lip);
 }
 
 /* ── 2B. 에디토리얼 오늘의 낱말 카드 (AI Slop 막대기 0건) ── */
@@ -750,6 +796,7 @@
   border: 1px solid var(--home-control-border);
   border-radius: 12px;
   background: var(--home-elevated-bg);
+  box-shadow: inset 0 1px 0 var(--key-hi), 0 2px 0 var(--keycap-lip);
   color: var(--home-tab-active-ink);
   font-size: 13px;
   font-weight: 800;
@@ -757,14 +804,20 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  transition: background-color 120ms, border-color 120ms;
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 
 @media (hover: hover) {
   .studyRandomBtn:hover {
     background: var(--accent-teal-soft);
     border-color: var(--teal-border);
+    box-shadow: var(--elev-hover), 0 2px 0 var(--keycap-lip);
   }
+}
+
+.studyRandomBtn:active {
+  background: var(--bg-pressed);
+  box-shadow: inset 0 1px 2px var(--key-drop), 0 1px 0 var(--keycap-lip);
 }
 
 .wordStudyBody {
@@ -774,15 +827,28 @@
   align-items: center;
 }
 
-/* r6-home-portraits.test.ts 계약 유지: height: 88px; */
+/* r6-home-portraits.test.ts 계약 유지: height: 88px; 390×844에서 내부 초상 70px 이상 유지를 위해 1px 테두리 + 바깥 고리를 쓴다. */
 .steleGardenFrame {
   width: 88px;
   height: 88px;
   border-radius: 12px;
-  border: 1px solid var(--home-card-border);
+  border: 1px solid var(--home-control-border);
+  box-shadow: var(--elev-1);
   background: var(--r04-slate);
   overflow: hidden;
   flex-shrink: 0;
+}
+
+.steleGardenFrame[data-race='elf'],
+.steleGardenFrame[data-race='mech'] {
+  border-color: var(--teal-border);
+  box-shadow: var(--elev-1), 0 0 0 2px var(--ring-teal-soft);
+}
+
+.steleGardenFrame[data-race='insect'],
+.steleGardenFrame[data-race='golem'] {
+  border-color: var(--amber-border);
+  box-shadow: var(--elev-1), 0 0 0 2px var(--ring-amber-soft);
 }
 
 .steleStudyArt {
@@ -821,9 +887,9 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: 6px;
-  background: var(--home-track-bg);
-  border: 1px solid var(--home-card-border);
-  color: var(--home-text-muted);
+  background: var(--accent-teal-soft);
+  border: 1px solid var(--teal-border);
+  color: var(--home-tab-active-ink);
   font-size: 13px;
   font-weight: 700;
   line-height: 1.2;
@@ -841,6 +907,7 @@
   border-radius: 10px;
   background: var(--home-quote-bg);
   border: 1px solid var(--home-card-border);
+  box-shadow: inset 0 1px 2px var(--key-drop);
 }
 
 .exampleText {
@@ -940,6 +1007,7 @@
   border-radius: 12px;
   background: var(--home-track-bg);
   border: 1px solid var(--home-card-border);
+  box-shadow: inset 0 1px 2px var(--key-drop);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
@@ -958,20 +1026,21 @@
   font-weight: 800;
   letter-spacing: -0.02em;
   white-space: nowrap;
-  transition: background-color 120ms, color 120ms, border-color 120ms;
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 
 @media (hover: hover) {
   .rankTabBtn:hover:not([aria-selected='true']) {
+    background: var(--home-hover-bg);
     color: var(--text-strong);
   }
 }
 
 .rankTabBtn[aria-selected='true'] {
   background: var(--home-tab-active-bg);
-  border-color: var(--home-tab-active-border);
+  border-color: var(--teal-border);
   color: var(--home-tab-active-ink);
-  box-shadow: 0 1px 3px rgb(15 23 42 / 12%);
+  box-shadow: var(--elev-1), inset 0 -2px 0 var(--accent-teal);
 }
 
 .rankPanelBody {
@@ -1049,6 +1118,7 @@
   border-radius: 14px;
   border: 1px solid var(--home-control-border);
   background: var(--home-elevated-bg);
+  box-shadow: var(--elev-1);
   gap: 3px;
   min-width: 0;
 }
@@ -1056,11 +1126,13 @@
 .podiumCard[data-place='1'] {
   padding: 10px 6px;
   background: var(--accent-amber-dim);
-  border-color: var(--cta-amber);
+  border-color: var(--amber-border);
+  box-shadow: var(--elev-2), 0 0 0 2px var(--ring-amber-soft);
 }
 
 .podiumCard[data-me='true'] {
   border-color: var(--accent-teal);
+  box-shadow: var(--elev-1), 0 0 0 2px var(--ring-teal-soft);
 }
 
 .podiumCrown {
@@ -1177,6 +1249,7 @@
   border: 1px solid var(--home-card-border);
   border-radius: 12px;
   background: var(--home-elevated-bg);
+  box-shadow: var(--elev-1);
   padding: 8px 6px;
   text-align: center;
   display: grid;
@@ -1219,23 +1292,26 @@
   padding: 7px 10px;
   border-radius: 12px;
   border: 1px solid transparent;
-  transition: background-color 140ms, border-color 140ms;
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
 }
 
 @media (hover: hover) {
   .rankRow:not([data-me='true'], [data-highlighted='true']):hover {
     background: var(--home-hover-bg);
+    border-color: var(--home-card-border);
   }
 }
 
 .rankRow[data-me='true'] {
   background: var(--accent-teal-soft);
   border-color: var(--teal-border);
+  box-shadow: var(--hi-inset);
 }
 
 .rankRow[data-highlighted='true'] {
   border-color: var(--cta-amber);
   background: var(--accent-amber-dim);
+  box-shadow: 0 0 0 2px var(--ring-amber-soft);
 }
 
 .rankNum {
@@ -1396,15 +1472,23 @@
   border-radius: 10px;
   border: 1px solid var(--teal-border);
   background: var(--accent-teal-soft);
+  box-shadow: inset 0 1px 0 var(--key-hi), 0 2px 0 var(--keycap-lip);
   color: var(--home-tab-active-ink);
   font-size: 13px;
   font-weight: 800;
+  transition: background-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 
 @media (hover: hover) {
   .retryBtn:hover {
     background: var(--home-hover-bg);
+    box-shadow: var(--elev-hover), 0 2px 0 var(--keycap-lip);
   }
+}
+
+.retryBtn:active {
+  background: var(--bg-pressed);
+  box-shadow: inset 0 1px 2px var(--key-drop), 0 1px 0 var(--keycap-lip);
 }
 
 /* 하단 고정 소프트 틸 내 순위 도크 */
@@ -1412,6 +1496,7 @@
   padding: 10px 14px;
   background: var(--accent-teal-soft);
   border-top: 1px solid var(--teal-border);
+  box-shadow: inset 0 1px 0 var(--key-hi);
   border-radius: 0 0 21px 21px;
   display: grid;
   gap: 4px;
@@ -1457,15 +1542,23 @@
   border: 1px solid var(--teal-border);
   border-radius: 10px;
   background: var(--home-card-bg);
+  box-shadow: inset 0 1px 0 var(--key-hi), 0 2px 0 var(--keycap-lip);
   color: var(--home-tab-active-ink);
   font-size: 13px;
   font-weight: 800;
+  transition: background-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 
 @media (hover: hover) {
   .jumpBtn:hover {
     background: var(--home-hover-bg);
+    box-shadow: var(--elev-hover), 0 2px 0 var(--keycap-lip);
   }
+}
+
+.jumpBtn:active {
+  background: var(--bg-pressed);
+  box-shadow: inset 0 1px 2px var(--key-drop), 0 1px 0 var(--keycap-lip);
 }
 
 .liveMetaLine {
@@ -1936,4 +2029,26 @@
   .ctaSecondary {
     min-height: 44px;
   }
+  .readoutCaption {
+    padding: 1px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctaPrimary:active:not(:disabled, [aria-disabled='true']),
+  .themeToggleBtn:active {
+    transform: none;
+  }
+  .selectChevron {
+    transition: none;
+  }
+}
+
+:global(:root[data-motion='minimal']) .ctaPrimary:active:not(:disabled, [aria-disabled='true']),
+:global(:root[data-motion='minimal']) .themeToggleBtn:active {
+  transform: none;
+}
+
+:global(:root[data-motion='minimal']) .selectChevron {
+  transition: none;
 }

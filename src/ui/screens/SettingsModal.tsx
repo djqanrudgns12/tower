@@ -306,7 +306,7 @@ export function SettingsModal({ settings, inRun = false, initialTab = 'sound', o
                 {syncNotice && <p className={css.status} role="status">{syncNotice}</p>}
               </Card>
 
-              <Card sunk pad="sm" className={css.cautionBox}>
+              <Card sunk pad="sm" className={`${css.cautionBox} ${css.dangerBox}`}>
                 <div className={css.cautionHead}>
                   <span className={css.cautionTitle}>
                     <span className={css.cautionTag}>{S.caution}</span>
