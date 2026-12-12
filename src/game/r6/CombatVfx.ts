@@ -350,6 +350,7 @@ export class R6CombatVfx {
   private readonly ptsX = new Float32Array(MAX_CUES * PTS_PER_CUE);
   private readonly ptsY = new Float32Array(MAX_CUES * PTS_PER_CUE);
   private readonly railVolleys = new Map<number, number>();
+  private readonly hangarLaunchAt = new Map<number, number>();
   private readonly shellRadii = new Map<number, number>();
   private readonly shellSprites = new Map<number, Phaser.GameObjects.Image>();
   private readonly shellSmokeAt = new Map<number, number>();
@@ -418,6 +419,7 @@ export class R6CombatVfx {
     this.shellSmokeAt.clear();
     this.cueIndexPool.clear();
     this.pendingMuzzles.length = 0;
+    this.hangarLaunchAt.clear();
     this.flipFrames[0] = this.flipFrames[1] = null;
   }
 
@@ -728,9 +730,13 @@ export class R6CombatVfx {
                 ((ap.x - from.x) * 1000) / travelMs, ((ap.y - from.y) * 1000) / travelMs,
                 0, 0, 0, true);
               if (quality === 0) {
-                this.spawnParticleSquashed('ring_shock', ap.x, ap.y, pal.teal,
-                  0.16, 0.46, 0.16 * R6_MAP_SQUASH, 0.46 * R6_MAP_SQUASH,
-                  220, 0, 0, 0, 0, 0, DEPTH_GROUND_ADD, true, 0.72, travelMs - 40);
+                const flashed = this.spawnFlip('shieldflash', ap.x, ap.y - 10, 0.50,
+                  { delay: travelMs - 40, depth: DEPTH_AIR_NORMAL + 0.5 });
+                if (!flashed) {
+                  this.spawnParticleSquashed('ring_shock', ap.x, ap.y, pal.teal,
+                    0.16, 0.46, 0.16 * R6_MAP_SQUASH, 0.46 * R6_MAP_SQUASH,
+                    220, 0, 0, 0, 0, 0, DEPTH_GROUND_ADD, true, 0.72, travelMs - 40);
+                }
               }
             }
           }
@@ -748,22 +754,46 @@ export class R6CombatVfx {
         this.spawnParticleSquashed('ring_shock', from.x, from.y, pal.teal,
           0.22 * wScale, 0.65 * wScale, 0.22 * wScale * R6_MAP_SQUASH, 0.65 * wScale * R6_MAP_SQUASH,
           260, 0, 0, 0, 0, 0, DEPTH_GROUND_ADD, true, 0.85);
+        const waveAng = Math.atan2(target.y - 12 - my, target.x - mx);
+        this.spawnFlip('shieldwave', mx, my, 0.86 * (1 + (wScale - 1) * 0.45),
+          { rot: waveAng, depth: DEPTH_AIR_NORMAL + 0.65 });
+        break;
+      }
+      case 'hangar': {
+        const now = this.c.scene.time.now;
+        const lastLaunch = this.hangarLaunchAt.get(e.towerId) ?? -Infinity;
+        if (now - lastLaunch >= 520) {
+          this.hangarLaunchAt.set(e.towerId, now);
+          const launched = quality <= 2 && this.spawnFlip('launch', mx, my + 4, 0.82 * (1 + (wScale - 1) * 0.4),
+            { depth: DEPTH_AIR_NORMAL + 0.55 });
+          if (!launched && !reduced) {
+            this.spawnParticleSquashed('ring_shock', from.x, from.y, 0x34d399,
+              0.14 * wScale, 0.44 * wScale, 0.14 * wScale * R6_MAP_SQUASH, 0.44 * wScale * R6_MAP_SQUASH,
+              210, 0, 0, 0, 0, 0, DEPTH_GROUND_ADD, true, 0.75);
+          }
+        }
         break;
       }
     }
   }
 
-  /** 격납고 드론 선회 레이저 일제 사격(Stretched-Quad + 충격 스파크). */
+  /** 격납고 드론 선회 레이저 일제 사격(Stretched-Quad + 소형 포구 섬광 + 소형 폭발 플립북). */
   onDroneLaser(x: number, y: number, tx: number, ty: number) {
     const pal = this.palette();
     const quality = this.c.bridge.controller.renderQuality.current;
+    const reduced = this.c.bridge.reducedMotion;
     const ang = Math.atan2(ty - y, tx - x);
     this.spawnBeamQuad(x, y, tx, ty, 0.14, pal.amber, 95, 0.92, 0);
-    this.spawnParticle('glow_core', x, y, pal.teal, 0.18, 0.08, 90, 0, 0, 0, 0, 0, true);
-    const n = quality === 0 && !this.c.bridge.reducedMotion ? 2 : 1;
-    for (let i = 0; i < n; i++) {
-      const a = ang + Math.PI + (i === 0 ? -0.45 : 0.45);
-      this.spawnParticle('spark_streak', tx, ty, i % 2 ? pal.amber : pal.silver,
+    const muzzled = quality <= 1 && !reduced
+      && this.spawnFlip('muzzle', x, y, 0.34, { rot: ang, ms: 72, depth: DEPTH_AIR_NORMAL + 0.7 });
+    if (!muzzled) {
+      this.spawnParticle('glow_core', x, y, pal.teal, 0.18, 0.08, 90, 0, 0, 0, 0, 0, true);
+    }
+    const blasted = quality <= 2
+      && this.spawnFlip('microblast', tx, ty, 0.72, { rot: (tx * 0.13 + ty * 0.07) % TAU, depth: DEPTH_AIR_NORMAL + 0.85 });
+    if (!blasted || (quality === 0 && !reduced)) {
+      const a = ang + Math.PI + (blasted ? 0 : -0.45);
+      this.spawnParticle('spark_streak', tx, ty, pal.amber,
         0.18, 0.06, 130, Math.cos(a) * 65, Math.sin(a) * 52, 0, a, 0, true);
     }
   }
@@ -875,13 +905,20 @@ export class R6CombatVfx {
       case 'prism':
         this.spawnParticle('prism_node', x, wy, pal.gold, 0.18, 0.06, 150, 0, 0, 0, e.enemyId * 0.5, 2.4, true);
         break;
-      case 'hangar':
-        this.spawnParticle('spark_streak', x, wy, pal.amber, 0.18, 0.07, 140, 28, -24, 0, -0.7, 0, true);
-        if (quality === 0) this.spawnFlip('spark', x, wy, 0.5, { rot: e.enemyId * 0.9, depth: DEPTH_AIR_NORMAL + 0.8 });
+      case 'hangar': {
+        const blasted = this.spawnFlip('microblast', x, wy, 0.58, { rot: (e.enemyId * 0.9) % TAU, depth: DEPTH_AIR_NORMAL + 0.8 });
+        if (!blasted) {
+          this.spawnParticle('spark_streak', x, wy, pal.amber, 0.18, 0.07, 140, 28, -24, 0, -0.7, 0, true);
+        }
         break;
-      case 'bastion':
-        this.spawnParticle('ring_shock', x, wy, pal.teal, 0.14, 0.32, 170, 0, 0, 0, 0, 0, true);
+      }
+      case 'bastion': {
+        const flashed = this.spawnFlip('shieldflash', x, wy, 0.56, { rot: (e.enemyId * 0.5) % TAU, depth: DEPTH_AIR_NORMAL + 0.8 });
+        if (!flashed) {
+          this.spawnParticle('ring_shock', x, wy, pal.teal, 0.14, 0.32, 170, 0, 0, 0, 0, 0, true);
+        }
         break;
+      }
     }
   }
 
@@ -915,12 +952,41 @@ export class R6CombatVfx {
       this.spawnFlip('dust', foot.x + (e.enemyId % 2 ? 3 : -3), foot.y + 1, dust, { delay: LANDING_MS });
     }
     if (boss) {
-      this.spawnParticle('ring_shock', at.x, at.y, pal.amber, 0.30, 1.40, 360, 0, 0, 0, 0, 0, true);
-      this.spawnParticle('ring_shock', at.x, at.y, pal.teal, 0.22, 1.05, 320, 0, 0, 0, 0, 0, true, 0.5, 0.5, 50);
-      const rose = !reducedMotion && quality <= 1
-        && this.spawnFlip('smoke', foot.x - 6, foot.y - 4, 1.25, { delay: 60, vy: -16, tint: 0xb9b4ae })
-        && this.spawnFlip('smoke', foot.x + 8, foot.y - 2, 1.0, { delay: 160, vy: -12, tint: 0xcfcac4 });
+      if (!reducedMotion && quality <= 2) {
+        this.spawnFlip('microblast', at.x, at.y, 1.05, { ms: 240, depth: DEPTH_AIR_NORMAL + 0.9 });
+      }
+      const groundY = foot.y;
+      this.spawnParticleSquashed('ring_shock', foot.x, groundY, pal.amber,
+        0.30, 1.35, 0.30 * R6_MAP_SQUASH, 1.35 * R6_MAP_SQUASH, 320, 0, 0, 0, 0, 0, DEPTH_GROUND_ADD, true, 0.88);
+      this.spawnParticleSquashed('ring_shock', foot.x, groundY, pal.teal,
+        0.22, 1.05, 0.22 * R6_MAP_SQUASH, 1.05 * R6_MAP_SQUASH, 290, 0, 0, 0, 0, 0, DEPTH_GROUND_ADD, true, 0.80, 60);
+      if (!reducedMotion && quality === 0) {
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * TAU + e.enemyId * 0.41;
+          this.spawnParticle('debris_poly', at.x, at.y + 2, i % 2 ? pal.carbon : tint,
+            0.22, 0.10, 420, Math.cos(a) * 68, Math.sin(a) * 32 - (48 + (i % 3) * 18), 240, a, 6.5, false);
+        }
+      }
+      const rose = !reducedMotion && quality <= 1 && (
+        quality === 0
+          ? this.spawnFlip('smoke', foot.x - 8, foot.y - 4, 1.25, { delay: 70, vy: -24, grow: 1.12, tint: 0xb0aaa4 })
+            && this.spawnFlip('smoke', foot.x + 8, foot.y - 2, 1.08, { delay: 145, vy: -20, grow: 1.14, tint: 0xc8c2bc })
+            && this.spawnFlip('smoke', foot.x, foot.y - 8, 0.95, { delay: 210, vy: -28, grow: 1.15, tint: 0x9e9892 })
+          : this.spawnFlip('smoke', foot.x - 6, foot.y - 4, 1.20, { delay: 70, vy: -20, grow: 1.12, tint: 0xb4aea8 })
+            && this.spawnFlip('smoke', foot.x + 6, foot.y - 2, 1.0, { delay: 150, vy: -16, grow: 1.12, tint: 0xc8c2bc })
+      );
       if (!rose) this.spawnParticle('smoke_soft', at.x, at.y - 6, pal.silver, 0.48, 1.15, 420, 0, -18, 0, 0, 0.5, false);
+      if (!reducedMotion && quality <= 1) {
+        this.spawnParticleSquashed('ring_shock', foot.x, groundY, 0xffe8b8,
+          0.26, 1.45, 0.26 * R6_MAP_SQUASH, 1.45 * R6_MAP_SQUASH, 220, 0, 0, 0, 0, 0, DEPTH_GROUND_ADD, true, 0.72, LANDING_MS);
+      }
+      if (!reducedMotion && quality === 0) {
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * TAU + 0.55;
+          this.spawnParticle('debris_poly', foot.x, groundY - 4, i % 2 ? pal.carbon : 0x7a6654,
+            0.18, 0.08, 340, Math.cos(a) * 52, Math.sin(a) * 24 - (36 + (i % 2) * 18), 260, a, 5.5, false, 0.5, 0.5, LANDING_MS);
+        }
+      }
     }
   }
 
@@ -962,6 +1028,7 @@ export class R6CombatVfx {
     this.seenTowerIds.clear();
     for (let i = 0; i < s.towers.length; i++) this.seenTowerIds.add(s.towers[i]!.id);
     for (const id of this.railVolleys.keys()) if (!this.seenTowerIds.has(id)) this.railVolleys.delete(id);
+    for (const id of this.hangarLaunchAt.keys()) if (!this.seenTowerIds.has(id)) this.hangarLaunchAt.delete(id);
 
     // 2. 곡사 포탄 궤적 리본 + 회전 shell_orb 스프라이트 + 착탄 예고 링 + 비행 연기
     this.shellRadii.clear();

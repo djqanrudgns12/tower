@@ -102,6 +102,19 @@ describe('R6 3D 플립북 이펙트 아틀라스', () => {
     expect(hi.meta.size.w * hi.meta.size.h * 4).toBeLessThanOrEqual(24 * 1024 * 1024);
     expect(statSync(path.join(VFX_DIR, 'vfx3d-hi.webp')).size).toBeLessThanOrEqual(3 * 1024 * 1024);
   });
+
+  it('격납고·방벽 포함 11종이 정의되고 타격·충격파 플립북은 적을 오래 가리지 않는다', () => {
+    expect(VFX3D_ORDER).toEqual(
+      expect.arrayContaining(['launch', 'microblast', 'shieldwave', 'shieldflash']),
+    );
+    expect(VFX3D_ORDER).toHaveLength(11);
+    for (const name of ['spark', 'prism', 'launch', 'microblast', 'shieldwave', 'shieldflash'] as const) {
+      expect(VFX3D_EFFECTS[name].ms, name).toBeLessThanOrEqual(300);
+    }
+    for (const name of ['shatter', 'dust'] as const) {
+      expect(VFX3D_EFFECTS[name].ms, name).toBeLessThanOrEqual(360);
+    }
+  });
 });
 
 describe('R6 플립북 재생 규칙', () => {

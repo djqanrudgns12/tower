@@ -105,13 +105,17 @@ export interface Vfx3dSpec {
  * tests/unit/r6-vfx3d.test.ts가 아틀라스 meta.effects와 대조한다. 크기 1은 렌더에서 만든 크기 그대로다.
  */
 export const VFX3D_EFFECTS = {
-  explosion: { frames: 12, origin: [0.5, 0.7], peak: 3, ms: 580 },
-  smoke: { frames: 10, origin: [0.5, 0.8], peak: 3, ms: 720 },
-  spark: { frames: 8, origin: [0.5, 0.5], peak: 1, ms: 230 },
-  shatter: { frames: 10, origin: [0.5, 0.62], peak: 2, ms: 440 },
-  prism: { frames: 8, origin: [0.5, 0.5], peak: 2, ms: 270 },
-  dust: { frames: 8, origin: [0.5, 0.62], peak: 2, ms: 420 },
+  explosion: { frames: 12, origin: [0.5, 0.7], peak: 3, ms: 560 },
+  smoke: { frames: 10, origin: [0.5, 0.8], peak: 3, ms: 700 },
+  spark: { frames: 8, origin: [0.5, 0.5], peak: 1, ms: 220 },
+  shatter: { frames: 10, origin: [0.5, 0.62], peak: 2, ms: 340 },
+  prism: { frames: 8, origin: [0.5, 0.5], peak: 2, ms: 260 },
+  dust: { frames: 8, origin: [0.5, 0.62], peak: 2, ms: 340 },
   muzzle: { frames: 4, origin: [0.22, 0.5], peak: 1, ms: 84 },
+  launch: { frames: 8, origin: [0.5, 0.68], peak: 1, ms: 230 },
+  microblast: { frames: 8, origin: [0.5, 0.55], peak: 1, ms: 220 },
+  shieldwave: { frames: 8, origin: [0.2, 0.5], peak: 2, ms: 240 },
+  shieldflash: { frames: 8, origin: [0.5, 0.5], peak: 1, ms: 220 },
 } as const satisfies Record<string, Vfx3dSpec>;
 export type Vfx3dEffect = keyof typeof VFX3D_EFFECTS;
 export const VFX3D_ORDER = Object.keys(VFX3D_EFFECTS) as Vfx3dEffect[];

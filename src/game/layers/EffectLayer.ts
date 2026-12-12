@@ -83,7 +83,8 @@ export class EffectLayer {
     } else if (this.c.bridge.controller.renderQuality.current === 0) {
       for (let i = 0; i < 3; i++) this.fx(ASSETS.projectile.puff, toWorld(e.x) + (i - 1) * 9, toWorld(e.y) - 10 - (i % 2) * 6, 0.6);
     }
-    this.spawnKillCallout(e.x, e.y, e.gold, e.pt, labelRaise);
+    const bossRaise = e.kind === 'boss' ? 14 : 0;
+    this.spawnKillCallout(e.x, e.y, e.gold, e.pt, labelRaise + bossRaise);
   }
 
   /** 화상 연기: 적 그림 위치에 작은 불씨. */

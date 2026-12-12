@@ -252,27 +252,115 @@ test('3D 플립북이 착탄·처치에 쓰이고 흔들림과 보상 표찰이 
     vfx.punch('boss');
     const reduced = cam.shakeEffect.isRunning;
     bridge.update({ reducedMotion: false });
-    // 처치: 먼지 덩이 + 어두운 상자 없는 동전 표찰.
+    // 처치: 먼지 충격파 + 어두운 상자 없는 동전 표찰.
     const enemy = state.enemies.find(e => e.kind !== 'boss')!;
     scene['onEvents']([{ type: 'kill', enemyId: enemy.id, kind: enemy.kind, elite: false, x: mortar.x + 1000, y: mortar.y + 1000, gold: 2, pt: 1 } as DomainEvent]);
     await frame();
     const kill = flips();
-    await new Promise(resolve => setTimeout(resolve, 320));
+    await new Promise(resolve => setTimeout(resolve, 260));
     await frame();
     const landed = flips();
     const callouts = scene['effects'].callouts.list.filter(o => (o as Phaser.GameObjects.Container).visible) as Phaser.GameObjects.Container[];
     const box = callouts.at(-1);
     const texts = (box?.list ?? []).filter(o => o.type === 'Text') as Phaser.GameObjects.Text[];
     const cssPerWorld = cam.zoom * scene.scale.zoom;
+    const callout = {
+      kinds: (box?.list ?? []).map(o => o.type),
+      coin: (box?.list ?? []).some(o => (o as Phaser.GameObjects.Image).texture?.key === 'r6.reward.coin'),
+      texts: texts.map(t => t.text),
+      backgrounds: texts.map(t => t.style.backgroundColor ?? null),
+      minCssPx: Math.min(...texts.map(t => Number.parseFloat(String(t.style.fontSize)) * cssPerWorld)),
+    };
+
+    // 격납고(hangar): 출격 섬광(launch) + 드론 사격/명중 소형 폭발(microblast).
+    const hangar = state.towers.find(t => String(t.type) === 'hangar')!;
+    near(hangar.id);
+    await frame();
+    begin(hangar.id);
+    await frame();
+    const hangarStart = flips();
+    const hangarSeen = new Set<string>(hangarStart);
+    await new Promise<void>(resolve => {
+      let start: number | undefined;
+      let at = performance.now();
+      function tick() {
+        const now = performance.now();
+        start ??= now;
+        while (now - at >= 1000 / 30) { controller['step'](); at += 1000 / 30; }
+        for (const f of flips()) hangarSeen.add(f);
+        if (now - start >= 850 || (hangarSeen.has('launch') && hangarSeen.has('microblast'))) {
+          game.events.off('postrender', tick);
+          resolve();
+        }
+      }
+      game.events.on('postrender', tick);
+    });
+
+    // 방벽(bastion): 방벽 충격파(shieldwave) + 방패 섬광(shieldflash).
+    const bastion = state.towers.find(t => String(t.type) === 'bastion')!;
+    near(bastion.id);
+    await frame();
+    begin(bastion.id);
+    await frame();
+    const bastionSeen = new Set<string>(flips());
+    await new Promise<void>(resolve => {
+      let start: number | undefined;
+      let at = performance.now();
+      function tick() {
+        const now = performance.now();
+        start ??= now;
+        while (now - at >= 1000 / 30) { controller['step'](); at += 1000 / 30; }
+        for (const f of flips()) bastionSeen.add(f);
+        if (now - start >= 240 || (bastionSeen.has('shieldwave') && bastionSeen.has('shieldflash'))) {
+          game.events.off('postrender', tick);
+          resolve();
+        }
+      }
+      game.events.on('postrender', tick);
+    });
+
+    // 대장(boss) 처치 시퀀스: 즉각 폭발 + 흔들림 + 연기 기둥 + 착지 먼지 충격파 + 보상 표찰 7프레임 캡처.
+    const geometryPath = '/src/domain/geometry.ts';
+    const { positionAt } = await import(geometryPath) as typeof Geometry;
+    const rail = state.towers.find(t => String(t.type) === 'rail')!;
+    near(rail.id);
+    for (const t of state.towers) t.nextAttackTick = null;
+    controller['step']();
+    controller['step']();
+    await new Promise(resolve => setTimeout(resolve, 420));
+    await frame();
+    const boss = state.enemies.find(e => e.kind === 'boss')!;
+    const bp = positionAt(controller.ctx.path, boss.progress);
+    const bossMarks = [0, 60, 120, 230, 320, 460, 600];
+    const bossShots: string[] = [];
+    const bossSeen = new Set<string>();
+    boss.alive = false;
+    cam.shakeEffect.reset();
+    scene['onEvents']([{ type: 'kill', enemyId: boss.id, kind: 'boss', elite: false, x: bp.x, y: bp.y, gold: 15, pt: 5 } as DomainEvent]);
+    const bossShakeRunning = cam.shakeEffect.isRunning;
+    const bossShakePx = cam.shakeEffect.intensity.x * cam.width * cam.zoom * cam.zoom * scene.scale.zoom;
+    await new Promise<void>(resolve => {
+      let start: number | undefined;
+      function cap() {
+        const now = performance.now();
+        start ??= now;
+        for (const f of flips()) bossSeen.add(f);
+        if (now - start >= bossMarks[bossShots.length]!) {
+          bossShots.push(game.canvas.toDataURL('image/webp', .93));
+          if (bossShots.length === bossMarks.length) {
+            game.events.off('postrender', cap);
+            resolve();
+          }
+        }
+      }
+      game.events.on('postrender', cap);
+    });
+
     return {
       impact, kill, landed, bossPx, bossRunning, bossMs, lowQuality, reduced,
-      callout: {
-        kinds: (box?.list ?? []).map(o => o.type),
-        coin: (box?.list ?? []).some(o => (o as Phaser.GameObjects.Image).texture?.key === 'r6.reward.coin'),
-        texts: texts.map(t => t.text),
-        backgrounds: texts.map(t => t.style.backgroundColor ?? null),
-        minCssPx: Math.min(...texts.map(t => Number.parseFloat(String(t.style.fontSize)) * cssPerWorld)),
-      },
+      hangarSeen: [...hangarSeen], bastionSeen: [...bastionSeen],
+      bossSeen: [...bossSeen], bossShakeRunning, bossShakePx, bossShots,
+      callout,
     };
   });
   expect(reading.impact).toContain('explosion');
@@ -282,6 +370,16 @@ test('3D 플립북이 착탄·처치에 쓰이고 흔들림과 보상 표찰이 
   expect(reading.lowQuality).toBe(false);
   expect(reading.reduced).toBe(false);
   expect([...reading.kill, ...reading.landed]).toContain('dust');
+  expect(reading.hangarSeen).toEqual(expect.arrayContaining(['launch', 'microblast']));
+  expect(reading.bastionSeen).toEqual(expect.arrayContaining(['shieldwave', 'shieldflash']));
+  expect(reading.bossSeen).toEqual(expect.arrayContaining(['microblast', 'smoke', 'dust']));
+  expect(reading.bossShakeRunning).toBe(true);
+  expect(reading.bossShakePx).toBeCloseTo(3, 1);
+  mkdirSync(output, { recursive: true });
+  for (const [i, shot] of reading.bossShots.entries()) {
+    expect(shot.startsWith('data:image/webp;base64,')).toBe(true);
+    writeFileSync(`${output}/boss-kill-${i + 1}.webp`, Buffer.from(shot.split(',')[1]!, 'base64'));
+  }
   expect(reading.callout.coin).toBe(true);
   expect(reading.callout.kinds).not.toContain('Graphics');
   expect(reading.callout.texts).toEqual(['+2', '+1점']);
@@ -292,7 +390,7 @@ test('3D 플립북이 착탄·처치에 쓰이고 흔들림과 보상 표찰이 
 test('정답을 채점하면 문제판에 300ms 앰버 테두리가 붙는다', async ({ page }) => {
   await page.route(/\/\?qaRun=1$/, async route => {
     const response = await route.fetch();
-    const body = (await response.text()).replace('<script type="module" src="/src/main.tsx"></script>', `<script type="module">
+    const body = (await response.text()).replace(/<script type="module" src="\/src\/main\.tsx(?:\?[^"]*)?"><\/script>/, `<script type="module">
       import { loadGradeContent } from '/src/content/index.ts';
       import { localBalanceSession } from '/src/application/balanceSession.ts';
       await loadGradeContent(3);

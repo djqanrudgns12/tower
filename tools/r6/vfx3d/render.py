@@ -64,6 +64,9 @@ ROCK = ((0.00, (52, 44, 40)), (0.45, (92, 80, 70)), (0.75, (132, 118, 104)))
 SPARK_RAMP = ((0.00, (214, 74, 22)), (0.28, (250, 138, 30)), (0.50, (255, 204, 70)), (0.74, (255, 246, 196)), (0.90, (255, 255, 246)))
 PRISM_RAMP = ((0.00, (196, 104, 22)), (0.26, (236, 160, 38)), (0.50, (255, 214, 82)), (0.72, (255, 244, 176)), (0.88, (255, 255, 240)))
 FROST_GLOW = ((0.00, (60, 140, 210)), (0.35, (120, 200, 244)), (0.62, (200, 240, 255)), (0.84, (250, 255, 255)))
+HANGAR_RAMP = ((0.00, (16, 118, 102)), (0.34, (48, 212, 178)), (0.64, (168, 250, 234)), (0.86, (244, 255, 252)))
+SHIELD_RAMP = ((0.00, (26, 98, 152)), (0.34, (52, 186, 228)), (0.64, (144, 238, 255)), (0.86, (244, 255, 255)))
+BLAST_RAMP = ((0.00, (210, 62, 18)), (0.28, (248, 128, 26)), (0.52, (255, 198, 62)), (0.76, (255, 242, 174)), (0.90, (255, 255, 244)))
 
 
 class Graph:
@@ -278,6 +281,145 @@ def gem() -> bpy.types.Mesh:
     return _MESHES[key]
 
 
+def arc_wisp(seed: int, arc_rad: float, inner_r: float, outer_r: float, height: float = 0.055, segs: int = 10) -> bpy.types.Mesh:
+    """지면(z=0) 위를 낮게 스치는 얇고 양끝이 뾰족한 초승달 충격파·먼지 리본."""
+    ir = round(inner_r, 3)
+    orr = round(outer_r, 3)
+    ar = round(arc_rad, 3)
+    ht = round(height, 3)
+    key = f"arc_wisp.{seed}.{ar}.{ir}.{orr}.{ht}.{segs}"
+    if key in _MESHES:
+        return _MESHES[key]
+    rnd = random.Random(seed * 3571 + 17)
+    bm = bmesh.new()
+    mid_r = (ir + orr) * 0.5
+    half_w = max(0.005, (orr - ir) * 0.5)
+    v_start = bm.verts.new((mid_r * math.cos(-ar * 0.5), mid_r * math.sin(-ar * 0.5), 0.0))
+    rings: list[tuple] = []
+    for k in range(1, segs):
+        u = k / segs
+        a = (u - 0.5) * ar
+        taper = math.sin(u * math.pi) ** 0.75
+        w = half_w * taper * rnd.uniform(0.88, 1.12)
+        rm = mid_r * rnd.uniform(0.97, 1.03)
+        ca, sa = math.cos(a), math.sin(a)
+        vi = bm.verts.new(((rm - w) * ca, (rm - w) * sa, 0.0))
+        vm = bm.verts.new((rm * ca, rm * sa, max(0.006, ht * taper)))
+        vo = bm.verts.new(((rm + w) * ca, (rm + w) * sa, 0.0))
+        rings.append((vi, vm, vo))
+    v_end = bm.verts.new((mid_r * math.cos(ar * 0.5), mid_r * math.sin(ar * 0.5), 0.0))
+    if rings:
+        f0 = rings[0]
+        bm.faces.new((v_start, f0[0], f0[1]))
+        bm.faces.new((v_start, f0[1], f0[2]))
+        bm.faces.new((v_start, f0[2], f0[0]))
+        for i in range(len(rings) - 1):
+            a0, a1, a2 = rings[i]
+            b0, b1, b2 = rings[i + 1]
+            bm.faces.new((a0, b0, b1, a1))
+            bm.faces.new((a1, b1, b2, a2))
+            bm.faces.new((a2, b2, b0, a0))
+        fl = rings[-1]
+        bm.faces.new((fl[0], v_end, fl[1]))
+        bm.faces.new((fl[1], v_end, fl[2]))
+        bm.faces.new((fl[2], v_end, fl[0]))
+    _MESHES[key] = _finish(bm, key, smooth=False)
+    return _MESHES[key]
+
+
+def frost_plate(seed: int) -> bpy.types.Mesh:
+    """땅에 납작하게 깔려 +X 방향으로 방사형으로 뻗는 날카로운 바닥 서리 결정 가시/판."""
+    key = f"frost_plate.{seed}"
+    if key in _MESHES:
+        return _MESHES[key]
+    rnd = random.Random(seed * 6133 + 29)
+    bm = bmesh.new()
+    length = rnd.uniform(0.88, 1.10)
+    half_w = rnd.uniform(0.11, 0.15)
+    h_peak = rnd.uniform(0.085, 0.125)
+    pts = [
+        Vector((0.0, 0.0, 0.0)),
+        Vector((length * 0.24, -half_w, 0.0)),
+        Vector((length * 0.28, half_w * 0.9, 0.0)),
+        Vector((length * 0.34, 0.0, h_peak)),
+        Vector((length * 0.66, -half_w * 0.62, 0.0)),
+        Vector((length * 0.68, half_w * 0.56, 0.0)),
+        Vector((length * 0.64, rnd.uniform(-0.02, 0.02), h_peak * 0.68)),
+        Vector((length, rnd.uniform(-0.025, 0.025), 0.012)),
+    ]
+    for p in pts:
+        bm.verts.new(p)
+    bmesh.ops.convex_hull(bm, input=bm.verts)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    _MESHES[key] = _finish(bm, key, smooth=False)
+    return _MESHES[key]
+
+
+def shield_arc(arc_rad: float, inner_r: float, outer_r: float, thick: float = 0.08, segs: int = 8) -> bpy.types.Mesh:
+    """카메라 평면 기준 +X 방향을 향하는 각진 방벽 충격파 초승달 아크."""
+    ar = round(arc_rad, 3)
+    ir = round(inner_r, 3)
+    orr = round(outer_r, 3)
+    th = round(thick, 3)
+    key = f"shield_arc.{ar}.{ir}.{orr}.{th}.{segs}"
+    if key in _MESHES:
+        return _MESHES[key]
+    bm = bmesh.new()
+    mid_r = (ir + orr) * 0.5
+    half_w = max(0.01, (orr - ir) * 0.5)
+    v_start = bm.verts.new(screen(mid_r * math.cos(-ar * 0.5), mid_r * math.sin(-ar * 0.5), 0.0))
+    rings: list[tuple] = []
+    for k in range(1, segs):
+        u = k / segs
+        a = (u - 0.5) * ar
+        taper = math.sin(u * math.pi) ** 0.7
+        w = half_w * taper
+        ca, sa = math.cos(a), math.sin(a)
+        vi = bm.verts.new(screen((mid_r - w) * ca, (mid_r - w) * sa, 0.0))
+        vf = bm.verts.new(screen(mid_r * ca, mid_r * sa, th * taper))
+        vo = bm.verts.new(screen((mid_r + w) * ca, (mid_r + w) * sa, 0.0))
+        vb = bm.verts.new(screen(mid_r * ca, mid_r * sa, -th * 0.35 * taper))
+        rings.append((vi, vf, vo, vb))
+    v_end = bm.verts.new(screen(mid_r * math.cos(ar * 0.5), mid_r * math.sin(ar * 0.5), 0.0))
+    if rings:
+        f0 = rings[0]
+        for j in range(4):
+            bm.faces.new((v_start, f0[j], f0[(j + 1) % 4]))
+        for i in range(len(rings) - 1):
+            a_r, b_r = rings[i], rings[i + 1]
+            for j in range(4):
+                jn = (j + 1) % 4
+                bm.faces.new((a_r[j], b_r[j], b_r[jn], a_r[jn]))
+        fl = rings[-1]
+        for j in range(4):
+            bm.faces.new((fl[j], v_end, fl[(j + 1) % 4]))
+    _MESHES[key] = _finish(bm, key, smooth=False)
+    return _MESHES[key]
+
+
+def hex_bar() -> bpy.types.Mesh:
+    """방패 섬광의 육각형 변 조각 1개(+Z 방향 길이 1, 얇은 베벨 막대)."""
+    key = "hex_bar"
+    if key in _MESHES:
+        return _MESHES[key]
+    bm = bmesh.new()
+    pts = [
+        Vector((0.0, 0.0, -0.52)),
+        Vector((0.075, 0.02, -0.40)),
+        Vector((0.075, 0.02, 0.40)),
+        Vector((0.0, 0.0, 0.52)),
+        Vector((-0.075, 0.02, 0.40)),
+        Vector((-0.075, 0.02, -0.40)),
+        Vector((0.0, 0.055, 0.0)),
+        Vector((0.0, -0.03, 0.0)),
+    ]
+    for p in pts:
+        bm.verts.new(p)
+    bmesh.ops.convex_hull(bm, input=bm.verts)
+    _MESHES[key] = _finish(bm, key, smooth=False)
+    return _MESHES[key]
+
+
 # ---------------------------------------------------------------- 장면 조각
 
 @dataclass
@@ -356,6 +498,10 @@ def mat(name: str) -> bpy.types.Material:
             "spark": lambda: glow_material("spark", SPARK_RAMP),
             "prism": lambda: glow_material("prism", PRISM_RAMP),
             "frostglow": lambda: glow_material("frostglow", FROST_GLOW),
+            "hangar": lambda: glow_material("hangar", HANGAR_RAMP),
+            "shield": lambda: glow_material("shield", SHIELD_RAMP),
+            "shield_solid": lambda: solid_material("shield_solid", SHIELD_RAMP, rim=0.22),
+            "blast": lambda: glow_material("blast", BLAST_RAMP),
         }[name]()
     return MATS[name]
 
@@ -407,14 +553,19 @@ def explosion(f: int, n: int) -> list[Part]:
         pos = Vector((math.cos(a) * .20, math.sin(a) * .16, .62 + 1.0 * ease_out(tt) * (0.65 + 0.35 * (i % 3) / 2)))
         r = (.22 + .05 * (i % 3)) * (.55 + .6 * ease_out(min(1.0, tt * 2))) * (.35 + .65 * fade(tt, .5, 1.0))
         parts.append(Part(lumpy(20 + i), mat("fire"), at(pos, r), (max(0.0, .55 - tt * 1.3), -0.06, 0, 1)))
-    # 땅에 낮게 깔린 먼지 치마(눌린 덩이가 겹쳐 바깥으로 밀려남).
-    for i in range(12):
-        a = i * math.tau / 12 + .15
-        reach = .30 + .52 * ease_out(min(1.0, t * 1.9))
-        r = (.20 + .04 * (i % 3)) * (.5 + .7 * ease_out(min(1.0, t * 3))) * (.25 + .75 * fade(t, .42 + (i % 3) * .06, .95))
-        if t > 0.05:
-            pos = Vector((math.cos(a) * reach, math.sin(a) * reach * .92, r * .30))
-            parts.append(Part(lumpy(40 + i, .17, 2), mat("dust"), at(pos, (r * 1.15, r * 1.15, r * .58)), (0, -0.10, 0, 1)))
+    # 땅에 낮게 깔린 얇은 충격파·먼지 띠(구슬 고리 대신 얇게 퍼지며 0으로 소멸).
+    if 0.04 <= t <= 0.72:
+        wt = (t - 0.04) / 0.68
+        for i in range(7):
+            ang = i * math.tau / 7 + 0.18 + (i % 2) * 0.12
+            reach = 0.28 + 0.64 * ease_out(wt)
+            thick = (0.16 - 0.11 * wt) * fade(wt, 0.45, 1.0)
+            if thick > 0.015:
+                ir = max(0.05, reach - thick)
+                orr = reach + thick * 0.65
+                rot = Matrix.Rotation(ang, 3, "Z")
+                parts.append(Part(arc_wisp(40 + i, 0.72 - 0.18 * wt, ir, orr, 0.052 * (1 - 0.55 * wt)),
+                                  mat("dust"), at(Vector((0, 0, 0.015)), (1.0, 0.92, 1.0), rot), (0, -0.06, 0, 1)))
     # 돌 파편(포물선).
     for i in range(8):
         a = i * math.tau / 8 + .5
@@ -475,35 +626,51 @@ def spark(f: int, n: int) -> list[Part]:
 
 
 def shatter(f: int, n: int) -> list[Part]:
-    """냉각 파쇄: 서리 섬광 → 굵은 얼음 결정 조각이 튀어 올랐다 떨어지며 회전, 발밑에 낮게 깔리는 서리 안개."""
+    """냉각 파쇄: 서리 섬광 + 얇은 바닥 충격파 → 공중 얼음 결정 파편 + 방사형 바닥 서리 결정이 돋았다 부서져 사라짐."""
     t = f / (n - 1)
     rnd = random.Random(23)
     parts = []
     if f <= 1:
         k = .7 if f == 0 else 1.0
-        parts.append(Part(lumpy(9, .05, 2), mat("frostglow"), at(Vector((0, 0, .32)), .26 * k), (1.0, 0, 0, 1), False))
+        parts.append(Part(lumpy(9, .05, 2), mat("frostglow"), at(Vector((0, 0, .32)), .24 * k), (1.0, 0, 0, 1), False))
         for i in range(6):
             a = i * math.tau / 6
             d = screen(math.cos(a), math.sin(a))
-            parts.append(Part(diamond(4), mat("frostglow"), at(Vector((0, 0, .32)) + d * .1, (.07 * k, .035 * k, .50 * k), aim(d)), (.9, 0, 0, 1), False))
-    for i in range(9):
-        a = i * math.tau / 9 + rnd.uniform(-.25, .25)
-        v = rnd.uniform(.50, .95)
-        vz = rnd.uniform(1.3, 2.1)
-        tt = t * .62
-        pos = Vector((math.cos(a) * v * tt, math.sin(a) * v * tt, .30 + vz * tt - 4.6 * tt * tt))
+            parts.append(Part(diamond(4), mat("frostglow"), at(Vector((0, 0, .32)) + d * .1, (.07 * k, .035 * k, .52 * k), aim(d)), (.9, 0, 0, 1), False))
+    # f=0..3: 바닥을 얇게 가르는 서리 충격파 아크(눈덩이 고리 제거).
+    if f <= 3:
+        wt = f / 3.0
+        for i in range(4):
+            a = i * math.tau / 4 + 0.35
+            reach = 0.20 + 0.44 * ease_out(wt)
+            thick = 0.068 * (1.0 - 0.65 * wt)
+            if thick > 0.012:
+                rot = Matrix.Rotation(a, 3, "Z")
+                parts.append(Part(arc_wisp(100 + i, 1.05 - 0.25 * wt, max(0.05, reach - thick), reach + thick * 0.5, 0.025),
+                                  mat("frostglow"), at(Vector((0, 0, 0.004)), (1.0, 0.9, 1.0), rot), (0.95 - 0.45 * wt, 0, 0, 1), False))
+    # 공중 얼음 결정 파편(0까지 깔끔히 소멸).
+    for i in range(8):
+        a = i * math.tau / 8 + rnd.uniform(-.25, .25)
+        v = rnd.uniform(.46, .88)
+        vz = rnd.uniform(1.2, 1.95)
+        tt = t * .60
+        pos = Vector((math.cos(a) * v * tt, math.sin(a) * v * tt, .28 + vz * tt - 4.6 * tt * tt))
         pos.z = max(pos.z, .04)
-        s = rnd.uniform(.10, .16) * min(1.0, .55 + t * 4) * (.35 + .65 * fade(t, .62, 1.0))
+        s = rnd.uniform(.095, .15) * min(1.0, .6 + t * 4) * fade(t, .58, .96)
         rot = Matrix.Rotation(t * 7 * (1 if i % 2 else -1) + i, 3, Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), .4)).normalized())
-        if f >= 1:
-            parts.append(Part(crystal(i), mat("ice"), at(pos, (s * 1.15, s * 1.15, s * 1.6), rot), (0, 0.04, 0, 1)))
-    for i in range(7):
-        a = i * math.tau / 7 + .2
-        reach = .10 + .36 * ease_out(min(1.0, t * 1.8))
-        r = .16 * (.5 + .6 * ease_out(min(1.0, t * 3))) * (.30 + .70 * fade(t, .45 + (i % 2) * .08, 1.0))
-        if f >= 1:
-            pos = Vector((math.cos(a) * reach, math.sin(a) * reach, r * .3))
-            parts.append(Part(lumpy(100 + i, .16, 2), mat("mist"), at(pos, (r * 1.2, r * 1.2, r * .6)), (0, 0, 0, 1)))
+        if f >= 1 and s > 0.015:
+            parts.append(Part(crystal(i), mat("ice"), at(pos, (s * 1.15, s * 1.15, s * 1.6), rot), (0, 0.05, 0, 1)))
+    # 바닥 서리 결정 가시 8개: 방사형으로 돋아났다가 제각각 부서지며 0으로 소멸.
+    if 1 <= f <= 8:
+        for i in range(8):
+            a = i * math.tau / 8 + (i % 2) * 0.14 + rnd.uniform(-0.1, 0.1)
+            grow = ease_out(min(1.0, (t - 0.08) * 3.6))
+            shrink = fade(t, 0.56 + (i % 4) * 0.08, 0.96)
+            len_k = (0.42 + (i % 3) * 0.11) * grow * shrink
+            if len_k > 0.03:
+                rot = Matrix.Rotation(a, 3, "Z")
+                pos = Vector((math.cos(a) * 0.10, math.sin(a) * 0.10 * 0.9, 0.025))
+                parts.append(Part(frost_plate(i), mat("ice"), at(pos, (len_k, len_k * 0.9, len_k * 1.05), rot), (0, 0.04, 0, 1)))
     return parts
 
 
@@ -534,18 +701,174 @@ def prism(f: int, n: int) -> list[Part]:
 
 
 def dust(f: int, n: int) -> list[Part]:
-    """먼지 덩이(처치·착지): 낮게 눌린 덩이가 겹쳐 땅을 따라 바깥으로 밀려나고, 가운데서 덩이 셋이 살짝 솟는다."""
+    """먼지 충격파(처치·착지): 얇고 비대칭으로 퍼지는 충격파·먼지 띠와 낮게 스치는 먼지 줄기(구슬 고리 없음)."""
     t = f / (n - 1)
     parts = []
-    for i in range(11):
-        a = i * math.tau / 11 + .3
-        reach = .12 + .44 * ease_out(min(1.0, t * 1.6))
-        r = (.17 + .035 * (i % 3)) * (.5 + .6 * ease_out(min(1.0, t * 3))) * (.30 + .70 * fade(t, .42 + (i % 3) * .07, 1.0))
-        pos = Vector((math.cos(a) * reach, math.sin(a) * reach * .9, r * .30 + .05 * t))
-        parts.append(Part(lumpy(120 + i, .17, 2), mat("dust"), at(pos, (r * 1.15, r * 1.15, r * .62)), (0, 0, 0, 1)))
-    for i in range(3):
-        r = (.19 - .03 * i) * (.6 + .5 * ease_out(min(1.0, t * 2.5))) * (.30 + .70 * fade(t, .35 + i * .1, 1.0))
-        parts.append(Part(lumpy(140 + i), mat("dust"), at(Vector(((i - 1) * .13, 0, .12 + .30 * ease_out(t) + i * .05)), r), (0, .04, 0, 1)))
+    # 초기 중심 타격 볼륨(후반엔 완전히 0으로 소멸).
+    if t < 0.56:
+        for i in range(2):
+            r = (0.17 - 0.03 * i) * ease_out(min(1.0, t * 3.5)) * fade(t, 0.22 + i * 0.08, 0.56)
+            if r > 0.015:
+                pos = Vector(((i - 0.5) * 0.14, 0, 0.08 + 0.18 * ease_out(t)))
+                parts.append(Part(lumpy(140 + i, 0.15, 2), mat("dust"), at(pos, (r * 1.1, r * 1.1, r * 0.65)), (0, 0.04, 0, 1)))
+    # 6개의 비대칭 arc_wisp 충격파 띠(퍼지며 얇아지고 제각각 0으로 사라짐).
+    for i in range(6):
+        end_at = 0.70 + (i % 3) * 0.13
+        if t > end_at:
+            continue
+        wt = t / end_at
+        ang = i * math.tau / 6 + 0.28 + (i % 2) * 0.14
+        reach = 0.16 + 0.70 * ease_out(wt)
+        thick = (0.14 - 0.095 * wt) * fade(wt, 0.48, 1.0)
+        if thick > 0.014:
+            ir = max(0.04, reach - thick)
+            orr = reach + thick * 0.6
+            rot = Matrix.Rotation(ang, 3, "Z")
+            parts.append(Part(arc_wisp(120 + i, 0.80 - 0.22 * wt, ir, orr, 0.05 * (1.0 - 0.5 * wt)),
+                              mat("dust"), at(Vector((0, 0, 0.015 + 0.04 * wt)), (1.0, 0.9, 1.0), rot), (0, 0.02 * (1 - wt), 0, 1)))
+    # 낮게 스치는 먼지 줄기 5개.
+    if t < 0.84:
+        for i in range(5):
+            a = i * math.tau / 5 + 0.42
+            d = Vector((math.cos(a), math.sin(a) * 0.88, 0.22)).normalized()
+            pos = d * (0.14 + 0.52 * ease_out(t * 1.2))
+            L = 0.24 * math.sin(math.pi * min(1.0, t / 0.84))
+            w = 0.032 * fade(t, 0.42, 0.84)
+            if L > 0.02 and w > 0.005:
+                parts.append(Part(diamond(4), mat("dust"), at(pos, (w, w * 0.7, L), aim(d)), (0, 0.05, 0, 1), False))
+    return parts
+
+
+def launch(f: int, n: int) -> list[Part]:
+    """격납고 드론 출격 섬광: 에메랄드 수직 이륙 코어 + 갑판 추진 후폭풍 + V자 블레이드 + 금색 유도 불꽃."""
+    t = f / (n - 1)
+    parts = []
+    if f <= 2:
+        k = (0.78, 1.0, 0.58)[f]
+        parts.append(Part(lumpy(170, 0.04, 2), mat("hangar"), at(Vector((0, 0, 0.14)), 0.16 * k), (1.0 - f * 0.15, 0, 0, 1), False))
+    if f <= 5:
+        wt = f / 6.0
+        for i in range(4):
+            a = i * math.tau / 4 + 0.4
+            reach = 0.14 + 0.42 * ease_out(wt)
+            thick = 0.068 * (1.0 - 0.62 * wt)
+            if thick > 0.010:
+                rot = Matrix.Rotation(a, 3, "Z")
+                parts.append(Part(arc_wisp(180 + i, 0.95 - 0.22 * wt, max(0.04, reach - thick), reach + thick * 0.5, 0.028),
+                                  mat("hangar"), at(Vector((0, 0, 0.012)), (1.0, 0.9, 1.0), rot), (0.95 - wt * 0.55, 0, 0, 1), False))
+    for i in range(6):
+        a = (i - 2.5) * 0.34
+        d = screen(math.sin(a) * 0.62, math.cos(a) * 0.88 + 0.16).normalized()
+        dist = 0.05 + 0.25 * ease_out(t)
+        L = (0.20 + 0.18 * math.sin(math.pi * min(1.0, t * 1.2))) * fade(t, 0.58, 0.96)
+        w = 0.036 * fade(t, 0.48, 0.94)
+        if L > 0.02 and w > 0.005:
+            parts.append(Part(diamond(4), mat("hangar"), at(Vector((0, 0, 0.10)) + d * dist, (w, w * 0.6, L), aim(d)), (0.95 - t * 0.45, 0, 0, 1), False))
+    if 1 <= f <= 6:
+        for i in range(3):
+            a = (i - 1) * 0.62
+            d = screen(math.sin(a) * 0.65, 0.82 + 0.15 * (i % 2)).normalized()
+            pos = Vector((0, 0, 0.14)) + d * (0.12 + 0.30 * ease_out(t))
+            s = 0.032 * fade(t, 0.50, 0.92)
+            if s > 0.005:
+                parts.append(Part(gem(), mat("prism"), at(pos, s, Matrix.Rotation(t * 6 + i, 3, "Z")), (0.95 - t * 0.3, 0, 0, 1), False))
+    return parts
+
+
+def microblast(f: int, n: int) -> list[Part]:
+    """드론 소형 폭발: 백금-앰버 별 섬광 + 컴팩트한 화염 + 금빛 충격 아크 + 불똥 화살표(적을 가리지 않게 빨리 흩어짐)."""
+    t = f / (n - 1)
+    rnd = random.Random(31)
+    parts = []
+    if f <= 1:
+        k = 0.75 if f == 0 else 1.0
+        parts.append(Part(lumpy(190, 0.05, 2), mat("blast"), at(Vector((0, 0, 0.16)), 0.22 * k), (1.0, 0, 0, 1), False))
+        for i in range(6):
+            a = i * math.tau / 6 + 0.25
+            d = screen(math.cos(a), math.sin(a))
+            parts.append(Part(diamond(4), mat("blast"), at(Vector((0, 0, 0.16)) + d * 0.06, (0.055 * k, 0.03 * k, 0.42 * k), aim(d)), (0.98, 0, 0, 1), False))
+    if 1 <= f <= 6:
+        wt = (f - 1) / 5.5
+        for i in range(6):
+            a = i * math.tau / 6 + rnd.uniform(-0.2, 0.2)
+            reach = rnd.uniform(0.14, 0.28) * ease_out(wt * 1.4)
+            pos = Vector((math.cos(a) * reach, math.sin(a) * reach * 0.85, 0.16 + rnd.uniform(0.04, 0.22) * wt))
+            r = rnd.uniform(0.11, 0.16) * (0.65 + 0.5 * ease_out(wt * 2)) * fade(wt, 0.45, 1.0)
+            if r > 0.015:
+                parts.append(Part(lumpy(200 + i, 0.22, 2), mat("fire"), at(pos, r), (max(0.0, 1.05 - wt * 1.25), 0, 0, 1)))
+    if f <= 5:
+        wt = f / 5.5
+        for i in range(3):
+            a = i * math.tau / 3 + 0.5
+            reach = 0.18 + 0.36 * ease_out(wt)
+            thick = 0.055 * (1.0 - 0.65 * wt)
+            if thick > 0.008:
+                rot = Matrix.Rotation(a, 3, "Z")
+                parts.append(Part(arc_wisp(210 + i, 1.0 - 0.25 * wt, max(0.04, reach - thick), reach + thick * 0.5, 0.025),
+                                  mat("blast"), at(Vector((0, 0, 0.04)), (1.0, 0.9, 1.0), rot), (0.95 - 0.45 * wt, 0, 0, 1), False))
+    for i in range(5):
+        a = i * math.tau / 5 + 0.3
+        d = screen(math.cos(a), math.sin(a)).normalized()
+        pos = Vector((0, 0, 0.14)) + d * (0.10 + 0.34 * ease_out(t))
+        L = 0.20 * math.sin(math.pi * min(1.0, t * 1.08))
+        w = 0.026 * fade(t, 0.55, 0.98)
+        if L > 0.018 and w > 0.004:
+            parts.append(Part(diamond(4), mat("blast"), at(pos - d * L * 0.4, (w, w * 0.6, L), aim(d)), (0.95 - t * 0.5, 0, 0, 1), False))
+    return parts
+
+
+def shieldwave(f: int, n: int) -> list[Part]:
+    """방벽 전방 충격파(+X 방향, 런타임 회전): 각진 시안 방벽 초승달 + 내부 발광 호 + 금색 파편."""
+    t = f / (n - 1)
+    parts = []
+    if f <= 6:
+        wt = f / 7.0
+        reach = 0.18 + 0.68 * ease_out(wt)
+        thick = (0.17 - 0.11 * wt) * fade(wt, 0.65, 1.0)
+        if thick > 0.012:
+            ir = max(0.05, reach - thick * 0.6)
+            orr = reach + thick * 0.6
+            parts.append(Part(shield_arc(1.55 - 0.25 * wt, ir, orr, 0.075 * (1 - 0.4 * wt)),
+                              mat("shield_solid"), at(Vector((0, 0, 0)), 1.0), (0, 0.04 * (1 - wt), 0, 1), True))
+            parts.append(Part(shield_arc(1.15 - 0.20 * wt, max(0.04, ir - 0.04), max(0.08, orr - 0.06), 0.045),
+                              mat("shield"), at(screen(-0.04, 0, 0.03), 1.0), (0.98 - wt * 0.45, 0, 0, 1), False))
+    for i in range(4):
+        ang = (i - 1.5) * 0.34
+        d = screen(math.cos(ang), math.sin(ang))
+        dist = 0.12 + 0.62 * ease_out(t)
+        L = 0.18 * math.sin(math.pi * min(1.0, t * 1.12))
+        w = 0.028 * fade(t, 0.55, 0.96)
+        if L > 0.015 and w > 0.004:
+            parts.append(Part(diamond(4), mat("prism"), at(d * dist, (w, w * 0.6, L), aim(d)), (0.92 - t * 0.4, 0, 0, 1), False))
+    return parts
+
+
+def shieldflash(f: int, n: int) -> list[Part]:
+    """방벽 방패 섬광(명중·아군 버프 착지): 육각 코어 번쩍임 + 벌어지는 6개 육각 방패 변 + 꼭짓점 금색 섬광."""
+    parts = []
+    if f <= 1:
+        k = 0.72 if f == 0 else 1.0
+        parts.append(Part(gem(), mat("shield"), at(Vector((0, 0, 0)), 0.16 * k, Matrix.Rotation(0.4, 3, "Z")), (1.0, 0, 0, 1), False))
+    if f <= 6:
+        wt = f / 7.0
+        r = 0.14 + 0.34 * ease_out(wt)
+        bar_len = (0.96 * r) * fade(wt, 0.68, 1.0)
+        bar_w = (1.1 - 0.65 * wt) * fade(wt, 0.62, 1.0)
+        if bar_len > 0.03 and bar_w > 0.05:
+            for i in range(6):
+                ang = i * math.tau / 6
+                mid = screen(math.cos(ang) * r, math.sin(ang) * r)
+                # 육각형 변은 반지름 방향에 수직.
+                tangent = screen(-math.sin(ang), math.cos(ang))
+                parts.append(Part(hex_bar(), mat("shield_solid"),
+                                  at(mid, (bar_w, bar_w, bar_len), aim(tangent)), (0, 0.06 * (1 - wt), 0, 1), True))
+                # 꼭짓점 금색 섬광.
+                ca = ang + math.pi / 6
+                cd = screen(math.cos(ca), math.sin(ca))
+                L = 0.15 * math.sin(math.pi * min(1.0, wt * 1.1))
+                w = 0.025 * fade(wt, 0.55, 1.0)
+                if L > 0.015 and w > 0.004:
+                    parts.append(Part(diamond(4), mat("prism"), at(cd * (r * 1.12), (w, w * 0.55, L), aim(cd)), (0.95 - wt * 0.45, 0, 0, 1), False))
     return parts
 
 
@@ -565,10 +888,14 @@ EFFECTS = [
     Effect("explosion", 12, 480, (0.5, 0.70), 1.6, (58, 41, 30), explosion, peak=3),
     Effect("smoke", 10, 256, (0.5, 0.80), 1.4, (58, 41, 30), smoke, peak=3),
     Effect("spark", 8, 192, (0.5, 0.5), 1.2, (120, 48, 12), spark, peak=1),
-    Effect("shatter", 10, 256, (0.5, 0.62), 1.4, (24, 42, 76), shatter, peak=2),
+    Effect("shatter", 10, 256, (0.5, 0.62), 1.3, (24, 42, 76), shatter, peak=2),
     Effect("prism", 8, 224, (0.5, 0.5), 1.2, (110, 58, 10), prism, peak=2),
-    Effect("dust", 8, 320, (0.5, 0.62), 1.4, (58, 41, 30), dust, peak=2),
+    Effect("dust", 8, 320, (0.5, 0.62), 1.2, (58, 41, 30), dust, peak=2),
     Effect("muzzle", 4, 160, (0.22, 0.5), 1.1, (120, 48, 12), muzzle, peak=1),
+    Effect("launch", 8, 240, (0.5, 0.68), 1.1, (18, 66, 62), launch, peak=1),
+    Effect("microblast", 8, 192, (0.5, 0.55), 1.2, (96, 38, 14), microblast, peak=1),
+    Effect("shieldwave", 8, 224, (0.20, 0.5), 1.2, (20, 56, 86), shieldwave, peak=2),
+    Effect("shieldflash", 8, 208, (0.5, 0.5), 1.2, (20, 56, 86), shieldflash, peak=1),
 ]
 
 
