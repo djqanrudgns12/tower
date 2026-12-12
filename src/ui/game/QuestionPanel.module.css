@@ -690,6 +690,14 @@
   line-height: 1.2;
   vertical-align: middle;
   cursor: pointer;
+  position: relative;
+}
+
+/* 문제 머리줄 높이 예산 때문에 칩 겉모양은 24px로 두고, 손가락·터치패드로 누르는 영역만 44px로 넓힌다. */
+.recentCorrectBtn::after {
+  content: '';
+  position: absolute;
+  inset: -10px -4px;
 }
 
 .recentCorrectCard {
