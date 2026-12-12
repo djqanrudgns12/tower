@@ -10,7 +10,7 @@ import machine from './monsters/machine.json';
 import stone from './monsters/stone.json';
 import { biomeForGrade, type MapBiome } from './mapPhase';
 import { r6Pad } from './mapProjection';
-import { monster3dKey, monster3dMeta, pickMonster3dDensity, type Monster3dDensity, type Monster3dMeta } from './monsters3d';
+import { monster3dKey, monster3dMeta, pickMonster3dDensity, pickWaveMonster3dDensity, type Monster3dDensity, type Monster3dMeta } from './monsters3d';
 import { monsterPackSchema, r6ManifestSchema, r6TowerPackSchema, towerPackPath, type R6Manifest, type R6Sheet } from './manifest';
 
 const BASE = 'assets/r6/';
@@ -619,7 +619,13 @@ export class R6BattleAssets {
       }
     }
     // 3D 프리렌더 몬스터: 이번 웨이브에 나오는 개체만, 화면 밀도에 맞는 아틀라스 한 벌을 싣는다.
-    const density = this.monster3dDensity();
+    // 서로 다른 개체의 고밀도 합이 VRAM 예산을 넘는 웨이브는 저밀도로 내린다.
+    const waveMetas = new Map<string, Monster3dMeta>();
+    for (const ref of refs) {
+      const meta = ref.entityId ? monster3dMeta(ref.entityId) : null;
+      if (meta && ref.entityId) waveMetas.set(ref.entityId, meta);
+    }
+    const density = pickWaveMonster3dDensity(this.monster3dDensity(), [...waveMetas.values()]);
     for (const ref of refs) {
       const meta = monster3dMeta(ref.entityId);
       const species = SPECIES.find(sp => sp === ref.faction);

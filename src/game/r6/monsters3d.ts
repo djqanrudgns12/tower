@@ -109,3 +109,26 @@ export function monster3dEntities(): readonly string[] {
 export function monster3dPortrait(entityId: string): string | null {
   return monster3dMeta(entityId)?.portrait?.image ?? null;
 }
+
+/** 한 웨이브에 싣는 3D 몬스터 고밀도 아틀라스의 VRAM 예산(RGBA 바이트). 넘으면 그 웨이브는 저밀도(1/4)로 싣는다. */
+export const MONSTER3D_HI_BUDGET = 160 * 1024 * 1024;
+
+/** 아틀라스 한 벌의 VRAM(RGBA, 밉맵 없음). */
+export function monster3dVram(meta: Pick<Monster3dMeta, 'hi' | 'lo'>, d: Monster3dDensity): number {
+  const [w, h] = meta[d].pixels;
+  return w * h * 4;
+}
+
+/**
+ * 웨이브 단위 밀도: 화면이 고밀도를 원해도, 이번 웨이브에 나오는 서로 다른 개체의 고밀도 합이 예산을 넘으면 저밀도로 내린다.
+ * 학교 크롬북·태블릿에서 여러 종족이 섞인 웨이브가 GPU 메모리를 넘쳐 텍스처가 깨지거나 탭이 죽는 것을 막는다.
+ */
+export function pickWaveMonster3dDensity(
+  base: Monster3dDensity,
+  metas: ReadonlyArray<Pick<Monster3dMeta, 'hi' | 'lo'>>,
+  budget = MONSTER3D_HI_BUDGET,
+): Monster3dDensity {
+  if (base === 'lo') return 'lo';
+  const total = metas.reduce((sum, m) => sum + monster3dVram(m, 'hi'), 0);
+  return total <= budget ? 'hi' : 'lo';
+}

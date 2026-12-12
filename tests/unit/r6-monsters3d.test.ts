@@ -9,7 +9,10 @@ import {
   monster3dMeta,
   monster3dOnceFrame,
   monster3dWalkFrame,
+  MONSTER3D_HI_BUDGET,
+  monster3dPortrait,
   pickMonster3dDensity,
+  pickWaveMonster3dDensity,
 } from '../../src/game/r6/monsters3d';
 
 const ASSETS = join(process.cwd(), 'public/assets/r6');
@@ -100,5 +103,30 @@ describe('3D 몬스터 표시 규칙', () => {
     expect(first.sy).toBeLessThan(0.93);
     expect(monster3dHitSquash(160)).toEqual({ sx: 1, sy: 1 });
     expect(monster3dHitSquash(Infinity)).toEqual({ sx: 1, sy: 1 });
+  });
+});
+
+describe('3D 몬스터 VRAM 예산·초상화', () => {
+  const sheet = (w: number, h: number) => ({ hi: { pixels: [w, h] }, lo: { pixels: [w / 2, h / 2] } }) as never;
+
+  it('웨이브 고밀도 합이 예산 안이면 고밀도, 넘으면 저밀도, 화면이 저밀도면 그대로 저밀도', () => {
+    const one = 2048 * 2048 * 4;
+    const fit = Math.floor(MONSTER3D_HI_BUDGET / one);
+    expect(pickWaveMonster3dDensity('hi', Array.from({ length: fit }, () => sheet(2048, 2048)))).toBe('hi');
+    expect(pickWaveMonster3dDensity('hi', Array.from({ length: fit + 1 }, () => sheet(2048, 2048)))).toBe('lo');
+    expect(pickWaveMonster3dDensity('lo', [sheet(256, 256)])).toBe('lo');
+    expect(pickWaveMonster3dDensity('hi', [])).toBe('hi');
+  });
+
+  it('색인의 초상화가 실제 파일·해시와 맞는다', () => {
+    for (const id of monster3dEntities()) {
+      const portrait = monster3dMeta(id)!.portrait;
+      if (!portrait) continue;
+      const file = join(ASSETS, portrait.image);
+      expect(existsSync(file), id).toBe(true);
+      expect(statSync(file).size, id).toBe(portrait.bytes);
+      expect(createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, portrait.hash.length), id).toBe(portrait.hash);
+      expect(monster3dPortrait(id)).toBe(portrait.image);
+    }
   });
 });
