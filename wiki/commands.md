@@ -65,4 +65,4 @@ generated_by: tools/wiki/gen.mjs
 | [tools/orchestrate/commit-lock.mjs](../tools/orchestrate/commit-lock.mjs) | 288 | 추적 콘텐츠 쓰기·빌드·서버 시험·경로 한정 커밋을 하나의 잠금으로 묶는다. |
 | [tools/orchestrate/content-loop.mjs](../tools/orchestrate/content-loop.mjs) | 678 | 문항 공동검수 전체 자동 루프(공동검수 절차 3~6단계, PRD §9.3). |
 | [tools/qa/perf.mjs](../tools/qa/perf.mjs) | 120 | global window, document, requestAnimationFrame, cancelAnimationFrame -- page.evaluate 안에서 도는 코드 |
-| [tools/qa/scenes.mjs](../tools/qa/scenes.mjs) | 273 | global window, document, getComputedStyle -- page.evaluate 안에서 도는 코드가 쓰는 브라우저 전역이다 |
+| [tools/qa/scenes.mjs](../tools/qa/scenes.mjs) | 352 | global window, document, getComputedStyle -- page.evaluate 안에서 도는 코드가 쓰는 브라우저 전역이다 |

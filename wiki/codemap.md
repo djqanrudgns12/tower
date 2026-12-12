@@ -28,11 +28,11 @@ generated_by: tools/wiki/gen.mjs
 | `src/content` | 4 | 542 | 학년별 문제은행 지연 로더·의미 검사·철회 목록 적용 |
 | `src/application` | 13 | 2,164 | RunController(유일한 상태 작성자)·세션·로비·NEIS·QA 장면 상태 |
 | `src/persistence` | 6 | 1,775 | IndexedDB 로컬 기록·오답 노트·기기 인증·서버 동기화 큐 |
-| `src/game` | 32 | 9,684 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
-| `src/ui` | 90 | 18,272 | React 19 화면(홈·새 게임·전투 HUD/카드·오답 노트·설명서·결과) 및 오디오 |
+| `src/game` | 32 | 10,240 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
+| `src/ui` | 90 | 18,369 | React 19 화면(홈·새 게임·전투 HUD/카드·오답 노트·설명서·결과) 및 오디오 |
 | `server/src` | 15 | 1,891 | Cloudflare Workers + D1 기기 발급·판 재채점·통합 랭킹·일일 정리 서버 |
 | `tools/content & orchestrate` | 20 | 4,980 | 공개 은행 컴파일러·학년 띠 공유·CR-1000 다중 모델 공동검수 및 commit-lock |
-| `tools/sim, qa & assets` | 14 | 3,542 | 밸런스 봇 시뮬레이터·관문 평가기·성능/장면 QA·WebP 알파 보존 변환기 |
+| `tools/sim, qa & assets` | 14 | 3,621 | 밸런스 봇 시뮬레이터·관문 평가기·성능/장면 QA·WebP 알파 보존 변환기 |
 | `tests/unit & e2e` | 167 | 29,265 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
 
 ## 3. 영역별 대표 진입 모듈
@@ -100,12 +100,12 @@ generated_by: tools/wiki/gen.mjs
 
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
-| [src/game/r6/CombatVfx.ts](../src/game/r6/CombatVfx.ts) | 1170 | `VFX_POOL_SIZE`, `VFX_FRAMES`, `VfxFrame`, `IndexPool`, `ensureVfxAtlas` | - |
+| [src/game/r6/CombatVfx.ts](../src/game/r6/CombatVfx.ts) | 1448 | `VFX_POOL_SIZE`, `VFX_FRAMES`, `VfxFrame`, `IndexPool`, `ensureVfxAtlas` | - |
 | [src/game/layers/EnemyLayer.ts](../src/game/layers/EnemyLayer.ts) | 1152 | `EnemyLayer` | - |
-| [src/game/r6/BattleAssets.ts](../src/game/r6/BattleAssets.ts) | 769 | `R6_GROUND_KEY`, `R6_PAD_KEY`, `R6_GATE_BACK_KEY`, `R6_GATE_FRONT_KEY`, `R6_AURA_KEY` | - |
+| [src/game/r6/BattleAssets.ts](../src/game/r6/BattleAssets.ts) | 789 | `R6_GROUND_KEY`, `R6_PAD_KEY`, `R6_GATE_BACK_KEY`, `R6_GATE_FRONT_KEY`, `R6_AURA_KEY` | - |
 | [src/game/r6/TowerPlayback.ts](../src/game/r6/TowerPlayback.ts) | 699 | `TOWER_TURN_PROFILES`, `wrapAngle`, `bearingAngleOf`, `directionAngle`, `stepTowerAngle` | - |
+| [src/game/layers/EffectLayer.ts](../src/game/layers/EffectLayer.ts) | 676 | `EffectLayer` | - |
 | [src/game/layers/GroundLayer.ts](../src/game/layers/GroundLayer.ts) | 661 | `GroundLayer` | - |
-| [src/game/layers/EffectLayer.ts](../src/game/layers/EffectLayer.ts) | 537 | `EffectLayer` | - |
 | [src/game/layers/TowerLayer.ts](../src/game/layers/TowerLayer.ts) | 494 | `TowerLayer` | - |
 | [src/game/r6/enemyDisplay.ts](../src/game/r6/enemyDisplay.ts) | 468 | `OutlineStyle`, `r6OutlineStyle`, `r6EnemyStridePx`, `r6WalkTimeScale`, `TurnStepResult` | - |
 
@@ -114,7 +114,7 @@ generated_by: tools/wiki/gen.mjs
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
 | [src/ui/audio/sound.ts](../src/ui/audio/sound.ts) | 1383 | `AudioConfig`, `UiSfx`, `Sfx`, `Voice`, `admit` | - |
-| [src/ui/game/GameScreen.tsx](../src/ui/game/GameScreen.tsx) | 1074 | `GameScreen` | - |
+| [src/ui/game/GameScreen.tsx](../src/ui/game/GameScreen.tsx) | 1108 | `GameScreen` | - |
 | [src/ui/screens/home/MiniStageCanvas.tsx](../src/ui/screens/home/MiniStageCanvas.tsx) | 718 | `DemoEnemy`, `DemoProjectile`, `StageDemoSnapshot`, `sampleStageDemo`, `MiniStageCanvas` | - |
 | [src/ui/audio/bgmManifest.ts](../src/ui/audio/bgmManifest.ts) | 582 | `AppAudioScreen`, `BgmTrackId`, `AmbientId`, `CreditDisplayRule`, `BgmTrackMeta` | - |
 | [src/ui/audio/bgmStreamer.ts](../src/ui/audio/bgmStreamer.ts) | 577 | `BgmEngineMode`, `selectStreamExtension`, `StreamerCallbacks`, `BgmStreamer` | - |
@@ -156,7 +156,7 @@ generated_by: tools/wiki/gen.mjs
 | [tools/sim/gate.ts](../tools/sim/gate.ts) | 500 | `Status`, `GateRow`, `Dataset`, `median`, `mean` | - |
 | [tools/qa/states.ts](../tools/qa/states.ts) | 439 | `BuiltScene`, `SceneRequest`, `TowerSpec`, `BUILDERS`, `buildScene` | - |
 | [tools/sim/bots.ts](../tools/sim/bots.ts) | 394 | `NUMERIC_LIMIT`, `CORE4`, `BotName`, `BotTuning`, `FAST_TUNING` | - |
-| [tools/qa/scenes.mjs](../tools/qa/scenes.mjs) | 273 | `SCENES`, `makeMontages`, `summarize` | global window, document, getComputedStyle -- page.evaluate 안에서 도는 코드가 쓰는 브라우저 전역이다 |
+| [tools/qa/scenes.mjs](../tools/qa/scenes.mjs) | 352 | `SCENES`, `makeMontages`, `summarize` | global window, document, getComputedStyle -- page.evaluate 안에서 도는 코드가 쓰는 브라우저 전역이다 |
 | [tools/qa/lib.mjs](../tools/qa/lib.mjs) | 232 | `ROOT`, `SIZES`, `NICKNAME`, `flag`, `ensureServer` | global window, document, getComputedStyle -- page.evaluate 안에서 도는 코드가 쓰는 브라우저 전역이다 |
 | [tools/sim/towerEfficiency.ts](../tools/sim/towerEfficiency.ts) | 224 | `Placement`, `Stream`, `STREAMS`, `StreamName`, `TRAIT_STREAMS` | - |
 | [tools/sim/gateReport.ts](../tools/sim/gateReport.ts) | 202 | `CellReport`, `ReportData`, `reportData`, `fullReport` | - |
