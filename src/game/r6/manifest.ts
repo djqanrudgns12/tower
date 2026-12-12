@@ -75,7 +75,9 @@ const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const sheet = z.strictObject({
   file: path('.webp'), width: size, height: size, count: z.int().min(1).max(256), pivot,
   file2x: path('.webp').optional(), artifactHash: hash.optional(), artifactHash2x: hash.optional(),
-}).refine(s => s.pivot[0] < s.width && s.pivot[1] < s.height && (!s.artifactHash2x || s.file2x));
+  // 3x: 1x 프레임의 정확히 3배 픽셀(피벗·좌표는 1x 기준). 고밀도 화면의 확대 블러를 없앤다.
+  file3x: path('.webp').optional(), artifactHash3x: hash.optional(),
+}).refine(s => s.pivot[0] < s.width && s.pivot[1] < s.height && (!s.artifactHash2x || s.file2x) && (!s.artifactHash3x || s.file3x));
 const frameIndex = z.int().min(0).max(255);
 const muzzlePoint = z.tuple([z.number(), z.number()]);
 const muzzles16 = z.array(z.array(muzzlePoint).min(1).max(4)).length(16);

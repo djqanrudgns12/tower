@@ -134,7 +134,12 @@ function loadAsyncImage(url: string): Promise<HTMLImageElement> {
     img.onerror = () => reject(new Error(`image load failed: ${url}`));
   });
 }
-const sheetKey = (id: string, high = false) => `r6.sheet.${id}${high ? '.2x' : ''}`;
+/** 타워 시트 해상도. 1=1x 프레임, 2=2x, 3=3x(픽셀만 배수, 피벗·좌표 계약은 1x 기준). */
+type SheetDensity = 1 | 2 | 3;
+const sheetKey = (id: string, density: SheetDensity | boolean = 1) => {
+  const d = density === true ? 2 : density === false ? 1 : density;
+  return `r6.sheet.${id}${d === 1 ? '' : `.${d}x`}`;
+};
 const atlasKey = (id: string) => `r6.atlas.${id}`;
 const rigKey = (id: string) => `r6.rig.${id}`;
 export const HANGAR_FLIGHT = 'hangar-flight';
@@ -435,7 +440,7 @@ export class R6BattleAssets {
     for (const sheet of [first.body, first.head]) {
       const key = sheetKey(sheet);
       this.baseTowerSheets.add(key);
-      if (!this.stagedTowerSheets.delete(key)) this.loadTowerSheet(key, manifest.sheets[sheet]!, false);
+      if (!this.stagedTowerSheets.delete(key)) this.loadTowerSheet(key, manifest.sheets[sheet]!, 1);
     }
     return true;
   }
@@ -444,15 +449,27 @@ export class R6BattleAssets {
   towerTexture(id: string, keep?: Set<string>): string | undefined {
     const spec = this.manifest?.sheets[id];
     if (!spec) return undefined;
-    const large = sheetKey(id, true);
-    const high = Boolean(spec.file2x && this.useHighSheets() && !this.failedTowerSheets.has(large));
-    const wanted = sheetKey(id, high);
+    const density = this.sheetDensity(id, spec);
+    const wanted = sheetKey(id, density);
     keep?.add(wanted);
     const { textures } = this.scene;
-    const alternative = sheetKey(id, !high);
-    const ready = textures.exists(wanted) ? wanted : textures.exists(alternative) ? alternative : undefined;
+    // 원하는 해상도가 오기 전에는 이미 있는 가장 가까운 해상도를 쓴다.
+    const order: SheetDensity[] = density === 3 ? [3, 2, 1] : density === 2 ? [2, 3, 1] : [1, 2, 3];
+    const ready = order.map(d => sheetKey(id, d)).find(key => textures.exists(key));
     if (ready) keep?.add(ready);
     return ready;
+  }
+
+  /**
+   * 화면 밀도(물리 px/world)를 덮는 가장 작은 시트 해상도. 1x 프레임은 약 1.1 texel/world라
+   * 수요가 1.15 이하면 1x, 2.3 이하면 2x, 그 위는 3x(있을 때)를 쓴다. 수요를 모르면 고밀도 여부로 고른다.
+   */
+  private sheetDensity(id: string, spec: R6Sheet): SheetDensity {
+    const demand = this.terrainDemand;
+    const want: SheetDensity = demand > 0 ? (demand <= 1.15 ? 1 : demand <= 2.3 ? 2 : 3) : this.useHighSheets() ? 2 : 1;
+    if (want === 3 && spec.file3x && !this.failedTowerSheets.has(sheetKey(id, 3))) return 3;
+    if (want >= 2 && spec.file2x && !this.failedTowerSheets.has(sheetKey(id, 2))) return 2;
+    return 1;
   }
 
   /** 다음 진화·공격 단계 시트를 미리 적재 큐에 올려 웨이브 중 첫 프레임 스터터링을 방지한다. */
@@ -468,13 +485,12 @@ export class R6BattleAssets {
     const warm = (id: string) => {
       const spec = manifest.sheets[id];
       if (!spec) return;
-      const large = sheetKey(id, true);
-      const high = Boolean(spec.file2x && this.useHighSheets() && !this.failedTowerSheets.has(large));
-      const key = sheetKey(id, high);
+      const density = this.sheetDensity(id, spec);
+      const key = sheetKey(id, density);
       this.sheetLastUsed.set(key, now);
       if (this.baseTowerSheets.has(key) || this.stagedTowerSheets.has(key) || this.failedTowerSheets.has(key)) return;
       this.stagedTowerSheets.add(key);
-      this.loadTowerSheet(key, spec, high);
+      this.loadTowerSheet(key, spec, density);
       added = true;
     };
     warm(form.body);
@@ -509,7 +525,7 @@ export class R6BattleAssets {
       const spec = id && manifest.sheets[id];
       if (!spec) continue;
       this.stagedTowerSheets.add(key);
-      this.loadTowerSheet(key, spec, density === '2x');
+      this.loadTowerSheet(key, spec, density === '3x' ? 3 : density === '2x' ? 2 : 1);
       added = true;
     }
 
@@ -690,12 +706,12 @@ export class R6BattleAssets {
     return { rig, skin: tierSkins?.[tier] ?? skin };
   }
 
-  private loadTowerSheet(key: string, spec: R6Sheet, high: boolean) {
-    const density = high ? 2 : 1;
+  private loadTowerSheet(key: string, spec: R6Sheet, density: SheetDensity) {
     const w = spec.width * density;
     const h = spec.height * density;
     this.sheetVramBytes.set(key, w * h * spec.count * 4);
-    this.scene.load.spritesheet(key, BASE + (high ? spec.file2x! : spec.file), {
+    const file = density === 3 ? spec.file3x! : density === 2 ? spec.file2x! : spec.file;
+    this.scene.load.spritesheet(key, BASE + file, {
       frameWidth: w, frameHeight: h, endFrame: spec.count - 1,
     });
   }
