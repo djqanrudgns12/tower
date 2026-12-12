@@ -13,7 +13,8 @@ import {
   monster3dPortrait,
   monster3dWavePlan,
   pickMonster3dDensity,
-  pickWaveMonster3dDensity,
+  planWaveMonster3dDensity,
+  monster3dDisplayScale,
 } from '../../src/game/r6/monsters3d';
 
 const ASSETS = join(process.cwd(), 'public/assets/r6');
@@ -110,13 +111,30 @@ describe('3D 몬스터 표시 규칙', () => {
 describe('3D 몬스터 VRAM 예산·초상화', () => {
   const sheet = (w: number, h: number) => ({ hi: { pixels: [w, h] }, lo: { pixels: [w / 2, h / 2] } }) as never;
 
-  it('웨이브 고밀도 합이 예산 안이면 고밀도, 넘으면 저밀도, 화면이 저밀도면 그대로 저밀도', () => {
+  it('예산 안에서 대장 → 많이 나오는 개체 순으로 고밀도를 주고 나머지는 저밀도, 화면이 저밀도면 모두 저밀도', () => {
     const one = 2048 * 2048 * 4;
-    const fit = Math.floor(MONSTER3D_HI_BUDGET / one);
-    expect(pickWaveMonster3dDensity('hi', Array.from({ length: fit }, () => sheet(2048, 2048)))).toBe('hi');
-    expect(pickWaveMonster3dDensity('hi', Array.from({ length: fit + 1 }, () => sheet(2048, 2048)))).toBe('lo');
-    expect(pickWaveMonster3dDensity('lo', [sheet(256, 256)])).toBe('lo');
-    expect(pickWaveMonster3dDensity('hi', [])).toBe('hi');
+    const lo = one / 4;
+    const entries = [
+      { id: 'a', meta: sheet(2048, 2048), count: 1, boss: false },
+      { id: 'b', meta: sheet(2048, 2048), count: 6, boss: false },
+      { id: 'c', meta: sheet(2048, 2048), count: 3, boss: false },
+      { id: 'boss', meta: sheet(2048, 2048), count: 1, boss: true },
+    ];
+    // 저밀도 4개 + 고밀도로 올린 2개의 차이만 들어가는 예산
+    const plan = planWaveMonster3dDensity('hi', entries, lo * 4 + (one - lo) * 2);
+    expect(Object.fromEntries(plan)).toEqual({ boss: 'hi', b: 'hi', c: 'lo', a: 'lo' });
+    expect(Object.fromEntries(planWaveMonster3dDensity('hi', entries, MONSTER3D_HI_BUDGET))).toEqual({ boss: 'hi', b: 'hi', c: 'hi', a: 'hi' });
+    expect([...planWaveMonster3dDensity('lo', entries).values()]).toEqual(['lo', 'lo', 'lo', 'lo']);
+    expect(planWaveMonster3dDensity('hi', []).size).toBe(0);
+  });
+
+  it('표시 키 상한: 1.15칸까지 그대로, 그 위는 절반, 1.5칸에서 멈춤(대장은 따로)', () => {
+    expect(monster3dDisplayScale(50, 1, false)).toBe(1);
+    expect(monster3dDisplayScale(50, 1.4, false) * 50).toBeCloseTo(65);
+    expect(monster3dDisplayScale(75, 1.3, false) * 75).toBeCloseTo(78);
+    expect(monster3dDisplayScale(80, 1, true)).toBe(1);
+    expect(monster3dDisplayScale(100, 1.5, true) * 100).toBeCloseTo(117);
+    expect(monster3dDisplayScale(100, 2, true) * 100).toBeCloseTo(124);
   });
 
   it('색인의 초상화가 실제 파일·해시와 맞는다', () => {

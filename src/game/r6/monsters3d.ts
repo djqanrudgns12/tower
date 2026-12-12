@@ -119,18 +119,50 @@ export function monster3dVram(meta: Pick<Monster3dMeta, 'hi' | 'lo'>, d: Monster
   return w * h * 4;
 }
 
+/** 웨이브 밀도 배분에 넣는 개체: 시트 크기, 이번 웨이브 등장 수, 대장 여부. */
+export interface WaveMonster3dEntry {
+  readonly id: string;
+  readonly meta: Pick<Monster3dMeta, 'hi' | 'lo'>;
+  readonly count: number;
+  readonly boss: boolean;
+}
+
 /**
- * 웨이브 단위 밀도: 화면이 고밀도를 원해도, 이번 웨이브에 나오는 서로 다른 개체의 고밀도 합이 예산을 넘으면 저밀도로 내린다.
- * 학교 크롬북·태블릿에서 여러 종족이 섞인 웨이브가 GPU 메모리를 넘쳐 텍스처가 깨지거나 탭이 죽는 것을 막는다.
+ * 웨이브 개체별 밀도: 화면이 고밀도를 원하면 VRAM 예산 안에서 대장 → 많이 나오는 개체 → 시트가 작은 개체 순으로 고밀도를 주고,
+ * 나머지는 저밀도로 싣는다(예산은 모든 개체의 저밀도 합 + 고밀도로 올린 개체의 차이로 센다).
+ * 서로 다른 개체가 많은 웨이브가 통째로 저밀도로 떨어져 DPR2 화면에서 흐려지는 것을 막고, 학교 크롬북·태블릿의 GPU 메모리도 지킨다.
  */
-export function pickWaveMonster3dDensity(
+export function planWaveMonster3dDensity(
   base: Monster3dDensity,
-  metas: ReadonlyArray<Pick<Monster3dMeta, 'hi' | 'lo'>>,
+  entries: ReadonlyArray<WaveMonster3dEntry>,
   budget = MONSTER3D_HI_BUDGET,
-): Monster3dDensity {
-  if (base === 'lo') return 'lo';
-  const total = metas.reduce((sum, m) => sum + monster3dVram(m, 'hi'), 0);
-  return total <= budget ? 'hi' : 'lo';
+): Map<string, Monster3dDensity> {
+  const plan = new Map<string, Monster3dDensity>();
+  let total = entries.reduce((sum, e) => sum + monster3dVram(e.meta, 'lo'), 0);
+  const order = [...entries].sort((a, b) => Number(b.boss) - Number(a.boss) || b.count - a.count
+    || monster3dVram(a.meta, 'hi') - monster3dVram(b.meta, 'hi') || a.id.localeCompare(b.id));
+  for (const e of order) {
+    const extra = monster3dVram(e.meta, 'hi') - monster3dVram(e.meta, 'lo');
+    if (base === 'hi' && total + extra <= budget) {
+      plan.set(e.id, 'hi');
+      total += extra;
+    } else {
+      plan.set(e.id, 'lo');
+    }
+  }
+  return plan;
+}
+
+/**
+ * 3D 몬스터 표시 배율에 완만한 키 상한을 둔다: 1.15칸(60 world px)까지는 종족 표 배율 그대로, 그 위는 절반만 늘려 1.5칸(78)에서 멈춘다.
+ * 대장은 90에서 꺾어 124에서 멈춘다. 옛 Spine 압축(37→최대 54)처럼 눌러 세부를 뭉개지 않으면서, t4가 옆 길까지 덮지 않게 한다.
+ * `scale`은 시트(bakedScale로 구운 크기)에 곱할 남은 배율, `bodyHeight`는 그 시트의 몸높이(world px).
+ */
+export function monster3dDisplayScale(bodyHeight: number, scale: number, boss: boolean): number {
+  const h = bodyHeight * scale;
+  const [knee, slope, cap] = boss ? [90, 0.45, 124] : [60, 0.5, 78];
+  if (h <= knee) return scale;
+  return Math.min(cap, knee + (h - knee) * slope) / bodyHeight;
 }
 
 /**

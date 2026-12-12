@@ -10,7 +10,7 @@ import machine from './monsters/machine.json';
 import stone from './monsters/stone.json';
 import { biomeForGrade, type MapBiome } from './mapPhase';
 import { r6Pad } from './mapProjection';
-import { monster3dKey, monster3dMeta, monster3dWavePlan, pickMonster3dDensity, pickWaveMonster3dDensity, type Monster3dDensity, type Monster3dMeta } from './monsters3d';
+import { monster3dKey, monster3dMeta, monster3dWavePlan, pickMonster3dDensity, planWaveMonster3dDensity, type Monster3dDensity, type Monster3dMeta } from './monsters3d';
 import { monsterPackSchema, r6ManifestSchema, r6TowerPackSchema, towerPackPath, type R6Manifest, type R6Sheet } from './manifest';
 import { pickVfx3dDensity, type Vfx3dDensity } from './vfxTiming';
 
@@ -662,12 +662,17 @@ export class R6BattleAssets {
     }
     // 3D 프리렌더 몬스터: 이번 웨이브에 나오는 개체만, 화면 밀도에 맞는 아틀라스 한 벌을 싣는다.
     // 서로 다른 개체의 고밀도 합이 VRAM 예산을 넘는 웨이브는 저밀도로 내린다.
+    const counts = new Map<string, number>();
+    for (const ref of refs) if (ref.entityId) counts.set(ref.entityId, (counts.get(ref.entityId) ?? 0) + 1);
     const waveMetas = new Map<string, { species: Species; meta: Monster3dMeta }>();
     for (const [species, plan] of plans) {
       for (const id of plan.load3d) waveMetas.set(id, { species, meta: monster3dMeta(id)! });
     }
-    const density = pickWaveMonster3dDensity(this.monster3dDensity(), [...waveMetas.values()].map(w => w.meta));
+    this.waveDensity = planWaveMonster3dDensity(this.monster3dDensity(), [...waveMetas].map(([id, { meta }]) => ({
+      id, meta, count: counts.get(id) ?? 1, boss: id.includes('-boss-'),
+    })));
     for (const [id, { species, meta }] of waveMetas) {
+      const density = this.waveDensity.get(id) ?? 'lo';
       const key = monster3dKey(id, density);
       this.speciesKeys.get(species)?.m3d.add(key);
       this.queue(key, () => load.atlas(key, BASE + meta[density].image, BASE + meta[density].atlas));
@@ -734,6 +739,9 @@ export class R6BattleAssets {
     return evicted;
   }
 
+  /** 이번 웨이브 개체별 3D 시트 밀도(planWaveMonster3dDensity). 없는 개체는 화면 밀도를 따른다. */
+  private waveDensity = new Map<string, Monster3dDensity>();
+
   private monster3dDensity(): Monster3dDensity {
     return pickMonster3dDensity(this.terrainDemand, this.useHighSheets());
   }
@@ -750,7 +758,7 @@ export class R6BattleAssets {
     const species = SPECIES.find(id => id === enemy.faction);
     // 크기 배율은 Spine과 같은 종족 표(계급이 오를수록 크다)를 따른다.
     const scale = (species && monsterPacks.get(species)?.entities[enemy.entityId]?.scale) || 1;
-    const want = this.monster3dDensity();
+    const want = this.waveDensity.get(enemy.entityId) ?? this.monster3dDensity();
     for (const d of want === 'hi' ? (['hi', 'lo'] as const) : (['lo', 'hi'] as const)) {
       const key = monster3dKey(enemy.entityId, d);
       if (this.scene.textures.exists(key)) return { key, meta, texelPerWorld: meta[d].texelPerWorld, scale };

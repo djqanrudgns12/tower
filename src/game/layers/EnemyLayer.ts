@@ -21,6 +21,7 @@ import {
 import { biomeForGrade, resolveRunGrade } from '../r6/mapPhase';
 import {
   monster3dDir,
+  monster3dDisplayScale,
   monster3dFrameName,
   monster3dHitSquash,
   monster3dOnceFrame,
@@ -946,7 +947,7 @@ export class EnemyLayer {
     v.sprite?.destroy();
     v.sprite = null;
     // 시트는 이미 bakedScale 크기로 그려져 있다: 남은 배율만 곱한다.
-    const scale = (model.scale * (enemy.derived ? 0.8 : 1)) / meta.bakedScale;
+    const scale = monster3dDisplayScale(meta.bodyHeight, (model.scale * (enemy.derived ? 0.8 : 1)) / meta.bakedScale, enemy.kind === 'boss');
     v.m3d = {
       sprite, species, meta, scale, texelPerWorld: model.texelPerWorld, dir: null, frame,
       hitStart: -Infinity, headTop: 0, baseScale: scale / model.texelPerWorld,
