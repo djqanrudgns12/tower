@@ -21,20 +21,41 @@ import { domAudit, ensureServer, enterGame, flag, launch, loadStates, baseSettin
 export const SCENES = [
   {
     id: '01', slug: 'home-newgame', title: '홈 → 새 게임 시작', sizes: ['desk', 'cb', 'phone'], settings: { lastNickname: '', practiceSeen: false }, coach: [],
+    // 2.0.0(R6) 홈: 닉네임만 넣고 '새 게임'을 누르면 바로 첫 준비 문제(준비 1/5)로 간다(옛 학교 이름 칸·시작 확인 창은 없다).
     steps: [
       { op: 'open' },
       { op: 'fill', role: 'textbox', name: '닉네임', value: '하늘바람' },
-      { op: 'fill', role: 'textbox', name: '학교 이름', value: '서울참나무초등학교' },
       { op: 'shot', name: 'home-form', only: ['cb', 'phone'] },
       { op: 'scrollTop' },
       { op: 'shot', name: 'home' },
       { op: 'shot', name: 'home-full', fullPage: true, only: ['cb', 'phone'] },
-      { op: 'click', role: 'button', name: '새 게임' },
-      { op: 'wait', ms: 400 },
-      { op: 'shot', name: 'newgame' },
-      { op: 'click', selector: '[role="dialog"] button:has-text("시작")' },
+      { op: 'click', role: 'button', name: '새 게임', exact: true },
+      { op: 'waitFor', role: 'img', name: '준비 1/5' },
       { op: 'wait', ms: 2500 },
       { op: 'shot', name: 'first-prep' },
+    ],
+  },
+  // R6(2.0.0) 실제 첫 판 흐름: 홈 → 준비 문제(오답 해설·정답 표시) → 전투 준비 → 타워 고르기·놓기 → 웨이브 시작 배너 → 전투 → 일시정지 → 결과.
+  // 장면 상태(states.ts)는 옛 1.0 판을 만들므로 쓰지 않고, 제품 흐름을 실제 시계로 따라간다. 정답은 문제은행 보기 묶음으로 찾는다.
+  {
+    id: '01r', slug: 'r6-first-run', title: 'R6 첫 판 실제 흐름(준비→설치→전투→일시정지→결과)', sizes: ['desk', 'cb', 'phone'], settings: { lastNickname: '' }, coach: [],
+    steps: [
+      { op: 'open' },
+      { op: 'fill', role: 'textbox', name: '닉네임', value: '하늘바람' },
+      { op: 'click', role: 'button', name: '새 게임', exact: true },
+      { op: 'waitFor', role: 'img', name: '준비 1/5' },
+      { op: 'wait', ms: 2000 },
+      { op: 'shot', name: 'prep' },
+      { op: 'answer', correct: false }, { op: 'wait', ms: 450 }, { op: 'shot', name: 'prep-wrong' },
+      { op: 'finishPrep' }, { op: 'wait', ms: 800 }, { op: 'shot', name: 'build' },
+      { op: 'click', selector: '[role="listbox"][aria-label="타워 칸"] [role="option"]', nth: 0 }, { op: 'wait', ms: 400 }, { op: 'shot', name: 'tower-selected' },
+      { op: 'placeByKeys', keys: ['ArrowRight', 'ArrowRight', 'ArrowDown'] }, { op: 'park' }, { op: 'shot', name: 'placed' },
+      { op: 'click', role: 'button', name: '전투 시작' }, { op: 'wait', ms: 380 }, { op: 'shot', name: 'wave-banner' },
+      { op: 'wait', ms: 6000 }, { op: 'shot', name: 'battle' },
+      { op: 'click', role: 'button', name: '일시정지' }, { op: 'wait', ms: 800 }, { op: 'shot', name: 'pause' },
+      { op: 'click', selector: '[role="dialog"] button:has-text("이번 판 끝내기")' }, { op: 'wait', ms: 300 },
+      { op: 'click', role: 'button', name: '끝내기', exact: true },
+      { op: 'waitFor', selector: '#resultWave', timeout: 15000 }, { op: 'wait', ms: 1500 }, { op: 'shot', name: 'result' },
     ],
   },
   { id: '02', slug: 'w1-battle', title: 'W1 전투 시작', state: { builder: 'w1-battle' }, steps: [{ op: 'continue' }, { op: 'shot', name: 'battle' }] },
@@ -108,6 +129,29 @@ export const SCENES = [
   ]),
 ];
 
+/** 문제은행 보기 묶음(정렬한 보기 글) → 정답 글. R6 실제 흐름 장면이 정답·오답을 고를 때 쓴다(tests/e2e/play.spec.ts answerBySet과 같은 방식). */
+let answerBook = null;
+async function answers() {
+  if (answerBook) return answerBook;
+  answerBook = new Map();
+  const dir = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../src/content/questions');
+  for (const f of (await readdir(dir)).filter(n => /^grade\d(\.[a-z]+)?\.json$/.test(n))) {
+    const bank = JSON.parse(await readFile(path.join(dir, f), 'utf8'));
+    for (const q of bank.questions ?? []) answerBook.set(q.options.map(o => o.text).sort().join('|'), q.options.find(o => o.id === q.correctOptionId)?.text);
+  }
+  return answerBook;
+}
+const quizPanel = page => page.getByRole('region', { name: '어휘 문제' });
+async function pickAnswer(page, correct) {
+  const panel = quizPanel(page);
+  const options = panel.getByRole('group', { name: '보기' }).getByRole('button');
+  await options.first().waitFor();
+  const shown = await panel.locator('[data-option-text]').allInnerTexts();
+  const right = (await answers()).get([...shown].sort().join('|'));
+  const idx = right ? shown.findIndex(t => (correct ? t === right : t !== right)) : 0;
+  await options.nth(Math.max(0, idx)).click();
+}
+
 const cellCenter = async (page, x, y) => {
   const box = await page.locator('canvas').first().boundingBox();
   const cell = box.width / 15;
@@ -119,6 +163,41 @@ const STEP_OPS = {
   /** 홈 화면 열기(장면 상태 없는 장면). */
   async open(c) { await c.page.waitForTimeout(1200); },
   async fill(c, s) { await c.page.getByRole(s.role, { name: s.name }).fill(s.value); },
+  /** 선택자(selector) 또는 역할·이름으로 찾은 요소가 보일 때까지 기다린다. */
+  async waitFor(c, s) {
+    const target = s.selector ? c.page.locator(s.selector) : c.page.getByRole(s.role, { name: s.name });
+    await target.first().waitFor({ timeout: s.timeout ?? 15000 });
+  },
+  /** 지금 문제에 정답(correct: true) 또는 오답을 고른다. */
+  async answer(c, s) { await pickAnswer(c.page, s.correct !== false); },
+  /** 준비 문제를 '전투 시작'이 보일 때까지 정답으로 푼다(오답 해설 잠금이 풀리면 '다음 문제'). */
+  async finishPrep(c) {
+    const { page } = c;
+    const panel = quizPanel(page);
+    for (let i = 0; i < 24; i++) {
+      if (await page.getByRole('button', { name: '전투 시작' }).isVisible().catch(() => false)) return;
+      const next = panel.getByRole('button', { name: '다음 문제' });
+      if (await next.isVisible().catch(() => false)) {
+        for (let k = 0; k < 40 && !(await next.isEnabled().catch(() => false)); k++) await page.waitForTimeout(250);
+        await next.click().catch(() => {});
+      } else if (await panel.getByRole('group', { name: '보기' }).getByRole('button').first().isEnabled().catch(() => false)) {
+        await pickAnswer(page, true);
+      }
+      await page.waitForTimeout(900);
+    }
+    throw new Error('준비 문제를 끝내지 못함(전투 시작 버튼이 안 보임)');
+  },
+  /** 고른 타워를 전장 키보드로 놓는다: 전장에 초점 → Enter(첫 빈 칸) → 방향키 → Enter. */
+  async placeByKeys(c, s) {
+    const field = c.page.locator('[data-keyscope="field"]').first();
+    await field.focus();
+    await c.page.waitForTimeout(150);
+    await c.page.keyboard.press('Enter');
+    await c.page.waitForTimeout(250);
+    for (const k of s.keys ?? []) await c.page.keyboard.press(k);
+    await c.page.keyboard.press('Enter');
+    await c.page.waitForTimeout(400);
+  },
   async click(c, s) {
     const target = s.selector ? c.page.locator(s.selector) : c.page.getByRole(s.role, s.name ? { name: s.name, ...(s.exact ? { exact: true } : {}) } : {});
     await (s.nth !== undefined ? target.nth(s.nth) : target.first()).click();
