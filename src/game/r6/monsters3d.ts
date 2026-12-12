@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { EntityId } from '../../contracts/balanceV2';
+import displayScale from './monsterScale.json';
 import raw from './monsters3d.json';
 
 /**
@@ -169,15 +171,12 @@ export function planWaveMonster3dDensity(
 }
 
 /**
- * 3D 몬스터 표시 배율에 완만한 키 상한을 둔다: 1.15칸(60 world px)까지는 종족 표 배율 그대로, 그 위는 절반만 늘려 1.5칸(78)에서 멈춘다.
- * 대장은 90에서 꺾어 124에서 멈춘다. 옛 Spine 압축(37→최대 54)처럼 눌러 세부를 뭉개지 않으면서, t4가 옆 길까지 덮지 않게 한다.
- * `scale`은 시트(bakedScale로 구운 크기)에 곱할 남은 배율, `bodyHeight`는 그 시트의 몸높이(world px).
+ * r6-scale-lineup이 구운 시트의 정면·측면 실루엣과 전 방향 보행 한계로 계산한 배율.
+ * 시트에 이미 적용된 bakedScale과 Spine용 종족 배율을 중복 적용하지 않는다.
+ * 보폭·체력바·가림 영역·그림자도 같은 배율을 쓰며, 분열·호위 파생체만 80%로 줄인다.
  */
-export function monster3dDisplayScale(bodyHeight: number, scale: number, boss: boolean): number {
-  const h = bodyHeight * scale;
-  const [knee, slope, cap] = boss ? [90, 0.45, 124] : [60, 0.5, 78];
-  if (h <= knee) return scale;
-  return Math.min(cap, knee + (h - knee) * slope) / bodyHeight;
+export function monster3dDisplayScale(id: EntityId, derived = false): number {
+  return displayScale[id] * (derived ? 0.8 : 1);
 }
 
 /**

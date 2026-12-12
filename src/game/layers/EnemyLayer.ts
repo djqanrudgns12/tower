@@ -21,7 +21,6 @@ import {
 import { biomeForGrade, resolveRunGrade } from '../r6/mapPhase';
 import {
   monster3dDir,
-  monster3dDisplayScale,
   monster3dFrameName,
   monster3dHitSquash,
   monster3dOnceFrame,
@@ -69,7 +68,7 @@ interface EnemyModel3d {
   sprite: Phaser.GameObjects.Image;
   species: Species;
   meta: Monster3dMeta;
-  /** 시트 대비 크기 배율(종족 표 × 파생체 0.8 ÷ 구운 배율). */
+  /** 구운 시트 대비 표시 배율(실측 체급 정규화, 파생체 0.8 포함). */
   scale: number;
   texelPerWorld: number;
   dir: Monster3dDir | null;
@@ -942,7 +941,7 @@ export class EnemyLayer {
     const model = this.assets?.enemyModel3d(enemy);
     if (!model) return false;
     const species = (SPECIES.find(sp => sp === enemy.faction) ?? 'human') as Species;
-    const { meta } = model;
+    const { meta, scale } = model;
     const frame = monster3dFrameName('walk', 's', 0);
     const sprite = this.c.scene.add.image(0, 0, model.key, frame)
       .setOrigin(meta.origin.move[0], meta.origin.move[1]).setName(`r6:enemy:${enemy.id}`);
@@ -952,8 +951,6 @@ export class EnemyLayer {
     }
     v.sprite?.destroy();
     v.sprite = null;
-    // 시트는 이미 bakedScale 크기로 그려져 있다: 남은 배율만 곱한다.
-    const scale = monster3dDisplayScale(meta.bodyHeight, (model.scale * (enemy.derived ? 0.8 : 1)) / meta.bakedScale, enemy.kind === 'boss');
     v.m3d = {
       sprite, species, meta, scale, texelPerWorld: model.texelPerWorld, dir: null, frame,
       hitStart: -Infinity, headTop: 0, baseScale: scale / model.texelPerWorld,

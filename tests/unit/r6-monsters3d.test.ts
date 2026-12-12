@@ -3,6 +3,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ENTITY_IDS } from '../../src/contracts/balanceV2';
+import projection from '../../src/game/r6/mapProjection.json';
+import displayScale from '../../src/game/r6/monsterScale.json';
 import {
   monster3dDir,
   monster3dEntities,
@@ -182,13 +185,36 @@ describe('3D 몬스터 VRAM 예산·초상화', () => {
       .toEqual({ tall: 'md', wide: 'lo' });
   });
 
-  it('표시 키 상한: 1.15칸까지 그대로, 그 위는 절반, 1.5칸에서 멈춤(대장은 따로)', () => {
-    expect(monster3dDisplayScale(50, 1, false)).toBe(1);
-    expect(monster3dDisplayScale(50, 1.4, false) * 50).toBeCloseTo(65);
-    expect(monster3dDisplayScale(75, 1.3, false) * 75).toBeCloseTo(78);
-    expect(monster3dDisplayScale(80, 1, true)).toBe(1);
-    expect(monster3dDisplayScale(100, 1.5, true) * 100).toBeCloseTo(117);
-    expect(monster3dDisplayScale(100, 2, true) * 100).toBeCloseTo(124);
+  it('100종 시트마다 배율이 하나씩 있고 파생체는 정규화한 몸의 80%다', () => {
+    expect(Object.keys(displayScale).sort()).toEqual([...ENTITY_IDS].sort());
+    for (const id of ENTITY_IDS) {
+      const scale = monster3dDisplayScale(id);
+      expect(scale, id).toBeGreaterThan(0);
+      expect(monster3dDisplayScale(id, true), id).toBeCloseTo(scale * 0.8, 6);
+      const meta = monster3dMeta(id)!;
+      const cell = projection.pixelsPerCell;
+      if (!id.includes('-boss-')) {
+        expect(meta.bodyHeight * scale, id).toBeLessThanOrEqual(cell * 1.5);
+        continue;
+      }
+      // 저·중·고밀도 모두 발 원점에서 양옆 한 칸, 전체 높이 두 칸 이내(투명 여백 포함).
+      for (const sheet of [meta.lo, meta.md, meta.hi]) {
+        if (!sheet) continue;
+        const atlas = JSON.parse(readFileSync(join(ASSETS, sheet.atlas), 'utf8')) as {
+          frames: Record<string, { sourceSize: { w: number }; spriteSourceSize: { x: number; w: number; h: number } }>;
+        };
+        let radius = 0, height = 0;
+        for (const [key, frame] of Object.entries(atlas.frames)) {
+          if (!key.startsWith('walk.')) continue;
+          const { x, w, h } = frame.spriteSourceSize;
+          const center = frame.sourceSize.w * meta.origin.move[0];
+          radius = Math.max(radius, center - x, x + w - center);
+          height = Math.max(height, h);
+        }
+        expect(radius * scale / sheet.texelPerWorld, sheet.atlas).toBeLessThanOrEqual(cell);
+        expect(height * scale / sheet.texelPerWorld, sheet.atlas).toBeLessThanOrEqual(2 * cell);
+      }
+    }
   });
 
   it('색인의 초상화가 실제 파일·해시와 맞는다', () => {

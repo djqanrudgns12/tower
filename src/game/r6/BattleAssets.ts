@@ -10,7 +10,7 @@ import machine from './monsters/machine.json';
 import stone from './monsters/stone.json';
 import { biomeForGrade, type MapBiome } from './mapPhase';
 import { r6Pad } from './mapProjection';
-import { MONSTER3D_FALLBACK, monster3dKey, monster3dMeta, monster3dSheetDensity, monster3dWavePlan, pickMonster3dDensity, planWaveMonster3dDensity, type Monster3dDensity, type Monster3dMeta } from './monsters3d';
+import { MONSTER3D_FALLBACK, monster3dDisplayScale, monster3dKey, monster3dMeta, monster3dSheetDensity, monster3dWavePlan, pickMonster3dDensity, planWaveMonster3dDensity, type Monster3dDensity, type Monster3dMeta } from './monsters3d';
 import { monsterPackSchema, r6ManifestSchema, r6TowerPackSchema, towerPackPath, type R6Manifest, type R6Sheet } from './manifest';
 import { pickVfx3dDensity, type Vfx3dDensity } from './vfxTiming';
 
@@ -1003,9 +1003,7 @@ export class R6BattleAssets {
   enemyModel3d(enemy: Enemy): { key: string; meta: Monster3dMeta; texelPerWorld: number; scale: number } | null {
     const meta = monster3dMeta(enemy.entityId);
     if (!meta || !enemy.entityId) return null;
-    const species = SPECIES.find(id => id === enemy.faction);
-    // 크기 배율은 Spine과 같은 종족 표(계급이 오를수록 크다)를 따른다.
-    const scale = (species && monsterPacks.get(species)?.entities[enemy.entityId]?.scale) || 1;
+    const scale = monster3dDisplayScale(enemy.entityId, enemy.derived);
     const want = monster3dSheetDensity(meta, this.waveDensity.get(enemy.entityId) ?? this.monster3dDensity());
     for (const d of MONSTER3D_FALLBACK[want]) {
       const sheet = meta[d];
