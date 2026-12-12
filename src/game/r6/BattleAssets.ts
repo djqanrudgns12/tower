@@ -28,6 +28,7 @@ export const R6_MAP_META_KEY = 'r6.map.v2meta';
 export const R6_VFX_ATLAS_KEY = 'r6.vfx.atlas';
 /** 3D 프리렌더 이펙트 플립북 아틀라스(tools/r6/vfx3d). 고밀도가 실리면 저밀도 대신 그것을 쓴다. */
 export const R6_VFX3D_KEYS: Readonly<Record<Vfx3dDensity, string>> = { hi: 'r6.vfx3d.hi', lo: 'r6.vfx3d.lo' };
+const MODEL_PIPELINE_SIZE = 4;
 const TOWER_LRU_GRACE_MS = 30_000;
 const TOWER_VRAM_SOFT_CAP_BYTES = 36 * 1024 * 1024;
 
@@ -131,8 +132,13 @@ function padSpecOf(biome: MapBiome, lightTheme: boolean, tier: TerrainTier, biom
 }
 
 function loadAsyncImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
+    timer = setTimeout(() => {
+      img.src = '';
+      reject(new Error(`image timeout: ${url}`));
+    }, 10000);
     img.decoding = 'async';
     img.src = url;
     if (typeof img.decode === 'function') {
@@ -144,7 +150,7 @@ function loadAsyncImage(url: string): Promise<HTMLImageElement> {
     }
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error(`image load failed: ${url}`));
-  });
+  }).finally(() => clearTimeout(timer));
 }
 /** 타워 시트 해상도. 1=1x 프레임, 2=2x, 3=3x(픽셀만 배수, 피벗·좌표 계약은 1x 기준). */
 type SheetDensity = 1 | 2 | 3;
@@ -161,7 +167,52 @@ const monsterPacks = new Map(SPECIES.map(species => [species, monsterPackSchema.
 
 type EnemyRef = { faction?: string; entityId?: string | undefined };
 
+interface ModelAtlas {
+  frames: Record<string, {
+    frame: { x: number; y: number; w: number; h: number };
+    spriteSourceSize: { x: number; y: number; w: number; h: number };
+    sourceSize: { w: number; h: number };
+  }>;
+}
+
+interface ModelJob {
+  id: string;
+  density: Monster3dDensity;
+  retries: number;
+  retryAt: number;
+  pending?: AbortController;
+  ready?: { image: HTMLImageElement; atlas: ModelAtlas };
+}
+
+/** 최저 밀도도 한도를 넘는 대장은 GPU에 보내기 전에 축소한다. 잘린 프레임과 원래 칸의 피벗을 함께 보정한다. */
+function fitModelAtlas(image: HTMLImageElement, atlas: ModelAtlas, limit: number) {
+  const scale = limit / Math.max(image.width, image.height);
+  if (scale >= 1) return image;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.width * scale);
+  canvas.height = Math.round(image.height * scale);
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const px = (n: number) => Math.round(n * scale);
+  for (const { frame, sourceSize, spriteSourceSize } of Object.values(atlas.frames)) {
+    frame.w = spriteSourceSize.w = px(frame.x + frame.w) - px(frame.x);
+    frame.h = spriteSourceSize.h = px(frame.y + frame.h) - px(frame.y);
+    frame.x = px(frame.x);
+    frame.y = px(frame.y);
+    sourceSize.w = px(sourceSize.w);
+    sourceSize.h = px(sourceSize.h);
+    spriteSourceSize.x = px(spriteSourceSize.x);
+    spriteSourceSize.y = px(spriteSourceSize.y);
+  }
+  return canvas;
+}
+
 export class R6BattleAssets {
+  private readonly maxTextureSize: number;
+  private readonly jobs = new Map<string, ModelJob>();
+  private readonly retired = new Set<string>();
+  private terrainRetryAt = 0;
+  private terrainFailures = 0;
   manifest: R6Manifest | null = null;
   /** 적을 대역으로 그리는 중이면 새 파일이 준비됐을 때만 Spine으로 교체한다. */
   revision = 0;
@@ -188,6 +239,8 @@ export class R6BattleAssets {
   private currentLight = true;
 
   constructor(private readonly scene: Phaser.Scene, private readonly useHighSheets: () => boolean) {
+    const renderer = scene.renderer as Phaser.Renderer.WebGL.WebGLRenderer | undefined;
+    this.maxTextureSize = renderer?.getMaxTextureSize?.() || 4096;
     scene.load.on('loaderror', (file: Phaser.Loader.File) => {
       if (!file.key.startsWith('r6.sheet.')) return;
       this.stagedTowerSheets.delete(file.key);
@@ -206,7 +259,7 @@ export class R6BattleAssets {
     if (mapId === 'garden_u') {
       const biome = biomeForGrade(grade);
       // 메타를 읽기 전이라 3x 여부를 모른다. 1x/2x로 시작하고 layout()이 수요를 알려 주면 3x로 올린다.
-      const tier: TerrainTier = this.useHighSheets() ? 2 : 1;
+      const tier: TerrainTier = this.useHighSheets() && this.maxTextureSize >= 2048 ? 2 : 1;
       const high = tier >= 2;
       this.currentBiome = biome;
       this.currentLight = lightTheme;
@@ -220,7 +273,11 @@ export class R6BattleAssets {
         this.queueFxAtlas(meta.fxAtlas);
       });
       load.json(R6_MAP_META_KEY, BASE + 'map/map-v2-meta.json');
-      load.image(R6_GROUND_KEY, BASE + terrainFile(biome, lightTheme, tier));
+      // 느린 첫 요청 한 건 때문에 장면 생성까지 여러 번 기다리지 않는다. 이후 재시도는 비동기 교체 경로가 맡는다.
+      const retries = load.maxRetries;
+      load.maxRetries = 0;
+      load.image(R6_GROUND_KEY, BASE + terrainFile(biome, lightTheme, tier), { responseType: 'blob', timeout: 2000 });
+      load.maxRetries = retries;
       const padScale = high ? 2 : 1;
       load.spritesheet(R6_PAD_KEY, BASE + padFile(biome, lightTheme, tier), {
         frameWidth: r6Pad.size[0]! * padScale, frameHeight: r6Pad.size[1]! * padScale,
@@ -281,14 +338,20 @@ export class R6BattleAssets {
   private terrainTier(biome: MapBiome, lightTheme: boolean): TerrainTier {
     const meta = this.mapMeta;
     const has3x = Boolean(meta?.terrains?.[`${biome}-${lightTheme ? 'day' : 'dark'}`]?.['3x']);
-    return pickTerrainTier(this.terrainDemand, this.useHighSheets(), has3x);
+    const tier = pickTerrainTier(this.terrainDemand, this.useHighSheets(), has3x && this.maxTextureSize >= 3072);
+    return this.maxTextureSize < 2048 ? 1 : tier;
+  }
+
+  /** 첫 지형 요청이 실패해도 투영 좌표는 유지하고 다음 update에서 진짜 지형을 다시 받는다. */
+  retryMissingGround() {
+    this.currentTerrainSpec = 'missing';
   }
 
   /** 화면 밀도 변화로 현재 적재된 지형 단계와 요구 단계가 어긋났는지 반환한다. */
   terrainDensityChanged(): boolean {
-    if (!this.currentTerrainSpec) return false;
+    if (!this.currentTerrainSpec || performance.now() < this.terrainRetryAt) return false;
     const { currentBiome: biome, currentLight: light } = this;
-    return !this.currentTerrainSpec.endsWith(`:${this.terrainTier(biome, light)}x`)
+    return this.currentTerrainSpec !== terrainSpec(biome, light, this.terrainTier(biome, light))
       || this.currentPadSpec !== padSpecOf(biome, light, this.padTier(biome, light), this.mapMeta?.biomePads);
   }
 
@@ -355,6 +418,7 @@ export class R6BattleAssets {
             }
             return;
           }
+          this.terrainFailures = this.terrainRetryAt = 0;
           this.cancelPendingTerrainSwap = null;
           const prevKey = this.currentTerrainKey;
           const prevPadKey = this.currentPadKey;
@@ -379,6 +443,7 @@ export class R6BattleAssets {
         },
         () => {
           if (seq === this.terrainSwapSeq) {
+            this.terrainRetryAt = performance.now() + Math.min(8000, 500 * 2 ** this.terrainFailures++);
             this.pendingTerrainSpec = '';
             this.cancelPendingTerrainSwap = null;
           }
@@ -504,8 +569,11 @@ export class R6BattleAssets {
   private sheetDensity(id: string, spec: R6Sheet): SheetDensity {
     const demand = this.terrainDemand;
     const want: SheetDensity = demand > 0 ? (demand <= 1.15 ? 1 : demand <= 2.3 ? 2 : 3) : this.useHighSheets() ? 2 : 1;
-    if (want === 3 && spec.file3x && !this.failedTowerSheets.has(sheetKey(id, 3))) return 3;
-    if (want >= 2 && spec.file2x && !this.failedTowerSheets.has(sheetKey(id, 2))) return 2;
+    // 패커의 행·열 수. 구형 몸체는 한 줄, 3x 세트는 6열 2행이다.
+    const columns = id.endsWith('-bodies') ? (spec.file3x ? 6 : spec.count) : id.endsWith('-heads') ? 4 : 8;
+    const side = Math.max(columns * spec.width, Math.ceil(spec.count / columns) * spec.height);
+    if (want === 3 && side * 3 <= this.maxTextureSize && spec.file3x && !this.failedTowerSheets.has(sheetKey(id, 3))) return 3;
+    if (want >= 2 && side * 2 <= this.maxTextureSize && spec.file2x && !this.failedTowerSheets.has(sheetKey(id, 2))) return 2;
     return 1;
   }
 
@@ -617,9 +685,9 @@ export class R6BattleAssets {
   prepareWave(ctx: GameContext, state: RunState) {
     const { load, spine } = this.scene;
     const { manifest } = this;
-    if (!manifest || !spine || !ctx.balance.r6 || state.phase === 'GAME_OVER' || state.wave < 1) return;
+    if (!manifest || !ctx.balance.r6 || state.phase === 'GAME_OVER' || state.wave < 1) return;
     const refs: EnemyRef[] = state.battle
-      ? [...state.enemies, ...state.battle.spawnList]
+      ? [...state.enemies.filter(e => e.alive), ...state.battle.spawnList.slice(state.battle.spawnIndex)]
       : previewR6Wave(ctx.balance.r6.rules, ctx.map.id, state.config.seed, state.wave).map(m => ({ faction: m.species, entityId: m.id }));
     const before = this.requested.size;
     const active = new Set(refs.map(ref => ref.faction));
@@ -638,7 +706,7 @@ export class R6BattleAssets {
         entryKeys = { atlases: new Set(), rigs: new Set(), m3d: new Set() };
         this.speciesKeys.set(species, entryKeys);
       }
-      if (plans.get(species)?.skipSpine) continue;
+      if (!spine || plans.get(species)?.skipSpine) continue;
       const primaryAtlas = atlasKey(pack.atlas);
       entryKeys.atlases.add(primaryAtlas);
       this.queue(primaryAtlas, () => load.spineAtlas(primaryAtlas, BASE + manifest.atlases[pack.atlas]!));
@@ -661,7 +729,7 @@ export class R6BattleAssets {
       }
     }
     // 3D 프리렌더 몬스터: 이번 웨이브에 나오는 개체만, 화면 밀도에 맞는 아틀라스 한 벌을 싣는다.
-    // 서로 다른 개체의 고밀도 합이 VRAM 예산을 넘는 웨이브는 저밀도로 내린다.
+    // 이미 출현한 목록을 빼고 현재 남은 개체에만 VRAM을 배분한다.
     const counts = new Map<string, number>();
     for (const ref of refs) if (ref.entityId) counts.set(ref.entityId, (counts.get(ref.entityId) ?? 0) + 1);
     const waveMetas = new Map<string, { species: Species; meta: Monster3dMeta }>();
@@ -670,17 +738,110 @@ export class R6BattleAssets {
     }
     this.waveDensity = planWaveMonster3dDensity(this.monster3dDensity(), [...waveMetas].map(([id, { meta }]) => ({
       id, meta, count: counts.get(id) ?? 1, boss: id.includes('-boss-'),
-    })));
-    for (const [id, { species, meta }] of waveMetas) {
-      const density = monster3dSheetDensity(meta, this.waveDensity.get(id) ?? 'lo');
-      const sheet = meta[density] ?? meta.hi;
+    })), undefined, this.maxTextureSize);
+    // 종족이 매번 등장해도 개체·밀도는 달라진다. 지난 시트와 지연 응답을 웨이브 너머로 쌓지 않는다.
+    const wanted = new Set<string>();
+    for (const [id, density] of this.waveDensity) {
       const key = monster3dKey(id, density);
-      this.speciesKeys.get(species)?.m3d.add(key);
-      this.queue(key, () => load.atlas(key, BASE + sheet.image, BASE + sheet.atlas));
+      wanted.add(key);
+      this.retired.delete(key);
+      this.speciesKeys.get(waveMetas.get(id)!.species)?.m3d.add(key);
+      if (!this.scene.textures.exists(key) && !this.jobs.has(key)) {
+        this.jobs.set(key, { id, density, retries: 0, retryAt: 0 });
+      }
+    }
+    for (const keys of this.speciesKeys.values()) {
+      for (const key of keys.m3d) {
+        if (wanted.has(key)) continue;
+        keys.m3d.delete(key);
+        this.jobs.get(key)?.pending?.abort();
+        this.jobs.delete(key);
+        this.retired.add(key);
+      }
     }
     if (this.requested.size === before) return;
     load.once('complete', () => this.revision++);
     if (!load.isLoading()) load.start();
+  }
+
+  /** 다음 장면으로 넘어가거나 종족이 퇴출된 뒤에는 늦은 응답을 등록하지 않는다. */
+  shutdown() {
+    this.cancelPendingTerrainSwap?.();
+    for (const job of this.jobs.values()) job.pending?.abort();
+    this.jobs.clear();
+  }
+
+  private async fetchModel(job: ModelJob) {
+    const sheet = monster3dMeta(job.id)![job.density]!;
+    const controller = new AbortController();
+    job.pending = controller;
+    const timer = setTimeout(() => controller.abort(), 10000);
+    const read = async (path: string) => {
+      const response = await fetch(BASE + path, { signal: controller.signal });
+      if (!response.ok) throw Error(path);
+      return response;
+    };
+    try {
+      const [blob, atlas] = await Promise.all([
+        read(sheet.image).then(r => r.blob()),
+        read(sheet.atlas).then(r => r.json() as Promise<ModelAtlas>),
+      ]);
+      if (!atlas.frames?.['walk.s.0']) throw Error(sheet.atlas);
+      const url = URL.createObjectURL(blob);
+      try {
+        const image = await loadAsyncImage(url);
+        if (!controller.signal.aborted) job.ready = { image, atlas };
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } catch {
+      controller.abort();
+      // 낮은 밀도부터 다시 시도한다. 최저 밀도도 끊겼으면 표시 중인 대역을 유지하고 간격을 늘린다.
+      if (job.density !== 'lo') job.density = 'lo';
+      else job.retryAt = performance.now() + Math.min(10000, 500 * 2 ** job.retries++);
+    } finally {
+      clearTimeout(timer);
+      delete job.pending;
+    }
+  }
+
+  /** 디코딩까지 최대 네 장만 병렬로 준비하고, WebGL 업로드는 update당 한 장만 허용한다. */
+  updateModels(inUse: (key: string) => boolean) {
+    for (const key of this.retired) {
+      if (inUse(key)) continue;
+      if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
+      this.retired.delete(key);
+    }
+    if (!this.jobs.size || (this.scene.renderer as Phaser.Renderer.WebGL.WebGLRenderer).contextLost) return;
+    const { textures } = this.scene;
+    let busy = 0;
+    let uploaded = false;
+    for (const [key, job] of this.jobs) {
+      if (job.ready && !uploaded) {
+        const { image, atlas } = job.ready;
+        const actual = monster3dKey(job.id, job.density);
+        this.retired.delete(actual);
+        if (!textures.exists(actual)) {
+          const fitted = fitModelAtlas(image, atlas, this.maxTextureSize);
+          const source = fitted === image ? image : textures.create(actual, fitted)!;
+          textures.addAtlas(actual, source, atlas);
+        }
+        if (key !== actual) {
+          for (const keys of this.speciesKeys.values()) {
+            if (keys.m3d.delete(key)) keys.m3d.add(actual);
+          }
+        }
+        this.jobs.delete(key);
+        this.revision++;
+        uploaded = true;
+      } else if (job.pending || job.ready) busy++;
+    }
+    for (const job of this.jobs.values()) {
+      if (busy >= MODEL_PIPELINE_SIZE) break;
+      if (job.pending || job.ready || performance.now() < job.retryAt) continue;
+      busy++;
+      void this.fetchModel(job);
+    }
   }
 
   /** 최근 사용하지 않은 미활성 종족 아틀라스·리그 캐시를 LRU 순으로 회수한다(활성·로딩 중 종족 보호). */
@@ -721,7 +882,8 @@ export class R6BattleAssets {
           }
         }
         for (const mKey of keys.m3d) {
-          this.requested.delete(mKey);
+          this.jobs.get(mKey)?.pending?.abort();
+          this.jobs.delete(mKey);
           if (this.scene.textures?.exists?.(mKey)) this.scene.textures.remove(mKey);
         }
         for (const rKey of keys.rigs) {
@@ -763,7 +925,10 @@ export class R6BattleAssets {
     for (const d of MONSTER3D_FALLBACK[want]) {
       const sheet = meta[d];
       const key = monster3dKey(enemy.entityId, d);
-      if (sheet && this.scene.textures.exists(key)) return { key, meta, texelPerWorld: sheet.texelPerWorld, scale };
+      if (sheet && !this.retired.has(key) && this.scene.textures.exists(key)) {
+        const fit = Math.min(1, this.maxTextureSize / Math.max(...sheet.pixels));
+        return { key, meta, texelPerWorld: sheet.texelPerWorld * fit, scale };
+      }
     }
     return null;
   }

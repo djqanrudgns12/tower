@@ -82,6 +82,24 @@ export class BattleScene extends Phaser.Scene {
   }
 
   create() {
+    // 첫 지형이 끊겨도 같은 투영 좌표계에서 길·설치대·적을 표시해야 복구 뒤 자리가 안 바뀐다.
+    if (this.r6Assets && this.bridge.controller.ctx.map.id === 'garden_u' && !this.textures.exists(R6_GROUND_KEY)) {
+      const ground = this.textures.createCanvas(R6_GROUND_KEY, r6Overview.width, r6Overview.height)!;
+      const pen = ground.context;
+      pen.fillStyle = this.bridge.lightTheme ? '#667f58' : '#303f48';
+      pen.fillRect(0, 0, r6Overview.width, r6Overview.height);
+      pen.strokeStyle = this.bridge.lightTheme ? '#c7ac7b' : '#736557';
+      pen.lineWidth = CELL_PX * R6_MAP_SCALE * 0.8;
+      pen.lineJoin = pen.lineCap = 'round';
+      pen.beginPath();
+      for (const [x, y] of this.bridge.controller.ctx.map.pathCells) {
+        const p = projectField((x + 0.5) * CELL_PX, (y + 0.5) * CELL_PX);
+        pen.lineTo(p.x - r6Overview.x, p.y - r6Overview.y);
+      }
+      pen.stroke();
+      ground.refresh();
+      this.r6Assets.retryMissingGround();
+    }
     const c: LayerContext = {
       scene: this, bridge: this.bridge,
       projected: Boolean(this.r6Assets && this.bridge.controller.ctx.map.id === 'garden_u' && this.textures.exists(R6_GROUND_KEY)),
@@ -98,16 +116,21 @@ export class BattleScene extends Phaser.Scene {
     this.effects = new EffectLayer(c, Boolean(this.r6Assets));
     this.towerLayer = new TowerLayer(c, this.r6Assets, this.effects.combatVfx);
     if (!this.r6Assets || c.projected) this.ambient = new AmbientLayer(c);
-    this.r6Assets?.prepareWave(this.bridge.controller.ctx, this.bridge.controller.state);
-    this.warmTowerStages();
     this.miniFrame = this.add.graphics().setDepth(DEPTH.ui + 1);
     this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H).setRoundPixels(false);
     this.cameras.main.ignore(this.miniFrame);
     this.inputLayer.listen();
     this.offEvents = this.bridge.controller.onEvents(this.onEvents);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.offEvents?.());
-    this.events.once(Phaser.Scenes.Events.DESTROY, () => this.offEvents?.());
+    const cleanup = () => {
+      this.offEvents?.();
+      this.r6Assets?.shutdown();
+      this.events.off(Phaser.Scenes.Events.DESTROY, cleanup);
+    };
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanup);
+    this.events.once(Phaser.Scenes.Events.DESTROY, cleanup);
     this.resizeToHost();
+    this.r6Assets?.prepareWave(this.bridge.controller.ctx, this.bridge.controller.state);
+    this.warmTowerStages();
     this.ground.applyMood(true);
   }
 
@@ -278,6 +301,7 @@ export class BattleScene extends Phaser.Scene {
     }
     const s = controller.state;
     const alpha = controller.alpha;
+    this.r6Assets?.updateModels(this.enemyLayer.usesModel);
     this.enemyLayer.advance(s);
     this.enemyLayer.sync(s, time, alpha, delta);
     const ambientTint = this.r6Assets

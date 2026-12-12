@@ -136,6 +136,16 @@ describe('3D 몬스터 VRAM 예산·초상화', () => {
     expect(planWaveMonster3dDensity('hi', []).size).toBe(0);
   });
 
+  it('GPU 한도는 너비·높이를 모두 검사하고 중밀도가 없는 시트도 안전하게 내린다', () => {
+    const meta = { hi: { pixels: [2000, 3000] }, md: { pixels: [2048, 1700] }, lo: { pixels: [1200, 1000] } } as never;
+    const entries = [
+      { id: 'tall', meta, count: 1, boss: false },
+      { id: 'wide', meta: sheet(3000, 2000), count: 1, boss: false },
+    ];
+    expect(Object.fromEntries(planWaveMonster3dDensity('hi', entries, MONSTER3D_HI_BUDGET, 2048)))
+      .toEqual({ tall: 'md', wide: 'lo' });
+  });
+
   it('표시 키 상한: 1.15칸까지 그대로, 그 위는 절반, 1.5칸에서 멈춤(대장은 따로)', () => {
     expect(monster3dDisplayScale(50, 1, false)).toBe(1);
     expect(monster3dDisplayScale(50, 1.4, false) * 50).toBeCloseTo(65);

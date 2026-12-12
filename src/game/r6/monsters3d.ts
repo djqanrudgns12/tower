@@ -150,6 +150,7 @@ export function planWaveMonster3dDensity(
   base: Monster3dDensity,
   entries: ReadonlyArray<WaveMonster3dEntry>,
   budget = MONSTER3D_HI_BUDGET,
+  maxTextureSize = Infinity,
 ): Map<string, Monster3dDensity> {
   const plan = new Map<string, Monster3dDensity>();
   let total = entries.reduce((sum, e) => sum + monster3dVram(e.meta, 'lo'), 0);
@@ -159,7 +160,8 @@ export function planWaveMonster3dDensity(
   for (const e of order) {
     const tries: Monster3dDensity[] = base === 'hi' ? ['hi', 'md'] : base === 'md' ? ['md'] : [];
     const fit = tries.map(d => monster3dSheetDensity(e.meta, d))
-      .find(d => total + monster3dVram(e.meta, d) - lo(e.meta) <= budget);
+      .find(d => e.meta[d]!.pixels.every(side => side <= maxTextureSize)
+        && total + monster3dVram(e.meta, d) - lo(e.meta) <= budget);
     if (fit) total += monster3dVram(e.meta, fit) - lo(e.meta);
     plan.set(e.id, fit ?? 'lo');
   }

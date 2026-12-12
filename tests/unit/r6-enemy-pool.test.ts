@@ -397,7 +397,7 @@ describe('R6 SpineRigPool·통합 낙하 루프·뷰포트 컬링·아틀라스 
 
     // 순서대로 elf → human → machine → stone 로드
     for (const sp of ['elf', 'human', 'machine', 'stone'] as const) {
-      fakeState.enemies = [{ id: 1, faction: sp, kind: 'walker', hp: 10, maxHp: 10 } as unknown as RunState['enemies'][number]];
+      fakeState.enemies = [{ id: 1, faction: sp, kind: 'walker', alive: true, hp: 10, maxHp: 10 } as unknown as RunState['enemies'][number]];
       fakeState.battle = { spawnList: [] } as unknown as RunState['battle'];
       assets.prepareWave(ctx, fakeState);
     }
@@ -413,7 +413,7 @@ describe('R6 SpineRigPool·통합 낙하 루프·뷰포트 컬링·아틀라스 
 
     // 회수된 elf가 다시 등장하면 requested가 비워져 재로드를 큐에 올린다
     loadedAtlases.length = 0;
-    fakeState.enemies = [{ id: 2, faction: 'elf', kind: 'walker', hp: 10, maxHp: 10 } as unknown as RunState['enemies'][number]];
+    fakeState.enemies = [{ id: 2, faction: 'elf', kind: 'walker', alive: true, hp: 10, maxHp: 10 } as unknown as RunState['enemies'][number]];
     assets.prepareWave(ctx, fakeState);
     expect(loadedAtlases).toContain('r6.atlas.elf');
 
@@ -421,5 +421,21 @@ describe('R6 SpineRigPool·통합 낙하 루프·뷰포트 컬링·아틀라스 
     const protectedEvict = assets.evictUnusedSpecies(new Set<Species>(['elf', 'stone']), 1);
     expect(protectedEvict).not.toContain('elf');
     expect(protectedEvict).not.toContain('stone');
+
+    // 같은 종족 안에서 바뀐 시트는 쓰러짐이 끝난 뒤 해제하고, 종족 퇴출 때는 남은 시트도 해제한다.
+    const old = 'r6.m3d.elf-infantry-t1.lo', current = 'r6.m3d.elf-runner-t2.lo';
+    existingTextures.add(old);
+    existingTextures.add(current);
+    fakeState.enemies[0]!.entityId = 'elf-infantry-t1';
+    assets.prepareWave(ctx, fakeState);
+    fakeState.enemies[0]!.entityId = 'elf-runner-t2';
+    assets.prepareWave(ctx, fakeState);
+    assets.updateModels(key => key === old);
+    expect(existingTextures.has(old)).toBe(true);
+    assets.updateModels(() => false);
+    expect(existingTextures.has(old)).toBe(false);
+    expect(existingTextures.has(current)).toBe(true);
+    assets.evictUnusedSpecies(new Set(), 0);
+    expect(existingTextures.has(current)).toBe(false);
   });
 });

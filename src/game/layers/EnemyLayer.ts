@@ -443,6 +443,12 @@ export class EnemyLayer {
     for (const i of intros) this.pendingIntros.set(i.enemyId, i);
   }
 
+  /** 퇴출 후보도 마지막 보행·쓰러짐 프레임이 끝날 때까지 텍스처를 붙든다. */
+  readonly usesModel = (key: string): boolean => {
+    for (const v of this.enemies.values()) if (v.m3d?.sprite.texture.key === key) return true;
+    return this.fallingModels.some(f => f.sprite.texture.key === key);
+  };
+
   /** 지금 그려진 적 그림의 위치(화상 연기 등). 없으면 null. */
   spriteAt(enemyId: number): { x: number; y: number } | null {
     const v = this.enemies.get(enemyId);
