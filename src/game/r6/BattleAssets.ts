@@ -10,6 +10,7 @@ import machine from './monsters/machine.json';
 import stone from './monsters/stone.json';
 import { biomeForGrade, type MapBiome } from './mapPhase';
 import { r6Pad } from './mapProjection';
+import { monster3dKey, monster3dMeta, pickMonster3dDensity, type Monster3dDensity, type Monster3dMeta } from './monsters3d';
 import { monsterPackSchema, r6ManifestSchema, r6TowerPackSchema, towerPackPath, type R6Manifest, type R6Sheet } from './manifest';
 
 const BASE = 'assets/r6/';
@@ -147,7 +148,7 @@ type SpeciesPack = NonNullable<R6Manifest['species'][Species]>;
 const catalogs = { elf, human, insect, machine, stone };
 const monsterPacks = new Map(SPECIES.map(species => [species, monsterPackSchema.parse(catalogs[species])]));
 
-type EnemyRef = { faction?: string };
+type EnemyRef = { faction?: string; entityId?: string | undefined };
 
 export class R6BattleAssets {
   manifest: R6Manifest | null = null;
@@ -160,7 +161,7 @@ export class R6BattleAssets {
   private readonly sheetLastUsed = new Map<string, number>();
   private readonly sheetVramBytes = new Map<string, number>();
   private readonly speciesOrder = new Map<Species, number>();
-  private readonly speciesKeys = new Map<Species, { atlases: Set<string>; rigs: Set<string> }>();
+  private readonly speciesKeys = new Map<Species, { atlases: Set<string>; rigs: Set<string>; m3d: Set<string> }>();
   private speciesTouchSeq = 0;
   private lastKeepNowMs = 0;
   private currentTerrainKey = R6_GROUND_KEY;
@@ -583,7 +584,7 @@ export class R6BattleAssets {
     if (!manifest || !spine || !ctx.balance.r6 || state.phase === 'GAME_OVER' || state.wave < 1) return;
     const refs: EnemyRef[] = state.battle
       ? [...state.enemies, ...state.battle.spawnList]
-      : previewR6Wave(ctx.balance.r6.rules, ctx.map.id, state.config.seed, state.wave).map(m => ({ faction: m.species }));
+      : previewR6Wave(ctx.balance.r6.rules, ctx.map.id, state.config.seed, state.wave).map(m => ({ faction: m.species, entityId: m.id }));
     const before = this.requested.size;
     const active = new Set(refs.map(ref => ref.faction));
     for (const species of SPECIES) {
@@ -593,7 +594,7 @@ export class R6BattleAssets {
       this.speciesOrder.set(species, ++this.speciesTouchSeq);
       let entryKeys = this.speciesKeys.get(species);
       if (!entryKeys) {
-        entryKeys = { atlases: new Set(), rigs: new Set() };
+        entryKeys = { atlases: new Set(), rigs: new Set(), m3d: new Set() };
         this.speciesKeys.set(species, entryKeys);
       }
       const primaryAtlas = atlasKey(pack.atlas);
@@ -616,6 +617,16 @@ export class R6BattleAssets {
         entryKeys.rigs.add(rk);
         this.queue(rk, () => load.spineSkeleton(rk, BASE + manifest.rigs[child.rig]!.file));
       }
+    }
+    // 3D 프리렌더 몬스터: 이번 웨이브에 나오는 개체만, 화면 밀도에 맞는 아틀라스 한 벌을 싣는다.
+    const density = this.monster3dDensity();
+    for (const ref of refs) {
+      const meta = monster3dMeta(ref.entityId);
+      const species = SPECIES.find(sp => sp === ref.faction);
+      if (!meta || !species || !ref.entityId) continue;
+      const key = monster3dKey(ref.entityId, density);
+      this.speciesKeys.get(species)?.m3d.add(key);
+      this.queue(key, () => load.atlas(key, BASE + meta[density].image, BASE + meta[density].atlas));
     }
     if (this.requested.size === before) return;
     load.once('complete', () => this.revision++);
@@ -659,6 +670,10 @@ export class R6BattleAssets {
             }
           }
         }
+        for (const mKey of keys.m3d) {
+          this.requested.delete(mKey);
+          if (this.scene.textures?.exists?.(mKey)) this.scene.textures.remove(mKey);
+        }
         for (const rKey of keys.rigs) {
           if (usedElsewhere('rigs', rKey)) continue;
           this.requested.delete(rKey);
@@ -673,6 +688,30 @@ export class R6BattleAssets {
       evicted.push(sp);
     }
     return evicted;
+  }
+
+  private monster3dDensity(): Monster3dDensity {
+    return pickMonster3dDensity(this.terrainDemand, this.useHighSheets());
+  }
+
+  /** 이 적이 3D 프리렌더 몬스터로 그려질 개체인지(아직 못 실었어도). */
+  hasModel3d(enemy: Enemy): boolean {
+    return monster3dMeta(enemy.entityId) !== null;
+  }
+
+  /** 실린 3D 아틀라스(원하는 밀도 → 다른 밀도 순). 아직 없으면 null. */
+  enemyModel3d(enemy: Enemy): { key: string; meta: Monster3dMeta; texelPerWorld: number; scale: number } | null {
+    const meta = monster3dMeta(enemy.entityId);
+    if (!meta || !enemy.entityId) return null;
+    const species = SPECIES.find(id => id === enemy.faction);
+    // 크기 배율은 Spine과 같은 종족 표(계급이 오를수록 크다)를 따른다.
+    const scale = (species && monsterPacks.get(species)?.entities[enemy.entityId]?.scale) || 1;
+    const want = this.monster3dDensity();
+    for (const d of want === 'hi' ? (['hi', 'lo'] as const) : (['lo', 'hi'] as const)) {
+      const key = monster3dKey(enemy.entityId, d);
+      if (this.scene.textures.exists(key)) return { key, meta, texelPerWorld: meta[d].texelPerWorld, scale };
+    }
+    return null;
   }
 
   enemyArt(enemy: Enemy) {

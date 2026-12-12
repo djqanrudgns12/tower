@@ -1,0 +1,102 @@
+import { z } from 'zod';
+import raw from './monsters3d.json';
+
+/**
+ * 3D 프리렌더 몬스터(tools/r6/monsters3d): 맵·타워와 같은 카메라·툰 셰이더로 그린 보행·피격·쓰러짐 시트.
+ * 개체마다 고밀도(4 texel/world)와 저밀도(2) 아틀라스가 있고, 화면 밀도(물리 px/world)로 고른다.
+ * 걷기 프레임은 시간 대신 길 위 이동 거리로 고른다(보폭 동기) — 발이 땅에서 미끄러지지 않는다.
+ */
+
+const density = z.object({
+  texelPerWorld: z.number().positive(),
+  image: z.string().regex(/^monsters3d\/[a-z]+\/[a-z0-9-]+@\d+\.webp$/),
+  atlas: z.string().regex(/^monsters3d\/[a-z]+\/[a-z0-9-]+@\d+\.json$/),
+  bytes: z.number().int().positive(),
+  pixels: z.tuple([z.number().int().positive(), z.number().int().positive()]),
+  hash: z.string().regex(/^[0-9a-f]{16}$/),
+});
+
+const DIRS = ['e', 's', 'w', 'n'] as const;
+export type Monster3dDir = (typeof DIRS)[number];
+
+const entity = z.object({
+  archetype: z.string(),
+  strideCells: z.number().positive(),
+  fps: z.number().positive(),
+  frames: z.object({ walk: z.number().int().positive(), hit: z.number().int().positive(), fall: z.number().int().positive() }),
+  dirs: z.array(z.enum(DIRS)).length(4),
+  origin: z.object({ move: z.tuple([z.number(), z.number()]), fall: z.tuple([z.number(), z.number()]) }),
+  /** 발밑에서 머리끝까지(world px, 크기 배율 1 기준). */
+  bodyHeight: z.number().positive(),
+  bodyHalfWidth: z.number().positive(),
+  hi: density,
+  lo: density,
+});
+
+export type Monster3dMeta = z.infer<typeof entity>;
+export type Monster3dDensity = 'hi' | 'lo';
+
+const index = z.object({ version: z.literal(1), entities: z.record(z.string(), entity) });
+const MONSTERS3D = index.parse(raw).entities;
+
+export function monster3dMeta(entityId: string | undefined): Monster3dMeta | null {
+  return (entityId && MONSTERS3D[entityId]) || null;
+}
+
+export function monster3dKey(entityId: string, d: Monster3dDensity): string {
+  return `r6.m3d.${entityId}.${d}`;
+}
+
+/**
+ * 화면 밀도로 아틀라스를 고른다. 저밀도(2 texel/world)를 2.3배 넘게 키워 그리면 흐려지므로 그 위는 고밀도.
+ * 밀도를 아직 모르면(0) 고해상도 화면 여부로 정한다.
+ */
+export function pickMonster3dDensity(demand: number, high: boolean): Monster3dDensity {
+  if (!(demand > 0)) return high ? 'hi' : 'lo';
+  return demand > 2.3 ? 'hi' : 'lo';
+}
+
+/**
+ * 격자 진행 방향 → 그림 방향. 대각에서 깜박이지 않게 지금 방향을 15% 더 붙든다.
+ * 격자 +x는 동(e), +y는 남(s, 화면 아래).
+ */
+export function monster3dDir(dx: number, dy: number, current: Monster3dDir | null): Monster3dDir {
+  const ax = Math.abs(dx), ay = Math.abs(dy);
+  if (ax < 1e-6 && ay < 1e-6) return current ?? 's';
+  const horizontal: Monster3dDir = dx >= 0 ? 'e' : 'w';
+  const vertical: Monster3dDir = dy >= 0 ? 's' : 'n';
+  if (current === horizontal && ax * 1.15 >= ay) return horizontal;
+  if (current === vertical && ay * 1.15 >= ax) return vertical;
+  return ax >= ay ? horizontal : vertical;
+}
+
+/** 보폭 동기 걷기 프레임: 길 위 이동 칸 ÷ (보폭 × 크기 배율). phase(0~1)로 개체마다 발 위상을 다르게 한다. */
+export function monster3dWalkFrame(progressMilli: number, meta: Pick<Monster3dMeta, 'strideCells' | 'frames'>, scale: number, phase: number): number {
+  const cycles = progressMilli / 1000 / (meta.strideCells * Math.max(0.1, scale)) + phase;
+  const t = cycles - Math.floor(cycles);
+  return Math.min(meta.frames.walk - 1, Math.floor(t * meta.frames.walk));
+}
+
+/** 경과 시간(ms) → 한 번 재생 동작의 프레임. 끝나면 null. */
+export function monster3dOnceFrame(elapsedMs: number, frames: number, fps: number, hold = false): number | null {
+  if (elapsedMs < 0) return 0;
+  const f = Math.floor((elapsedMs / 1000) * fps);
+  if (f < frames) return f;
+  return hold ? frames - 1 : null;
+}
+
+/** 피격 찌그러짐: 맞는 순간 납작(가로 +7%, 세로 -9%)했다가 160ms 안에 살짝 넘쳐 돌아온다. */
+export function monster3dHitSquash(elapsedMs: number): { sx: number; sy: number } {
+  if (elapsedMs < 0 || elapsedMs >= 160) return { sx: 1, sy: 1 };
+  const t = elapsedMs / 160;
+  const k = Math.cos(t * Math.PI * 1.5) * (1 - t);
+  return { sx: 1 + 0.07 * k, sy: 1 - 0.09 * k };
+}
+
+export function monster3dFrameName(anim: 'walk' | 'hit' | 'fall', dir: Monster3dDir, frame: number): string {
+  return `${anim}.${dir}.${frame}`;
+}
+
+export function monster3dEntities(): readonly string[] {
+  return Object.keys(MONSTERS3D);
+}

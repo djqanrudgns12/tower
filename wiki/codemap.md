@@ -28,12 +28,12 @@ generated_by: tools/wiki/gen.mjs
 | `src/content` | 4 | 542 | 학년별 문제은행 지연 로더·의미 검사·철회 목록 적용 |
 | `src/application` | 13 | 2,164 | RunController(유일한 상태 작성자)·세션·로비·NEIS·QA 장면 상태 |
 | `src/persistence` | 6 | 1,775 | IndexedDB 로컬 기록·오답 노트·기기 인증·서버 동기화 큐 |
-| `src/game` | 31 | 9,259 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
+| `src/game` | 31 | 9,533 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
 | `src/ui` | 90 | 18,272 | React 19 화면(홈·새 게임·전투 HUD/카드·오답 노트·설명서·결과) 및 오디오 |
 | `server/src` | 15 | 1,891 | Cloudflare Workers + D1 기기 발급·판 재채점·통합 랭킹·일일 정리 서버 |
 | `tools/content & orchestrate` | 20 | 4,980 | 공개 은행 컴파일러·학년 띠 공유·CR-1000 다중 모델 공동검수 및 commit-lock |
 | `tools/sim, qa & assets` | 14 | 3,542 | 밸런스 봇 시뮬레이터·관문 평가기·성능/장면 QA·WebP 알파 보존 변환기 |
-| `tests/unit & e2e` | 165 | 29,099 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
+| `tests/unit & e2e` | 166 | 29,133 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
 
 ## 3. 영역별 대표 진입 모듈
 
@@ -101,10 +101,10 @@ generated_by: tools/wiki/gen.mjs
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
 | [src/game/r6/CombatVfx.ts](../src/game/r6/CombatVfx.ts) | 1170 | `VFX_POOL_SIZE`, `VFX_FRAMES`, `VfxFrame`, `IndexPool`, `ensureVfxAtlas` | - |
-| [src/game/layers/EnemyLayer.ts](../src/game/layers/EnemyLayer.ts) | 988 | `EnemyLayer` | - |
+| [src/game/layers/EnemyLayer.ts](../src/game/layers/EnemyLayer.ts) | 1143 | `EnemyLayer` | - |
+| [src/game/r6/BattleAssets.ts](../src/game/r6/BattleAssets.ts) | 763 | `R6_GROUND_KEY`, `R6_PAD_KEY`, `R6_GATE_BACK_KEY`, `R6_GATE_FRONT_KEY`, `R6_AURA_KEY` | - |
 | [src/game/r6/TowerPlayback.ts](../src/game/r6/TowerPlayback.ts) | 699 | `TOWER_TURN_PROFILES`, `wrapAngle`, `bearingAngleOf`, `directionAngle`, `stepTowerAngle` | - |
 | [src/game/layers/GroundLayer.ts](../src/game/layers/GroundLayer.ts) | 661 | `GroundLayer` | - |
-| [src/game/r6/BattleAssets.ts](../src/game/r6/BattleAssets.ts) | 657 | `R6_GROUND_KEY`, `R6_PAD_KEY`, `R6_GATE_BACK_KEY`, `R6_GATE_FRONT_KEY`, `R6_AURA_KEY` | - |
 | [src/game/layers/EffectLayer.ts](../src/game/layers/EffectLayer.ts) | 537 | `EffectLayer` | - |
 | [src/game/layers/TowerLayer.ts](../src/game/layers/TowerLayer.ts) | 494 | `TowerLayer` | - |
 | [src/game/r6/enemyDisplay.ts](../src/game/r6/enemyDisplay.ts) | 468 | `OutlineStyle`, `r6OutlineStyle`, `r6EnemyStridePx`, `r6WalkTimeScale`, `TurnStepResult` | - |

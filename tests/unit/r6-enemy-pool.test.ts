@@ -192,6 +192,9 @@ function makeTestHarness(species: Species, entityId: EntityId) {
   const assets = {
     revision: 1,
     mapMeta: null,
+    // 이 시험은 Spine 경로를 본다: 3D 프리렌더 시트는 없다고 둔다.
+    hasModel3d: () => false,
+    enemyModel3d: () => null,
     enemyArt: (enemy: { faction: string; entityId?: string }) => ({
       data: `r6.rig.${enemy.faction}-infantry`,
       atlas: `r6.atlas.${enemy.faction}`,
