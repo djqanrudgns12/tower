@@ -214,6 +214,81 @@ test('6종 타워가 실제 전투 사건에서 서로 다른 공격 효과를 �
   expect(shake).toEqual({ reduced: false, full: true });
 });
 
+test('3D 플립북이 착탄·처치에 쓰이고 흔들림과 보상 표찰이 절제 규칙을 지킨다', async ({ page }) => {
+  await openBattle(page, false);
+  await expect.poll(() => page.evaluate(() => {
+    const scene = window.qaVfx.game.scene.getScene('battle') as BattleScene;
+    return scene['effects'].combatVfx?.flipbookReady ?? false;
+  }), { timeout: 20_000 }).toBe(true);
+  const reading = await page.evaluate(async () => {
+    const { game, controller, bridge, state, events, near, begin } = window.qaVfx;
+    const scene = game.scene.getScene('battle') as BattleScene;
+    const vfx = scene['effects'].combatVfx!;
+    controller.renderQuality['level'] = 0;
+    const frame = () => new Promise<void>(resolve => game.events.once('postrender', () => resolve()));
+    const flips = () => scene.children.list
+      .filter(o => (o as Phaser.GameObjects.Image).texture?.key?.startsWith('r6.vfx3d') && (o as Phaser.GameObjects.Image).visible)
+      .map(o => String((o as Phaser.GameObjects.Image).frame.name).split('.')[0]!);
+    // 곡사 착탄: 불덩이 플립북이 뜬다.
+    const mortar = state.towers.find(t => String(t.type) === 'mortar')!;
+    near(mortar.id);
+    begin(mortar.id);
+    for (let i = 0; i < 400 && !events.some(e => e.type === 'areaImpact'); i++) controller['step']();
+    await frame();
+    const impact = flips();
+    // 흔들림: 대장 처치 3 CSS px(가로)로 시작해 120ms 안에 끝나고, 화질 1단계·움직임 줄이기에서는 없다.
+    const cam = scene.cameras.main;
+    cam.shakeEffect.reset();
+    vfx.punch('boss');
+    const bossPx = cam.shakeEffect.intensity.x * cam.width * cam.zoom * cam.zoom * scene.scale.zoom;
+    const bossRunning = cam.shakeEffect.isRunning;
+    const bossMs = cam.shakeEffect.duration;
+    cam.shakeEffect.reset();
+    controller.renderQuality['level'] = 1;
+    vfx.punch('boss');
+    const lowQuality = cam.shakeEffect.isRunning;
+    controller.renderQuality['level'] = 0;
+    bridge.update({ reducedMotion: true });
+    vfx.punch('boss');
+    const reduced = cam.shakeEffect.isRunning;
+    bridge.update({ reducedMotion: false });
+    // 처치: 먼지 덩이 + 어두운 상자 없는 동전 표찰.
+    const enemy = state.enemies.find(e => e.kind !== 'boss')!;
+    scene['onEvents']([{ type: 'kill', enemyId: enemy.id, kind: enemy.kind, elite: false, x: mortar.x + 1000, y: mortar.y + 1000, gold: 2, pt: 1 } as DomainEvent]);
+    await frame();
+    const kill = flips();
+    await new Promise(resolve => setTimeout(resolve, 320));
+    await frame();
+    const landed = flips();
+    const callouts = scene['effects'].callouts.list.filter(o => (o as Phaser.GameObjects.Container).visible) as Phaser.GameObjects.Container[];
+    const box = callouts.at(-1);
+    const texts = (box?.list ?? []).filter(o => o.type === 'Text') as Phaser.GameObjects.Text[];
+    const cssPerWorld = cam.zoom * scene.scale.zoom;
+    return {
+      impact, kill, landed, bossPx, bossRunning, bossMs, lowQuality, reduced,
+      callout: {
+        kinds: (box?.list ?? []).map(o => o.type),
+        coin: (box?.list ?? []).some(o => (o as Phaser.GameObjects.Image).texture?.key === 'r6.reward.coin'),
+        texts: texts.map(t => t.text),
+        backgrounds: texts.map(t => t.style.backgroundColor ?? null),
+        minCssPx: Math.min(...texts.map(t => Number.parseFloat(String(t.style.fontSize)) * cssPerWorld)),
+      },
+    };
+  });
+  expect(reading.impact).toContain('explosion');
+  expect(reading.bossRunning).toBe(true);
+  expect(reading.bossPx).toBeCloseTo(3, 1);
+  expect(reading.bossMs).toBeLessThanOrEqual(120);
+  expect(reading.lowQuality).toBe(false);
+  expect(reading.reduced).toBe(false);
+  expect([...reading.kill, ...reading.landed]).toContain('dust');
+  expect(reading.callout.coin).toBe(true);
+  expect(reading.callout.kinds).not.toContain('Graphics');
+  expect(reading.callout.texts).toEqual(['+2', '+1점']);
+  expect(reading.callout.backgrounds.every(b => !b)).toBe(true);
+  expect(reading.callout.minCssPx).toBeGreaterThanOrEqual(13);
+});
+
 test('정답을 채점하면 문제판에 300ms 앰버 테두리가 붙는다', async ({ page }) => {
   await page.route(/\/\?qaRun=1$/, async route => {
     const response = await route.fetch();

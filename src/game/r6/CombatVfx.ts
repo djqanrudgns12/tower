@@ -2,27 +2,60 @@ import type Phaser from 'phaser';
 import type { DomainEvent } from '../../domain/events';
 import type { RunState } from '../../domain/types';
 import { auraReaches, towerStats } from '../../domain/towers';
-import { CELL_PX } from '../assets';
+import { CELL_PX, WORLD_H } from '../assets';
 import { isColorblind } from '../bridge';
 import { DEPTH, fieldPosition, toWorld, type LayerContext } from '../layers/shared';
-import { R6_VFX_ATLAS_KEY } from './BattleAssets';
+import { R6_VFX3D_KEYS, R6_VFX_ATLAS_KEY } from './BattleAssets';
 import { r6BattlePalette, type R6BattlePalette } from './manifest';
 import { R6_MAP_SCALE, R6_MAP_SQUASH } from './mapProjection';
 import {
+  explosionSize,
+  flipAlpha,
+  flipFrameAt,
   fragmentCount,
+  HEAVY_HIT_FLASH_MS,
+  IMPACT_SHAKE_MS,
+  impactShakePx,
+  killDustSize,
   MORTAR_SCORCH_MS,
+  MORTAR_SHAKE_GAP_MS,
   prismDelay,
   railLanes,
+  shakeDecay,
+  shakeIntensity,
   speciesKillTint,
+  VFX3D_EFFECTS,
+  VFX3D_ORDER,
+  VFX3D_TEXEL,
   vfxGraphicsBudget,
   vfxParticleCap,
   weaponStageScale,
+  type Vfx3dEffect,
 } from './vfxTiming';
 
 type Graphics = Phaser.GameObjects.Graphics;
 type Point = { x: number; y: number };
 type Strike = Extract<DomainEvent, { type: 'strike' }>;
 type Impact = Extract<DomainEvent, { type: 'areaImpact' }>;
+type MuzzleLookup = (towerId: number, out: { x: number; y: number }, barrelIndex?: number) => boolean;
+
+/** 3D 플립북 한 장 띄우기 선택값. size는 렌더 크기 대비 배수, rot는 화면 회전(rad), delay는 시작 지연(ms). */
+interface FlipOpts {
+  ms?: number;
+  delay?: number;
+  rot?: number;
+  vx?: number;
+  vy?: number;
+  gravity?: number;
+  grow?: number;
+  tint?: number;
+  alpha?: number;
+  additive?: boolean;
+  depth?: number;
+}
+
+/** 곡사 발사 포구 섬광 대기: 타워 층이 포신 방향을 바꾼 다음 프레임(sync)에 포구 자리를 읽어 띄운다. */
+interface PendingMuzzle { towerId: number; fromX: number; fromY: number; toX: number; toY: number; level: number }
 
 const BLEND_NORMAL = 0 as Phaser.BlendModes;
 const BLEND_ADD = 1 as Phaser.BlendModes;
@@ -33,6 +66,10 @@ const TAU = Math.PI * 2;
 const HIT_THROTTLE_MS = 120;
 const ATLAS_GRID = 4;
 const DEFAULT_CELL = 128;
+/** 발밑 기준점(평면 전장): 길 위치보다 0.14칸 아래(EnemyLayer·EffectLayer와 같다). */
+const FOOT = CELL_PX * 0.14;
+/** 쓰러진 3D 몸이 땅에 닿는 때(쓰러짐 11프레임 중 약 7번째, 30fps). 착지 먼지를 이때 피운다. */
+const LANDING_MS = 230;
 
 // 4개 고정 Z-Band (유닛 계층 내부 BLEND_ADD 진입 0건, 블렌드 전환 최소화)
 const DEPTH_GROUND_NORMAL = DEPTH.overlay + 2.4;
@@ -116,6 +153,12 @@ interface ParticleSlot {
   rot0: number;
   rotSpeed: number;
   alpha0: number;
+  /** 3D 플립북이면 VFX3D_ORDER 번호, 아니면 -1. */
+  flip: number;
+  /** 플립북 밀도(0 고밀도, 1 저밀도). */
+  flipSet: number;
+  flipFrame: number;
+  peak: number;
 }
 
 type CueKind = 'rail' | 'mortarImpact' | 'cryo' | 'prism' | 'bastion' | 'fragments';
@@ -319,6 +362,14 @@ export class R6CombatVfx {
   private readonly particlePool: ParticleSlot[] = [];
   private readonly particleIdxPool = new IndexPool(VFX_POOL_SIZE);
   private readonly atlasReady: boolean;
+  /** 플립북 프레임(밀도 → 이펙트 → 프레임). 아틀라스가 실리면 한 번 풀어 둔다. */
+  private readonly flipFrames: Array<Phaser.Textures.Frame[][] | null> = [null, null];
+  private readonly pendingMuzzles: PendingMuzzle[] = [];
+  private muzzleOf?: MuzzleLookup;
+  private lastShakeAt = -Infinity;
+  /** 단일 대상 강타(레일 첫 대상): 이어지는 hit 사건에서 흰 섬광을 더한다. */
+  private heavyHitId = -1;
+  private heavyHitAt = -Infinity;
 
   constructor(private readonly c: LayerContext) {
     const { scene, bridge } = c;
@@ -336,6 +387,7 @@ export class R6CombatVfx {
           img, start: 0, duration: 200,
           x0: 0, y0: 0, vx: 0, vy: 0, gravity: 0,
           sx0: 1, sx1: 1, sy0: 1, sy1: 1, rot0: 0, rotSpeed: 0, alpha0: 1,
+          flip: -1, flipSet: 0, flipFrame: 0, peak: 0,
         });
       }
     }
@@ -344,6 +396,7 @@ export class R6CombatVfx {
       for (let i = 0; i < events.length; i++) {
         const e = events[i]!;
         if (e.type === 'areaImpact') this.impact(e);
+        else if (e.type === 'fire' && String(e.towerType) === 'mortar') this.queueMuzzle(e.projectileId);
         else if (e.type === 'towerStage') {
           const tower = bridge.controller.state.towers.find(t => t.id === e.towerId);
           if (tower) this.onTowerStage(tower.x, tower.y, e.weapon);
@@ -364,6 +417,152 @@ export class R6CombatVfx {
     this.shellSprites.clear();
     this.shellSmokeAt.clear();
     this.cueIndexPool.clear();
+    this.pendingMuzzles.length = 0;
+    this.flipFrames[0] = this.flipFrames[1] = null;
+  }
+
+  /** 평면 전장(칸 64 world px)에서는 플립북을 칸 크기에 맞춰 키운다(렌더는 투영 전장 칸 52 world px 기준). */
+  private get cellK(): number {
+    return this.c.projected ? 1 : 1 / R6_MAP_SCALE;
+  }
+
+  /** 쓸 수 있는 플립북 밀도(고밀도 우선). 실린 아틀라스가 없으면 -1(옛 입자로 대신한다). */
+  private flipSetIndex(): number {
+    const textures = this.c.scene.textures;
+    for (let d = 0; d < 2; d++) {
+      if (this.flipFrames[d]) return d;
+      const key = d === 0 ? R6_VFX3D_KEYS.hi : R6_VFX3D_KEYS.lo;
+      if (!textures?.exists?.(key)) continue;
+      const tex = textures.get(key);
+      const sets: Phaser.Textures.Frame[][] = [];
+      let complete = true;
+      for (const name of VFX3D_ORDER) {
+        const frames: Phaser.Textures.Frame[] = [];
+        for (let i = 0; i < VFX3D_EFFECTS[name].frames; i++) {
+          const id = `${name}.${i}`;
+          if (!tex.has(id)) { complete = false; break; }
+          frames.push(tex.get(id));
+        }
+        if (!complete) break;
+        sets.push(frames);
+      }
+      if (!complete) continue;
+      this.flipFrames[d] = sets;
+      return d;
+    }
+    return -1;
+  }
+
+  /** 지금 3D 플립북을 쓸 수 있는지(시험·진단용). */
+  get flipbookReady(): boolean {
+    return this.atlasReady && this.flipSetIndex() >= 0;
+  }
+
+  /**
+   * 3D 플립북 한 장을 풀에서 띄운다. 같은 입자 풀·품질 상한(vfxParticleCap)을 쓴다. 아틀라스가 없거나 풀이 차면 false.
+   * 화면 깊이는 공중 일반 띠 안에서 y로 조금씩 나눠 아래쪽 폭발이 위쪽 폭발을 덮게 한다.
+   */
+  private spawnFlip(effect: Vfx3dEffect, x: number, y: number, size: number, o: FlipOpts = {}): boolean {
+    if (!this.atlasReady || this.particlePool.length === 0) return false;
+    const set = this.flipSetIndex();
+    if (set < 0) return false;
+    const { bridge, scene } = this.c;
+    const reduced = bridge.reducedMotion;
+    const idx = this.particleIdxPool.allocate(vfxParticleCap(bridge.controller.renderQuality.current, reduced));
+    if (idx < 0) return false;
+    const spec = VFX3D_EFFECTS[effect];
+    const order = VFX3D_ORDER.indexOf(effect);
+    const frames = this.flipFrames[set]![order]!;
+    const k = (size * this.cellK) / (set === 0 ? VFX3D_TEXEL.hi : VFX3D_TEXEL.lo);
+    const grow = o.grow ?? 1;
+    const delay = o.delay ?? 0;
+    const slot = this.particlePool[idx]!;
+    slot.start = scene.time.now + delay;
+    slot.duration = o.ms ?? spec.ms;
+    slot.x0 = x;
+    slot.y0 = y;
+    slot.vx = o.vx ?? 0;
+    slot.vy = o.vy ?? 0;
+    slot.gravity = o.gravity ?? 0;
+    slot.sx0 = slot.sy0 = k;
+    slot.sx1 = slot.sy1 = k * grow;
+    slot.rot0 = o.rot ?? 0;
+    slot.rotSpeed = 0;
+    slot.alpha0 = o.alpha ?? 1;
+    slot.flip = order;
+    slot.flipSet = set;
+    slot.flipFrame = flipFrameAt(0, spec.frames, reduced, spec.peak);
+    slot.peak = spec.peak;
+    const depth = o.depth ?? DEPTH_AIR_NORMAL + Math.min(1, Math.max(0, y / WORLD_H)) * 0.5;
+    slot.img
+      .setTexture(frames[slot.flipFrame]!.texture.key, frames[slot.flipFrame]!.name)
+      .setOrigin(spec.origin[0], spec.origin[1])
+      .setPosition(x, y)
+      .setScale(k)
+      .setRotation(slot.rot0)
+      .setTint(o.tint ?? 0xffffff)
+      .setAlpha(slot.alpha0)
+      .setBlendMode(o.additive ? BLEND_ADD : BLEND_NORMAL)
+      .setDepth(depth)
+      .setActive(true)
+      .setVisible(delay <= 0);
+    return true;
+  }
+
+  /**
+   * 타격감 카메라 흔들림: 곡사 착탄 2 CSS px, 보스 처치 3 CSS px, 120ms 동안 감쇠. 움직임 줄이기·화질 1단계 이상이면 끈다.
+   * 곡사는 연달아 터져도 420ms에 한 번만, 이미 흔들리는 중이면 건너뛴다. 보스 처치는 진행 중인 흔들림을 덮어쓴다.
+   */
+  punch(kind: 'mortar' | 'boss') {
+    const { scene, bridge } = this.c;
+    const px = impactShakePx(kind, bridge.controller.renderQuality.current, bridge.reducedMotion);
+    const cam = scene.cameras?.main;
+    if (px <= 0 || !cam || typeof cam.shake !== 'function') return;
+    const now = scene.time.now;
+    if (kind === 'mortar' && (now - this.lastShakeAt < MORTAR_SHAKE_GAP_MS || cam.shakeEffect?.isRunning)) return;
+    this.lastShakeAt = now;
+    const zoom = scene.scale?.zoom || 1;
+    const ix = shakeIntensity(px, cam.width, cam.zoom, zoom);
+    const iy = shakeIntensity(px * 0.75, cam.height, cam.zoom, zoom);
+    cam.shake(IMPACT_SHAKE_MS, { x: ix, y: iy } as Phaser.Math.Vector2, kind === 'boss', (camera: Phaser.Cameras.Scene2D.Camera, progress: number) => {
+      const k = shakeDecay(progress);
+      camera.shakeEffect.intensity.set(ix * k, iy * k);
+    });
+  }
+
+  /** 곡사 발사: 포구 섬광은 다음 sync에서 포구 자리를 읽어 띄운다(타워 층이 포신을 먼저 돌린다). */
+  private queueMuzzle(projectileId: number) {
+    const { controller, reducedMotion } = this.c.bridge;
+    if (reducedMotion || controller.renderQuality.current >= 2 || this.pendingMuzzles.length >= 12) return;
+    const p = controller.state.projectiles.find(x => x.id === projectileId);
+    if (!p) return;
+    const tower = controller.state.towers.find(t => t.id === p.towerId);
+    this.pendingMuzzles.push({ towerId: p.towerId, fromX: p.fromX, fromY: p.fromY, toX: p.toX, toY: p.toY, level: tower?.level ?? 1 });
+  }
+
+  private flushMuzzles(liftOf: (id: number) => number) {
+    if (!this.pendingMuzzles.length) return;
+    const quality = this.c.bridge.controller.renderQuality.current;
+    for (const m of this.pendingMuzzles) {
+      let mx: number, my: number;
+      if (this.muzzleOf?.(m.towerId, this.tmpMuzzle, 0)) {
+        mx = this.tmpMuzzle.x;
+        my = this.tmpMuzzle.y;
+      } else {
+        const fp = fieldPosition(this.c, m.fromX, m.fromY);
+        mx = fp.x;
+        my = fp.y - CELL_PX * 0.32 - liftOf(m.towerId);
+      }
+      const to = fieldPosition(this.c, m.toX, m.toY);
+      // 포탄 궤적(sync의 포물선)의 출발 접선: 위로 솟는 방향으로 섬광을 튼다.
+      const ang = Math.atan2(to.y - my - 4 * CELL_PX * 0.58, to.x - mx);
+      const w = weaponStageScale(m.level);
+      this.spawnFlip('muzzle', mx, my, 0.8 * (1 + (w - 1) * 0.6), { rot: ang, depth: DEPTH_AIR_NORMAL + 0.6 });
+      if (quality === 0) {
+        this.spawnFlip('smoke', mx, my + 4, 0.42 * w, { ms: 520, vy: -14, tint: 0xd8d4cc, alpha: 0.85 });
+      }
+    }
+    this.pendingMuzzles.length = 0;
   }
 
   private palette(): R6BattlePalette {
@@ -380,6 +579,7 @@ export class R6CombatVfx {
     const { controller } = this.c.bridge;
     const first = e.targets[0];
     if (!first) return;
+    if (muzzleOf) this.muzzleOf = muzzleOf;
     const pal = this.palette();
     const tower = controller.state.towers.find(t => t.id === e.towerId);
     const from = fieldPosition(this.c, e.fromX, e.fromY);
@@ -414,10 +614,15 @@ export class R6CombatVfx {
             this.spawnBeamQuad(mx, my, ex, ey, 0.11 * wScale, pal.silver, 105, 0.95, 0);
           }
           const ang = Math.atan2(ey - my, ex - mx);
-          this.spawnParticle('muzzle_cone', mx + Math.cos(ang) * 7, my + Math.sin(ang) * 7, pal.teal,
-            0.30 * wScale, 0.12 * wScale, 95, 0, 0, 0, ang, 0, true, 0.35, 0.5);
+          // 단일 대상 강타: 첫 대상의 hit 사건에서 흰 섬광을 더한다.
+          this.heavyHitId = first.enemyId;
+          this.heavyHitAt = this.c.scene.time.now;
+          if (quality >= 2 || reduced || !this.spawnFlip('muzzle', mx, my, 0.62 * (1 + (wScale - 1) * 0.6), { rot: ang, depth: DEPTH_AIR_NORMAL + 0.6 })) {
+            this.spawnParticle('muzzle_cone', mx + Math.cos(ang) * 7, my + Math.sin(ang) * 7, pal.teal,
+              0.30 * wScale, 0.12 * wScale, 95, 0, 0, 0, ang, 0, true, 0.35, 0.5);
+          }
           this.spawnParticle('muzzle_star', mx, my, pal.silver,
-            0.34 * wScale, 0.12 * wScale, 110, 0, 0, 0, ang, 0, true);
+            0.26 * wScale, 0.10 * wScale, 90, 0, 0, 0, ang, 0, true);
           if (quality <= 1 && !reduced) {
             this.spawnParticle('smoke_soft', mx, my, pal.silver,
               0.18 * wScale, 0.42 * wScale, 220, Math.cos(ang) * 14, -22, 0, ang, 0.8, false);
@@ -450,12 +655,18 @@ export class R6CombatVfx {
               0.26 * wScale, 0.56 * wScale, 360, Math.cos(a) * 48, Math.sin(a) * 28, 0, a, 0.5, false);
           }
         }
-        const limit = Math.min(4, e.targets.length);
+        const limit = Math.min([4, 3, 1, 1][quality] ?? 1, e.targets.length);
         for (let i = 0; i < limit; i++) {
           const t = e.targets[i]!;
           const p = fieldPosition(this.c, t.x, t.y);
-          this.spawnParticle('frost_shard', p.x, p.y - 14 - enemyLift(t.enemyId), pal.teal,
-            0.26 * wScale, 0.40 * wScale, 320, 0, 12, 0, t.enemyId * 0.7, 2.4, true);
+          const lift = enemyLift(t.enemyId);
+          // 링이 퍼져 닿는 때에 맞춰 조금씩 늦게 깨진다.
+          const shattered = this.spawnFlip('shatter', p.x, p.y + (this.c.projected ? 0 : FOOT) - lift, 0.78 * (1 + (wScale - 1) * 0.5),
+            { delay: reduced ? 0 : 40 + i * 30 });
+          if (!shattered) {
+            this.spawnParticle('frost_shard', p.x, p.y - 14 - lift, pal.teal,
+              0.26 * wScale, 0.40 * wScale, 320, 0, 12, 0, t.enemyId * 0.7, 2.4, true);
+          }
         }
         break;
       }
@@ -484,8 +695,12 @@ export class R6CombatVfx {
             const sx1 = this.ptsX[base + i]!;
             const sy1 = this.ptsY[base + i]!;
             this.spawnBeamQuad(sx0, sy0, sx1, sy1, 0.16 * wScale, pal.amber, 165, 0.88, delay);
-            this.spawnParticle('prism_node', sx1, sy1, pal.gold,
-              0.24 * wScale, 0.10 * wScale, 175, 0, 0, 0, i * 0.5, 2.2, true, 0.5, 0.5, delay);
+            const burst = (quality <= 1 || i === 1) && this.spawnFlip('prism', sx1, sy1, (i === 1 ? 0.78 : 0.6) * (1 + (wScale - 1) * 0.5),
+              { delay, rot: i * 0.9, depth: DEPTH_AIR_NORMAL + 0.7 });
+            if (!burst) {
+              this.spawnParticle('prism_node', sx1, sy1, pal.gold,
+                0.24 * wScale, 0.10 * wScale, 175, 0, 0, 0, i * 0.5, 2.2, true, 0.5, 0.5, delay);
+            }
           }
         }
         this.spawnParticle('prism_node', mx, my, pal.amber,
@@ -628,12 +843,21 @@ export class R6CombatVfx {
     const { x, y } = fieldPosition(this.c, e.x, e.y);
     const wy = y - 12 - lift;
     const type = String(e.towerType);
+    const reduced = this.c.bridge.reducedMotion;
+    const quality = this.c.bridge.controller.renderQuality.current;
     if (type === 'rail') {
+      // 맞은 몸에서 튀는 불꽃 플립북(무작위 회전) + 조각. 첫 대상(단일 강타)은 짧은 흰 섬광을 더한다.
+      const heavy = e.enemyId === this.heavyHitId && now - this.heavyHitAt < 120;
+      if (heavy) this.heavyHitId = -1;
+      if (quality <= 2 || heavy) {
+        this.spawnFlip('spark', x, wy, heavy ? 1.0 : 0.78, { rot: (e.enemyId * 1.7 + now * 0.01) % (Math.PI * 2), depth: DEPTH_AIR_NORMAL + 0.8 });
+      }
+      if (heavy && !reduced) {
+        this.spawnParticle('glow_core', x, wy, 0xffffff, 0.30, 0.62, HEAVY_HIT_FLASH_MS, 0, 0, 0, 0, 0, true);
+      }
       this.fragments({ x, y: wy }, 'rail', e.enemyId, pal);
       return;
     }
-    const reduced = this.c.bridge.reducedMotion;
-    const quality = this.c.bridge.controller.renderQuality.current;
     if (quality >= 2 || reduced) {
       if (type === 'cryo') {
         this.spawnParticle('frost_shard', x, wy, pal.teal, 0.20, 0.12, 160, 0, 8, 0, e.enemyId * 0.5, 0, true);
@@ -653,6 +877,7 @@ export class R6CombatVfx {
         break;
       case 'hangar':
         this.spawnParticle('spark_streak', x, wy, pal.amber, 0.18, 0.07, 140, 28, -24, 0, -0.7, 0, true);
+        if (quality === 0) this.spawnFlip('spark', x, wy, 0.5, { rot: e.enemyId * 0.9, depth: DEPTH_AIR_NORMAL + 0.8 });
         break;
       case 'bastion':
         this.spawnParticle('ring_shock', x, wy, pal.teal, 0.14, 0.32, 170, 0, 0, 0, 0, 0, true);
@@ -668,17 +893,34 @@ export class R6CombatVfx {
       0.16, 0.05, 260, 0, -26, 0, 0, 0, true);
   }
 
-  onKill(e: Extract<DomainEvent, { type: 'kill' }>) {
+  /**
+   * 처치: 몸에서 튀는 조각 + 발밑 먼지 덩이(3D 플립북). 몸이 땅에 닿는 때(LANDING_MS)에 한 번 더 큰 먼지가 피어 무게를 준다.
+   * 화질 2단계 이상은 대장만, 움직임 줄이기는 조각 하나와 멈춘 먼지 한 장만. 대장은 고리·연기 기둥을 더한다(흔들림은 EffectLayer).
+   */
+  onKill(e: Extract<DomainEvent, { type: 'kill' }>, bodyScale = 1) {
     const pal = this.palette();
     const { x, y } = fieldPosition(this.c, e.x, e.y);
     const at = { x, y: y - 14 };
+    const foot = { x, y: y + (this.c.projected ? 0 : FOOT) };
     const tint = speciesKillTint(e.entityId);
     const boss = e.kind === 'boss';
+    const { controller, reducedMotion } = this.c.bridge;
+    const quality = controller.renderQuality.current;
     this.fragments(at, 'kill', e.enemyId, pal, tint);
+    const dust = killDustSize(boss, bodyScale);
+    if (reducedMotion) {
+      if (boss || quality <= 1) this.spawnFlip('dust', foot.x, foot.y, dust, { alpha: 0.8 });
+    } else if (boss || quality <= 1) {
+      if (quality === 0) this.spawnFlip('dust', foot.x, foot.y, dust * 0.62, { ms: 300 });
+      this.spawnFlip('dust', foot.x + (e.enemyId % 2 ? 3 : -3), foot.y + 1, dust, { delay: LANDING_MS });
+    }
     if (boss) {
       this.spawnParticle('ring_shock', at.x, at.y, pal.amber, 0.30, 1.40, 360, 0, 0, 0, 0, 0, true);
       this.spawnParticle('ring_shock', at.x, at.y, pal.teal, 0.22, 1.05, 320, 0, 0, 0, 0, 0, true, 0.5, 0.5, 50);
-      this.spawnParticle('smoke_soft', at.x, at.y - 6, pal.silver, 0.48, 1.15, 420, 0, -18, 0, 0, 0.5, false);
+      const rose = !reducedMotion && quality <= 1
+        && this.spawnFlip('smoke', foot.x - 6, foot.y - 4, 1.25, { delay: 60, vy: -16, tint: 0xb9b4ae })
+        && this.spawnFlip('smoke', foot.x + 8, foot.y - 2, 1.0, { delay: 160, vy: -12, tint: 0xcfcac4 });
+      if (!rose) this.spawnParticle('smoke_soft', at.x, at.y - 6, pal.silver, 0.48, 1.15, 420, 0, -18, 0, 0, 0.5, false);
     }
   }
 
@@ -693,9 +935,11 @@ export class R6CombatVfx {
     const reduced = bridge.reducedMotion;
     const quality = bridge.controller.renderQuality.current;
     const pal = this.palette();
+    if (muzzleOf) this.muzzleOf = muzzleOf;
     this.ground.clear();
     this.air.clear();
     this.flight.clear();
+    this.flushMuzzles(liftOf);
 
     // 1. 클로저 제로 CueSlot 재생 (스왑-팝 O(1) 정리)
     let shapeBudget = vfxGraphicsBudget(quality);
@@ -811,11 +1055,24 @@ export class R6CombatVfx {
       const py = reduced ? p.y0 : p.y0 + p.vy * sec + 0.5 * p.gravity * sec * sec;
       const sx = p.sx0 + (p.sx1 - p.sx0) * easeOut;
       const sy = p.sy0 + (p.sy1 - p.sy0) * easeOut;
+      let alpha = p.alpha0 * (1 - t);
+      if (p.flip >= 0) {
+        // 3D 플립북: 수명 비율로 프레임을 고른다(바뀔 때만 프레임 교체). 그림이 스스로 흩어지므로 끝에서만 옅어진다.
+        const frames = this.flipFrames[p.flipSet]?.[p.flip];
+        if (frames) {
+          const fi = flipFrameAt(t, frames.length, reduced, p.peak);
+          if (fi !== p.flipFrame) {
+            p.flipFrame = fi;
+            p.img.setFrame(frames[fi]!);
+          }
+        }
+        alpha = p.alpha0 * flipAlpha(t, reduced);
+      }
       p.img
         .setPosition(px, py)
         .setScale(sx, sy)
         .setRotation(reduced ? p.rot0 : p.rot0 + p.rotSpeed * sec)
-        .setAlpha(p.alpha0 * (1 - t));
+        .setAlpha(alpha);
     }
   }
 
@@ -896,6 +1153,7 @@ export class R6CombatVfx {
     const idx = this.particleIdxPool.allocate(cap);
     if (idx < 0) return;
     const slot = this.particlePool[idx]!;
+    slot.flip = -1;
     slot.start = scene.time.now + delayMs;
     slot.duration = duration;
     slot.x0 = x;
@@ -924,6 +1182,11 @@ export class R6CombatVfx {
       .setVisible(delayMs <= 0);
   }
 
+  /**
+   * 곡사 착탄. 껍데기 착탄(part 'shell')은 3D 불덩이 플립북(섬광 별 → 불덩이 → 가장자리부터 식는 연기 → 기둥) + 지면 그을음
+   * + 위로 퍼지는 연기 + 돌 파편 + 옅은 충격 고리, 그리고 아주 약한 카메라 흔들림(2 CSS px). 여진(aftershock 등)은 고리만.
+   * 플립북이 아직 없으면 옛 빛 원판으로 대신한다.
+   */
   private impact(e: Impact) {
     const { controller, reducedMotion } = this.c.bridge;
     const pal = this.palette();
@@ -938,28 +1201,43 @@ export class R6CombatVfx {
     if (shell) {
       const worldR = radius * (this.c.projected ? R6_MAP_SCALE : 1);
       const ringScale = Math.max(0.4, (worldR * 2) / 88) * wScale;
-      this.spawnParticleSquashed('crater_decal', at.x, at.y, pal.carbon,
+      const groundY = at.y + (this.c.projected ? 0 : FOOT);
+      // 지면 그을음(어두운 자국)은 그대로 남아 폭발이 땅에 닿았음을 알린다.
+      this.spawnParticleSquashed('crater_decal', at.x, groundY, pal.carbon,
         ringScale * 0.55, ringScale * 0.72, ringScale * 0.55 * R6_MAP_SQUASH, ringScale * 0.72 * R6_MAP_SQUASH,
-        420, 0, 0, 0, e.projectileId * 0.9, 0, DEPTH_GROUND_NORMAL, false, 0.85);
-      this.spawnParticleSquashed('ring_shock', at.x, at.y, pal.amber,
-        0.24 * wScale, ringScale, 0.24 * wScale * R6_MAP_SQUASH, ringScale * R6_MAP_SQUASH,
-        240, 0, 0, 0, 0, 0, DEPTH_GROUND_ADD, true, 0.92);
-      this.spawnParticle('glow_core', at.x, at.y - 4, pal.amber,
-        0.52 * wScale, 0.95 * wScale, 175, 0, 0, 0, 0, 0, true);
+        460, 0, 0, 0, e.projectileId * 0.9, 0, DEPTH_GROUND_NORMAL, false, 0.82);
+      // 충격 고리: 노란 빛 원판 대신 얇고 옅은 크림색 고리 하나(바깥으로 빨리 퍼지고 끝난다).
+      this.spawnParticleSquashed('ring_shock', at.x, groundY, 0xfff1d0,
+        0.30 * wScale, ringScale * 1.05, 0.30 * wScale * R6_MAP_SQUASH, ringScale * 1.05 * R6_MAP_SQUASH,
+        200, 0, 0, 0, 0, 0, DEPTH_GROUND_ADD, true, 0.55);
+      // 렌더 크기(0.95칸 착탄 기준)의 0.8배: 불덩이가 피해 반경을 덮되 주변 적까지 오래 가리지 않게 한다.
+      const size = explosionSize(milli / 1000, wScale) * 0.8;
+      const fireball = this.spawnFlip('explosion', at.x, groundY, size, quality >= 2 ? { ms: 500 } : {});
+      if (!fireball) {
+        this.spawnParticle('glow_core', at.x, at.y - 4, pal.amber,
+          0.52 * wScale, 0.95 * wScale, 175, 0, 0, 0, 0, 0, true);
+      }
       if (!reducedMotion && quality <= 1) {
+        // 불덩이가 식을 무렵 위로 퍼지는 연기(조금 늦게, 옆으로 벌어지며 오른다).
         const smokeN = quality === 0 ? 2 : 1;
         for (let i = 0; i < smokeN; i++) {
-          this.spawnParticle('smoke_soft', at.x + (i === 0 ? -6 : 6), at.y - 4, pal.silver,
-            0.34 * wScale, 0.84 * wScale, 360, (i === 0 ? -12 : 12), -28 - i * 8, 0, i * 0.6, 0.7, false);
+          const side = i === 0 ? -1 : 1;
+          const rose = this.spawnFlip('smoke', at.x + side * 9 * size, groundY - 10 * size, (0.95 - i * 0.18) * size,
+            { delay: 170 + i * 70, vx: side * 9, vy: -20, tint: 0x9d9893, grow: 1.12 });
+          if (!rose) {
+            this.spawnParticle('smoke_soft', at.x + side * 6, at.y - 4, pal.silver,
+              0.34 * wScale, 0.84 * wScale, 360, side * 12, -28 - i * 8, 0, i * 0.6, 0.7, false);
+          }
         }
-        const debrisN = quality === 0 ? 4 : 2;
+        const debrisN = quality === 0 ? 5 : 3;
         for (let i = 0; i < debrisN; i++) {
           const a = (i / debrisN) * TAU + e.projectileId * 0.37;
-          this.spawnParticle('debris_poly', at.x, at.y - 2, pal.line,
-            0.14 * wScale, 0.08 * wScale, 300,
-            Math.cos(a) * 62, Math.sin(a) * 38 - 44, 185, a, 5.5, false);
+          this.spawnParticle('debris_poly', at.x, groundY - 6, i % 2 ? pal.carbon : 0x6b5644,
+            0.20 * wScale, 0.10 * wScale, 420,
+            Math.cos(a) * 70, Math.sin(a) * 34 - 70, 260, a, 6.5, false);
         }
       }
+      this.punch('mortar');
     }
     const slot = this.allocCueSlot('mortarImpact', shell ? MORTAR_SCORCH_MS : 240, 0);
     if (slot >= 0) {
@@ -1047,8 +1325,9 @@ export class R6CombatVfx {
         if (age < 240) {
           const f = age / 240;
           const reach = reduced ? 1 : 0.25 + 0.75 * (1 - (1 - f) ** 2);
-          this.ellipseCoords(this.ground, cue.x, cue.y, cue.a * reach, pal.amber, 0.92 * (1 - f), 2);
-          if (shell) this.ellipseCoords(this.ground, cue.x, cue.y, cue.a * reach * 0.67, pal.silver, 0.74 * (1 - f), 1.3);
+          // 실제 피해 반경 표시(얇은 선). 불덩이 플립북이 주인공이라 옅게 둔다.
+          this.ellipseCoords(this.ground, cue.x, cue.y, cue.a * reach, pal.amber, (shell ? 0.5 : 0.92) * (1 - f), shell ? 1.4 : 2);
+          if (shell) this.ellipseCoords(this.ground, cue.x, cue.y, cue.a * reach * 0.67, pal.silver, 0.4 * (1 - f), 1);
         }
         break;
       }

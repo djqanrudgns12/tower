@@ -8,7 +8,7 @@ import { isColorblind } from '../bridge';
 import { BLAST_BURST_MS, blastCharge, blastLook, formBlastRadius, fusePuffCount, hazardBlastRadius, hazardEndCue, hazardLook, ROLLER_LENGTH_CELLS, ROLLER_THICK_CELLS, rollerHeading, trapCloseCue, wardDotOffsets, ZONE_ALPHA, ZONE_FLATTEN, type BlastLook, type BossCue, type HazardLook } from './cues';
 import { R6CombatVfx } from '../r6/CombatVfx';
 import { r6BattlePalette } from '../r6/manifest';
-import { R6_REWARD_MS } from '../r6/vfxTiming';
+import { CALLOUT_POP_MS, calloutFontPx, calloutPopScale, R6_REWARD_MS } from '../r6/vfxTiming';
 import { DEPTH, fieldPosition, toWorld, type LayerContext } from './shared';
 
 /** 처치 보상 표찰의 화면 최소 글자 크기(CSS px, v3 §1-2 13px 하한). */
@@ -16,6 +16,24 @@ const CALLOUT_MIN_CSS_PX = 13;
 
 /** 발밑 기준점: 길 위치보다 0.14칸 아래(적 그림의 발, EnemyLayer와 같다). */
 const FOOT = CELL_PX * 0.14;
+
+/** 처치 보상 표찰의 동전 그림(캔버스로 한 번 그린다, 64px). */
+const R6_COIN_KEY = 'r6.reward.coin';
+const COIN_TEX_PX = 64;
+/** 보상 표찰 풀: 처치가 몰려도 글자 텍스처를 새로 만들지 않고 돌려 쓴다. 다 차면 가장 오래된 것을 다시 쓴다. */
+const CALLOUT_POOL = 14;
+const CALLOUT_OUTLINE = '#3a291e';
+
+/** 동전 + 굵은 골드 숫자 + 작은 점수 한 묶음(돌려 쓴다). */
+interface RewardView {
+  box: Phaser.GameObjects.Container;
+  coin: Phaser.GameObjects.Image | null;
+  gold: Phaser.GameObjects.Text;
+  point: Phaser.GameObjects.Text;
+  tween: Phaser.Tweens.Tween | null;
+  since: number;
+  fontKey: string;
+}
 
 /** 장판·덫·굴림체 그림 하나. 한 번만 그리고 위치·투명도·배율만 바꾼다. 지연 폭발 대기 표시(blast)만 찬 정도가 바뀌어 매 프레임 다시 그린다. */
 interface HazardView { g: Phaser.GameObjects.Graphics; kind: HazardKind; blast?: BlastLook }
@@ -34,6 +52,8 @@ export class EffectLayer {
   private blastRadii = new Map<number, number>();
   /** 처치 보상 표찰. 미니맵 카메라에서는 감춘다. */
   readonly callouts: Phaser.GameObjects.Container;
+  private readonly rewardViews: RewardView[] = [];
+  private readonly freeRewards: RewardView[] = [];
 
   constructor(c: LayerContext, private readonly r6 = false) {
     this.c = c;
@@ -56,18 +76,12 @@ export class EffectLayer {
 
   /** labelRaise(월드 px)만큼 보상 표찰을 올린다(분열: 튀어나오는 파생체를 가리지 않게). */
   onKill(e: Extract<DomainEvent, { type: 'kill' }>, labelRaise = 0) {
-    if (this.r6Vfx) this.r6Vfx.onKill(e);
-    else if (this.c.bridge.controller.renderQuality.current === 0) {
+    if (this.r6Vfx) {
+      this.r6Vfx.onKill(e);
+      // 대장 처치: 3 CSS px·120ms 감쇠 흔들림(움직임 줄이기·화질 1단계 이상이면 끔).
+      if (e.kind === 'boss') this.r6Vfx.punch('boss');
+    } else if (this.c.bridge.controller.renderQuality.current === 0) {
       for (let i = 0; i < 3; i++) this.fx(ASSETS.projectile.puff, toWorld(e.x) + (i - 1) * 9, toWorld(e.y) - 10 - (i % 2) * 6, 0.6);
-    }
-    if (
-      this.r6
-      && e.kind === 'boss'
-      && this.c.bridge.controller.renderQuality.current === 0
-      && !this.c.bridge.reducedMotion
-      && typeof this.c.scene.cameras?.main?.shake === 'function'
-    ) {
-      this.c.scene.cameras.main.shake(120, 0.0024);
     }
     this.spawnKillCallout(e.x, e.y, e.gold, e.pt, labelRaise);
   }
@@ -230,6 +244,7 @@ export class EffectLayer {
 
   /**
    * 적 처치 보상 부유 표찰: 이미 상태에 반영된 보상을 전장 위에서 즉시 읽히게 보여 준다(PRD §10.3·§11.4).
+   * R6은 어두운 상자 없이 동전 그림 + 외곽선 두른 굵은 "+2"(점수는 작게 "+1점")가 0.6→1.08→1로 튀어나온 뒤(120ms) 떠오르며 사라진다.
    * 글자는 화면에서 13px 이상이어야 한다(v3 §1-2). 화면 CSS px = 월드 px × 메인 카메라 배율 × 캔버스 표시 배율(1/dpr)이므로,
    * 생성 시점의 메인 카메라 배율(칸 맞춤·확대 모드 포함)로 월드 글자 크기를 키운다. 기존 13px보다 작아지지는 않는다.
    * 미니맵 카메라는 callouts 컨테이너를 무시하므로 표찰이 미니맵에 비치지 않는다.
@@ -237,8 +252,132 @@ export class EffectLayer {
   private spawnKillCallout(milliX: number, milliY: number, gold: number, pt: number, raise = 0) {
     if (gold <= 0 && pt <= 0) return;
     const { x, y } = fieldPosition(this.c, milliX, milliY);
-    const palette = r6BattlePalette(isColorblind(this.c.bridge));
-    this.floatLabel(x, y - 24 - raise, pt > 0 ? `+${gold}골드 · +${pt}점` : `+${gold}골드`, this.r6 ? palette.killText : '#ffd859', this.r6 ? R6_REWARD_MS : undefined);
+    if (this.r6) {
+      this.rewardCallout(x, y - 24 - raise, gold, pt);
+      return;
+    }
+    this.floatLabel(x, y - 24 - raise, pt > 0 ? `+${gold}골드 · +${pt}점` : `+${gold}골드`, '#ffd859');
+  }
+
+  /** 동전 그림: 짙은 갈색 테두리 + 금색 면(오른쪽 아래 그늘) + 안쪽 고리·밝은 면 + 왼쪽 위 반짝임. */
+  private ensureCoin(): boolean {
+    const { scene } = this.c;
+    if (scene.textures.exists(R6_COIN_KEY)) return true;
+    if (typeof document === 'undefined') return false;
+    const tex = scene.textures.createCanvas(R6_COIN_KEY, COIN_TEX_PX, COIN_TEX_PX);
+    if (!tex) return false;
+    const ctx = tex.getContext();
+    const disc = (cx: number, cy: number, r: number, fill: string) => {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    disc(32, 32, 30.5, CALLOUT_OUTLINE);
+    disc(32, 32, 27, '#c47a14');
+    disc(30.8, 30.8, 25, '#f4b425');
+    ctx.strokeStyle = '#d18a17';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(30.8, 30.8, 17.5, 0, Math.PI * 2);
+    ctx.stroke();
+    disc(30.8, 30.8, 15.6, '#ffd65a');
+    // 가운데 새김(세로 홈)과 반짝임.
+    ctx.fillStyle = '#e09b1c';
+    ctx.fillRect(28.6, 22.5, 4.4, 16.5);
+    ctx.fillStyle = '#fff7d6';
+    ctx.beginPath();
+    ctx.ellipse(21.5, 19.5, 5.2, 3, -0.7, 0, Math.PI * 2);
+    ctx.fill();
+    disc(41.5, 18, 1.8, '#fff7d6');
+    tex.refresh();
+    return true;
+  }
+
+  private takeRewardView(): RewardView {
+    const free = this.freeRewards.pop();
+    if (free) return free;
+    if (this.rewardViews.length < CALLOUT_POOL) {
+      const { scene } = this.c;
+      const coin = this.ensureCoin() ? scene.add.image(0, 0, R6_COIN_KEY).setOrigin(0.5) : null;
+      const gold = scene.add.text(0, 0, '', { fontFamily: 'Pretendard Variable, Pretendard, sans-serif', fontStyle: '800', resolution: 2 }).setOrigin(0, 0.5);
+      const point = scene.add.text(0, 0, '', { fontFamily: 'Pretendard Variable, Pretendard, sans-serif', fontStyle: '700', resolution: 2 }).setOrigin(0, 0.5);
+      const box = scene.add.container(0, 0, coin ? [coin, gold, point] : [gold, point]);
+      this.callouts.add(box);
+      const view: RewardView = { box, coin, gold, point, tween: null, since: 0, fontKey: '' };
+      this.rewardViews.push(view);
+      return view;
+    }
+    // 풀이 다 찼다: 가장 오래된 표찰을 끊고 다시 쓴다.
+    let oldest = this.rewardViews[0]!;
+    for (const v of this.rewardViews) if (v.since < oldest.since) oldest = v;
+    oldest.tween?.stop();
+    oldest.tween = null;
+    return oldest;
+  }
+
+  /**
+   * 동전 + "+골드"(굵게, 외곽선) + "+점"(작게). 처음 0.6배에서 120ms 동안 1.08배를 넘었다 1배로 자리 잡고,
+   * 이어서 떠오르며 사라진다. 움직임 줄이기면 제자리에서 같은 크기로 보였다가 투명도만 낮춘다.
+   */
+  private rewardCallout(worldX: number, worldY: number, gold: number, pt: number) {
+    const { scene, bridge } = this.c;
+    const palette = r6BattlePalette(isColorblind(bridge));
+    const reduced = bridge.reducedMotion;
+    const cssPerWorld = scene.cameras.main.zoom * scene.scale.zoom;
+    const font = calloutFontPx(CALLOUT_MIN_CSS_PX, cssPerWorld);
+    const k = font.point / CALLOUT_MIN_CSS_PX;
+    const v = this.takeRewardView();
+    const goldColor = `#${palette.gold.toString(16).padStart(6, '0')}`;
+    const fontKey = `${font.gold}:${font.point}:${goldColor}`;
+    if (v.fontKey !== fontKey) {
+      v.fontKey = fontKey;
+      v.gold.setFontSize(font.gold).setColor(goldColor).setStroke(CALLOUT_OUTLINE, Math.max(3, Math.round(font.gold * 0.2)))
+        .setShadow(0, Math.max(1, Math.round(font.gold * 0.08)), '#1c120b', 0, true, true);
+      v.point.setFontSize(font.point).setColor('#fff6e0').setStroke(CALLOUT_OUTLINE, Math.max(3, Math.round(font.point * 0.24)));
+    }
+    v.gold.setText(`+${gold}`);
+    v.point.setText(pt > 0 ? `+${pt}점` : '').setVisible(pt > 0);
+    const coinD = Math.round(font.gold * 1.08);
+    const gap = Math.max(2, Math.round(font.gold * 0.12));
+    const goldW = v.gold.displayWidth;
+    const pointW = pt > 0 ? v.point.displayWidth : 0;
+    const width = (v.coin ? coinD + gap : 0) + goldW + (pt > 0 ? gap * 1.5 + pointW : 0);
+    const height = Math.max(v.coin ? coinD : 0, v.gold.displayHeight);
+    let cursor = -width / 2;
+    if (v.coin) {
+      v.coin.setDisplaySize(coinD, coinD).setPosition(cursor + coinD / 2, 0);
+      cursor += coinD + gap;
+    }
+    v.gold.setPosition(cursor, 0);
+    cursor += goldW + gap * 1.5;
+    v.point.setPosition(cursor, Math.round(font.gold * 0.1));
+    // 튀어나온(1.08배) 표찰과 떠오른 거리까지 전장 밖으로 잘리지 않게 실제 크기로 가장자리를 막는다.
+    const rise = reduced ? 0 : Math.round(16 * k);
+    const halfW = (width * 1.08) / 2, halfH = (height * 1.08) / 2;
+    const wx = Phaser.Math.Clamp(worldX, halfW, Math.max(halfW, WORLD_W - halfW));
+    const wy = Math.min(Math.max(halfH + rise, worldY), Math.max(halfH + rise, WORLD_H - halfH));
+    v.since = scene.time.now;
+    v.box.setPosition(wx, wy).setScale(calloutPopScale(0, reduced)).setAlpha(1).setVisible(true);
+    const total = R6_REWARD_MS;
+    const fadeFrom = reduced ? total - Math.min(240, Math.round(total * 0.35)) : Math.round(total * 0.55);
+    v.tween = scene.tweens.addCounter({
+      from: 0, to: total, duration: total,
+      onUpdate: tw => {
+        const ms = tw.getValue() ?? 0;
+        v.box.setScale(calloutPopScale(ms, reduced));
+        if (!reduced && ms > CALLOUT_POP_MS) {
+          const r = (ms - CALLOUT_POP_MS) / (total - CALLOUT_POP_MS);
+          v.box.y = wy - rise * (1 - (1 - r) * (1 - r));
+        }
+        v.box.setAlpha(ms <= fadeFrom ? 1 : Math.max(0, 1 - (ms - fadeFrom) / (total - fadeFrom)));
+      },
+      onComplete: () => {
+        v.tween = null;
+        v.box.setVisible(false);
+        this.freeRewards.push(v);
+      },
+    });
   }
 
   /** 떠오르는 표찰(처치 보상·대장 회복) 또는 성문 피해 하강 표찰. 전장 밖으로 잘리지 않게 막는다. */

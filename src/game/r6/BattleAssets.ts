@@ -12,6 +12,7 @@ import { biomeForGrade, type MapBiome } from './mapPhase';
 import { r6Pad } from './mapProjection';
 import { monster3dKey, monster3dMeta, pickMonster3dDensity, pickWaveMonster3dDensity, type Monster3dDensity, type Monster3dMeta } from './monsters3d';
 import { monsterPackSchema, r6ManifestSchema, r6TowerPackSchema, towerPackPath, type R6Manifest, type R6Sheet } from './manifest';
+import { pickVfx3dDensity, type Vfx3dDensity } from './vfxTiming';
 
 const BASE = 'assets/r6/';
 const MANIFEST_KEY = 'r6.manifest';
@@ -25,6 +26,8 @@ export const R6_AURA_KEY = 'r6.map.aura';
 export const R6_MAP_FX_KEY = 'r6.map.fx';
 export const R6_MAP_META_KEY = 'r6.map.v2meta';
 export const R6_VFX_ATLAS_KEY = 'r6.vfx.atlas';
+/** 3D 프리렌더 이펙트 플립북 아틀라스(tools/r6/vfx3d). 고밀도가 실리면 저밀도 대신 그것을 쓴다. */
+export const R6_VFX3D_KEYS: Readonly<Record<Vfx3dDensity, string>> = { hi: 'r6.vfx3d.hi', lo: 'r6.vfx3d.lo' };
 const TOWER_LRU_GRACE_MS = 30_000;
 const TOWER_VRAM_SOFT_CAP_BYTES = 36 * 1024 * 1024;
 
@@ -219,6 +222,8 @@ export class R6BattleAssets {
       load.spritesheet(R6_AURA_KEY, BASE + 'map/wave-aura.webp', { frameWidth: 128, frameHeight: 128 });
     }
     load.image(R6_VFX_ATLAS_KEY, BASE + 'vfx/vfx-atlas.webp');
+    // 화면 밀도를 아직 모른다: 고해상도 화면이면 고밀도, 아니면 저밀도로 시작하고 layout()이 수요를 알려 주면 올린다.
+    this.queueVfx3d(pickVfx3dDensity(0, this.useHighSheets()));
     load.once(`filecomplete-json-${MANIFEST_KEY}`, (_key: string, _type: string, data: unknown) => {
       const result = r6ManifestSchema.safeParse(data);
       if (!result.success) return;
@@ -248,6 +253,21 @@ export class R6BattleAssets {
   /** 화면 밀도(물리 px/world)를 알린다. 지형 단계가 바뀌면 다음 update에서 교체한다. */
   setTerrainDemand(physPerWorld: number) {
     this.terrainDemand = Number.isFinite(physPerWorld) && physPerWorld > 0 ? physPerWorld : 0;
+    // 이펙트 플립북: 저밀도로 시작했는데 화면이 커서 확대 흐림이 생기면 고밀도를 더 싣는다(내리지는 않는다).
+    if (pickVfx3dDensity(this.terrainDemand, this.useHighSheets()) === 'hi' && !this.requested.has(R6_VFX3D_KEYS.hi)) {
+      this.queueVfx3d('hi');
+      const { load } = this.scene;
+      if (this.requested.has(R6_VFX3D_KEYS.hi) && load && !load.isLoading()) load.start();
+    }
+  }
+
+  /** 이펙트 플립북 아틀라스 한 밀도를 싣는다(고밀도가 이미 있으면 저밀도는 싣지 않는다). */
+  private queueVfx3d(density: Vfx3dDensity) {
+    if (density === 'lo' && this.requested.has(R6_VFX3D_KEYS.hi)) return;
+    const key = R6_VFX3D_KEYS[density];
+    const load = this.scene.load as Partial<Phaser.Loader.LoaderPlugin> | undefined;
+    if (typeof load?.atlas !== 'function') return; // 적재기가 없는 시험용 장면
+    this.queue(key, () => load.atlas!(key, `${BASE}vfx/vfx3d-${density}.webp`, `${BASE}vfx/vfx3d-${density}.json`));
   }
 
   private terrainTier(biome: MapBiome, lightTheme: boolean): TerrainTier {
