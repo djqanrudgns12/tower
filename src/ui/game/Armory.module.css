@@ -80,8 +80,19 @@
 
 .socket[data-short] .art { opacity: 0.48; }
 .socket[data-short] .price { color: var(--status-danger); }
+.rail[data-r6] .socket[data-short] .art { opacity: 1; }
+.rail[data-r6] .socket[data-short] .artModel { filter: grayscale(0.75); opacity: 0.55; }
+.rail[data-r6] .socket[data-short]:not([aria-selected='true']) { background: var(--bg-elevated); box-shadow: inset 3px 0 0 var(--border-hairline), var(--hi-inset); }
+.rail[data-r6] .socket[data-short] .nameLine strong { color: var(--text-body); }
 
 .socket[data-fresh] { animation: fresh 700ms ease-out 1; }
+.rail[data-r6] .socket[data-fresh] { animation: freshRing 760ms var(--ease-out) 1; }
+
+@keyframes freshRing {
+  0% { box-shadow: inset 3px 0 0 var(--role, transparent), 0 0 0 0 var(--ring-amber-soft), var(--elev-1); border-color: var(--accent-amber); }
+  35% { box-shadow: inset 3px 0 0 var(--role, transparent), 0 0 0 6px var(--ring-amber-soft), var(--elev-1); border-color: var(--accent-amber); }
+  100% { box-shadow: inset 3px 0 0 var(--role, transparent), 0 0 0 10px transparent, var(--elev-1); }
+}
 
 @keyframes fresh {
   0% { outline: 3px solid var(--accent-amber); outline-offset: 2px; }
@@ -146,29 +157,123 @@
 }
 
 .rail[data-r6] { grid-template-columns: 1fr; gap: 6px; }
+
+/* 타워 카드: 역할 색 받침(왼쪽 3px 띠 + 모델 받침 원반) · 솟은 판 · 가격 칩. 호버는 1px 떠오르고 누르면 눌린다. */
+.socket[data-role] {
+  --role: var(--role-rail);
+  --card-shadow: inset 3px 0 0 var(--role), var(--elev-1);
+}
+.socket[data-role='mortar'] { --role: var(--role-mortar); }
+.socket[data-role='cryo'] { --role: var(--role-cryo); }
+.socket[data-role='prism'] { --role: var(--role-prism); }
+.socket[data-role='hangar'] { --role: var(--role-hangar); }
+.socket[data-role='bastion'] { --role: var(--role-bastion); }
+
 .rail[data-r6] :is(.socket, .locked) {
   grid-template: auto / 46px minmax(0, 1fr) auto;
   justify-items: start;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-height: 54px;
-  padding: 5px 10px 5px 6px;
+  padding: 4px 10px 4px 8px;
   text-align: start;
   border-radius: var(--radius-card, 12px);
-  transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), translate var(--dur-2) var(--ease-settle);
 }
+
+.rail[data-r6] .socket {
+  border-color: var(--border-hairline);
+  box-shadow: var(--card-shadow, var(--elev-1));
+}
+
+@media (hover: hover) {
+  .rail[data-r6] .socket:hover:not([aria-selected='true'], [data-short]) {
+    translate: 0 -1px;
+    background: var(--bg-card);
+    border-color: var(--border-strong);
+    box-shadow: inset 3px 0 0 var(--role, transparent), var(--elev-hover);
+  }
+}
+
+.rail[data-r6] .socket:active {
+  translate: 0 1px;
+  background: var(--bg-pressed);
+  box-shadow: inset 3px 0 0 var(--role, transparent), inset 0 1px 2px var(--key-drop);
+}
+
+/* 선택: 2px 틸 고리 + 바깥 옅은 테 + 모서리 체크 표식 */
+.rail[data-r6] .socket[aria-selected='true'] {
+  border-color: var(--accent-teal);
+  background: var(--accent-teal-dim);
+  box-shadow: inset 3px 0 0 var(--role, var(--accent-teal)), 0 0 0 1px var(--accent-teal), 0 0 0 5px var(--ring-teal-soft), var(--elev-1);
+}
+
+.picked {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-teal);
+  color: var(--on-accent);
+  box-shadow: 0 0 0 2px var(--bg-panel);
+  opacity: 0;
+  scale: 0.4;
+  transition: opacity var(--dur-1) var(--ease-out), scale var(--dur-3) var(--ease-pop);
+  pointer-events: none;
+}
+.picked > svg { stroke-width: 2.6; }
+.socket[aria-selected='true'] .picked { opacity: 1; scale: 1; }
 
 .rail[data-r6] .art,
 .rail[data-r6] .lockWell {
+  position: relative;
   width: 46px;
   height: 46px;
   display: grid;
   place-items: center;
   border-radius: var(--radius-control, 10px);
-  border: 1px solid rgb(35 30 24 / 10%);
+  border: 1px solid var(--border-hairline);
   background: var(--r6-portrait-well, var(--bg-elevated));
+  box-shadow: inset 0 1px 2px var(--key-drop);
+  overflow: hidden;
   flex: none;
 }
+
+/* 초상화 웰: 진화 창·전장 고르기와 같은 타워별 웰 색 */
+.rail[data-r6] .art[data-tower='rail'] { background: var(--tower-well-rail, var(--r6-portrait-well)); }
+.rail[data-r6] .art[data-tower='mortar'] { background: var(--tower-well-mortar, var(--r6-portrait-well)); }
+.rail[data-r6] .art[data-tower='cryo'] { background: var(--tower-well-cryo, var(--r6-portrait-well)); }
+.rail[data-r6] .art[data-tower='prism'] { background: var(--tower-well-prism, var(--r6-portrait-well)); }
+.rail[data-r6] .art[data-tower='hangar'] { background: var(--tower-well-hangar, var(--r6-portrait-well)); }
+.rail[data-r6] .art[data-tower='bastion'] { background: var(--tower-well-bastion, var(--r6-portrait-well)); }
+
+/* 모델 받침: 역할 색 원반(바닥 타원) 위에 모델이 선다. */
+.rail[data-r6] .socket[data-role] .art::before {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 9%;
+  height: 22%;
+  border-radius: 50%;
+  background: var(--role);
+  opacity: 0.28;
+}
+
+.artModel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.rail[data-r6] .artModel { width: 112%; height: 112%; translate: 0 2%; }
+.rail[data-r6] .artModel > svg { filter: drop-shadow(0 1px 1px var(--key-drop)); }
 
 .rail[data-r6] .lockWell {
   border-radius: 50%;
@@ -176,19 +281,11 @@
   border-color: var(--border-hairline);
 }
 
-/* 6타워 솔리드 파스텔 포트레이트 웰 */
-.art[data-tower='rail'] { background: var(--tower-well-rail, var(--r6-portrait-well)); }
-.art[data-tower='mortar'] { background: var(--tower-well-mortar, var(--r6-portrait-well)); }
-.art[data-tower='cryo'] { background: var(--tower-well-cryo, var(--r6-portrait-well)); }
-.art[data-tower='prism'] { background: var(--tower-well-prism, var(--r6-portrait-well)); }
-.art[data-tower='hangar'] { background: var(--tower-well-hangar, var(--r6-portrait-well)); }
-.art[data-tower='bastion'] { background: var(--tower-well-bastion, var(--r6-portrait-well)); }
-
 .rail[data-r6][data-compact] :is(.socket, .locked) {
   grid-template: auto / 36px minmax(0, 1fr) auto;
   min-height: 44px;
-  padding: 4px 8px 4px 5px;
-  gap: 6px;
+  padding: 3px 8px 3px 6px;
+  gap: 7px;
 }
 .rail[data-r6][data-compact] .art,
 .rail[data-r6][data-compact] .lockWell { width: 36px; height: 36px; border-radius: var(--radius-sm, 8px); }
@@ -239,17 +336,19 @@
   display: inline-grid;
   place-items: center;
   border-radius: var(--radius-xs, 6px);
-  border: 1px dashed var(--border-hairline);
+  border: 1px solid var(--border-hairline);
   background: var(--bg-pressed);
+  box-shadow: 0 1px 0 var(--border-hairline);
   color: var(--text-muted);
-  opacity: 0.48;
+  opacity: 0.6;
   font: 700 var(--fs-caption)/1 var(--font-num, var(--font-display));
+  transition: opacity var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out);
 }
 .hotkey[data-active] {
   opacity: 1;
-  border-style: solid;
-  border-color: var(--accent-teal);
+  border-color: var(--teal-border, var(--accent-teal));
   background: var(--accent-teal-dim);
+  box-shadow: 0 1px 0 var(--accent-teal);
   color: var(--accent-teal);
 }
 .hotkey::before {
@@ -257,11 +356,15 @@
 }
 
 .rail[data-r6] .price {
-  padding: 4px 8px;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 9px;
   border-radius: var(--radius-sm, 8px);
   background: var(--accent-amber-dim);
   border: 1px solid var(--amber-border, var(--border-hairline));
+  box-shadow: var(--hi-inset);
   color: var(--accent-amber);
+  font-size: calc(15px * var(--font-scale, 1));
 }
 .rail[data-r6] .socket[data-short] .price {
   background: var(--status-danger-bg);

@@ -9,6 +9,7 @@ import { fmtNumber } from '../copy';
 
 import { counterText } from './counters';
 import { ArtIcon } from '../kit';
+import { LineIcon } from '../icons/LineIcon';
 import css from './Armory.module.css';
 
 interface Props {
@@ -90,12 +91,18 @@ export function Armory({ balance, towers, gold, armed, icons, variant, compact =
               className={`ceramic-surface ${css.socket}`}
               data-short={short || undefined}
               data-fresh={fresh?.has(type) || undefined}
+              data-role={balance.r6 ? type : undefined}
               onPointerDown={e => onPress(type, e)}
               onClick={e => { if (takeClick()) onArm(type, e.detail === 0); }}
             >
               <span className={css.art} data-tower={balance.r6 ? type : undefined}>
-                <BattleTowerPortrait type={type} icons={icons} size="fill" />
+                <span className={css.artModel}>
+                  <BattleTowerPortrait type={type} icons={icons} size="fill" />
+                </span>
               </span>
+              {balance.r6 && variant === 'rail' && (
+                <span className={css.picked} aria-hidden="true"><LineIcon name="hud/check" size={12} /></span>
+              )}
               {balance.r6 && (
                 <span className={css.identity} aria-hidden="true">
                   <span className={css.nameLine}>
