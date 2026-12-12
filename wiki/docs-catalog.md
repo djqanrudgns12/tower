@@ -10,7 +10,7 @@ generated_by: tools/wiki/gen.mjs
 
 > 이 파일은 `npm run wiki:sync` (`tools/wiki/gen.mjs`)가 코드·계약 JSON·SQL에서 결정적으로 자동 생성합니다. 직접 수정하지 마세요.
 
-- 스캔된 마크다운 총계: **246개 파일** · **2,409,959자** · 추정 **약 1,566,591 토큰**
+- 스캔된 마크다운 총계: **246개 파일** · **2,410,231자** · 추정 **약 1,566,768 토큰**
 - **경고**: `해시 고정(validate-plan)` 문서는 1바이트도 수정·이동하면 안 되며, `링크·참조 검사(validate-plan)` 및 `코드·시험 경로 참조` 문서도 기존 경로를 그대로 유지해야 합니다.
 
 ## 분류별 요약
@@ -18,7 +18,7 @@ generated_by: tools/wiki/gen.mjs
 | 분류 | 파일 수 | 글자 수 | 추정 토큰 |
 | --- | ---: | ---: | ---: |
 | 01. 진입·규약 및 LLM Wiki | 37 | 175,207 | 113,902 |
-| 02. 리뉴얼 현행 기준 (PRD보다 우선) | 105 | 1,092,466 | 710,153 |
+| 02. 리뉴얼 현행 기준 (PRD보다 우선) | 105 | 1,092,738 | 710,330 |
 | 03. 호스팅·배포·운영 기준 | 3 | 36,412 | 23,669 |
 | 04. 문제은행 CR-1000 공동검수 | 6 | 201,954 | 131,272 |
 | 05. 제작 PRD v0.5 및 계약 기준 | 6 | 143,424 | 93,229 |
@@ -149,7 +149,7 @@ generated_by: tools/wiki/gen.mjs
 | [docs/renewal/r6/tech/G5-server.md](../docs/renewal/r6/tech/G5-server.md) | 현행 우선 기준 | Explanation / Spec | - | 8 | 6,508 |
 | [docs/renewal/r6/tech/monster-pipeline.md](../docs/renewal/r6/tech/monster-pipeline.md) | 현행 우선 기준 | Explanation / Spec | - | 14 | 24,297 |
 | [docs/renewal/r6/tech/monsters/g4-rig-fix.md](../docs/renewal/r6/tech/monsters/g4-rig-fix.md) | 현행 우선 기준 | Explanation / Spec | - | 10 | 9,222 |
-| [docs/renewal/r6/tech/quality-performance-phases.md](../docs/renewal/r6/tech/quality-performance-phases.md) | 현행 우선 기준 | Explanation / Spec | - | 6 | 3,304 |
+| [docs/renewal/r6/tech/quality-performance-phases.md](../docs/renewal/r6/tech/quality-performance-phases.md) | 현행 우선 기준 | Explanation / Spec | - | 6 | 3,576 |
 | [docs/renewal/r6/tech/towers/bastion/review.md](../docs/renewal/r6/tech/towers/bastion/review.md) | 현행 우선 기준 | Explanation / Spec | - | 3 | 1,037 |
 | [docs/renewal/r6/tech/towers/bastion/six-towers-evidence.md](../docs/renewal/r6/tech/towers/bastion/six-towers-evidence.md) | 현행 우선 기준 | Explanation / Spec | - | 3 | 6,317 |
 | [docs/renewal/r6/tech/towers/bastion/six-towers-iou.md](../docs/renewal/r6/tech/towers/bastion/six-towers-iou.md) | 현행 우선 기준 | Explanation / Spec | - | 1 | 1,989 |
