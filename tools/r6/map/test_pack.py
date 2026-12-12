@@ -39,6 +39,23 @@ def road_pixel(x, y):
 
 
 class ProjectedMapAssetsTest(unittest.TestCase):
+    def test_v10_uses_original_road_slots_gates_and_spots(self):
+        originals = ROOT / "asset-source/r6/map-v9"
+        current = ROOT / "asset-source/r6/map-v10"
+        for name in ("mask-road-2x.png", "mask-slots-2x.png", "gate-back-3x.png", "gate-front-3x.png"):
+            with self.subTest(guide=name):
+                self.assertEqual((current / "guides" / name).read_bytes(), (originals / "guides" / name).read_bytes())
+        meta = json.loads((ASSETS / "map-v2-meta.json").read_text())
+        self.assertEqual(meta["version"], 4)
+        self.assertEqual(meta["overview"], SPEC["overview"])
+        for key, spots in json.loads((originals / "v7-spots.json").read_text()).items():
+            self.assertEqual(meta[key], spots)
+        self.assertEqual(set(meta["roadSamples"]), set(meta["terrains"]))
+        for tiers in meta["terrains"].values():
+            self.assertEqual(set(tiers), {"1x", "2x", "3x"})
+            for entry in tiers.values():
+                self.assertEqual(entry["bytes"], (ASSETS / entry["file"]).stat().st_size)
+
     def test_baked_road_covers_every_playable_cell_center(self):
         background = ASSETS / "meadow-plateau.webp"
         self.assertLessEqual(background.stat().st_size, MAX_BYTES)
@@ -91,9 +108,12 @@ class ProjectedMapAssetsTest(unittest.TestCase):
                     self.assertIn(fname, meta["pads"])
 
         # V9 / V7 / V3 마스크: 도로와 설치대 0px 불투명 겹침 검증
+        v10_guides = ROOT / "asset-source/r6/map-v10/guides"
         v9_guides = ROOT / "asset-source/r6/map-v9/guides"
         v7_guides = ROOT / "asset-source/r6/map-v7/guides"
-        if is_v9 and (v9_guides / "mask-road-2x.png").exists():
+        if is_v9 and (v10_guides / "mask-road-2x.png").exists():
+            guides = v10_guides
+        elif is_v9 and (v9_guides / "mask-road-2x.png").exists():
             guides = v9_guides
         elif meta.get("version", 2) >= 3 and (v7_guides / "mask-road-2x.png").exists():
             guides = v7_guides

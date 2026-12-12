@@ -115,6 +115,8 @@ def validate_v7_assets(
     assets_dir: Path,
     source_dir: Path | None,
     biomes: tuple[str, ...],
+    *,
+    report: bool = False,
 ) -> list[str]:
     """V7/V9 맵 에셋의 모든 기하·해상도·폭주상한·VRAM·명도·차별화 게이트를 검증하고 오류 목록을 반환한다."""
     errors: list[str] = []
@@ -212,6 +214,8 @@ def validate_v7_assets(
             rm = np.asarray(Image.open(road_mask_p).convert("L")) > 128
             sm = np.asarray(Image.open(slots_mask_p).convert("L")) > 128
             overlap = int(np.sum(rm & sm))
+            if report:
+                print(f"도로-슬롯 겹침 {overlap}px")
             if overlap > 0:
                 errors.append(f"도로-슬롯 마스크 겹침: {overlap}px")
 
@@ -221,6 +225,7 @@ def validate_v7_assets(
             right_x, right_y = -ry / horiz, rx / horiz
             squash = rz / float(np.hypot(horiz, rz))
             scale = SPEC["pixelsPerCell"] / 64.0
+            lantern_errors = 0
             for lx, ly in meta.get("lanternSpots", []):
                 wx, wy = lx * 64.0 - 480.0, ly * 64.0 - 288.0
                 sx = SPEC["center"][0] + scale * (right_x * wx - right_y * wy)
@@ -229,7 +234,10 @@ def validate_v7_assets(
                 py = int(round((sy - ov["y"]) / ov["height"] * V7_HIGH_SIZE[1]))
                 if 2 <= px < V7_HIGH_SIZE[0] - 2 and 2 <= py < V7_HIGH_SIZE[1] - 2:
                     if np.any(rm[py - 2 : py + 3, px - 2 : px + 3]):
+                        lantern_errors += 1
                         errors.append(f"등불 도로 클리핑: ({lx}, {ly}) -> px({px}, {py})")
+            if report:
+                print(f"등불 클리핑 {lantern_errors}건 / {len(meta.get('lanternSpots', []))}개")
 
             for biome in biomes:
                 day_p = assets_dir / f"{biome}-day-2x.webp"
@@ -238,6 +246,8 @@ def validate_v7_assets(
                     if day_arr.shape[:2] == rm.shape:
                         l_vals = _srgb_to_lstar(day_arr[rm])
                         mean_l = float(np.mean(l_vals))
+                        if report:
+                            print(f"{biome} 주간 도로 L* {mean_l:.2f}")
                         if not (72.0 <= mean_l <= 93.0):
                             errors.append(f"{biome}-day-2x 도로 평균 L* 범위 이탈: {mean_l:.2f}")
 
@@ -254,6 +264,8 @@ def validate_v7_assets(
                         inter = int(np.sum(m1 & m2))
                         union = int(np.sum(m1 | m2))
                         iou = inter / max(1, union)
+                        if report:
+                            print(f"{b1} / {b2} 소품 IoU {iou:.3f}")
                         if iou > 0.65:
                             errors.append(f"바이옴 차별화 미달({b1} vs {b2}): IoU {iou:.3f} > 0.65")
 
@@ -343,11 +355,29 @@ def main():
         unittest.main(argv=[sys.argv[0], *unknown])
         return
     source = args.source
+    v10_guides = ROOT / "asset-source/r6/map-v10/guides"
     if source is None:
-        v9_guides = ROOT / "asset-source/r6/map-v9/guides"
-        source = v9_guides if v9_guides.exists() else ROOT / "asset-source/r6/map-v7/guides"
+        source = next((ROOT / f"asset-source/r6/map-v{v}/guides" for v in (10, 9)
+                       if (ROOT / f"asset-source/r6/map-v{v}/guides").is_dir()),
+                      ROOT / "asset-source/r6/map-v7/guides")
     biomes = ALL_BIOMES if args.all else (args.pilot,)
-    errs = validate_v7_assets(args.assets, source, biomes)
+    masks = {}
+    for key in ["road", "slots", *(f"props-{b}" for b in biomes)]:
+        path = source / f"mask-{key}-2x.png"
+        if not path.is_file():
+            parser.error(f"검증 마스크 누락: {path}")
+        with Image.open(path) as mask:
+            masks[key] = np.asarray(mask.convert("L")) > 128
+            if mask.size != V7_HIGH_SIZE or not masks[key].any():
+                parser.error(f"검증 마스크 치수 또는 내용 오류: {path}")
+    errs = validate_v7_assets(args.assets, source, biomes, report=True)
+    if source.resolve() == v10_guides.resolve():
+        for biome in biomes:
+            for key in ("road", "slots"):
+                overlap = np.count_nonzero(masks[f"props-{biome}"] & masks[key])
+                print(f"{biome} 소품-{key} 겹침 {overlap}px")
+                if overlap:
+                    errs.append(f"{biome} 소품-{key} 겹침 {overlap}px")
     if errs:
         print(f"[validate_map_v7] FAIL ({len(errs)}건):")
         for e in errs:
