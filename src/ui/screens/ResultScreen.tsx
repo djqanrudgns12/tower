@@ -157,6 +157,9 @@ export function ResultScreen({
 
   const [still] = useState(prefersStill);
   const wave = useCountUp(state.completedWave, still);
+  // 지표 타일도 0에서 한 번 올라간다(정답 수는 분수라 그대로 둔다). 움직임 줄이기면 바로 끝 값.
+  const kills = useCountUp(state.stats.kills, still, 520);
+  const points = useCountUp(state.pt, still, 640);
   const logId = useId();
   const [logOpen, setLogOpen] = useState(false);
   const [reviewTab, setReviewTab] = useState<'missed' | 'correct'>(() => (missedItems.length > 0 ? 'missed' : 'correct'));
@@ -276,11 +279,11 @@ export function ResultScreen({
                   </Card>
                   <Card sunk pad="sm" className={css.tile ?? ''}>
                     <span className={css.tileIcon} data-tone="danger" aria-hidden="true"><LineIcon name="hud/enemies" size={16} /></span>
-                    <Stat icon={null} value={fmtNumber(state.stats.kills)} label={T.kills} className={css.stat ?? ''} />
+                    <Stat icon={null} value={fmtNumber(kills)} label={T.kills} className={css.stat ?? ''} />
                   </Card>
                   <Card sunk pad="sm" className={css.tile ?? ''}>
                     <span className={css.tileIcon} data-tone="amber" aria-hidden="true"><LineIcon name="hud/score" size={16} /></span>
-                    <Stat icon={null} value={fmtNumber(state.pt)} label={T.score} className={css.stat ?? ''} />
+                    <Stat icon={null} value={fmtNumber(points)} label={T.score} className={css.stat ?? ''} />
                   </Card>
                 </div>
 
