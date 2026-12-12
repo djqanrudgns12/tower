@@ -105,11 +105,19 @@ function padPrefix(biome: MapBiome, biomePads?: Readonly<Record<string, boolean>
   return biome !== 'meadow' && biomePads?.[biome] ? biome : 'meadow';
 }
 
-/** 설치대 시트 단계: 3x 지형이면 3x 시트가 있을 때만 3x, 그 밖에는 2x 이상이면 2x. */
-function padTierOf(tier: TerrainTier, biome: MapBiome, lightTheme: boolean, meta: MapV2Meta | null): TerrainTier {
-  if (tier < 2) return 1;
-  if (tier === 3 && meta?.pads?.[padFile(biome, lightTheme, 3, meta.biomePads).slice(4)]) return 3;
-  return 2;
+/**
+ * 설치대 시트 단계별 texel/world 밀도(칸 64 world = 1x 64px). 지형(1x=1.97)과 밀도가 달라 지형 단계를 그대로 따르면
+ * DPR1 노트북(물리 1.6 px/world)에서 1x 설치대가 1.6배 확대돼 흐려진다. 그래서 화면 밀도로 따로 고른다.
+ */
+export const PAD_TIER_DENSITY: Readonly<Record<TerrainTier, number>> = { 1: 1, 2: 2, 3: 3 };
+
+/** 화면 밀도(물리 px/world)에 맞는 설치대 시트 단계. 수요를 모르면(0) 고밀도 여부로 1x/2x를 고른다. */
+export function pickPadTier(demand: number, high: boolean, has3x: boolean): TerrainTier {
+  if (!(demand > 0)) return high ? 2 : 1;
+  const need = demand / 1.03;
+  if (need <= PAD_TIER_DENSITY[1]) return 1;
+  if (need <= PAD_TIER_DENSITY[2] || !has3x) return 2;
+  return 3;
 }
 
 function padFile(biome: MapBiome, lightTheme: boolean, tier: TerrainTier, biomePads?: Readonly<Record<string, boolean>>): string {
@@ -279,7 +287,15 @@ export class R6BattleAssets {
   /** 화면 밀도 변화로 현재 적재된 지형 단계와 요구 단계가 어긋났는지 반환한다. */
   terrainDensityChanged(): boolean {
     if (!this.currentTerrainSpec) return false;
-    return !this.currentTerrainSpec.endsWith(`:${this.terrainTier(this.currentBiome, this.currentLight)}x`);
+    const { currentBiome: biome, currentLight: light } = this;
+    return !this.currentTerrainSpec.endsWith(`:${this.terrainTier(biome, light)}x`)
+      || this.currentPadSpec !== padSpecOf(biome, light, this.padTier(biome, light), this.mapMeta?.biomePads);
+  }
+
+  private padTier(biome: MapBiome, lightTheme: boolean): TerrainTier {
+    const meta = this.mapMeta;
+    const has3x = Boolean(meta?.pads?.[padFile(biome, lightTheme, 3, meta.biomePads).slice(4)]);
+    return pickPadTier(this.terrainDemand, this.useHighSheets(), has3x);
   }
 
   /** 주간/야간 또는 1x/2x 지형·설치대를 비동기 교체하고 이전 텍스처를 먼저 해제해 VRAM 스왑 피크를 ≤ 12 MiB로 제한한다. */
@@ -288,7 +304,7 @@ export class R6BattleAssets {
     this.currentBiome = biome;
     this.currentLight = lightTheme;
     const tier = this.terrainTier(biome, lightTheme);
-    const padTier = padTierOf(tier, biome, lightTheme, this.mapMeta);
+    const padTier = this.padTier(biome, lightTheme);
     const spec = terrainSpec(biome, lightTheme, tier);
     const pSpec = padSpecOf(biome, lightTheme, padTier, this.mapMeta?.biomePads);
     if (spec === this.pendingTerrainSpec) return;

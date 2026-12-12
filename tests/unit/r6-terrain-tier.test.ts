@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { pickTerrainTier, TERRAIN_TIER_DENSITY } from '../../src/game/r6/BattleAssets';
+import { PAD_TIER_DENSITY, pickPadTier, pickTerrainTier, TERRAIN_TIER_DENSITY } from '../../src/game/r6/BattleAssets';
 import { battlefieldDensity } from '../../src/game/quality';
 
 describe('지형 원본 단계 선택(확대 블러 방지)', () => {
@@ -27,5 +27,21 @@ describe('캔버스 해상도 하한', () => {
     expect(battlefieldDensity(3)).toBe(1.5);
     expect(battlefieldDensity(1)).toBe(2);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('설치대 시트 단계(지형과 따로, 화면 밀도로)', () => {
+  it('DPR1 노트북(1.6 px/world)에서는 지형이 1x여도 설치대는 2x로 확대 흐림이 없다', () => {
+    expect(pickTerrainTier(1.6, false, true)).toBe(1);
+    expect(pickPadTier(1.6, false, true)).toBe(2);
+  });
+
+  it('밀도 경계·3x 유무·수요 모름', () => {
+    expect(pickPadTier(0, false, true)).toBe(1);
+    expect(pickPadTier(0, true, true)).toBe(2);
+    expect(pickPadTier(PAD_TIER_DENSITY[1] * 1.02, false, true)).toBe(1);
+    expect(pickPadTier(2.3, true, true)).toBe(3);
+    expect(pickPadTier(2.3, true, false)).toBe(2);
+    expect(pickPadTier(3.2, true, true)).toBe(3);
   });
 });
