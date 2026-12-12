@@ -93,6 +93,7 @@ export function R6WaveForecast({ preview, airGap, wave, owned, icons = {}, compa
     <section
       className={css.forecast}
       data-compact={compact || undefined}
+      data-boss={preview.boss || undefined}
       aria-label="웨이브 미리보기"
       onPointerEnter={onPathPreview ? () => onPathPreview(true) : undefined}
       onPointerLeave={onPathPreview ? () => onPathPreview(false) : undefined}
@@ -100,18 +101,21 @@ export function R6WaveForecast({ preview, airGap, wave, owned, icons = {}, compa
       onBlur={onPathPreview ? () => onPathPreview(false) : undefined}
     >
       <h2 className={css.title}>
-        <span>{wave ? `${wave}웨이브 예고` : '웨이브 예고'}</span>
+        <span className={css.titleText}>
+          <LineIcon name="hud/wave" size={16} />
+          <span>{wave ? `${wave}웨이브 예고` : '웨이브 예고'}</span>
+        </span>
         <span className={css.headBadges}>
-          {preview.boss && <Badge tone="amber">보스</Badge>}
+          {preview.boss && <span className={css.bossBadge}>보스</span>}
           <Badge tone="teal">총 {preview.total}마리</Badge>
         </span>
       </h2>
       <ul className={css.species}>
-        {preview.species.map(({ id, count, name, traits }) => {
+        {preview.species.map(({ id, count, name, traits, boss }) => {
           const shownTraits = traits.slice(0, 3);
           const extraTraits = Math.max(0, traits.length - shownTraits.length);
           return (
-            <li key={id} className={css.speciesItem}>
+            <li key={id} className={css.speciesItem} data-boss={boss || undefined}>
               <span className={css.speciesArtWrap}>
                 <img src={speciesPortraitUrl(id)} alt="" className={css.speciesArt} draggable={false} />
               </span>
@@ -119,6 +123,7 @@ export function R6WaveForecast({ preview, airGap, wave, owned, icons = {}, compa
                 <span className={css.speciesText}>
                   {name}
                   <span className="sr-only"> {count}마리</span>
+                  {boss && <span className={css.speciesBoss}><span className="sr-only">, </span>보스</span>}
                 </span>
                 {!compact && shownTraits.length > 0 && (
                   <span className={css.speciesTraits}>

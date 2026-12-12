@@ -26,12 +26,13 @@ export function r6Forecast({ rules, entities }: R6Runtime, map: string, seed: nu
   const counts = new Map<Species, number>();
   const traits = new Set<LineIconName>();
   const speciesTraits = new Map<Species, Set<LineIconName>>();
+  const bossSpecies = new Set<Species>();
   let boss = false;
   for (const enemy of roster) {
     counts.set(enemy.species, (counts.get(enemy.species) ?? 0) + 1);
     const entity = entities[enemy.id];
     const st = speciesTraits.get(enemy.species) ?? new Set<LineIconName>();
-    boss ||= enemy.lineage === 'boss';
+    if (enemy.lineage === 'boss') { boss = true; bossSpecies.add(enemy.species); }
     if (entity.physicalResistBP > 0 || enemy.elite === 'armored') { traits.add('traits/armor'); st.add('traits/armor'); }
     if (entity.magicResistBP > 0) { traits.add('traits/ward'); st.add('traits/ward'); }
     if (enemy.lineage === 'runner' || enemy.elite === 'swift') { traits.add('traits/fast'); st.add('traits/fast'); }
@@ -49,11 +50,13 @@ export function r6Forecast({ rules, entities }: R6Runtime, map: string, seed: nu
     traits: [...traits],
     counters,
     counterTowers,
+    // 보스가 섞인 종족을 맨 위에 둔다(예고 카드에서 먼저 보이게).
     species: [...counts].map(([id, count]) => ({
       id,
       count,
       name: theme.species[id].name,
       traits: [...(speciesTraits.get(id) ?? [])],
-    })),
+      boss: bossSpecies.has(id),
+    })).sort((a, b) => Number(b.boss) - Number(a.boss)),
   };
 }

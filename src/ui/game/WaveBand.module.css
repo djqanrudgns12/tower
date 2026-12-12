@@ -1,60 +1,106 @@
-/* 웨이브 시작 띠: 세라믹 리본 배너 + 포인트 글꼴 */
+/* 전장 위 배너: 솟은 세라믹 판(1px 윗면 하이라이트 + 3단 그림자) + 왼쪽 표식 원 + 머리말·큰 웨이브 숫자.
+   약 1.3초: 0.2초 동안 내려와 살짝 튕기고 머문 뒤, 0.24초 동안 올라가며 사라진다. */
 .band {
+  --tone: var(--accent-teal);
+  --tone-bg: var(--accent-teal-dim);
   position: absolute;
   top: var(--s3);
   left: 50%;
   z-index: 5;
   display: inline-flex;
   align-items: center;
-  gap: var(--s3);
-  padding: var(--s2) var(--s5) var(--s2) var(--s3);
-  border: 2px solid var(--border-strong);
-  border-radius: var(--radius-panel, 16px);
+  gap: 12px;
+  max-width: calc(100% - 24px);
+  padding: 8px 20px 8px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
   background: var(--bg-panel);
   color: var(--text-strong);
-  box-shadow: 0 4px 0 var(--keycap-lip, rgb(15 23 42 / 14%));
-
+  box-shadow: inset 0 -3px 0 var(--tone), var(--elev-3);
+  white-space: nowrap;
   pointer-events: none;
-  transform: translate(-50%, -140%);
-  animation: drop 1000ms var(--ease-out) 1 both;
+  transform: translate(-50%, -160%);
+  animation: drop 1300ms var(--ease-out) 1 both;
+}
+
+.band[data-boss] {
+  --tone: var(--status-danger);
+  --tone-bg: var(--status-danger-bg);
+  border-color: var(--danger-border, var(--status-danger));
+  background: var(--status-danger-bg);
+}
+
+.emblem {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tone);
+  color: var(--on-accent, #fff);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), 0 2px 4px var(--key-drop);
+  overflow: hidden;
+}
+.emblem > svg { stroke-width: 2.2; }
+.band[data-kind='clear'] .emblem > svg { stroke-width: 2.8; animation: pop 260ms var(--ease-pop) 160ms 1 both; }
+
+.copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.kicker {
+  font: 700 var(--fs-caption)/1.2 var(--font-body);
+  color: var(--tone);
+  letter-spacing: 0.02em;
 }
 
 .text {
   font-family: var(--font-accent, var(--font-display));
   font-size: var(--fs-4);
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
-.band[data-boss] {
-  background: var(--status-danger-bg);
-  color: var(--status-danger);
-  border-color: var(--status-danger);
-  box-shadow: 0 4px 0 var(--keycap-lip-danger, var(--status-danger));
-}
+.band[data-boss] .text { color: var(--status-danger); }
 
-.tag {
-  padding: 2px var(--s2);
-  border-radius: var(--radius-xs, 6px);
-  background: var(--bg-card);
-  color: var(--status-danger);
-  border: 1px solid var(--danger-border, var(--status-danger));
-  font-family: var(--font-display);
-  font-size: var(--fs-1);
-  font-weight: 800;
-  line-height: 1.4;
+.reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-amber-dim);
+  border: 1px solid var(--amber-border, var(--border-hairline));
+  color: var(--accent-amber);
+  font: 800 var(--fs-body)/1.2 var(--font-num, var(--font-display));
+  font-variant-numeric: tabular-nums;
+  animation: pop 260ms var(--ease-pop) 240ms 1 both;
 }
 
 .boss {
-  width: 56px;
-  height: 56px;
-  object-fit: contain;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 24%;
+  background: var(--bg-card);
 }
 
 @keyframes drop {
-  0% { transform: translate(-50%, -140%); }
-  20%, 80% { transform: translate(-50%, 0); }
-  100% { transform: translate(-50%, -140%); }
+  0% { transform: translate(-50%, -160%); opacity: 0; }
+  14% { transform: translate(-50%, 4px); opacity: 1; }
+  20% { transform: translate(-50%, 0); }
+  82% { transform: translate(-50%, 0); opacity: 1; }
+  100% { transform: translate(-50%, -60%); opacity: 0; }
+}
+
+@keyframes pop {
+  0% { scale: 0.4; opacity: 0; }
+  100% { scale: 1; opacity: 1; }
 }
 
 @keyframes appear {
@@ -62,8 +108,15 @@
   15%, 85% { opacity: 1; transform: translate(-50%, 0); }
 }
 
+/* 짧은 가로 화면: 배너를 줄인다 */
+:global([data-short-landscape]) .band { top: 6px; gap: 8px; padding: 4px 14px 4px 4px; }
+:global([data-short-landscape]) .emblem { width: 34px; height: 34px; }
+:global([data-short-landscape]) .text { font-size: var(--fs-3); }
+
 @media (prefers-reduced-motion: reduce) {
-  .band { animation: appear 1000ms linear 1 both !important; }
+  .band { animation: appear 1200ms linear 1 both !important; }
+  .emblem > svg, .reward { animation: none !important; }
 }
 
-:global(:root[data-motion='minimal']) .band { animation: appear 1000ms linear 1 both !important; }
+:global(:root[data-motion='minimal']) .band { animation: appear 1200ms linear 1 both !important; }
+:global(:root[data-motion='minimal']) :is(.emblem > svg, .reward) { animation: none !important; }

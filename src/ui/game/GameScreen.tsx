@@ -10,7 +10,7 @@ import { remainingEnemies, type Notice } from '../../application/view';
 import { relicBalance } from '../../domain/relics';
 import { buildCost } from '../../domain/towers';
 import { FieldBridgeHandle, type FieldDrag, type FieldSelection, type FieldTap, type FieldView } from '../../game/bridge';
-import { biomeForGrade, mapThemeLabel, resolveRunGrade } from '../../game/r6/mapPhase';
+import { biomeForGrade, mapThemeLabel, resolveRunGrade, speciesPortraitUrl } from '../../game/r6/mapPhase';
 import { r6Overview } from '../../game/r6/mapProjection';
 import { PhaserBattlefield } from '../../game/PhaserBattlefield';
 import type { FontScale, VolumeStepBgm, VolumeStepSfx } from '../../application/session';
@@ -126,7 +126,10 @@ export function GameScreen({
   useEffect(() => { motionRef.current = reducedMotion; }, [reducedMotion]);
   const fxSeq = useRef(0);
   const [flights, setFlights] = useState<Flight[]>([]);
-  const [band, setBand] = useState<{ id: number; wave: number; boss: boolean } | null>(null);
+  const [band, setBand] = useState<{ id: number; wave: number; boss: boolean; kind: 'start' | 'clear'; gold: number } | null>(null);
+  // 성문 피격: 전장 가장자리 붉은 번쩍(연속 피격은 0.7초에 한 번만).
+  const [gateFlash, setGateFlash] = useState(0);
+  const gateFlashAt = useRef(0);
   const [pillar, setPillar] = useState<{ id: number; slotId: string } | null>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
   const cameraRef = useRef<FieldView>(FULL_VIEW);
@@ -165,10 +168,22 @@ export function GameScreen({
         // 처치 좌표는 길 위 1/1000칸 단위(game/layers/shared toWorld와 같은 셈)다.
         if (e.type === 'kill' && e.kind === 'boss' && e.gold > 0) fly(fieldPoint((e.x * WORLD_CELL) / 1000, (e.y * WORLD_CELL) / 1000), e.gold);
         if (e.type === 'waveComplete' && e.milestoneGold > 0) fly(fieldPoint((gateCell[0] + 0.5) * WORLD_CELL, (gateCell[1] + 0.5) * WORLD_CELL), e.milestoneGold);
+        if (e.type === 'waveComplete') {
+          fxSeq.current += 1;
+          setBand({ id: fxSeq.current, wave: e.wave, boss: false, kind: 'clear', gold: e.milestoneGold });
+        }
+        if (e.type === 'leak' && e.damage > 0) {
+          const now = performance.now();
+          if (now - gateFlashAt.current > 700) {
+            gateFlashAt.current = now;
+            fxSeq.current += 1;
+            setGateFlash(fxSeq.current);
+          }
+        }
         if (e.type === 'towerUnlocked' && isR6Tower(e.tower)) setUnlocked({ tower: e.tower, wave: e.wave });
         if (e.type === 'phase' && e.phase === 'BATTLE') {
           fxSeq.current += 1;
-          setBand({ id: fxSeq.current, wave: e.wave, boss: e.wave % controller.ctx.balance.waves.bossEveryWaves === 0 });
+          setBand({ id: fxSeq.current, wave: e.wave, boss: e.wave % controller.ctx.balance.waves.bossEveryWaves === 0, kind: 'start', gold: 0 });
         }
       }
     });
@@ -729,11 +744,22 @@ export function GameScreen({
   ) : view.phase === 'BUILD' ? (
     <Card as="section" float className={`${css.build} ${seam}`} aria-label="전투 준비">
       <div className={css.buildMain}>
-        <h2 className={css.buildTitle}>
-          <BattleIcon name="wave" size={32} />
+        <h2 className={css.buildTitle} data-boss={view.milestoneWave || undefined}>
+          <span className={css.buildEmblem} aria-hidden="true"><BattleIcon name={view.milestoneWave ? 'gate' : 'wave'} size={r6 ? 22 : 32} /></span>
           {view.wave}웨이브
           {view.milestoneWave && <span className={css.bossTag}>보스</span>}
         </h2>
+        {r6Preview && r6Preview.species.length > 0 && (
+          <div className={css.foeRow} data-r6 role="img" aria-label={`${NEXT_FOES} ${r6Preview.total}마리: ${r6Preview.species.map(sp => `${sp.name} ${sp.count}`).join(', ')}`}>
+            <span className={css.foeLabel} aria-hidden="true">{NEXT_FOES}</span>
+            {r6Preview.species.map(sp => (
+              <span key={sp.id} className={css.foeChip} data-boss={sp.boss || undefined} aria-hidden="true">
+                <span className={css.foeArt}><img src={speciesPortraitUrl(sp.id)} alt="" draggable={false} /></span>
+                ×{sp.count}
+              </span>
+            ))}
+          </div>
+        )}
         {forecast && nextFoes.length > 0 && (
           <div className={css.foeRow} role="img" aria-label={`${NEXT_FOES} ${forecast.total}마리: ${nextFoes.map(f => `${ENEMY_NAME[f.kind]} ${f.count}`).join(', ')}`}>
             <span className={css.foeLabel} aria-hidden="true">{NEXT_FOES}</span>
@@ -808,7 +834,12 @@ export function GameScreen({
     if (!r.ok) showFlash(commandErrorText(r.error));
   };
 
-  const bossArt = !r6 && band?.boss ? (() => {
+  const bossArt = band?.boss && band.kind === 'start' ? (() => {
+    if (r6) {
+      // R6: 이번 웨이브에 보스가 섞인 종족의 초상화.
+      const species = r6Runtime ? r6Forecast(r6Runtime, map.id, seed, band.wave).species.find(sp => sp.boss) : undefined;
+      return species ? speciesPortraitUrl(species.id) : undefined;
+    }
     const foe = wavePreview(b, map.id, band.wave).bossFoe;
     return foe ? foeIconUrl(b, foe, urlOf, icons['enemy.boss.0']) : icons['enemy.boss.0'];
   })() : undefined;
@@ -874,7 +905,10 @@ export function GameScreen({
         />
       </div>
       {band && (
-        <WaveBand key={band.id} wave={band.wave} boss={band.boss} bossArt={bossArt} onDone={() => setBand(x => (x?.id === band.id ? null : x))} />
+        <WaveBand key={band.id} wave={band.wave} boss={band.boss} kind={band.kind} gold={band.gold} bossArt={bossArt} onDone={() => setBand(x => (x?.id === band.id ? null : x))} />
+      )}
+      {r6 && gateFlash > 0 && (
+        <span key={gateFlash} className={css.gateFlash} aria-hidden="true" onAnimationEnd={() => setGateFlash(f => (f === gateFlash ? 0 : f))} />
       )}
       <div className="sr-only" aria-live="polite">
         {view.notices.map(n => <p key={n.id}>{spoken(n)}</p>)}
