@@ -35,6 +35,12 @@
   --on-dark: #fff;
   --line: var(--quiz-border);
   --opt-font: max(var(--fs-body), 16px);
+  /* 문제판은 늘 밝은 종이라 키캡 층 색을 밝은 판 기준으로 고정한다. */
+  --key-hi: rgb(255 255 255 / 80%);
+  --key-drop: rgb(35 30 24 / 16%);
+  --hi-inset: inset 0 1px 0 rgb(255 255 255 / 75%);
+  --ok-ring: color-mix(in srgb, var(--quiz-teal) 24%, transparent);
+  --bad-ring: color-mix(in srgb, var(--quiz-danger) 20%, transparent);
 }
 
 .correctPulse { display: none; }
@@ -321,13 +327,13 @@
 
 .panel .option:active:not(:disabled) {
   --face: var(--quiz-card-sunk);
-  box-shadow: 0 1px 0 var(--quiz-lip);
+  box-shadow: inset 0 1px 2px var(--key-drop), 0 1px 0 var(--quiz-lip);
 }
 
 .narrow .option { position: relative; padding: var(--s1) 22px var(--s1) var(--s3); gap: var(--s2); }
 :global([data-r6]) .seam .option {
   position: relative;
-  padding: 3px 24px 3px 8px;
+  padding: 3px 30px 3px 8px;
   gap: 6px;
   line-height: 1.2;
 }
@@ -337,15 +343,15 @@
 }
 :global([data-r6]) .seam .seal {
   position: absolute;
-  right: 4px;
+  right: 5px;
   top: 50%;
   translate: 0 -50%;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
 }
 :global([data-r6]) .seam .seal > svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 
 .num {
@@ -388,6 +394,37 @@
   height: 24px;
   display: grid;
   place-items: center;
+  border-radius: 50%;
+}
+
+/* 채점 표식: 정답은 틸 원 안 체크, 고른 오답은 붉은 원 안 X. 원이 약한 스프링으로 튀어나온다(안쪽 요소만 움직여 보기 상자는 그대로). */
+.option[data-state='correct'] .seal,
+.option[data-state='wrong'] .seal {
+  background: currentColor;
+}
+.option[data-state='correct'] .seal > svg,
+.option[data-state='wrong'] .seal > svg {
+  width: 68%;
+  height: 68%;
+  color: var(--quiz-card);
+  stroke-width: 2.6;
+}
+.option[data-state='correct'] .seal { animation: sealPop var(--dur-3) var(--ease-pop) 1 both; }
+.option[data-state='wrong'] .seal { animation: sealPop var(--dur-2) var(--ease-out) 1 both; }
+
+@keyframes sealPop {
+  0% { scale: 0.3; opacity: 0; }
+  100% { scale: 1; opacity: 1; }
+}
+
+/* 고른 오답: 글자와 번호만 200ms 짧게 흔들린다. */
+.option[data-state='wrong'] :is(.num, .optionText) { animation: wrongShake 200ms var(--ease-out) 1; }
+
+@keyframes wrongShake {
+  0%, 100% { translate: 0; }
+  25% { translate: -3px 0; }
+  50% { translate: 3px 0; }
+  75% { translate: -1px 0; }
 }
 
 .narrow .seal { position: absolute; right: 2px; top: 50%; translate: 0 -50%; width: 20px; }
@@ -406,13 +443,16 @@
   --text: var(--quiz-teal);
   --button-edge: var(--quiz-teal);
   --button-lip: var(--keycap-lip-teal, var(--quiz-teal));
+  box-shadow: inset 0 1px 0 var(--key-hi), 0 2px 0 var(--lip-color), 0 0 0 4px var(--ok-ring);
 }
 .panel .option[data-state='wrong']:disabled {
   --face: var(--quiz-danger-bg);
   --text: var(--quiz-danger);
   --button-edge: var(--quiz-danger);
   --button-lip: var(--keycap-lip-danger, var(--quiz-danger));
+  box-shadow: inset 0 1px 2px var(--key-drop), 0 1px 0 var(--lip-color), 0 0 0 3px var(--bad-ring);
 }
+
 .option[data-state='correct'] .num,
 .option[data-state='wrong'] .num { color: inherit; border-color: currentColor; background: transparent; }
 
@@ -440,6 +480,20 @@
   border-radius: var(--radius-card, 12px);
   background: var(--paper-2);
   border: 1px solid var(--quiz-border);
+  box-shadow: inset 0 1px 2px var(--key-drop);
+  transition: background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
+}
+/* 채점 뒤 오른쪽 칸 분위기: 정답은 틸 종이, 오답은 흰 종이 + 붉은 윗줄(해설을 읽는 칸) */
+.seam .side[data-tone='correct'],
+.wide .side[data-tone='correct'] {
+  background: var(--quiz-teal-bg);
+  border-color: var(--quiz-teal);
+}
+.seam .side[data-tone='wrong'],
+.wide .side[data-tone='wrong'] {
+  background: var(--quiz-card);
+  border-color: var(--quiz-border);
+  box-shadow: inset 0 3px 0 var(--quiz-danger);
 }
 :global([data-r6]) .seam .side { padding: 6px 10px; gap: 6px; }
 :global([data-r6]) .seam .explainBox { gap: 4px; }
@@ -542,6 +596,21 @@
   font-weight: 800;
   color: var(--green);
 }
+.good > svg {
+  flex: none;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--quiz-teal);
+  color: var(--quiz-card);
+  stroke-width: 2.6;
+  animation: sealPop var(--dur-3) var(--ease-pop) 1 both;
+}
+.good > span { animation: goodIn var(--dur-3) var(--ease-settle) 60ms 1 both; }
+
+@keyframes goodIn {
+  0% { opacity: 0; translate: -6px 0; }
+  100% { opacity: 1; translate: 0; }
+}
 
 .narrow .good {
   min-height: var(--touch);
@@ -571,6 +640,8 @@
   align-items: flex-start;
   gap: var(--s1);
   margin: 0;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed var(--quiz-border);
   font-size: var(--read-font);
   font-weight: 700;
   line-height: 1.4;
