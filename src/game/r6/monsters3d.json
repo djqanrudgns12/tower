@@ -1,6 +1,1798 @@
 {
  "version": 1,
  "entities": {
+  "elf-armored-t1": {
+   "archetype": "biped",
+   "strideCells": 0.414,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 51.12,
+   "bodyHalfWidth": 26.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/elf/elf-armored-t1@4.webp",
+    "atlas": "monsters3d/elf/elf-armored-t1@4.json",
+    "bytes": 1024086,
+    "pixels": [
+     2112,
+     2048
+    ],
+    "hash": "a05b16783a6fc734"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/elf/elf-armored-t1@2.webp",
+    "atlas": "monsters3d/elf/elf-armored-t1@2.json",
+    "bytes": 512168,
+    "pixels": [
+     1056,
+     1024
+    ],
+    "hash": "c2bc01383bde3198"
+   },
+   "portrait": {
+    "image": "monsters3d/elf/elf-armored-t1-portrait.webp",
+    "bytes": 10818,
+    "hash": "e6ba6fd5bd58c89d"
+   }
+  },
+  "elf-armored-t2": {
+   "archetype": "biped",
+   "strideCells": 0.414,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 55.62,
+   "bodyHalfWidth": 27.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/elf/elf-armored-t2@4.webp",
+    "atlas": "monsters3d/elf/elf-armored-t2@4.json",
+    "bytes": 1154600,
+    "pixels": [
+     2112,
+     2162
+    ],
+    "hash": "a0aad965e9647f51"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/elf/elf-armored-t2@2.webp",
+    "atlas": "monsters3d/elf/elf-armored-t2@2.json",
+    "bytes": 561820,
+    "pixels": [
+     1056,
+     1081
+    ],
+    "hash": "d9b0fabc49ff7b34"
+   },
+   "portrait": {
+    "image": "monsters3d/elf/elf-armored-t2-portrait.webp",
+    "bytes": 11266,
+    "hash": "7290624a80400489"
+   }
+  },
+  "elf-armored-t3": {
+   "archetype": "biped",
+   "strideCells": 0.4297,
+   "bakedScale": 1.038,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 57.5,
+   "bodyHalfWidth": 28.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/elf/elf-armored-t3@4.webp",
+    "atlas": "monsters3d/elf/elf-armored-t3@4.json",
+    "bytes": 1230258,
+    "pixels": [
+     2240,
+     2246
+    ],
+    "hash": "0c30714ef4faeb92"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/elf/elf-armored-t3@2.webp",
+    "atlas": "monsters3d/elf/elf-armored-t3@2.json",
+    "bytes": 599114,
+    "pixels": [
+     1120,
+     1123
+    ],
+    "hash": "5eb4895f6f590d4f"
+   },
+   "portrait": {
+    "image": "monsters3d/elf/elf-armored-t3-portrait.webp",
+    "bytes": 11696,
+    "hash": "c391b0af9cb10009"
+   }
+  },
+  "elf-armored-t4": {
+   "archetype": "biped",
+   "strideCells": 0.4778,
+   "bakedScale": 1.154,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 63.92,
+   "bodyHalfWidth": 33.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/elf/elf-armored-t4@4.webp",
+    "atlas": "monsters3d/elf/elf-armored-t4@4.json",
+    "bytes": 1480882,
+    "pixels": [
+     2560,
+     2508
+    ],
+    "hash": "607889db5fe00d60"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/elf/elf-armored-t4@2.webp",
+    "atlas": "monsters3d/elf/elf-armored-t4@2.json",
+    "bytes": 718890,
+    "pixels": [
+     1280,
+     1254
+    ],
+    "hash": "63032bee2e5869e5"
+   },
+   "portrait": {
+    "image": "monsters3d/elf/elf-armored-t4-portrait.webp",
+    "bytes": 12028,
+    "hash": "14e8ed29f911e137"
+   }
+  },
+  "elf-infantry-t1": {
+   "archetype": "biped",
+   "strideCells": 0.5546,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 52.62,
+   "bodyHalfWidth": 19.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/elf/elf-infantry-t1@4.webp",
+    "atlas": "monsters3d/elf/elf-infantry-t1@4.json",
+    "bytes": 929368,
+    "pixels": [
+     1984,
+     2012
+    ],
+    "hash": "396a1ed180ed4d8d"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/elf/elf-infantry-t1@2.webp",
+    "atlas": "monsters3d/elf/elf-infantry-t1@2.json",
+    "bytes": 467750,
+    "pixels": [
+     992,
+     1006
+    ],
+    "hash": "8abd872cc37d8d68"
+   },
+   "portrait": {
+    "image": "monsters3d/elf/elf-infantry-t1-portrait.webp",
+    "bytes": 10834,
+    "hash": "cf001b7f39ab7412"
+   }
+  },
+  "elf-infantry-t2": {
+   "archetype": "biped",
+   "strideCells": 0.5546,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 52.62,
+   "bodyHalfWidth": 19.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/elf/elf-infantry-t2@4.webp",
+    "atlas": "monsters3d/elf/elf-infantry-t2@4.json",
+    "bytes": 951794,
+    "pixels": [
+     1984,
+     2018
+    ],
+    "hash": "4fc60a69b24a124e"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/elf/elf-infantry-t2@2.webp",
+    "atlas": "monsters3d/elf/elf-infantry-t2@2.json",
+    "bytes": 477108,
+    "pixels": [
+     992,
+     1009
+    ],
+    "hash": "cf31dc24f59a390d"
+   },
+   "portrait": {
+    "image": "monsters3d/elf/elf-infantry-t2-portrait.webp",
+    "bytes": 11046,
+    "hash": "daf4847b37aaac14"
+   }
+  },
+  "elf-infantry-t3": {
+   "archetype": "biped",
+   "strideCells": 0.5546,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 52.62,
+   "bodyHalfWidth": 19.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/elf/elf-infantry-t3@4.webp",
+    "atlas": "monsters3d/elf/elf-infantry-t3@4.json",
+    "bytes": 972250,
+    "pixels": [
+     2048,
+     2060
+    ],
+    "hash": "831ddb044a36f7a5"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/elf/elf-infantry-t3@2.webp",
+    "atlas": "monsters3d/elf/elf-infantry-t3@2.json",
+    "bytes": 485778,
+    "pixels": [
+     1024,
+     1030
+    ],
+    "hash": "4c6baee21e6bf21a"
+   },
+   "portrait": {
+    "image": "monsters3d/elf/elf-infantry-t3-portrait.webp",
+    "bytes": 10916,
+    "hash": "5c829dc2b1af9df0"
+   }
+  },
+  "elf-infantry-t4": {
+   "archetype": "biped",
+   "strideCells": 0.5546,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 56.62,
+   "bodyHalfWidth": 20.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/elf/elf-infantry-t4@4.webp",
+    "atlas": "monsters3d/elf/elf-infantry-t4@4.json",
+    "bytes": 1077544,
+    "pixels": [
+     2112,
+     2150
+    ],
+    "hash": "8ecbb61cea1f1ee7"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/elf/elf-infantry-t4@2.webp",
+    "atlas": "monsters3d/elf/elf-infantry-t4@2.json",
+    "bytes": 527908,
+    "pixels": [
+     1056,
+     1075
+    ],
+    "hash": "7ccbd9fb548bd441"
+   },
+   "portrait": {
+    "image": "monsters3d/elf/elf-infantry-t4-portrait.webp",
+    "bytes": 11174,
+    "hash": "44a3e8610c03e7cf"
+   }
+  },
+  "elf-runner-t1": {
+   "archetype": "legged",
+   "strideCells": 0.7384,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 45.62,
+   "bodyHalfWidth": 34.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/elf/elf-runner-t1@4.webp",
+    "atlas": "monsters3d/elf/elf-runner-t1@4.json",
+    "bytes": 1041350,
+    "pixels": [
+     2368,
+     2358
+    ],
+    "hash": "b9fded62901b0999"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/elf/elf-runner-t1@2.webp",
+    "atlas": "monsters3d/elf/elf-runner-t1@2.json",
+    "bytes": 570326,
+    "pixels": [
+     1184,
+     1179
+    ],
+    "hash": "645bf3e37534c8bc"
+   },
+   "portrait": {
+    "image": "monsters3d/elf/elf-runner-t1-portrait.webp",
+    "bytes": 11378,
+    "hash": "7fb7ae607e7b1ab6"
+   }
+  },
+  "elf-runner-t2": {
+   "archetype": "legged",
+   "strideCells": 0.7384,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 46.12,
+   "bodyHalfWidth": 34.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/elf/elf-runner-t2@4.webp",
+    "atlas": "monsters3d/elf/elf-runner-t2@4.json",
+    "bytes": 1085264,
+    "pixels": [
+     2368,
+     2400
+    ],
+    "hash": "d662f94ed8a09b92"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/elf/elf-runner-t2@2.webp",
+    "atlas": "monsters3d/elf/elf-runner-t2@2.json",
+    "bytes": 582272,
+    "pixels": [
+     1184,
+     1200
+    ],
+    "hash": "a6c96b78d10928d8"
+   },
+   "portrait": {
+    "image": "monsters3d/elf/elf-runner-t2-portrait.webp",
+    "bytes": 11364,
+    "hash": "b1af432f4ad37a99"
+   }
+  },
+  "elf-runner-t3": {
+   "archetype": "legged",
+   "strideCells": 0.7384,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 50.12,
+   "bodyHalfWidth": 31.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/elf/elf-runner-t3@4.webp",
+    "atlas": "monsters3d/elf/elf-runner-t3@4.json",
+    "bytes": 1066432,
+    "pixels": [
+     2496,
+     2384
+    ],
+    "hash": "ae89484abc90a37b"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/elf/elf-runner-t3@2.webp",
+    "atlas": "monsters3d/elf/elf-runner-t3@2.json",
+    "bytes": 571476,
+    "pixels": [
+     1248,
+     1192
+    ],
+    "hash": "e6662f2f47fe4f47"
+   },
+   "portrait": {
+    "image": "monsters3d/elf/elf-runner-t3-portrait.webp",
+    "bytes": 11330,
+    "hash": "e1b338db8c2f886f"
+   }
+  },
+  "elf-runner-t4": {
+   "archetype": "legged",
+   "strideCells": 0.7384,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 49.62,
+   "bodyHalfWidth": 32.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/elf/elf-runner-t4@4.webp",
+    "atlas": "monsters3d/elf/elf-runner-t4@4.json",
+    "bytes": 1011652,
+    "pixels": [
+     2432,
+     2486
+    ],
+    "hash": "92d41c9eae27e189"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/elf/elf-runner-t4@2.webp",
+    "atlas": "monsters3d/elf/elf-runner-t4@2.json",
+    "bytes": 546914,
+    "pixels": [
+     1216,
+     1243
+    ],
+    "hash": "ea447c619b110572"
+   },
+   "portrait": {
+    "image": "monsters3d/elf/elf-runner-t4-portrait.webp",
+    "bytes": 10804,
+    "hash": "48a09390c6830ea7"
+   }
+  },
+  "elf-special-t1": {
+   "archetype": "hover",
+   "strideCells": 0.9936,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 46.12,
+   "bodyHalfWidth": 27.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/elf/elf-special-t1@4.webp",
+    "atlas": "monsters3d/elf/elf-special-t1@4.json",
+    "bytes": 767744,
+    "pixels": [
+     1856,
+     1838
+    ],
+    "hash": "19ad85ecdcc15c22"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/elf/elf-special-t1@2.webp",
+    "atlas": "monsters3d/elf/elf-special-t1@2.json",
+    "bytes": 383134,
+    "pixels": [
+     928,
+     919
+    ],
+    "hash": "9d57943934964e75"
+   },
+   "portrait": {
+    "image": "monsters3d/elf/elf-special-t1-portrait.webp",
+    "bytes": 12362,
+    "hash": "ae0f159d651a4e1c"
+   }
+  },
+  "elf-special-t2": {
+   "archetype": "hover",
+   "strideCells": 0.9936,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 47.12,
+   "bodyHalfWidth": 28.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/elf/elf-special-t2@4.webp",
+    "atlas": "monsters3d/elf/elf-special-t2@4.json",
+    "bytes": 922810,
+    "pixels": [
+     1920,
+     1936
+    ],
+    "hash": "c79b31bbe511973b"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/elf/elf-special-t2@2.webp",
+    "atlas": "monsters3d/elf/elf-special-t2@2.json",
+    "bytes": 448456,
+    "pixels": [
+     960,
+     968
+    ],
+    "hash": "7cd69a1e517aeb00"
+   },
+   "portrait": {
+    "image": "monsters3d/elf/elf-special-t2-portrait.webp",
+    "bytes": 14272,
+    "hash": "7eb3c0a99d44c529"
+   }
+  },
+  "elf-special-t3": {
+   "archetype": "hover",
+   "strideCells": 1.1844,
+   "bakedScale": 1.192,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 58.08,
+   "bodyHalfWidth": 35.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/elf/elf-special-t3@4.webp",
+    "atlas": "monsters3d/elf/elf-special-t3@4.json",
+    "bytes": 1427974,
+    "pixels": [
+     2368,
+     2430
+    ],
+    "hash": "5534d9f792a089d3"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/elf/elf-special-t3@2.webp",
+    "atlas": "monsters3d/elf/elf-special-t3@2.json",
+    "bytes": 671078,
+    "pixels": [
+     1184,
+     1215
+    ],
+    "hash": "9ebaca6a77d692f6"
+   },
+   "portrait": {
+    "image": "monsters3d/elf/elf-special-t3-portrait.webp",
+    "bytes": 14428,
+    "hash": "3072f9aeaad126aa"
+   }
+  },
+  "elf-special-t4": {
+   "archetype": "hover",
+   "strideCells": 1.2231,
+   "bakedScale": 1.231,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 61.46,
+   "bodyHalfWidth": 38.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/elf/elf-special-t4@4.webp",
+    "atlas": "monsters3d/elf/elf-special-t4@4.json",
+    "bytes": 1552848,
+    "pixels": [
+     2560,
+     2600
+    ],
+    "hash": "5b7a163c0ecfdfac"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/elf/elf-special-t4@2.webp",
+    "atlas": "monsters3d/elf/elf-special-t4@2.json",
+    "bytes": 736912,
+    "pixels": [
+     1280,
+     1300
+    ],
+    "hash": "b9621e9cf34d69cc"
+   },
+   "portrait": {
+    "image": "monsters3d/elf/elf-special-t4-portrait.webp",
+    "bytes": 14158,
+    "hash": "0dd5c526760e903d"
+   }
+  },
+  "human-armored-t1": {
+   "archetype": "biped",
+   "strideCells": 0.414,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 49.12,
+   "bodyHalfWidth": 26.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/human/human-armored-t1@4.webp",
+    "atlas": "monsters3d/human/human-armored-t1@4.json",
+    "bytes": 978568,
+    "pixels": [
+     2048,
+     1982
+    ],
+    "hash": "82a5462674b413bb"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/human/human-armored-t1@2.webp",
+    "atlas": "monsters3d/human/human-armored-t1@2.json",
+    "bytes": 477116,
+    "pixels": [
+     1024,
+     991
+    ],
+    "hash": "d605006e122be6ab"
+   },
+   "portrait": {
+    "image": "monsters3d/human/human-armored-t1-portrait.webp",
+    "bytes": 11860,
+    "hash": "a2e6bd801381ebdb"
+   }
+  },
+  "human-armored-t2": {
+   "archetype": "biped",
+   "strideCells": 0.414,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 49.12,
+   "bodyHalfWidth": 29.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/human/human-armored-t2@4.webp",
+    "atlas": "monsters3d/human/human-armored-t2@4.json",
+    "bytes": 1039964,
+    "pixels": [
+     2048,
+     2008
+    ],
+    "hash": "e977e8baf054ffc1"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/human/human-armored-t2@2.webp",
+    "atlas": "monsters3d/human/human-armored-t2@2.json",
+    "bytes": 507880,
+    "pixels": [
+     1024,
+     1004
+    ],
+    "hash": "faf9d86479106359"
+   },
+   "portrait": {
+    "image": "monsters3d/human/human-armored-t2-portrait.webp",
+    "bytes": 12322,
+    "hash": "e942cf2d947cc387"
+   }
+  },
+  "human-armored-t3": {
+   "archetype": "biped",
+   "strideCells": 0.4297,
+   "bakedScale": 1.038,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 53.0,
+   "bodyHalfWidth": 30.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/human/human-armored-t3@4.webp",
+    "atlas": "monsters3d/human/human-armored-t3@4.json",
+    "bytes": 1201736,
+    "pixels": [
+     2176,
+     2144
+    ],
+    "hash": "f3d0cd7b5dec967f"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/human/human-armored-t3@2.webp",
+    "atlas": "monsters3d/human/human-armored-t3@2.json",
+    "bytes": 589604,
+    "pixels": [
+     1088,
+     1072
+    ],
+    "hash": "a8cc3a10199da74b"
+   },
+   "portrait": {
+    "image": "monsters3d/human/human-armored-t3-portrait.webp",
+    "bytes": 12060,
+    "hash": "ac43d4cdd6fa2086"
+   }
+  },
+  "human-armored-t4": {
+   "archetype": "biped",
+   "strideCells": 0.5572,
+   "bakedScale": 1.346,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 74.88,
+   "bodyHalfWidth": 39.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/human/human-armored-t4@4.webp",
+    "atlas": "monsters3d/human/human-armored-t4@4.json",
+    "bytes": 1776142,
+    "pixels": [
+     2944,
+     2908
+    ],
+    "hash": "e2cf9b2c7be8c01d"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/human/human-armored-t4@2.webp",
+    "atlas": "monsters3d/human/human-armored-t4@2.json",
+    "bytes": 854640,
+    "pixels": [
+     1472,
+     1454
+    ],
+    "hash": "aa3ec81676a2f835"
+   },
+   "portrait": {
+    "image": "monsters3d/human/human-armored-t4-portrait.webp",
+    "bytes": 12674,
+    "hash": "4f31aae28e4f5225"
+   }
+  },
+  "human-infantry-t1": {
+   "archetype": "biped",
+   "strideCells": 0.5664,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 51.12,
+   "bodyHalfWidth": 19.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/human/human-infantry-t1@4.webp",
+    "atlas": "monsters3d/human/human-infantry-t1@4.json",
+    "bytes": 897438,
+    "pixels": [
+     1920,
+     1826
+    ],
+    "hash": "5686eec54174029e"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/human/human-infantry-t1@2.webp",
+    "atlas": "monsters3d/human/human-infantry-t1@2.json",
+    "bytes": 443352,
+    "pixels": [
+     960,
+     913
+    ],
+    "hash": "8dbc0f6402ecb638"
+   },
+   "portrait": {
+    "image": "monsters3d/human/human-infantry-t1-portrait.webp",
+    "bytes": 10300,
+    "hash": "e729221aaa531f72"
+   }
+  },
+  "human-infantry-t2": {
+   "archetype": "biped",
+   "strideCells": 0.5664,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 53.12,
+   "bodyHalfWidth": 21.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/human/human-infantry-t2@4.webp",
+    "atlas": "monsters3d/human/human-infantry-t2@4.json",
+    "bytes": 950464,
+    "pixels": [
+     1984,
+     1862
+    ],
+    "hash": "5b942e97c1a8371e"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/human/human-infantry-t2@2.webp",
+    "atlas": "monsters3d/human/human-infantry-t2@2.json",
+    "bytes": 469026,
+    "pixels": [
+     992,
+     931
+    ],
+    "hash": "d3615fd83b1b1d35"
+   },
+   "portrait": {
+    "image": "monsters3d/human/human-infantry-t2-portrait.webp",
+    "bytes": 10906,
+    "hash": "b3140ee42c4cc320"
+   }
+  },
+  "human-infantry-t3": {
+   "archetype": "biped",
+   "strideCells": 0.5664,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 53.12,
+   "bodyHalfWidth": 24.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/human/human-infantry-t3@4.webp",
+    "atlas": "monsters3d/human/human-infantry-t3@4.json",
+    "bytes": 1114116,
+    "pixels": [
+     2112,
+     2104
+    ],
+    "hash": "e33a797f3e7df446"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/human/human-infantry-t3@2.webp",
+    "atlas": "monsters3d/human/human-infantry-t3@2.json",
+    "bytes": 550230,
+    "pixels": [
+     1056,
+     1052
+    ],
+    "hash": "5dba3e45740a5ff8"
+   },
+   "portrait": {
+    "image": "monsters3d/human/human-infantry-t3-portrait.webp",
+    "bytes": 11862,
+    "hash": "54746edb02ed5811"
+   }
+  },
+  "human-infantry-t4": {
+   "archetype": "biped",
+   "strideCells": 0.5664,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 58.62,
+   "bodyHalfWidth": 24.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/human/human-infantry-t4@4.webp",
+    "atlas": "monsters3d/human/human-infantry-t4@4.json",
+    "bytes": 1167736,
+    "pixels": [
+     2176,
+     2238
+    ],
+    "hash": "0fe6e52de9e192c4"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/human/human-infantry-t4@2.webp",
+    "atlas": "monsters3d/human/human-infantry-t4@2.json",
+    "bytes": 565794,
+    "pixels": [
+     1088,
+     1119
+    ],
+    "hash": "a61b8b3c182be37a"
+   },
+   "portrait": {
+    "image": "monsters3d/human/human-infantry-t4-portrait.webp",
+    "bytes": 11834,
+    "hash": "0b7337374a82ee2f"
+   }
+  },
+  "human-runner-t1": {
+   "archetype": "legged",
+   "strideCells": 0.6732,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 54.62,
+   "bodyHalfWidth": 28.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/human/human-runner-t1@4.webp",
+    "atlas": "monsters3d/human/human-runner-t1@4.json",
+    "bytes": 1236990,
+    "pixels": [
+     2560,
+     2378
+    ],
+    "hash": "2e729c7145cf9259"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/human/human-runner-t1@2.webp",
+    "atlas": "monsters3d/human/human-runner-t1@2.json",
+    "bytes": 633698,
+    "pixels": [
+     1280,
+     1189
+    ],
+    "hash": "f10b188babe2b46e"
+   },
+   "portrait": {
+    "image": "monsters3d/human/human-runner-t1-portrait.webp",
+    "bytes": 13244,
+    "hash": "03de0a2a37288ef5"
+   }
+  },
+  "human-runner-t2": {
+   "archetype": "legged",
+   "strideCells": 0.6732,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 54.62,
+   "bodyHalfWidth": 28.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/human/human-runner-t2@4.webp",
+    "atlas": "monsters3d/human/human-runner-t2@4.json",
+    "bytes": 1290412,
+    "pixels": [
+     2560,
+     2418
+    ],
+    "hash": "30827d48c4918278"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/human/human-runner-t2@2.webp",
+    "atlas": "monsters3d/human/human-runner-t2@2.json",
+    "bytes": 649340,
+    "pixels": [
+     1280,
+     1209
+    ],
+    "hash": "5cf175e0953782d0"
+   },
+   "portrait": {
+    "image": "monsters3d/human/human-runner-t2-portrait.webp",
+    "bytes": 13610,
+    "hash": "36f94ab3b06b3759"
+   }
+  },
+  "human-runner-t3": {
+   "archetype": "legged",
+   "strideCells": 0.6732,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 56.62,
+   "bodyHalfWidth": 29.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/human/human-runner-t3@4.webp",
+    "atlas": "monsters3d/human/human-runner-t3@4.json",
+    "bytes": 1374272,
+    "pixels": [
+     2624,
+     2494
+    ],
+    "hash": "98cc0afcdd27fe8d"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/human/human-runner-t3@2.webp",
+    "atlas": "monsters3d/human/human-runner-t3@2.json",
+    "bytes": 685862,
+    "pixels": [
+     1312,
+     1247
+    ],
+    "hash": "e6e3ec47a0772032"
+   },
+   "portrait": {
+    "image": "monsters3d/human/human-runner-t3-portrait.webp",
+    "bytes": 13782,
+    "hash": "6130bb5c7f0e5440"
+   }
+  },
+  "human-runner-t4": {
+   "archetype": "legged",
+   "strideCells": 0.6732,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 62.62,
+   "bodyHalfWidth": 29.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/human/human-runner-t4@4.webp",
+    "atlas": "monsters3d/human/human-runner-t4@4.json",
+    "bytes": 1470112,
+    "pixels": [
+     2688,
+     2626
+    ],
+    "hash": "67f775cb7502f245"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/human/human-runner-t4@2.webp",
+    "atlas": "monsters3d/human/human-runner-t4@2.json",
+    "bytes": 738540,
+    "pixels": [
+     1344,
+     1313
+    ],
+    "hash": "51fc4293c8971322"
+   },
+   "portrait": {
+    "image": "monsters3d/human/human-runner-t4-portrait.webp",
+    "bytes": 13372,
+    "hash": "1ae9244c66282803"
+   }
+  },
+  "human-special-t1": {
+   "archetype": "wheeled",
+   "strideCells": 0.5915,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 36.62,
+   "bodyHalfWidth": 26.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/human/human-special-t1@4.webp",
+    "atlas": "monsters3d/human/human-special-t1@4.json",
+    "bytes": 1093232,
+    "pixels": [
+     2240,
+     2260
+    ],
+    "hash": "32c15a181633c16e"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/human/human-special-t1@2.webp",
+    "atlas": "monsters3d/human/human-special-t1@2.json",
+    "bytes": 512342,
+    "pixels": [
+     1120,
+     1130
+    ],
+    "hash": "8baa9f54944f6c2e"
+   },
+   "portrait": {
+    "image": "monsters3d/human/human-special-t1-portrait.webp",
+    "bytes": 13510,
+    "hash": "81a993cff21113fe"
+   }
+  },
+  "human-special-t2": {
+   "archetype": "wheeled",
+   "strideCells": 0.6122,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 40.62,
+   "bodyHalfWidth": 26.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/human/human-special-t2@4.webp",
+    "atlas": "monsters3d/human/human-special-t2@4.json",
+    "bytes": 1127854,
+    "pixels": [
+     2368,
+     2222
+    ],
+    "hash": "a26caaf47635f59d"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/human/human-special-t2@2.webp",
+    "atlas": "monsters3d/human/human-special-t2@2.json",
+    "bytes": 533782,
+    "pixels": [
+     1184,
+     1111
+    ],
+    "hash": "1031ca01b42c70a5"
+   },
+   "portrait": {
+    "image": "monsters3d/human/human-special-t2-portrait.webp",
+    "bytes": 13984,
+    "hash": "9d50c910506e8efa"
+   }
+  },
+  "human-special-t3": {
+   "archetype": "wheeled",
+   "strideCells": 0.6328,
+   "bakedScale": 1.0,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 40.62,
+   "bodyHalfWidth": 27.5,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/human/human-special-t3@4.webp",
+    "atlas": "monsters3d/human/human-special-t3@4.json",
+    "bytes": 1373802,
+    "pixels": [
+     2432,
+     2266
+    ],
+    "hash": "f8a086ef106ae280"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/human/human-special-t3@2.webp",
+    "atlas": "monsters3d/human/human-special-t3@2.json",
+    "bytes": 644660,
+    "pixels": [
+     1216,
+     1133
+    ],
+    "hash": "f24b2c2710122113"
+   },
+   "portrait": {
+    "image": "monsters3d/human/human-special-t3-portrait.webp",
+    "bytes": 16400,
+    "hash": "8dff57fe6954e576"
+   }
+  },
+  "human-special-t4": {
+   "archetype": "wheeled",
+   "strideCells": 0.694,
+   "bakedScale": 1.062,
+   "fps": 30,
+   "frames": {
+    "walk": 12,
+    "hit": 6,
+    "fall": 11
+   },
+   "dirs": [
+    "e",
+    "s",
+    "w",
+    "n"
+   ],
+   "origin": {
+    "move": [
+     0.5,
+     0.72
+    ],
+    "fall": [
+     0.5,
+     0.6
+    ]
+   },
+   "bodyHeight": 47.44,
+   "bodyHalfWidth": 30.0,
+   "hi": {
+    "texelPerWorld": 4.0,
+    "image": "monsters3d/human/human-special-t4@4.webp",
+    "atlas": "monsters3d/human/human-special-t4@4.json",
+    "bytes": 1687098,
+    "pixels": [
+     2688,
+     2540
+    ],
+    "hash": "a4d23e367b8a28bd"
+   },
+   "lo": {
+    "texelPerWorld": 2.0,
+    "image": "monsters3d/human/human-special-t4@2.webp",
+    "atlas": "monsters3d/human/human-special-t4@2.json",
+    "bytes": 762808,
+    "pixels": [
+     1344,
+     1270
+    ],
+    "hash": "97d60626449a3703"
+   },
+   "portrait": {
+    "image": "monsters3d/human/human-special-t4-portrait.webp",
+    "bytes": 17022,
+    "hash": "9f83637ec1c0467c"
+   }
+  },
   "machine-infantry-t1": {
    "archetype": "biped",
    "strideCells": 0.708,
