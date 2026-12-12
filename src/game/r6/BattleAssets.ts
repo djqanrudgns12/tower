@@ -68,25 +68,54 @@ export interface MapV2Meta {
   readonly lanternSpots?: ReadonlyArray<readonly [number, number]>;
   readonly waterSpots?: ReadonlyArray<MapWaterSpotMeta>;
   readonly foregroundTrees?: ReadonlyArray<MapForegroundTreeMeta>;
+  /** 설치대 시트 파일명 → 크기 정보. 3x 시트가 있는지 확인하는 데 쓴다. */
+  readonly pads?: Readonly<Record<string, unknown>>;
+  /** `<biome>-<day|dark>` → 단계별 지형 파일 정보. `3x` 키가 있을 때만 3x를 쓴다. */
+  readonly terrains?: Readonly<Record<string, Partial<Record<'1x' | '2x' | '3x', unknown>>>>;
 }
 
-function terrainFile(biome: MapBiome, lightTheme: boolean, high: boolean): string {
-  return `map/${biome}-${lightTheme ? 'day' : 'dark'}-${high ? '2x' : '1x'}.webp`;
+/** 지형 원본 단계. 1x=1440×896, 2x=2048×1274, 3x=3072×1911(모두 overview 730×454 world 전체를 덮는다). */
+export type TerrainTier = 1 | 2 | 3;
+/** 단계별 texel/world 밀도(overview 폭 730 기준). 화면의 물리 px/world와 비교해 확대 블러가 없는 가장 작은 단계를 고른다. */
+export const TERRAIN_TIER_DENSITY: Readonly<Record<TerrainTier, number>> = { 1: 1440 / 730, 2: 2048 / 730, 3: 3072 / 730 };
+
+/** 화면 밀도(물리 px/world)에 맞는 지형 단계. 수요를 모르면(0) 고밀도 여부로 1x/2x를 고른다. */
+export function pickTerrainTier(demand: number, high: boolean, has3x: boolean): TerrainTier {
+  if (!(demand > 0)) return high ? 2 : 1;
+  // 3% 여유: 1.03배 이하 확대는 눈에 띄지 않는다.
+  const need = demand / 1.03;
+  if (need <= TERRAIN_TIER_DENSITY[1]) return 1;
+  if (need <= TERRAIN_TIER_DENSITY[2] || !has3x) return 2;
+  return 3;
 }
 
-function terrainSpec(biome: MapBiome, lightTheme: boolean, high: boolean): string {
-  return `${biome}:${lightTheme ? 'day' : 'dark'}:${high ? '2x' : '1x'}`;
+function terrainFile(biome: MapBiome, lightTheme: boolean, tier: TerrainTier): string {
+  return `map/${biome}-${lightTheme ? 'day' : 'dark'}-${tier}x.webp`;
 }
 
-function padFile(biome: MapBiome, lightTheme: boolean, high: boolean, biomePads?: Readonly<Record<string, boolean>>): string {
-  const prefix = biome !== 'meadow' && biomePads?.[biome] ? biome : 'meadow';
-  if (lightTheme) return high ? `map/${prefix}-pads-2x.webp` : `map/${prefix}-pads.webp`;
-  return high ? `map/${prefix}-pads-dark-2x.webp` : `map/${prefix}-pads-dark.webp`;
+function terrainSpec(biome: MapBiome, lightTheme: boolean, tier: TerrainTier): string {
+  return `${biome}:${lightTheme ? 'day' : 'dark'}:${tier}x`;
 }
 
-function padSpecOf(biome: MapBiome, lightTheme: boolean, high: boolean, biomePads?: Readonly<Record<string, boolean>>): string {
-  const prefix = biome !== 'meadow' && biomePads?.[biome] ? biome : 'meadow';
-  return `${prefix}:${lightTheme ? 'day' : 'dark'}:${high ? '2x' : '1x'}`;
+function padPrefix(biome: MapBiome, biomePads?: Readonly<Record<string, boolean>>): string {
+  return biome !== 'meadow' && biomePads?.[biome] ? biome : 'meadow';
+}
+
+/** 설치대 시트 단계: 3x 지형이면 3x 시트가 있을 때만 3x, 그 밖에는 2x 이상이면 2x. */
+function padTierOf(tier: TerrainTier, biome: MapBiome, lightTheme: boolean, meta: MapV2Meta | null): TerrainTier {
+  if (tier < 2) return 1;
+  if (tier === 3 && meta?.pads?.[padFile(biome, lightTheme, 3, meta.biomePads).slice(4)]) return 3;
+  return 2;
+}
+
+function padFile(biome: MapBiome, lightTheme: boolean, tier: TerrainTier, biomePads?: Readonly<Record<string, boolean>>): string {
+  const prefix = padPrefix(biome, biomePads);
+  const suffix = tier === 1 ? '' : `-${tier}x`;
+  return lightTheme ? `map/${prefix}-pads${suffix}.webp` : `map/${prefix}-pads-dark${suffix}.webp`;
+}
+
+function padSpecOf(biome: MapBiome, lightTheme: boolean, tier: TerrainTier, biomePads?: Readonly<Record<string, boolean>>): string {
+  return `${padPrefix(biome, biomePads)}:${lightTheme ? 'day' : 'dark'}:${tier}x`;
 }
 
 function loadAsyncImage(url: string): Promise<HTMLImageElement> {
@@ -136,6 +165,10 @@ export class R6BattleAssets {
   private cancelPendingTerrainSwap: (() => void) | null = null;
   private currentPadKey = R6_PAD_KEY;
   private currentPadSpec = '';
+  /** 화면의 물리 px/world. BattleScene.layout()이 갱신한다(0이면 아직 모름). */
+  private terrainDemand = 0;
+  private currentBiome: MapBiome = 'meadow';
+  private currentLight = true;
 
   constructor(private readonly scene: Phaser.Scene, private readonly useHighSheets: () => boolean) {
     scene.load.on('loaderror', (file: Phaser.Loader.File) => {
@@ -155,20 +188,24 @@ export class R6BattleAssets {
     const { load } = this.scene;
     if (mapId === 'garden_u') {
       const biome = biomeForGrade(grade);
-      const high = this.useHighSheets();
+      // 메타를 읽기 전이라 3x 여부를 모른다. 1x/2x로 시작하고 layout()이 수요를 알려 주면 3x로 올린다.
+      const tier: TerrainTier = this.useHighSheets() ? 2 : 1;
+      const high = tier >= 2;
+      this.currentBiome = biome;
+      this.currentLight = lightTheme;
       this.currentTerrainKey = R6_GROUND_KEY;
-      this.currentTerrainSpec = terrainSpec(biome, lightTheme, high);
+      this.currentTerrainSpec = terrainSpec(biome, lightTheme, tier);
       this.currentPadKey = R6_PAD_KEY;
-      this.currentPadSpec = padSpecOf(biome, lightTheme, high);
+      this.currentPadSpec = padSpecOf(biome, lightTheme, tier);
       load.once(`filecomplete-json-${R6_MAP_META_KEY}`, (_k: string, _t: string, raw: unknown) => {
         const meta = raw as MapV2Meta | undefined;
         if (!meta?.fxAtlas) return;
         this.queueFxAtlas(meta.fxAtlas);
       });
       load.json(R6_MAP_META_KEY, BASE + 'map/map-v2-meta.json');
-      load.image(R6_GROUND_KEY, BASE + terrainFile(biome, lightTheme, high));
+      load.image(R6_GROUND_KEY, BASE + terrainFile(biome, lightTheme, tier));
       const padScale = high ? 2 : 1;
-      load.spritesheet(R6_PAD_KEY, BASE + padFile(biome, lightTheme, high), {
+      load.spritesheet(R6_PAD_KEY, BASE + padFile(biome, lightTheme, tier), {
         frameWidth: r6Pad.size[0]! * padScale, frameHeight: r6Pad.size[1]! * padScale,
       });
       load.image(R6_GATE_BACK_KEY, BASE + 'map/gate-back.webp');
@@ -202,18 +239,32 @@ export class R6BattleAssets {
     if (!load.isLoading()) load.start();
   }
 
-  /** 품질 단계(0 ↔ 1+) 변화로 인해 현재 적재된 지형 밀도와 요구 밀도가 어긋났는지 반환한다. */
+  /** 화면 밀도(물리 px/world)를 알린다. 지형 단계가 바뀌면 다음 update에서 교체한다. */
+  setTerrainDemand(physPerWorld: number) {
+    this.terrainDemand = Number.isFinite(physPerWorld) && physPerWorld > 0 ? physPerWorld : 0;
+  }
+
+  private terrainTier(biome: MapBiome, lightTheme: boolean): TerrainTier {
+    const meta = this.mapMeta;
+    const has3x = Boolean(meta?.terrains?.[`${biome}-${lightTheme ? 'day' : 'dark'}`]?.['3x']);
+    return pickTerrainTier(this.terrainDemand, this.useHighSheets(), has3x);
+  }
+
+  /** 화면 밀도 변화로 현재 적재된 지형 단계와 요구 단계가 어긋났는지 반환한다. */
   terrainDensityChanged(): boolean {
     if (!this.currentTerrainSpec) return false;
-    return this.useHighSheets() !== this.currentTerrainSpec.endsWith(':2x');
+    return !this.currentTerrainSpec.endsWith(`:${this.terrainTier(this.currentBiome, this.currentLight)}x`);
   }
 
   /** 주간/야간 또는 1x/2x 지형·설치대를 비동기 교체하고 이전 텍스처를 먼저 해제해 VRAM 스왑 피크를 ≤ 12 MiB로 제한한다. */
   swapMapTheme(grade: number, lightTheme: boolean, onSwapped: (groundKey: string, padKey: string) => void) {
     const biome = biomeForGrade(grade);
-    const high = this.useHighSheets();
-    const spec = terrainSpec(biome, lightTheme, high);
-    const pSpec = padSpecOf(biome, lightTheme, high, this.mapMeta?.biomePads);
+    this.currentBiome = biome;
+    this.currentLight = lightTheme;
+    const tier = this.terrainTier(biome, lightTheme);
+    const padTier = padTierOf(tier, biome, lightTheme, this.mapMeta);
+    const spec = terrainSpec(biome, lightTheme, tier);
+    const pSpec = padSpecOf(biome, lightTheme, padTier, this.mapMeta?.biomePads);
     if (spec === this.pendingTerrainSpec) return;
     if (spec === this.currentTerrainSpec && pSpec === this.currentPadSpec) {
       if (this.cancelPendingTerrainSwap) {
@@ -249,8 +300,8 @@ export class R6BattleAssets {
     if (canOffThread) {
       let aborted = false;
       this.cancelPendingTerrainSwap = () => { aborted = true; };
-      const terrainUrl = BASE + terrainFile(biome, lightTheme, high);
-      const padUrl = BASE + padFile(biome, lightTheme, high, this.mapMeta?.biomePads);
+      const terrainUrl = BASE + terrainFile(biome, lightTheme, tier);
+      const padUrl = BASE + padFile(biome, lightTheme, padTier, this.mapMeta?.biomePads);
       const terrainPromise = loadAsyncImage(terrainUrl);
       const padPromise = needPadSwap ? loadAsyncImage(padUrl) : Promise.resolve<HTMLImageElement | null>(null);
       void Promise.all([terrainPromise, padPromise]).then(
@@ -271,7 +322,7 @@ export class R6BattleAssets {
           texMgr.addImage!(nextKey, terrainImg);
           if (needPadSwap && padImg) {
             if (texMgr.exists(nextPadKey)) texMgr.remove(nextPadKey);
-            const padScale = high ? 2 : 1;
+            const padScale = padTier;
             texMgr.addSpriteSheet!(nextPadKey, padImg, {
               frameWidth: r6Pad.size[0]! * padScale,
               frameHeight: r6Pad.size[1]! * padScale,
@@ -345,11 +396,11 @@ export class R6BattleAssets {
     this.cancelPendingTerrainSwap = () => { cleanupPending(); };
     load.on('loaderror', onFileError);
     load.once(terrainEvent, commitIfReady);
-    load.image(nextKey, BASE + terrainFile(biome, lightTheme, high));
+    load.image(nextKey, BASE + terrainFile(biome, lightTheme, tier));
     if (needPadSwap) {
-      const padScale = high ? 2 : 1;
+      const padScale = padTier;
       load.once(padEvent, commitIfReady);
-      load.spritesheet(nextPadKey, BASE + padFile(biome, lightTheme, high, this.mapMeta?.biomePads), {
+      load.spritesheet(nextPadKey, BASE + padFile(biome, lightTheme, padTier, this.mapMeta?.biomePads), {
         frameWidth: r6Pad.size[0]! * padScale, frameHeight: r6Pad.size[1]! * padScale,
       });
     }

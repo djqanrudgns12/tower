@@ -65,7 +65,8 @@ export class BattleScene extends Phaser.Scene {
     const { ctx } = this.bridge.controller;
     const mapId = ctx.map.id;
     if (isR6Battlefield(ctx)) {
-      this.r6Assets = new R6BattleAssets(this, () => this.bridge.controller.renderQuality.current === 0 && window.devicePixelRatio > 4 / 3);
+      // 고해상도 시트는 화면 밀도로만 고른다. 화질 단계(프레임 저하)로 192px 시트에 떨어뜨리면 타워가 2배 확대돼 흐려진다.
+      this.r6Assets = new R6BattleAssets(this, () => window.devicePixelRatio > 4 / 3);
       this.r6Assets.preload(mapId, this.bridge.controller.state.owned, resolveRunGrade(this.bridge.controller), this.bridge.lightTheme);
       return;
     }
@@ -160,6 +161,9 @@ export class BattleScene extends Phaser.Scene {
     const frame = this.layerContext.projected ? r6Overview : { x: 0, y: 0, width: WORLD_W, height: WORLD_H };
     const fit = Math.min(w / frame.width, h / frame.height);
     this.cssCell = fit * CELL_PX * (this.layerContext.projected ? R6_MAP_SCALE : 1) * this.scale.zoom;
+    // 전체보기 기준 물리 px/world(캔버스 px = 물리 px). 지형 원본 단계(1x/2x/3x)를 여기에 맞춘다.
+    const light = this.bridge.controller.renderQuality.current === 3;
+    this.r6Assets?.setTerrainDemand(light ? Math.min(fit, 2.8) : fit);
     if (sel) {
       const factor = Math.max(1, 48 / Math.max(1, this.cssCell));
       cam.setZoom(fit * factor);
