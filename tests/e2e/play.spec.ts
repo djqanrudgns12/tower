@@ -112,10 +112,16 @@ test('1440×900: 준비 → 설치 → 전투 → 정지 가림 → 재개', asy
   await expect(placeNote).toBeVisible();
   await expect(page.getByRole('region', { name: '전투 준비' }).getByText('타워를 끌어 놓거나 고른 뒤 빈 돌 받침에서 엔터로 놓아요.')).toHaveCount(0);
   expect(await placeNote.evaluate(el => el.closest('aside, section') === null)).toBe(true);
-  // R6 우측 상황 카드에 웨이브 예고(다음 적 N + 종족 마릿수)가 보인다.
+  // R6 우측 상황 카드에 웨이브 예고(제목 'N웨이브 예고' + 총 N마리 + 종족 마릿수)가 보인다.
+  // R6 예고 카드는 '다음 적 N' 대신 제목 옆 '총 N마리' 배지를 쓴다('다음 적 N'은 R5 예고 카드 문구). 총계는 종족 마릿수의 합이다.
   const forecast = page.getByRole('region', { name: '웨이브 미리보기' });
-  await expect(forecast.getByText(/^다음 적 \d+$/)).toBeVisible();
+  await expect(forecast.getByRole('heading', { name: /^1웨이브 예고/ })).toBeVisible();
+  const totalBadge = forecast.getByText(/^총 \d+마리$/);
+  await expect(totalBadge).toBeVisible();
   await expect(forecast.getByRole('listitem')).toHaveCount(2);
+  const speciesCounts = (await forecast.getByRole('listitem').allTextContents()).map(t => Number(/×(\d+)/.exec(t)?.[1] ?? NaN));
+  expect(speciesCounts.every(n => n > 0)).toBe(true);
+  expect(await totalBadge.textContent()).toBe(`총 ${speciesCounts.reduce((a, n) => a + n, 0)}마리`);
 
   // 끌어 놓기: 칸 가운데에서 조금 벗어나 놓아도 가장 가까운 빈 자리에 바로 설치된다(확인 단계 없음).
   const slot = garden.slots.find(s => s.x === 8 && s.y === 2)!;
@@ -639,14 +645,19 @@ test('R5 문제판: 정답 보상 미리보기 +N 골드가 연속 정답에 커
   // 미리보기는 채점 뒤 사라진다(오답 −점수 칩은 없다).
   await expect(side.getByText(/^\+\d+ 골드$/)).toHaveCount(0);
 
-  // R04 고대비 모따기 키: 정답 키는 틸(--quiz-teal), 오답 키는 위험(--quiz-danger) 면·테·아이콘으로 구분되고 위치 이동(transform)은 없다.
+  // R04 고대비 키: 정답 키는 틸(--quiz-teal), 오답 키는 위험(--quiz-danger) 면·테·글자·아이콘으로 구분되고 위치 이동(transform)은 없다.
+  // 2026-12-10 키트 키캡 개편 뒤 면은 버튼 자체 배경(--face), 테는 테두리(--button-edge)다(옛 ::after 면·::before 테는 없다).
+  // 값은 낮 테마 전투 화면의 퀴즈 종이 토큰(:root[data-theme='light'] body[data-screen='battle']:
+  // --quiz-teal #126B5D·--quiz-teal-bg #E4F2EE·--quiz-danger #A82E24·--quiz-danger-bg #FBEAE7). 밤 테마는 면만 #E1EFEA로 다르다.
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   const keys = await panel.evaluate(p => {
     const read = (sel: string) => {
       const el = p.querySelector(sel)!;
+      const cs = getComputedStyle(el);
       return {
-        color: getComputedStyle(el).color,
-        bg: getComputedStyle(el, '::after').backgroundColor,
-        edge: getComputedStyle(el, '::before').backgroundColor,
+        color: cs.color,
+        bg: cs.backgroundColor,
+        edge: cs.borderTopColor,
         sr: el.querySelector('.sr-only')?.textContent ?? '',
         hasSvg: Boolean(el.querySelector('svg')),
       };
@@ -658,16 +669,16 @@ test('R5 문제판: 정답 보상 미리보기 +N 골드가 연속 정답에 커
     };
   });
   expect(keys.correct).toEqual({
-    color: 'rgb(14, 110, 98)',
-    bg: 'rgb(228, 245, 242)',
-    edge: 'rgb(14, 110, 98)',
+    color: 'rgb(18, 107, 93)',
+    bg: 'rgb(228, 242, 238)',
+    edge: 'rgb(18, 107, 93)',
     sr: '정답',
     hasSvg: true,
   });
   expect(keys.wrong).toEqual({
-    color: 'rgb(184, 50, 39)',
-    bg: 'rgb(253, 236, 235)',
-    edge: 'rgb(184, 50, 39)',
+    color: 'rgb(168, 46, 36)',
+    bg: 'rgb(251, 234, 231)',
+    edge: 'rgb(168, 46, 36)',
     sr: '고른 답',
     hasSvg: true,
   });
