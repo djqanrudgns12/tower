@@ -306,8 +306,8 @@ export class BattleScene extends Phaser.Scene {
     if (this.layerContext.projected && this.r6Assets && (this.bridge.lightTheme !== this.lastLightTheme || this.r6Assets.terrainDensityChanged())) {
       this.lastLightTheme = this.bridge.lightTheme;
       const grade = resolveRunGrade(controller);
-      this.r6Assets.swapMapTheme(grade, this.lastLightTheme, (key, padKey) =>
-        this.ground.setGroundTexture(key, grade, this.lastLightTheme, padKey));
+      this.r6Assets.swapMapTheme(grade, this.lastLightTheme, (key, padKey, gateBackKey, gateFrontKey, gateTier) =>
+        this.ground.setGroundTexture(key, grade, this.lastLightTheme, padKey, gateBackKey, gateFrontKey, gateTier));
     }
     const s = controller.state;
     const alpha = controller.alpha;

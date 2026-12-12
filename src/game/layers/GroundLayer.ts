@@ -8,6 +8,7 @@ import { claimedDecorations, layoutFor, resolvePlacements, steleOriginY, type Ma
 import { PAD_FADE_MS, isPlacing, padAlpha } from './cues';
 import { selectedCell } from './InputLayer';
 import {
+  gateLayerMeta,
   R6_AURA_KEY,
   R6_GATE_BACK_KEY,
   R6_GATE_FRONT_KEY,
@@ -16,6 +17,7 @@ import {
   R6_PAD_KEY,
   type MapV2Meta,
   type R6BattleAssets,
+  type TerrainTier,
 } from '../r6/BattleAssets';
 import { biomeForGrade, mapPhase, resolveRunGrade, type MapBiome } from '../r6/mapPhase';
 import { projectField, R6_MAP_SQUASH, r6Overview, r6Pad } from '../r6/mapProjection';
@@ -47,6 +49,14 @@ const BIOME_BACKDROP: Record<'meadow' | 'river' | 'ochre' | 'snow', { day: numbe
   river: { day: 0x649d96, dark: 0x152228 },
   ochre: { day: 0xb9935b, dark: 0x241d18 },
   snow: { day: 0xa8bed3, dark: 0x18202e },
+};
+
+/** 바이옴별 성문 석재 미세 색온도(야간은 전용 야간 렌더 텍스처를 쓰므로 최소 보정). */
+const BIOME_GATE_TINT: Record<MapBiome, { day: number | null; dark: number | null }> = {
+  meadow: { day: null, dark: null },
+  river: { day: 0xf4fbfd, dark: 0xf2f8ff },
+  ochre: { day: 0xfff3e2, dark: 0xfff5ea },
+  snow: { day: 0xeef5ff, dark: 0xf0f6ff },
 };
 
 /** 16진 sRGB 두 색을 비율 t(0..1)로 보간한다. */
@@ -94,6 +104,7 @@ export class GroundLayer {
   private r6Ground: Phaser.GameObjects.Image | null = null;
   private r6HasOverviewCrop = false;
   private gateBack: Phaser.GameObjects.Image | null = null;
+  private gateFront: Phaser.GameObjects.Image | null = null;
   private pathPreviewGfx: Phaser.GameObjects.Graphics | null = null;
   private lastPathPreview = false;
   private mapPathCells: ReadonlyArray<readonly [number, number]> = [];
@@ -183,19 +194,23 @@ export class GroundLayer {
         }
       }
       if (this.c.projected && meta) {
+        const gMeta = gateLayerMeta(meta, bridge.lightTheme, this.assets?.loadedGateTier ?? 3);
+        const gateTint = BIOME_GATE_TINT[biome][bridge.lightTheme ? 'day' : 'dark'];
         if (scene.textures.exists(R6_GATE_BACK_KEY)) {
-          this.gateBack = scene.add.image(meta.gateBack.worldX, meta.gateBack.worldY, R6_GATE_BACK_KEY)
+          this.gateBack = scene.add.image(gMeta.back.worldX, gMeta.back.worldY, R6_GATE_BACK_KEY)
             .setOrigin(0)
-            .setDisplaySize(meta.gateBack.displayW, meta.gateBack.displayH)
+            .setDisplaySize(gMeta.back.displayW, gMeta.back.displayH)
             .setDepth(DEPTH.units + meta.gatePlaneY - 0.5)
             .setName('r6:gate:back');
+          if (gateTint !== null) this.gateBack.setTint(gateTint);
         }
         if (scene.textures.exists(R6_GATE_FRONT_KEY)) {
-          scene.add.image(meta.gateFront.worldX, meta.gateFront.worldY, R6_GATE_FRONT_KEY)
+          this.gateFront = scene.add.image(gMeta.front.worldX, gMeta.front.worldY, R6_GATE_FRONT_KEY)
             .setOrigin(0)
-            .setDisplaySize(meta.gateFront.displayW, meta.gateFront.displayH)
+            .setDisplaySize(gMeta.front.displayW, gMeta.front.displayH)
             .setDepth(DEPTH.units + meta.gatePlaneY + 18)
             .setName('r6:gate:front');
+          if (gateTint !== null) this.gateFront.setTint(gateTint);
         }
         if (scene.textures.exists(R6_AURA_KEY) && !meta.fxAtlas) {
           for (let i = 0; i < MAX_AURA_PARTICLES; i++) {
@@ -220,7 +235,8 @@ export class GroundLayer {
         this.ensureV7MapFx();
         if (biome !== 'meadow' && meta.biomePads?.[biome] && this.assets) {
           const grade = resolveRunGrade(bridge.controller);
-          this.assets.swapMapTheme(grade, bridge.lightTheme, (gk, pk) => this.setGroundTexture(gk, grade, bridge.lightTheme, pk));
+          this.assets.swapMapTheme(grade, bridge.lightTheme, (gk, pk, gbk, gfk, gt) =>
+            this.setGroundTexture(gk, grade, bridge.lightTheme, pk, gbk, gfk, gt));
         }
       }
       return;
@@ -403,14 +419,23 @@ export class GroundLayer {
     scene.tweens.add({ targets: mood, fillAlpha: 0, duration: 300, onComplete: () => { mood.setFillStyle(color, 0); scene.tweens.add({ targets: mood, fillAlpha: entry.alpha, duration: 300 }); } });
   }
 
-  /** 주간/야간 지형 및 설치대 텍스처를 교체한다. */
-  setGroundTexture(key: string, grade: number, lightTheme: boolean, padKey?: string) {
+  /** 주간/야간 지형·설치대·성문 텍스처를 교체한다. */
+  setGroundTexture(
+    key: string,
+    grade: number,
+    lightTheme: boolean,
+    padKey?: string,
+    gateBackKey?: string,
+    gateFrontKey?: string,
+    gateTier?: TerrainTier,
+  ) {
     if (!this.r6Ground) return;
     const gw = this.r6HasOverviewCrop ? r6Overview.width : WORLD_W;
     const gh = this.r6HasOverviewCrop ? r6Overview.height : WORLD_H;
+    const biome = biomeForGrade(grade);
+    this.r6Biome = biome;
     this.r6Ground.setTexture(key).setDisplaySize(gw, gh).setTint(this.currentTintRgb);
     if (this.r6Backdrop) {
-      const biome = biomeForGrade(grade);
       this.r6Backdrop.setFillStyle(BIOME_BACKDROP[biome][lightTheme ? 'day' : 'dark'], 1);
     }
     if (padKey && this.pads.size > 0) {
@@ -420,6 +445,27 @@ export class GroundLayer {
           .setDisplaySize(r6Pad.size[0]!, r6Pad.size[1]!)
           .setOrigin(r6Pad.pivot[0]! / r6Pad.size[0]!, r6Pad.pivot[1]! / r6Pad.size[1]!);
       }
+    }
+    const meta = this.assets?.mapMeta;
+    const gateTint = BIOME_GATE_TINT[biome][lightTheme ? 'day' : 'dark'];
+    if (meta && gateBackKey && this.gateBack) {
+      const gMeta = gateLayerMeta(meta, lightTheme, gateTier ?? this.assets?.loadedGateTier ?? 3);
+      this.gateBack
+        .setTexture(gateBackKey)
+        .setPosition(gMeta.back.worldX, gMeta.back.worldY)
+        .setDisplaySize(gMeta.back.displayW, gMeta.back.displayH);
+    }
+    if (meta && gateFrontKey && this.gateFront) {
+      const gMeta = gateLayerMeta(meta, lightTheme, gateTier ?? this.assets?.loadedGateTier ?? 3);
+      this.gateFront
+        .setTexture(gateFrontKey)
+        .setPosition(gMeta.front.worldX, gMeta.front.worldY)
+        .setDisplaySize(gMeta.front.displayW, gMeta.front.displayH);
+    }
+    for (const img of [this.gateBack, this.gateFront]) {
+      if (!img) continue;
+      if (gateTint !== null) img.setTint(gateTint);
+      else img.clearTint();
     }
   }
 
@@ -548,11 +594,11 @@ export class GroundLayer {
     }
 
     if (this.gateBack && tex.has('portal_veil')) {
-      const portalPos = projectField(14.65 * CELL_PX, 7.5 * CELL_PX);
+      const portalPos = projectField(15.12 * CELL_PX, 7.5 * CELL_PX);
       for (let i = 0; i < 2; i++) {
-        const w = i === 0 ? 34 : 26;
-        const h = i === 0 ? 44 : 36;
-        const sprite = scene.add.image(portalPos.x + (i === 0 ? 1 : -1), portalPos.y - 12, R6_MAP_FX_KEY, 'portal_veil')
+        const w = i === 0 ? 40 : 30;
+        const h = i === 0 ? 50 : 40;
+        const sprite = scene.add.image(portalPos.x + (i === 0 ? 1 : -1), portalPos.y - 18, R6_MAP_FX_KEY, 'portal_veil')
           .setBlendMode(BLEND_ADD)
           .setTint(0x7cf5ec)
           .setDisplaySize(w, h)

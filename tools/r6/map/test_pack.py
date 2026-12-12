@@ -39,12 +39,22 @@ def road_pixel(x, y):
 
 
 class ProjectedMapAssetsTest(unittest.TestCase):
-    def test_v10_uses_original_road_slots_gates_and_spots(self):
+    def test_v10_uses_original_road_slots_and_upgraded_fortress_gate(self):
         originals = ROOT / "asset-source/r6/map-v9"
         current = ROOT / "asset-source/r6/map-v10"
-        for name in ("mask-road-2x.png", "mask-slots-2x.png", "gate-back-3x.png", "gate-front-3x.png"):
+        for name in ("mask-road-2x.png", "mask-slots-2x.png"):
             with self.subTest(guide=name):
                 self.assertEqual((current / "guides" / name).read_bytes(), (originals / "guides" / name).read_bytes())
+        for name in (
+            "gate-back-3x.png", "gate-front-3x.png",
+            "gate-back-2x.png", "gate-front-2x.png",
+            "gate-back-1x.png", "gate-front-1x.png",
+            "gate-back-dark-3x.png", "gate-front-dark-3x.png",
+            "gate-back-dark-2x.png", "gate-front-dark-2x.png",
+            "gate-back-dark-1x.png", "gate-front-dark-1x.png",
+        ):
+            with self.subTest(gate_guide=name):
+                self.assertTrue((current / "guides" / name).is_file())
         meta = json.loads((ASSETS / "map-v2-meta.json").read_text())
         self.assertEqual(meta["version"], 4)
         self.assertEqual(meta["overview"], SPEC["overview"])
@@ -55,6 +65,25 @@ class ProjectedMapAssetsTest(unittest.TestCase):
             self.assertEqual(set(tiers), {"1x", "2x", "3x"})
             for entry in tiers.values():
                 self.assertEqual(entry["bytes"], (ASSETS / entry["file"]).stat().st_size)
+        # V10 성문 주/야간 1x/2x/3x 밀도 규칙 및 설치대 0px 겹침 검증
+        self.assertIn("gates", meta)
+        for theme in ("day", "dark"):
+            self.assertEqual(set(meta["gates"][theme]), {"1x", "2x", "3x"})
+            for tier in ("1x", "2x", "3x"):
+                for side in ("back", "front"):
+                    g = meta["gates"][theme][tier][side]
+                    with Image.open(ASSETS / g["file"]) as gim:
+                        self.assertEqual(list(gim.size), g["potSize"])
+                        self.assertEqual(gim.mode, "RGBA")
+                        self.assertIsNotNone(gim.getbbox())
+        with Image.open(current / "guides/mask-slots-2x.png") as ms, \
+             Image.open(current / "guides/gate-back-2x.png") as gb, \
+             Image.open(current / "guides/gate-front-2x.png") as gf:
+            slot_b = ms.convert("L").tobytes()
+            for label, gim in (("back", gb), ("front", gf)):
+                alpha_b = gim.convert("RGBA").getchannel("A").tobytes()
+                overlap = sum(1 for s, a in zip(slot_b, alpha_b) if s > 128 and a > 32)
+                self.assertEqual(overlap, 0, f"V10 성문 {label}가 설치대 마스크를 {overlap}px 가립니다.")
 
     def test_baked_road_covers_every_playable_cell_center(self):
         background = ASSETS / "meadow-plateau.webp"

@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import biomes_v9 as base
 import scene_v9 as render
 from biomes_v10 import PALETTES, Plateau, pad
+from gate_v10 import render_gate_v10
 
 OUT = base.ROOT / "asset-source/r6/map-v10"
 
@@ -133,16 +134,21 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--biome", choices=PALETTES, nargs="+", default=list(PALETTES))
     parser.add_argument("--theme", choices=("day", "dark"))
+    parser.add_argument("--gate-only", action="store_true", help="V10 최종 관문 앞/뒤 주·야간 레이어만 다시 렌더한다.")
     parser.add_argument("--out", type=Path, default=OUT)
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
     out = args.out.resolve()
     (out / "guides").mkdir(parents=True, exist_ok=True)
     source = base.ROOT / "asset-source/r6/map-v9"
-    for name in ("mask-road-2x.png", "mask-slots-2x.png", "gate-back-3x.png", "gate-front-3x.png"):
+    for name in ("mask-road-2x.png", "mask-slots-2x.png"):
         shutil.copyfile(source / "guides" / name, out / "guides" / name)
     shutil.copyfile(source / "v7-spots.json", out / "v7-spots.json")
+    themes = (args.theme,) if args.theme else ("day", "dark")
+    render_gate_v10(out, themes=themes)
+    if args.gate_only:
+        return
     for biome in args.biome:
-        for theme in ([args.theme] if args.theme else ("day", "dark")):
+        for theme in themes:
             landscape(biome, theme, out)
 
 

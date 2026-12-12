@@ -7,8 +7,9 @@ import { CELL_PX } from '../assets';
 import { topFit } from '../layers/cues';
 import { DEPTH, fieldPosition, r6UnitDepth, toWorld, type LayerContext } from '../layers/shared';
 import { R6_MAP_FX_KEY, R6_VFX_ATLAS_KEY, type R6BattleAssets } from './BattleAssets';
-import { projectFieldDelta, R6_MAP_SCALE, R6_MAP_SQUASH } from './mapProjection';
+import { projectFieldDelta, R6_MAP_SCALE, R6_MAP_SQUASH, r6Overview } from './mapProjection';
 import { headDirection, R6_COLORS, type R6Manifest, type TowerFormArt } from './manifest';
+import { r6TowerScale, r6TowerShadowWidth } from './towerScale';
 
 const BLEND_NORMAL = 0 as Phaser.BlendModes;
 const BLEND_ADD = 1 as Phaser.BlendModes;
@@ -435,7 +436,7 @@ export class R6TowerPlayback {
           attackAt: -Infinity, recoilAmt: 1,
           spawnAt: time,
           attachAt: -Infinity, attachMs: 600,
-          headX: x, headDrawY: y, lastScale: form.scale, shotLift: 0,
+          headX: x, headDrawY: y, lastScale: r6TowerScale(type, stage, form.scale), shotLift: 0,
         };
         this.views.set(tower.id, view);
         if (time > 250 && !bridge.reducedMotion) {
@@ -522,10 +523,13 @@ export class R6TowerPlayback {
     const head = manifest.sheets[form.head]!;
     const [bx, by] = body.pivot;
     const [mx, my] = form.mount;
+    const baseScale = r6TowerScale(v.type, v.stage, form.scale);
     const foot = this.c.projected ? y : y + CELL_PX * 0.32;
-    const above = Math.max(by, by - my + head.pivot[1]) * form.scale;
-    const fit = this.c.projected ? { scale: Math.min(1, (foot - 2) / above), drop: 0 } : topFit(foot, above, CELL_PX);
-    const scale = fit.scale * form.scale;
+    const above = Math.max(by, by - my + head.pivot[1]) * baseScale;
+    const fit = this.c.projected
+      ? topFit(foot, above, CELL_PX * R6_MAP_SCALE, r6Overview.y)
+      : topFit(foot, above, CELL_PX);
+    const scale = fit.scale * baseScale;
     const footY = foot + fit.drop;
     const headY = footY + (my - by) * scale;
     const depth = this.c.projected ? r6UnitDepth(y, 'tower') : DEPTH.units + y;
@@ -589,7 +593,7 @@ export class R6TowerPlayback {
       if (shadowTex && (v.shadow.texture.key !== shadowTex.key || (shadowTex.frame && v.shadow.frame.name !== shadowTex.frame))) {
         v.shadow.setTexture(shadowTex.key, shadowTex.frame);
       }
-      const shadowW = body.width * scale * 0.78 * deploy.bodyScaleX;
+      const shadowW = r6TowerShadowWidth(v.type, v.stage, scale, body.width) * deploy.bodyScaleX;
       const shadowH = shadowW * 0.56;
       v.shadow.setPosition(x, footY + 2)
         .setDisplaySize(shadowW, shadowH)
@@ -650,7 +654,8 @@ export class R6TowerPlayback {
     if (v.glow) {
       const totalGlowAlpha = Math.min(0.85, idle.glowAlpha + motion.muzzleReflectAlpha + (windup > 0 && quality === 0 ? 0.14 * windup : 0));
       if (totalGlowAlpha > 0) {
-        const glowSize = Math.max(22, CELL_PX * 0.55 * (1 + v.weaponStage * 0.12)) * (motion.muzzleReflectAlpha > 0 ? 1.18 : 1);
+        const glowFactor = Math.min(1.1, Math.max(0.75, scale / 0.75));
+        const glowSize = Math.max(20, CELL_PX * 0.52 * (1 + v.weaponStage * 0.12) * glowFactor) * (motion.muzzleReflectAlpha > 0 ? 1.18 : 1);
         v.glow.setPosition(headX, headDrawY - headArt.pivot[1] * scale * 0.15)
           .setDisplaySize(glowSize, glowSize * 0.72)
           .setTint(motion.muzzleReflectAlpha > 0.15 && v.type === 'mortar' ? R6_COLORS.amber : idle.glowColor)

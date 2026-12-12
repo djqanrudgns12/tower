@@ -12,6 +12,7 @@ import type { R6CombatVfx } from '../r6/CombatVfx';
 import { headDirection, R6_COLORS } from '../r6/manifest';
 import { R6_MAP_SQUASH } from '../r6/mapProjection';
 import { R6TowerPlayback, type EnemyPosLookup } from '../r6/TowerPlayback';
+import { r6HangarDroneScale } from '../r6/towerScale';
 import { flyerLift, topFit, WIND_SPIN, windSpinStep } from './cues';
 import { DEPTH, fieldPosition, FIXED_WEAPON, toWorld, type LayerContext } from './shared';
 
@@ -130,7 +131,7 @@ export class TowerLayer {
     const { stage, weapon } = evolutionAt(tower.level);
     const form = manifest?.towers.hangar?.[stage];
     if (!form) return false;
-    const size = form.scale / 2.6;
+    const size = r6HangarDroneScale(stage, form.scale);
     const name = `r6:tower:${tower.id}:drone`;
     const image = scene.add.image(0, 0, key, weapon * 8).setDepth(DEPTH.projectiles + 2).setName(name)
       .setOrigin(art.pivot[0] / art.width, art.pivot[1] / art.height)
@@ -266,8 +267,9 @@ export class TowerLayer {
       }
 
       const art = this.assets!.manifest!.sheets[HANGAR_FLIGHT]!;
-      const form = this.assets!.manifest!.towers.hangar?.[evolutionAt(tower.level).stage];
-      const baseSize = (form?.scale ?? 0.6) / 2.6;
+      const hangarStage = evolutionAt(tower.level).stage;
+      const form = this.assets!.manifest!.towers.hangar?.[hangarStage];
+      const baseSize = r6HangarDroneScale(hangarStage, form?.scale ?? 0.6);
       const dx = x - image.x;
       const dy = y - image.y;
       if (progress < 0.18 && Math.hypot(targetX - deckX, targetY - deckY) > 1) {

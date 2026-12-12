@@ -201,11 +201,11 @@ export function padAlpha(o: { occupied: boolean; placing: boolean; focused: bool
 export const TOP_FIT = { dropCells: 0.08, minScale: 0.8, marginPx: 1 } as const;
 
 /**
- * footY는 타워 발판(월드 px), above는 그 위로 솟은 가장 높은 불투명 부분(월드 px)이다. 경계 안에 들면 그대로(drop 0, scale 1),
- * 아니면 먼저 발판을 내리고 모자란 만큼 발판을 기준으로 줄인다.
+ * footY는 타워 발판(월드 px), above는 그 위로 솟은 가장 높은 불투명 부분(월드 px), topEdge는 보이는 위쪽 경계(월드 px, 기본 0)다.
+ * 경계 안에 들면 그대로(drop 0, scale 1), 아니면 먼저 발판을 내리고 모자란 만큼 발판을 기준으로 줄인다.
  */
-export function topFit(footY: number, above: number, cellPx: number): { drop: number; scale: number } {
-  const room = footY - TOP_FIT.marginPx;
+export function topFit(footY: number, above: number, cellPx: number, topEdge = 0): { drop: number; scale: number } {
+  const room = Math.max(1, footY - topEdge - TOP_FIT.marginPx);
   if (above <= room) return { drop: 0, scale: 1 };
   const drop = Math.min(above - room, TOP_FIT.dropCells * cellPx);
   return { drop, scale: Math.max(TOP_FIT.minScale, Math.min(1, (room + drop) / above)) };

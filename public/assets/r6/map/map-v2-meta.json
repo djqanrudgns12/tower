@@ -11,23 +11,23 @@
     15.7,
     7.5
   ],
-  "highVramMiB": 24.342,
+  "highVramMiB": 26.342,
   "gateBack": {
     "file": "gate-back.webp",
     "potSize": [
-      512,
-      256
+      1024,
+      512
     ],
     "contentSize": [
-      332,
-      193
+      594,
+      499
     ],
-    "worldX": 651.846,
-    "worldY": 424.065,
-    "displayW": 121.667,
-    "displayH": 60.818,
-    "bytes": 36138,
-    "vramBytes": 524288
+    "worldX": 674.421,
+    "worldY": 366.098,
+    "displayW": 243.333,
+    "displayH": 121.637,
+    "bytes": 56172,
+    "vramBytes": 2097152
   },
   "gateFront": {
     "file": "gate-front.webp",
@@ -36,15 +36,237 @@
       512
     ],
     "contentSize": [
-      197,
-      258
+      230,
+      355
     ],
-    "worldX": 658.024,
-    "worldY": 421.927,
+    "worldX": 672.757,
+    "worldY": 411.712,
     "displayW": 60.833,
     "displayH": 121.637,
-    "bytes": 26508,
+    "bytes": 23768,
     "vramBytes": 524288
+  },
+  "gates": {
+    "day": {
+      "1x": {
+        "back": {
+          "file": "gate-back-1x.webp",
+          "potSize": [
+            512,
+            256
+          ],
+          "contentSize": [
+            284,
+            239
+          ],
+          "worldX": 672.868,
+          "worldY": 364.752,
+          "displayW": 259.556,
+          "displayH": 129.714,
+          "bytes": 21004,
+          "vramBytes": 524288
+        },
+        "front": {
+          "file": "gate-front-1x.webp",
+          "potSize": [
+            128,
+            256
+          ],
+          "contentSize": [
+            113,
+            171
+          ],
+          "worldX": 671.347,
+          "worldY": 410.355,
+          "displayW": 64.889,
+          "displayH": 129.714,
+          "bytes": 8668,
+          "vramBytes": 131072
+        }
+      },
+      "2x": {
+        "back": {
+          "file": "gate-back-2x.webp",
+          "potSize": [
+            512,
+            512
+          ],
+          "contentSize": [
+            400,
+            336
+          ],
+          "worldX": 673.589,
+          "worldY": 365.504,
+          "displayW": 182.5,
+          "displayH": 182.455,
+          "bytes": 32978,
+          "vramBytes": 1048576
+        },
+        "front": {
+          "file": "gate-front-2x.webp",
+          "potSize": [
+            256,
+            256
+          ],
+          "contentSize": [
+            156,
+            240
+          ],
+          "worldX": 672.163,
+          "worldY": 411.118,
+          "displayW": 91.25,
+          "displayH": 91.228,
+          "bytes": 14268,
+          "vramBytes": 262144
+        }
+      },
+      "3x": {
+        "back": {
+          "file": "gate-back.webp",
+          "potSize": [
+            1024,
+            512
+          ],
+          "contentSize": [
+            594,
+            499
+          ],
+          "worldX": 674.421,
+          "worldY": 366.098,
+          "displayW": 243.333,
+          "displayH": 121.637,
+          "bytes": 56172,
+          "vramBytes": 2097152
+        },
+        "front": {
+          "file": "gate-front.webp",
+          "potSize": [
+            256,
+            512
+          ],
+          "contentSize": [
+            230,
+            355
+          ],
+          "worldX": 672.757,
+          "worldY": 411.712,
+          "displayW": 60.833,
+          "displayH": 121.637,
+          "bytes": 23768,
+          "vramBytes": 524288
+        }
+      }
+    },
+    "dark": {
+      "1x": {
+        "back": {
+          "file": "gate-back-dark-1x.webp",
+          "potSize": [
+            512,
+            256
+          ],
+          "contentSize": [
+            284,
+            239
+          ],
+          "worldX": 672.868,
+          "worldY": 364.752,
+          "displayW": 259.556,
+          "displayH": 129.714,
+          "bytes": 17064,
+          "vramBytes": 524288
+        },
+        "front": {
+          "file": "gate-front-dark-1x.webp",
+          "potSize": [
+            128,
+            256
+          ],
+          "contentSize": [
+            113,
+            171
+          ],
+          "worldX": 671.347,
+          "worldY": 410.355,
+          "displayW": 64.889,
+          "displayH": 129.714,
+          "bytes": 8038,
+          "vramBytes": 131072
+        }
+      },
+      "2x": {
+        "back": {
+          "file": "gate-back-dark-2x.webp",
+          "potSize": [
+            512,
+            512
+          ],
+          "contentSize": [
+            400,
+            336
+          ],
+          "worldX": 673.589,
+          "worldY": 365.504,
+          "displayW": 182.5,
+          "displayH": 182.455,
+          "bytes": 26752,
+          "vramBytes": 1048576
+        },
+        "front": {
+          "file": "gate-front-dark-2x.webp",
+          "potSize": [
+            256,
+            256
+          ],
+          "contentSize": [
+            156,
+            240
+          ],
+          "worldX": 672.163,
+          "worldY": 411.118,
+          "displayW": 91.25,
+          "displayH": 91.228,
+          "bytes": 12722,
+          "vramBytes": 262144
+        }
+      },
+      "3x": {
+        "back": {
+          "file": "gate-back-dark.webp",
+          "potSize": [
+            1024,
+            512
+          ],
+          "contentSize": [
+            595,
+            499
+          ],
+          "worldX": 674.183,
+          "worldY": 366.098,
+          "displayW": 243.333,
+          "displayH": 121.637,
+          "bytes": 44716,
+          "vramBytes": 2097152
+        },
+        "front": {
+          "file": "gate-front-dark.webp",
+          "potSize": [
+            256,
+            512
+          ],
+          "contentSize": [
+            230,
+            355
+          ],
+          "worldX": 672.757,
+          "worldY": 411.712,
+          "displayW": 60.833,
+          "displayH": 121.637,
+          "bytes": 20804,
+          "vramBytes": 524288
+        }
+      }
+    }
   },
   "aura": {
     "file": "wave-aura.webp",

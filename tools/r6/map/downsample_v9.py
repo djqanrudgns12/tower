@@ -11,6 +11,7 @@ from PIL import Image
 BIOMES = ("meadow", "river", "ochre", "snow")
 V9_3X_SIZE = (3072, 1911)
 V7_HIGH_SIZE = (2048, 1274)
+V7_NORM_SIZE = (1440, 896)
 MAX_MASTER_PNG_BYTES = 20 * 1024 * 1024
 
 
@@ -43,8 +44,8 @@ def downsample_biome(source: Path, biome: str):
         ss_path.unlink()
         print(f"[downsample_v9] {out_3x.name} ({out_3x.stat().st_size // 1024} KiB)")
 
-    # 2) 성문 앞/뒤 6144×3822 -> 3072×1911 (RGBA) 및 2048×1274 (RGBA)
-    for layer in ("gate-back", "gate-front"):
+    # 2) 성문 앞/뒤(주·야간) 6144×3822 -> 3072×1911(3x), 2048×1274(2x), 1440×896(1x) (RGBA)
+    for layer in ("gate-back", "gate-front", "gate-back-dark", "gate-front-dark"):
         ss_path = guides / f"{layer}-3x_ss.png"
         if not ss_path.exists():
             continue
@@ -53,7 +54,10 @@ def downsample_biome(source: Path, biome: str):
             g3.save(guides / f"{layer}-3x.png", "PNG", optimize=True)
             g2 = g3.resize(V7_HIGH_SIZE, Image.Resampling.LANCZOS)
             g2.save(guides / f"{layer}-2x.png", "PNG", optimize=True)
+            g1 = g3.resize(V7_NORM_SIZE, Image.Resampling.LANCZOS)
+            g1.save(guides / f"{layer}-1x.png", "PNG", optimize=True)
         ss_path.unlink()
+        print(f"[downsample_v9] {layer} 3x/2x/1x 완료")
 
     # 3) 설치대 패드 384×288 -> 192×144(3x), 128×96(2x), 64×48(1x)
     for theme in ("day", "dark"):

@@ -45,7 +45,14 @@ def encode_cwebp(img: Image.Image, out_path: Path, quality: int = 95, lossless: 
     return out_path.stat().st_size
 
 
-def pack_gate_layer(src_path: Path, out_path: Path, expected_size: tuple[int, int] = HIGH_SIZE) -> dict:
+def pack_gate_layer(
+    src_path: Path,
+    out_path: Path,
+    expected_size: tuple[int, int] = HIGH_SIZE,
+    *,
+    lossless: bool = False,
+    quality: int = 94,
+) -> dict:
     with Image.open(src_path).convert("RGBA") as full:
         assert full.size == expected_size, f"{src_path.name}: 예상 {expected_size}, 실제 {full.size}"
         bbox = full.getbbox()
@@ -62,7 +69,7 @@ def pack_gate_layer(src_path: Path, out_path: Path, expected_size: tuple[int, in
         pot_h = 1 << math.ceil(math.log2(max(1, ch)))
         sheet = Image.new("RGBA", (pot_w, pot_h), (0, 0, 0, 0))
         sheet.paste(cropped, (0, 0))
-        encode_cwebp(sheet, out_path, lossless=True)
+        encode_cwebp(sheet, out_path, quality=quality, lossless=lossless)
 
         ov = SPEC["overview"]
         world_x = ov["x"] + (x0 / full.width) * ov["width"]
@@ -167,7 +174,7 @@ def _find_v9_master(source: Path, biome: str, theme: str) -> Path:
     raise FileNotFoundError(f"V9 3x 마스터를 찾을 수 없습니다: {source}/{biome}-{theme}-3x.{{png,webp}}")
 
 
-def pack(source: Path, out: Path, v7: bool = False, v9: bool = False, pilot: str | None = None):
+def pack(source: Path, out: Path, v7: bool = False, v9: bool = False, pilot: str | None = None, gate_only: bool = False):
     out.mkdir(parents=True, exist_ok=True)
     guides_dir = source / "guides" if (source / "guides").exists() else source
     is_modern = v7 or v9
@@ -213,132 +220,160 @@ def pack(source: Path, out: Path, v7: bool = False, v9: bool = False, pilot: str
         (out / "meadow-plateau.webp").write_bytes(encoded.getvalue())
 
     # 2) 설치대 주간/다크 1× (128×48) + 2× (256×96) + V9 3× (384×144) 무손실 패킹
-    pad_meta = dict(prev_meta.get("pads", {})) if (is_modern and pilot) else {}
-    target_biomes = (pilot,) if pilot else ("meadow", "river", "ochre", "snow")
-    pad_prefixes = ["meadow"] if not is_modern else [b for b in target_biomes if (guides_dir / f"pad-{b}-day.png").exists() or b == "meadow"]
-    pad_tiers = [("", ""), ("-2x", "-2x")]
-    if v9:
-        pad_tiers.append(("-3x", "-3x"))
-    for bname in pad_prefixes:
-        for theme in ("day", "dark"):
-            for suffix, key_suffix in pad_tiers:
-                key_name = f"{bname}-pads{'' if theme == 'day' else '-dark'}{key_suffix}.webp"
-                if is_modern and (guides_dir / f"pad-{bname}-{theme}{suffix}.png").exists():
-                    idle_path = guides_dir / f"pad-{bname}-{theme}{suffix}.png"
-                    sel_path = guides_dir / f"pad-{bname}-{theme}-selected{suffix}.png"
+    if gate_only and prev_meta:
+        pad_meta = dict(prev_meta.get("pads", {}))
+        terrain_meta = dict(prev_meta.get("terrains", {}))
+        road_samples = dict(prev_meta.get("roadSamples", {}))
+    else:
+        pad_meta = dict(prev_meta.get("pads", {})) if (is_modern and pilot) else {}
+        target_biomes = (pilot,) if pilot else ("meadow", "river", "ochre", "snow")
+        pad_prefixes = ["meadow"] if not is_modern else [b for b in target_biomes if (guides_dir / f"pad-{b}-day.png").exists() or b == "meadow"]
+        pad_tiers = [("", ""), ("-2x", "-2x")]
+        if v9:
+            pad_tiers.append(("-3x", "-3x"))
+        for bname in pad_prefixes:
+            for theme in ("day", "dark"):
+                for suffix, key_suffix in pad_tiers:
+                    key_name = f"{bname}-pads{'' if theme == 'day' else '-dark'}{key_suffix}.webp"
+                    if is_modern and (guides_dir / f"pad-{bname}-{theme}{suffix}.png").exists():
+                        idle_path = guides_dir / f"pad-{bname}-{theme}{suffix}.png"
+                        sel_path = guides_dir / f"pad-{bname}-{theme}-selected{suffix}.png"
+                    else:
+                        idle_path = guides_dir / f"pad-{theme}{suffix}.png"
+                        sel_path = guides_dir / f"pad-{theme}-selected{suffix}.png"
+                        if not idle_path.exists() and theme == "day":
+                            idle_path = guides_dir / f"pad{suffix}.png"
+                            sel_path = guides_dir / f"pad-selected{suffix}.png"
+                    if not idle_path.exists():
+                        continue
+                    with Image.open(idle_path) as idle, Image.open(sel_path) as selected:
+                        if idle.size != selected.size:
+                            raise ValueError(f"두 설치대{suffix} 프레임 크기가 다릅니다.")
+                        if is_modern:
+                            selected = selected.copy()
+                            selected.putalpha(idle.getchannel("A"))
+                        sheet = Image.new("RGBA", (idle.width * 2, idle.height))
+                        sheet.paste(idle, (0, 0))
+                        sheet.paste(selected, (idle.width, 0))
+                        encode_cwebp(sheet, out / key_name, lossless=True)
+                        pad_meta[key_name] = {
+                            "size": [sheet.width, sheet.height],
+                            "vramBytes": sheet.width * sheet.height * 4,
+                        }
+
+        # 3) 4대 학년 바이옴 × 주간/다크 (V9: 3x + 2x + 1x 품질 우선 / V7: 2x + 1x)
+        terrain_meta = dict(prev_meta.get("terrains", {})) if pilot else {}
+        road_samples = dict(prev_meta.get("roadSamples", {})) if pilot else {}
+        road_mask_arr = None
+        if is_modern and (guides_dir / "mask-road-2x.png").exists():
+            with Image.open(guides_dir / "mask-road-2x.png").convert("L") as rm_img:
+                if rm_img.size == high_size:
+                    road_mask_arr = np.asarray(rm_img) > 128
+
+        for biome in target_biomes:
+            for theme in ("day", "dark"):
+                if v9:
+                    master_3x_path = _find_v9_master(source, biome, theme)
+                    with Image.open(master_3x_path).convert("RGB") as loaded_3x:
+                        assert loaded_3x.size == V9_3X_SIZE, f"{master_3x_path.name} 크기 불일치: {loaded_3x.size} != {V9_3X_SIZE}"
+                        img_3x = loaded_3x.copy()
+                    img_2x = img_3x.resize(V7_HIGH_SIZE, Image.Resampling.LANCZOS)
+                    img_1x = img_3x.resize(V7_NORM_SIZE, Image.Resampling.LANCZOS)
+
+                    if road_mask_arr is not None:
+                        arr_rgb = np.asarray(img_2x, dtype=np.float32)[road_mask_arr]
+                        mean_rgb = [int(round(v)) for v in np.mean(arr_rgb, axis=0)]
+                        road_samples[f"{biome}-{theme}"] = {"meanRgb": mean_rgb, "hex": "#{:02X}{:02X}{:02X}".format(*mean_rgb)}
+
+                    # V9 품질 우선 인코딩 (q=95, sharp_yuv, m=6, 품질 하향 루프 없음)
+                    f3x = f"{biome}-{theme}-3x.webp"
+                    b3x = encode_cwebp(img_3x, out / f3x, quality=95)
+                    if b3x > V9_MAX_3X_BYTES:
+                        raise ValueError(f"{f3x} 폭주 상한 초과: {b3x}B > {V9_MAX_3X_BYTES}B")
+
+                    f2x = f"{biome}-{theme}-2x.webp"
+                    b2x = encode_cwebp(img_2x, out / f2x, quality=95)
+                    if b2x > V9_MAX_2X_BYTES:
+                        raise ValueError(f"{f2x} 폭주 상한 초과: {b2x}B > {V9_MAX_2X_BYTES}B")
+
+                    f1x = f"{biome}-{theme}-1x.webp"
+                    b1x = encode_cwebp(img_1x, out / f1x, quality=95)
+                    if b1x > V9_MAX_1X_BYTES:
+                        raise ValueError(f"{f1x} 폭주 상한 초과: {b1x}B > {V9_MAX_1X_BYTES}B")
+
+                    terrain_meta[f"{biome}-{theme}"] = {
+                        "1x": {"file": f1x, "size": list(V7_NORM_SIZE), "bytes": b1x, "vramBytes": V7_NORM_SIZE[0] * V7_NORM_SIZE[1] * 4},
+                        "2x": {"file": f2x, "size": list(V7_HIGH_SIZE), "bytes": b2x, "vramBytes": V7_HIGH_SIZE[0] * V7_HIGH_SIZE[1] * 4},
+                        "3x": {"file": f3x, "size": list(V9_3X_SIZE), "bytes": b3x, "vramBytes": V9_3X_SIZE[0] * V9_3X_SIZE[1] * 4},
+                    }
                 else:
-                    idle_path = guides_dir / f"pad-{theme}{suffix}.png"
-                    sel_path = guides_dir / f"pad-{theme}-selected{suffix}.png"
-                    if not idle_path.exists() and theme == "day":
-                        idle_path = guides_dir / f"pad{suffix}.png"
-                        sel_path = guides_dir / f"pad-selected{suffix}.png"
-                if not idle_path.exists():
-                    continue
-                with Image.open(idle_path) as idle, Image.open(sel_path) as selected:
-                    if idle.size != selected.size:
-                        raise ValueError(f"두 설치대{suffix} 프레임 크기가 다릅니다.")
-                    if is_modern:
-                        selected = selected.copy()
-                        selected.putalpha(idle.getchannel("A"))
-                    sheet = Image.new("RGBA", (idle.width * 2, idle.height))
-                    sheet.paste(idle, (0, 0))
-                    sheet.paste(selected, (idle.width, 0))
-                    encode_cwebp(sheet, out / key_name, lossless=True)
-                    pad_meta[key_name] = {
-                        "size": [sheet.width, sheet.height],
-                        "vramBytes": sheet.width * sheet.height * 4,
+                    v3_master = None if v7 else master_dir / f"{biome}-{theme}-master.png"
+                    if v3_master is not None and v3_master.exists():
+                        high_img = composite_terrain(v3_master, guides_dir, is_dark=(theme == "dark"))
+                    else:
+                        high_src = source / f"{biome}-{theme}-2x.png"
+                        with Image.open(high_src).convert("RGB") as loaded:
+                            assert loaded.size == high_size, f"{high_src.name} 크기 불일치: {loaded.size} != {high_size}"
+                            high_img = loaded.copy()
+                    if road_mask_arr is not None:
+                        arr_rgb = np.asarray(high_img, dtype=np.float32)[road_mask_arr]
+                        mean_rgb = [int(round(v)) for v in np.mean(arr_rgb, axis=0)]
+                        road_samples[f"{biome}-{theme}"] = {"meanRgb": mean_rgb, "hex": "#{:02X}{:02X}{:02X}".format(*mean_rgb)}
+                    f2x = f"{biome}-{theme}-2x.webp"
+                    b2x = encode_cwebp(high_img, out / f2x, quality=90 if v7 else 92)
+                    if v7 and b2x > V7_MAX_2X_BYTES:
+                        for q in (86, 82, 78):
+                            b2x = encode_cwebp(high_img, out / f2x, quality=q)
+                            if b2x <= V7_MAX_2X_BYTES:
+                                break
+                    low_img = high_img.resize(norm_size, Image.Resampling.LANCZOS)
+                    f1x = f"{biome}-{theme}-1x.webp"
+                    b1x = encode_cwebp(low_img, out / f1x, quality=88 if v7 else 90)
+                    if v7 and b1x > V7_MAX_1X_BYTES:
+                        for q in (84, 80, 76):
+                            b1x = encode_cwebp(low_img, out / f1x, quality=q)
+                            if b1x <= V7_MAX_1X_BYTES:
+                                break
+                    terrain_meta[f"{biome}-{theme}"] = {
+                        "1x": {"file": f1x, "size": list(norm_size), "bytes": b1x, "vramBytes": norm_size[0] * norm_size[1] * 4},
+                        "2x": {"file": f2x, "size": list(high_size), "bytes": b2x, "vramBytes": high_size[0] * high_size[1] * 4},
                     }
 
-    # 3) 4대 학년 바이옴 × 주간/다크 (V9: 3x + 2x + 1x 품질 우선 / V7: 2x + 1x)
-    terrain_meta = dict(prev_meta.get("terrains", {})) if pilot else {}
-    road_samples = dict(prev_meta.get("roadSamples", {})) if pilot else {}
-    road_mask_arr = None
-    if is_modern and (guides_dir / "mask-road-2x.png").exists():
-        with Image.open(guides_dir / "mask-road-2x.png").convert("L") as rm_img:
-            if rm_img.size == high_size:
-                road_mask_arr = np.asarray(rm_img) > 128
-
-    for biome in target_biomes:
-        for theme in ("day", "dark"):
-            if v9:
-                master_3x_path = _find_v9_master(source, biome, theme)
-                with Image.open(master_3x_path).convert("RGB") as loaded_3x:
-                    assert loaded_3x.size == V9_3X_SIZE, f"{master_3x_path.name} 크기 불일치: {loaded_3x.size} != {V9_3X_SIZE}"
-                    img_3x = loaded_3x.copy()
-                img_2x = img_3x.resize(V7_HIGH_SIZE, Image.Resampling.LANCZOS)
-                img_1x = img_3x.resize(V7_NORM_SIZE, Image.Resampling.LANCZOS)
-
-                if road_mask_arr is not None:
-                    arr_rgb = np.asarray(img_2x, dtype=np.float32)[road_mask_arr]
-                    mean_rgb = [int(round(v)) for v in np.mean(arr_rgb, axis=0)]
-                    road_samples[f"{biome}-{theme}"] = {"meanRgb": mean_rgb, "hex": "#{:02X}{:02X}{:02X}".format(*mean_rgb)}
-
-                # V9 품질 우선 인코딩 (q=95, sharp_yuv, m=6, 품질 하향 루프 없음)
-                f3x = f"{biome}-{theme}-3x.webp"
-                b3x = encode_cwebp(img_3x, out / f3x, quality=95)
-                if b3x > V9_MAX_3X_BYTES:
-                    raise ValueError(f"{f3x} 폭주 상한 초과: {b3x}B > {V9_MAX_3X_BYTES}B")
-
-                f2x = f"{biome}-{theme}-2x.webp"
-                b2x = encode_cwebp(img_2x, out / f2x, quality=95)
-                if b2x > V9_MAX_2X_BYTES:
-                    raise ValueError(f"{f2x} 폭주 상한 초과: {b2x}B > {V9_MAX_2X_BYTES}B")
-
-                f1x = f"{biome}-{theme}-1x.webp"
-                b1x = encode_cwebp(img_1x, out / f1x, quality=95)
-                if b1x > V9_MAX_1X_BYTES:
-                    raise ValueError(f"{f1x} 폭주 상한 초과: {b1x}B > {V9_MAX_1X_BYTES}B")
-
-                terrain_meta[f"{biome}-{theme}"] = {
-                    "1x": {"file": f1x, "size": list(V7_NORM_SIZE), "bytes": b1x, "vramBytes": V7_NORM_SIZE[0] * V7_NORM_SIZE[1] * 4},
-                    "2x": {"file": f2x, "size": list(V7_HIGH_SIZE), "bytes": b2x, "vramBytes": V7_HIGH_SIZE[0] * V7_HIGH_SIZE[1] * 4},
-                    "3x": {"file": f3x, "size": list(V9_3X_SIZE), "bytes": b3x, "vramBytes": V9_3X_SIZE[0] * V9_3X_SIZE[1] * 4},
-                }
-            else:
-                v3_master = None if v7 else master_dir / f"{biome}-{theme}-master.png"
-                if v3_master is not None and v3_master.exists():
-                    high_img = composite_terrain(v3_master, guides_dir, is_dark=(theme == "dark"))
-                else:
-                    high_src = source / f"{biome}-{theme}-2x.png"
-                    with Image.open(high_src).convert("RGB") as loaded:
-                        assert loaded.size == high_size, f"{high_src.name} 크기 불일치: {loaded.size} != {high_size}"
-                        high_img = loaded.copy()
-                if road_mask_arr is not None:
-                    arr_rgb = np.asarray(high_img, dtype=np.float32)[road_mask_arr]
-                    mean_rgb = [int(round(v)) for v in np.mean(arr_rgb, axis=0)]
-                    road_samples[f"{biome}-{theme}"] = {"meanRgb": mean_rgb, "hex": "#{:02X}{:02X}{:02X}".format(*mean_rgb)}
-                f2x = f"{biome}-{theme}-2x.webp"
-                b2x = encode_cwebp(high_img, out / f2x, quality=90 if v7 else 92)
-                if v7 and b2x > V7_MAX_2X_BYTES:
-                    for q in (86, 82, 78):
-                        b2x = encode_cwebp(high_img, out / f2x, quality=q)
-                        if b2x <= V7_MAX_2X_BYTES:
-                            break
-                low_img = high_img.resize(norm_size, Image.Resampling.LANCZOS)
-                f1x = f"{biome}-{theme}-1x.webp"
-                b1x = encode_cwebp(low_img, out / f1x, quality=88 if v7 else 90)
-                if v7 and b1x > V7_MAX_1X_BYTES:
-                    for q in (84, 80, 76):
-                        b1x = encode_cwebp(low_img, out / f1x, quality=q)
-                        if b1x <= V7_MAX_1X_BYTES:
-                            break
-                terrain_meta[f"{biome}-{theme}"] = {
-                    "1x": {"file": f1x, "size": list(norm_size), "bytes": b1x, "vramBytes": norm_size[0] * norm_size[1] * 4},
-                    "2x": {"file": f2x, "size": list(high_size), "bytes": b2x, "vramBytes": high_size[0] * high_size[1] * 4},
-                }
-
-    # 4) 성문 앞/뒤 2패스 + 통합 FX 아틀라스(+ 호환 aura)
+    # 4) 성문 앞/뒤 2패스(V9/V10: 주·야간 × 1x/2x/3x 밀도 규칙) + 통합 FX 아틀라스(+ 호환 aura)
     gate_back_src = guides_dir / "gate-back-3x.png" if (v9 and (guides_dir / "gate-back-3x.png").exists()) else guides_dir / "gate-back-2x.png"
     gate_front_src = guides_dir / "gate-front-3x.png" if (v9 and (guides_dir / "gate-front-3x.png").exists()) else guides_dir / "gate-front-2x.png"
     gate_expected = V9_3X_SIZE if "3x" in gate_back_src.name else high_size
     gate_back = pack_gate_layer(gate_back_src, out / "gate-back.webp", expected_size=gate_expected)
     gate_front = pack_gate_layer(gate_front_src, out / "gate-front.webp", expected_size=gate_expected)
 
+    gates_meta: dict[str, dict[str, dict[str, dict]]] = {}
+    if v9:
+        for theme in ("day", "dark"):
+            theme_suf = "" if theme == "day" else "-dark"
+            theme_entry: dict[str, dict[str, dict]] = {}
+            for tier_label, exp_size, out_suf in (
+                ("1x", V7_NORM_SIZE, "-1x"),
+                ("2x", V7_HIGH_SIZE, "-2x"),
+                ("3x", V9_3X_SIZE, ""),
+            ):
+                b_src = guides_dir / f"gate-back{theme_suf}-{tier_label}.png"
+                f_src = guides_dir / f"gate-front{theme_suf}-{tier_label}.png"
+                if not (b_src.exists() and f_src.exists()):
+                    continue
+                if theme == "day" and tier_label == "3x":
+                    b_meta, f_meta = gate_back, gate_front
+                else:
+                    b_meta = pack_gate_layer(b_src, out / f"gate-back{theme_suf}{out_suf}.webp", expected_size=exp_size)
+                    f_meta = pack_gate_layer(f_src, out / f"gate-front{theme_suf}{out_suf}.webp", expected_size=exp_size)
+                theme_entry[tier_label] = {"back": b_meta, "front": f_meta}
+            if theme_entry:
+                gates_meta[theme] = theme_entry
+
     aura = build_wave_aura(out / "wave-aura.webp") if not (out / "wave-aura.webp").exists() else {
         "file": "wave-aura.webp", "size": [256, 256],
         "bytes": (out / "wave-aura.webp").stat().st_size, "vramBytes": 256 * 256 * 4,
     }
-    fx_atlas = build_fx_atlas(out / "map-fx-atlas.webp") if is_modern else prev_meta.get("fxAtlas")
+    fx_atlas = prev_meta.get("fxAtlas") if (gate_only and prev_meta.get("fxAtlas")) else (build_fx_atlas(out / "map-fx-atlas.webp") if is_modern else prev_meta.get("fxAtlas"))
 
     # 5) 활성 세트 VRAM 계산 (V9: 3x 기준 보고만, V3/V7: ≤ 12 MiB 검증)
     pot_mip = lambda b: (b * 4 + 2) // 3
@@ -381,6 +416,7 @@ def pack(source: Path, out: Path, v7: bool = False, v9: bool = False, pilot: str
         "highVramMiB": round(high_vram / (1024 * 1024), 3),
         "gateBack": gate_back,
         "gateFront": gate_front,
+        **({"gates": gates_meta} if gates_meta else {}),
         "aura": aura,
         **({"fxAtlas": fx_atlas} if fx_atlas else {}),
         **({"biomePads": biome_pads} if any(biome_pads.values()) else {}),
@@ -401,5 +437,6 @@ if __name__ == "__main__":
     parser.add_argument("--v7", action="store_true", help="V7 2048×1274 / 1440×896 및 FX 아틀라스 규격 사용")
     parser.add_argument("--v9", action="store_true", help="V9 3072×1911 3x 품질 우선 규격 사용")
     parser.add_argument("--pilot", choices=("meadow", "river", "ochre", "snow"), default=None)
+    parser.add_argument("--gate-only", action="store_true", help="지형·설치대는 유지하고 성문 1x/2x/3x(주·야간)와 메타만 패킹한다.")
     args = parser.parse_args()
-    pack(args.source, args.out, v7=args.v7, v9=args.v9, pilot=args.pilot)
+    pack(args.source, args.out, v7=args.v7, v9=args.v9, pilot=args.pilot, gate_only=args.gate_only)

@@ -21,7 +21,9 @@ const R6_GROUND_ALT_KEY = 'r6.ground.alt';
 export const R6_PAD_KEY = 'r6.map.pad';
 const R6_PAD_ALT_KEY = 'r6.map.pad.alt';
 export const R6_GATE_BACK_KEY = 'r6.gate.back';
+const R6_GATE_BACK_ALT_KEY = 'r6.gate.back.alt';
 export const R6_GATE_FRONT_KEY = 'r6.gate.front';
+const R6_GATE_FRONT_ALT_KEY = 'r6.gate.front.alt';
 export const R6_AURA_KEY = 'r6.map.aura';
 export const R6_MAP_FX_KEY = 'r6.map.fx';
 export const R6_MAP_META_KEY = 'r6.map.v2meta';
@@ -60,6 +62,11 @@ export interface MapForegroundTreeMeta {
   readonly h: number;
 }
 
+export interface MapV2GateTierMeta {
+  readonly back: MapV2LayerMeta;
+  readonly front: MapV2LayerMeta;
+}
+
 export interface MapV2Meta {
   readonly version: number;
   readonly overview: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
@@ -67,6 +74,8 @@ export interface MapV2Meta {
   readonly portalInteriorCells: readonly [number, number];
   readonly gateBack: MapV2LayerMeta;
   readonly gateFront: MapV2LayerMeta;
+  /** 주간/야간 × 1x/2x/3x 성문 앞·뒤판 배치 정보. 없으면 gateBack/gateFront를 폴백으로 쓴다. */
+  readonly gates?: Readonly<Partial<Record<'day' | 'dark', Partial<Record<'1x' | '2x' | '3x', MapV2GateTierMeta>>>>>;
   readonly aura: { readonly file: string; readonly size: readonly [number, number] };
   readonly fxAtlas?: MapFxAtlasMeta;
   readonly biomePads?: Readonly<Record<string, boolean>>;
@@ -129,6 +138,27 @@ function padFile(biome: MapBiome, lightTheme: boolean, tier: TerrainTier, biomeP
 
 function padSpecOf(biome: MapBiome, lightTheme: boolean, tier: TerrainTier, biomePads?: Readonly<Record<string, boolean>>): string {
   return `${padPrefix(biome, biomePads)}:${lightTheme ? 'day' : 'dark'}:${tier}x`;
+}
+
+/** 성문 앞·뒤판 파일 경로(3x는 접미사 없음, 1x/2x는 -1x/-2x, 야간은 -dark). */
+export function gateFile(side: 'back' | 'front', lightTheme: boolean, tier: TerrainTier): string {
+  const tone = lightTheme ? '' : '-dark';
+  const suffix = tier === 3 ? '' : `-${tier}x`;
+  return `map/gate-${side}${tone}${suffix}.webp`;
+}
+
+function gateSpecOf(lightTheme: boolean, tier: TerrainTier): string {
+  return `${lightTheme ? 'day' : 'dark'}:${tier}x`;
+}
+
+/** 메타에 단계·테마별 성문 배치가 있으면 그것을, 없으면 기본 gateBack/gateFront를 돌려준다. */
+export function gateLayerMeta(meta: MapV2Meta, lightTheme: boolean, tier: TerrainTier): MapV2GateTierMeta {
+  const tone = lightTheme ? 'day' : 'dark';
+  const key = `${tier}x` as const;
+  return meta.gates?.[tone]?.[key]
+    ?? meta.gates?.[tone]?.['3x']
+    ?? meta.gates?.day?.[key]
+    ?? { back: meta.gateBack, front: meta.gateFront };
 }
 
 function loadAsyncImage(url: string): Promise<HTMLImageElement> {
@@ -309,11 +339,15 @@ export class R6BattleAssets {
   private lastKeepNowMs = 0;
   private currentTerrainKey = R6_GROUND_KEY;
   private currentTerrainSpec = '';
-  private pendingTerrainSpec = '';
   private terrainSwapSeq = 0;
   private cancelPendingTerrainSwap: (() => void) | null = null;
   private currentPadKey = R6_PAD_KEY;
   private currentPadSpec = '';
+  private currentGateBackKey = R6_GATE_BACK_KEY;
+  private currentGateFrontKey = R6_GATE_FRONT_KEY;
+  private currentGateSpec = '';
+  private currentGateTier: TerrainTier = 3;
+  private pendingSwapSig = '';
   /** 화면의 물리 px/world. BattleScene.layout()이 갱신한다(0이면 아직 모름). */
   private terrainDemand = 0;
   private currentBiome: MapBiome = 'meadow';
@@ -339,6 +373,10 @@ export class R6BattleAssets {
     return raw && typeof raw.gatePlaneY === 'number' ? raw : null;
   }
 
+  get loadedGateTier(): TerrainTier {
+    return this.currentGateTier;
+  }
+
   preload(mapId: string, owned: readonly string[], grade = 3, lightTheme = true) {
     const { load } = this.scene;
     if (mapId === 'garden_u') {
@@ -352,6 +390,10 @@ export class R6BattleAssets {
       this.currentTerrainSpec = terrainSpec(biome, lightTheme, tier);
       this.currentPadKey = R6_PAD_KEY;
       this.currentPadSpec = padSpecOf(biome, lightTheme, tier);
+      this.currentGateBackKey = R6_GATE_BACK_KEY;
+      this.currentGateFrontKey = R6_GATE_FRONT_KEY;
+      this.currentGateTier = tier;
+      this.currentGateSpec = gateSpecOf(lightTheme, tier);
       load.once(`filecomplete-json-${R6_MAP_META_KEY}`, (_k: string, _t: string, raw: unknown) => {
         const meta = raw as MapV2Meta | undefined;
         if (!meta?.fxAtlas) return;
@@ -367,8 +409,8 @@ export class R6BattleAssets {
       load.spritesheet(R6_PAD_KEY, BASE + padFile(biome, lightTheme, tier), {
         frameWidth: r6Pad.size[0]! * padScale, frameHeight: r6Pad.size[1]! * padScale,
       });
-      load.image(R6_GATE_BACK_KEY, BASE + 'map/gate-back.webp');
-      load.image(R6_GATE_FRONT_KEY, BASE + 'map/gate-front.webp');
+      load.image(R6_GATE_BACK_KEY, BASE + gateFile('back', lightTheme, tier));
+      load.image(R6_GATE_FRONT_KEY, BASE + gateFile('front', lightTheme, tier));
       load.spritesheet(R6_AURA_KEY, BASE + 'map/wave-aura.webp', { frameWidth: 128, frameHeight: 128 });
     }
     load.image(R6_VFX_ATLAS_KEY, BASE + 'vfx/vfx-atlas.webp');
@@ -432,12 +474,23 @@ export class R6BattleAssets {
     this.currentTerrainSpec = 'missing';
   }
 
-  /** 화면 밀도 변화로 현재 적재된 지형 단계와 요구 단계가 어긋났는지 반환한다. */
+  /** 화면 밀도 변화로 현재 적재된 지형·설치대·성문 단계와 요구 단계가 어긋났는지 반환한다. */
   terrainDensityChanged(): boolean {
     if (!this.currentTerrainSpec || performance.now() < this.terrainRetryAt) return false;
     const { currentBiome: biome, currentLight: light } = this;
+    const gateChanged = Boolean(this.mapMeta?.gates)
+      && this.currentGateSpec !== gateSpecOf(light, this.gateTier(light));
     return this.currentTerrainSpec !== terrainSpec(biome, light, this.terrainTier(biome, light))
-      || this.currentPadSpec !== padSpecOf(biome, light, this.padTier(biome, light), this.mapMeta?.biomePads);
+      || this.currentPadSpec !== padSpecOf(biome, light, this.padTier(biome, light), this.mapMeta?.biomePads)
+      || gateChanged;
+  }
+
+  private gateTier(lightTheme: boolean): TerrainTier {
+    const meta = this.mapMeta;
+    const tone = lightTheme ? 'day' : 'dark';
+    const has3x = Boolean(meta?.gates?.[tone]?.['3x']);
+    const tier = pickTerrainTier(this.terrainDemand, this.useHighSheets(), has3x && this.maxTextureSize >= 2048);
+    return this.maxTextureSize < 1024 ? 1 : tier;
   }
 
   private padTier(biome: MapBiome, lightTheme: boolean): TerrainTier {
@@ -446,21 +499,29 @@ export class R6BattleAssets {
     return pickPadTier(this.terrainDemand, this.useHighSheets(), has3x);
   }
 
-  /** 주간/야간 또는 1x/2x 지형·설치대를 비동기 교체하고 이전 텍스처를 먼저 해제해 VRAM 스왑 피크를 ≤ 12 MiB로 제한한다. */
-  swapMapTheme(grade: number, lightTheme: boolean, onSwapped: (groundKey: string, padKey: string) => void) {
+  /** 주간/야간 또는 1x/2x/3x 지형·설치대·성문을 비동기 교체하고 이전 텍스처를 먼저 해제해 VRAM 스왑 피크를 억제한다. */
+  swapMapTheme(
+    grade: number,
+    lightTheme: boolean,
+    onSwapped: (groundKey: string, padKey: string, gateBackKey?: string, gateFrontKey?: string, gateTier?: TerrainTier) => void,
+  ) {
     const biome = biomeForGrade(grade);
     this.currentBiome = biome;
     this.currentLight = lightTheme;
     const tier = this.terrainTier(biome, lightTheme);
     const padTier = this.padTier(biome, lightTheme);
+    const hasGateVariants = Boolean(this.mapMeta?.gates);
+    const gTier = hasGateVariants ? this.gateTier(lightTheme) : this.currentGateTier;
     const spec = terrainSpec(biome, lightTheme, tier);
     const pSpec = padSpecOf(biome, lightTheme, padTier, this.mapMeta?.biomePads);
-    if (spec === this.pendingTerrainSpec) return;
-    if (spec === this.currentTerrainSpec && pSpec === this.currentPadSpec) {
+    const gSpec = hasGateVariants ? gateSpecOf(lightTheme, gTier) : this.currentGateSpec;
+    const swapSig = `${spec}|${pSpec}|${gSpec}`;
+    if (swapSig === this.pendingSwapSig) return;
+    if (spec === this.currentTerrainSpec && pSpec === this.currentPadSpec && gSpec === this.currentGateSpec) {
       if (this.cancelPendingTerrainSwap) {
         this.cancelPendingTerrainSwap();
         this.cancelPendingTerrainSwap = null;
-        this.pendingTerrainSpec = '';
+        this.pendingSwapSig = '';
         this.terrainSwapSeq++;
       }
       return;
@@ -475,7 +536,14 @@ export class R6BattleAssets {
     const nextPadKey = needPadSwap
       ? (this.currentPadKey === R6_PAD_KEY ? R6_PAD_ALT_KEY : R6_PAD_KEY)
       : this.currentPadKey;
-    this.pendingTerrainSpec = spec;
+    const needGateSwap = hasGateVariants && gSpec !== this.currentGateSpec;
+    const nextGateBackKey = needGateSwap
+      ? (this.currentGateBackKey === R6_GATE_BACK_KEY ? R6_GATE_BACK_ALT_KEY : R6_GATE_BACK_KEY)
+      : this.currentGateBackKey;
+    const nextGateFrontKey = needGateSwap
+      ? (this.currentGateFrontKey === R6_GATE_FRONT_KEY ? R6_GATE_FRONT_ALT_KEY : R6_GATE_FRONT_KEY)
+      : this.currentGateFrontKey;
+    this.pendingSwapSig = swapSig;
 
     const texMgr = textures as unknown as {
       exists: (k: string) => boolean;
@@ -492,13 +560,17 @@ export class R6BattleAssets {
       this.cancelPendingTerrainSwap = () => { aborted = true; };
       const terrainUrl = BASE + terrainFile(biome, lightTheme, tier);
       const padUrl = BASE + padFile(biome, lightTheme, padTier, this.mapMeta?.biomePads);
+      const gateBackUrl = BASE + gateFile('back', lightTheme, gTier);
+      const gateFrontUrl = BASE + gateFile('front', lightTheme, gTier);
       const terrainPromise = loadAsyncImage(terrainUrl);
       const padPromise = needPadSwap ? loadAsyncImage(padUrl) : Promise.resolve<HTMLImageElement | null>(null);
-      void Promise.all([terrainPromise, padPromise]).then(
-        ([terrainImg, padImg]) => {
-          if (aborted || seq !== this.terrainSwapSeq || this.pendingTerrainSpec !== spec || this.scene.sys?.isActive?.() === false) {
+      const gateBackPromise = needGateSwap ? loadAsyncImage(gateBackUrl) : Promise.resolve<HTMLImageElement | null>(null);
+      const gateFrontPromise = needGateSwap ? loadAsyncImage(gateFrontUrl) : Promise.resolve<HTMLImageElement | null>(null);
+      void Promise.all([terrainPromise, padPromise, gateBackPromise, gateFrontPromise]).then(
+        ([terrainImg, padImg, gateBackImg, gateFrontImg]) => {
+          if (aborted || seq !== this.terrainSwapSeq || this.pendingSwapSig !== swapSig || this.scene.sys?.isActive?.() === false) {
             if (seq === this.terrainSwapSeq) {
-              this.pendingTerrainSpec = '';
+              this.pendingSwapSig = '';
               this.cancelPendingTerrainSwap = null;
             }
             return;
@@ -507,8 +579,12 @@ export class R6BattleAssets {
           this.cancelPendingTerrainSwap = null;
           const prevKey = this.currentTerrainKey;
           const prevPadKey = this.currentPadKey;
+          const prevGateBackKey = this.currentGateBackKey;
+          const prevGateFrontKey = this.currentGateFrontKey;
           if (prevKey !== nextKey && texMgr.exists(prevKey)) texMgr.remove(prevKey);
           if (needPadSwap && prevPadKey !== nextPadKey && texMgr.exists(prevPadKey)) texMgr.remove(prevPadKey);
+          if (needGateSwap && prevGateBackKey !== nextGateBackKey && texMgr.exists(prevGateBackKey)) texMgr.remove(prevGateBackKey);
+          if (needGateSwap && prevGateFrontKey !== nextGateFrontKey && texMgr.exists(prevGateFrontKey)) texMgr.remove(prevGateFrontKey);
           if (texMgr.exists(nextKey)) texMgr.remove(nextKey);
           texMgr.addImage!(nextKey, terrainImg);
           if (needPadSwap && padImg) {
@@ -519,17 +595,33 @@ export class R6BattleAssets {
               frameHeight: r6Pad.size[1]! * padScale,
             });
           }
+          if (needGateSwap && gateBackImg && gateFrontImg) {
+            if (texMgr.exists(nextGateBackKey)) texMgr.remove(nextGateBackKey);
+            if (texMgr.exists(nextGateFrontKey)) texMgr.remove(nextGateFrontKey);
+            texMgr.addImage!(nextGateBackKey, gateBackImg);
+            texMgr.addImage!(nextGateFrontKey, gateFrontImg);
+          }
           this.currentTerrainKey = nextKey;
           this.currentTerrainSpec = spec;
           this.currentPadKey = nextPadKey;
           this.currentPadSpec = pSpec;
-          this.pendingTerrainSpec = '';
-          onSwapped(nextKey, nextPadKey);
+          if (needGateSwap) {
+            this.currentGateBackKey = nextGateBackKey;
+            this.currentGateFrontKey = nextGateFrontKey;
+            this.currentGateSpec = gSpec;
+            this.currentGateTier = gTier;
+          }
+          this.pendingSwapSig = '';
+          if (needGateSwap) {
+            onSwapped(nextKey, nextPadKey, nextGateBackKey, nextGateFrontKey, gTier);
+          } else {
+            onSwapped(nextKey, nextPadKey);
+          }
         },
         () => {
           if (seq === this.terrainSwapSeq) {
             this.terrainRetryAt = performance.now() + Math.min(8000, 500 * 2 ** this.terrainFailures++);
-            this.pendingTerrainSpec = '';
+            this.pendingSwapSig = '';
             this.cancelPendingTerrainSwap = null;
           }
         },
@@ -539,23 +631,36 @@ export class R6BattleAssets {
 
     if (textures.exists(nextKey)) textures.remove(nextKey);
     if (needPadSwap && textures.exists(nextPadKey)) textures.remove(nextPadKey);
+    if (needGateSwap && textures.exists(nextGateBackKey)) textures.remove(nextGateBackKey);
+    if (needGateSwap && textures.exists(nextGateFrontKey)) textures.remove(nextGateFrontKey);
 
-    let pendingCount = needPadSwap ? 2 : 1;
+    let pendingCount = 1 + (needPadSwap ? 1 : 0) + (needGateSwap ? 2 : 0);
     const terrainEvent = `filecomplete-image-${nextKey}`;
     const padEvent = `filecomplete-spritesheet-${nextPadKey}`;
+    const gateBackEvent = `filecomplete-image-${nextGateBackKey}`;
+    const gateFrontEvent = `filecomplete-image-${nextGateFrontKey}`;
     const cleanupPending = () => {
       load.off?.('loaderror', onFileError);
       load.off?.(terrainEvent, commitIfReady);
       if (needPadSwap) load.off?.(padEvent, commitIfReady);
+      if (needGateSwap) {
+        load.off?.(gateBackEvent, commitIfReady);
+        load.off?.(gateFrontEvent, commitIfReady);
+      }
       if (seq === this.terrainSwapSeq) {
         if (nextKey !== this.currentTerrainKey && textures.exists(nextKey)) textures.remove(nextKey);
         if (needPadSwap && nextPadKey !== this.currentPadKey && textures.exists(nextPadKey)) textures.remove(nextPadKey);
+        if (needGateSwap && nextGateBackKey !== this.currentGateBackKey && textures.exists(nextGateBackKey)) textures.remove(nextGateBackKey);
+        if (needGateSwap && nextGateFrontKey !== this.currentGateFrontKey && textures.exists(nextGateFrontKey)) textures.remove(nextGateFrontKey);
       }
     };
     const onFileError = (file: Phaser.Loader.File) => {
-      if (file.key !== nextKey && (!needPadSwap || file.key !== nextPadKey)) return;
+      const match = file.key === nextKey
+        || (needPadSwap && file.key === nextPadKey)
+        || (needGateSwap && (file.key === nextGateBackKey || file.key === nextGateFrontKey));
+      if (!match) return;
       if (seq === this.terrainSwapSeq) {
-        this.pendingTerrainSpec = '';
+        this.pendingSwapSig = '';
         this.cancelPendingTerrainSwap = null;
       }
       cleanupPending();
@@ -564,9 +669,9 @@ export class R6BattleAssets {
       pendingCount--;
       if (pendingCount > 0) return;
       load.off?.('loaderror', onFileError);
-      if (seq !== this.terrainSwapSeq || this.pendingTerrainSpec !== spec || this.scene.sys?.isActive?.() === false) {
+      if (seq !== this.terrainSwapSeq || this.pendingSwapSig !== swapSig || this.scene.sys?.isActive?.() === false) {
         if (seq === this.terrainSwapSeq) {
-          this.pendingTerrainSpec = '';
+          this.pendingSwapSig = '';
           this.cancelPendingTerrainSwap = null;
         }
         cleanupPending();
@@ -575,14 +680,28 @@ export class R6BattleAssets {
       this.cancelPendingTerrainSwap = null;
       const prevKey = this.currentTerrainKey;
       const prevPadKey = this.currentPadKey;
+      const prevGateBackKey = this.currentGateBackKey;
+      const prevGateFrontKey = this.currentGateFrontKey;
       this.currentTerrainKey = nextKey;
       this.currentTerrainSpec = spec;
       this.currentPadKey = nextPadKey;
       this.currentPadSpec = pSpec;
-      this.pendingTerrainSpec = '';
-      onSwapped(nextKey, nextPadKey);
+      if (needGateSwap) {
+        this.currentGateBackKey = nextGateBackKey;
+        this.currentGateFrontKey = nextGateFrontKey;
+        this.currentGateSpec = gSpec;
+        this.currentGateTier = gTier;
+      }
+      this.pendingSwapSig = '';
+      if (needGateSwap) {
+        onSwapped(nextKey, nextPadKey, nextGateBackKey, nextGateFrontKey, gTier);
+      } else {
+        onSwapped(nextKey, nextPadKey);
+      }
       if (prevKey !== nextKey && textures.exists(prevKey)) textures.remove(prevKey);
       if (needPadSwap && prevPadKey !== nextPadKey && textures.exists(prevPadKey)) textures.remove(prevPadKey);
+      if (needGateSwap && prevGateBackKey !== nextGateBackKey && textures.exists(prevGateBackKey)) textures.remove(prevGateBackKey);
+      if (needGateSwap && prevGateFrontKey !== nextGateFrontKey && textures.exists(prevGateFrontKey)) textures.remove(prevGateFrontKey);
     };
 
     this.cancelPendingTerrainSwap = () => { cleanupPending(); };
@@ -595,6 +714,12 @@ export class R6BattleAssets {
       load.spritesheet(nextPadKey, BASE + padFile(biome, lightTheme, padTier, this.mapMeta?.biomePads), {
         frameWidth: r6Pad.size[0]! * padScale, frameHeight: r6Pad.size[1]! * padScale,
       });
+    }
+    if (needGateSwap) {
+      load.once(gateBackEvent, commitIfReady);
+      load.once(gateFrontEvent, commitIfReady);
+      load.image(nextGateBackKey, BASE + gateFile('back', lightTheme, gTier));
+      load.image(nextGateFrontKey, BASE + gateFile('front', lightTheme, gTier));
     }
     if (!load.isLoading()) load.start();
   }
