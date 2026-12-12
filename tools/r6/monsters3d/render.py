@@ -26,9 +26,12 @@ import kit  # noqa: E402
 # 종족·동작을 더할 때 이 파일은 고치지 않는다(여러 작업자가 동시에 종족을 늘려도 충돌하지 않게).
 
 
-def resolve(base: str):
-    species = base.split("-", 1)[0]
-    builder, archetype, model_scale = importlib.import_module(species).BUILDERS[base]
+def resolve(entity: str):
+    """종족 모듈의 BUILDERS에서 개체 id(예: human-boss-t2)를 먼저, 없으면 종족-역할(human-boss)을 찾는다.
+    단계마다 원형이 다른 보스(장군 → 전차)는 개체 id 항목으로 원형을 따로 준다."""
+    species = entity.split("-", 1)[0]
+    table = importlib.import_module(species).BUILDERS
+    builder, archetype, model_scale = table.get(entity) or table[entity.rsplit("-", 1)[0]]
     return builder, archetype, model_scale, importlib.import_module(archetype)
 
 # 종족 표 크기 배율 중 이 값을 넘는 부분은 렌더에 굽는다(런타임 확대로 흐려지지 않게). 보스 2.2 → 1.69배로 렌더.
@@ -52,7 +55,7 @@ def main() -> None:
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     base, tier = args.entity.rsplit("-", 1)
-    builder, archetype, model_scale, motion = resolve(base)
+    builder, archetype, model_scale, motion = resolve(args.entity)
     rig, body = builder(tier)
     species = args.entity.split("-", 1)[0]
     entities = json.loads((CATALOG / f"{species}.json").read_text())["entities"]
