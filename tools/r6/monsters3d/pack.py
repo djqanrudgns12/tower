@@ -157,12 +157,19 @@ def pack_entity(entity: str, layout: dict, frames: list[dict], only: tuple[str, 
 
     OUT_DIR.joinpath(species).mkdir(parents=True, exist_ok=True)
     result = {}
+    densities = DENSITIES
+    _, w4, h4 = shelf_pack([f["trim"][2:] for f in frames])
+    if max(w4, h4) > MAX_W:
+        # 큰 보스(구운 배율 1.5배 이상): @4 아틀라스가 WebGL 최대 텍스처(4096)를 넘으면 @3을 최고 밀도로 쓰고 중밀도는 두지 않는다.
+        densities = (("hi", 3), ("lo", 2))
     with tempfile.TemporaryDirectory() as tmp:
-        for density, num in DENSITIES:
+        for density, num in densities:
             if only and density not in only:
                 continue
             sizes = [(f["trim"][2] * num // 4, f["trim"][3] * num // 4) for f in frames]
             pos, width, height = shelf_pack(sizes)
+            if max(width, height) > MAX_W:
+                raise SystemExit(f"[monsters3d] {entity} {density} 아틀라스 {width}x{height}가 {MAX_W}를 넘습니다: 모델(부피)을 줄이세요")
             atlas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
             json_frames = {}
             for f, (px_, py_), (sw, sh) in zip(frames, pos, sizes):

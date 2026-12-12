@@ -44,8 +44,10 @@ describe('3D 프리렌더 몬스터 색인', () => {
           }
         }
       }
-      expect(meta.hi.texelPerWorld).toBe(meta.lo.texelPerWorld * 2);
-      if (meta.md) expect(meta.md.texelPerWorld).toBe(meta.hi.texelPerWorld * 0.75);
+      // 밀도 단계: 고 @4·중 @3·저 @2. 큰 보스는 @4가 4096을 넘어 고밀도가 @3이고 중밀도가 없다.
+      expect(meta.lo.texelPerWorld, id).toBe(2);
+      expect([3, 4], id).toContain(meta.hi.texelPerWorld);
+      if (meta.md) expect([meta.hi.texelPerWorld, meta.md.texelPerWorld], id).toEqual([4, 3]);
     }
   });
 
