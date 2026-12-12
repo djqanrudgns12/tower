@@ -17,19 +17,19 @@ if str(THIS) not in sys.path:
 
 import bpy  # noqa: E402
 
-import biped  # noqa: E402
-import hover  # noqa: E402
-import legged  # noqa: E402
-import kit  # noqa: E402
-import machine  # noqa: E402
+import importlib  # noqa: E402
 
-# 개체 → (모델 함수, 골격 종류, 모델 배율). 배율은 화면 몸높이를 약 1칸(크기 배율 1 기준)에 맞춘다.
-BUILDERS = {
-    "machine-infantry": (machine.machine_infantry, "biped", 1.18),
-    "machine-runner": (machine.machine_runner, "legged", 1.18),
-    "machine-special": (machine.machine_special, "hover", 1.15),
-}
-MOTION = {"biped": biped, "legged": legged, "hover": hover}
+import kit  # noqa: E402
+
+# 종족 모듈(<종족>.py)마다 BUILDERS = {"<종족>-<역할>": (모델 함수, 동작 모듈 이름, 모델 배율)}를 둔다.
+# 동작 모듈은 같은 폴더의 <이름>.py(biped·legged·hover·wheeled …)이며 walk/hit/fall(body, f, n)을 낸다.
+# 종족·동작을 더할 때 이 파일은 고치지 않는다(여러 작업자가 동시에 종족을 늘려도 충돌하지 않게).
+
+
+def resolve(base: str):
+    species = base.split("-", 1)[0]
+    builder, archetype, model_scale = importlib.import_module(species).BUILDERS[base]
+    return builder, archetype, model_scale, importlib.import_module(archetype)
 
 # 종족 표 크기 배율 중 이 값을 넘는 부분은 렌더에 굽는다(런타임 확대로 흐려지지 않게). 보스 2.2 → 1.69배로 렌더.
 BAKE_ABOVE = 1.3
@@ -52,7 +52,7 @@ def main() -> None:
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     base, tier = args.entity.rsplit("-", 1)
-    builder, archetype, model_scale = BUILDERS[base]
+    builder, archetype, model_scale, motion = resolve(base)
     rig, body = builder(tier)
     species = args.entity.split("-", 1)[0]
     entities = json.loads((CATALOG / f"{species}.json").read_text())["entities"]
@@ -66,7 +66,6 @@ def main() -> None:
     anims = [a for a in args.anims.split(",") if a]
     frames = {"walk": spec.walk_frames, "hit": spec.hit_frames, "fall": spec.fall_frames}
 
-    motion = MOTION[archetype]
 
     def pose(anim: str, f: int, n: int):
         return getattr(motion, anim)(body, f, n)

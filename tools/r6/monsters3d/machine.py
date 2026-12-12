@@ -181,3 +181,11 @@ def machine_special(tier: str = "t1") -> tuple[Rig, "hover.HoverBody"]:
     if tier == "t4":
         rig.add("body", box("등 안테나판", 0.10, 0.02, 0.06, bevel=0.008), accent, at=(-0.06, 0.0, 0.09))
     return rig, body
+
+
+# 개체 → (모델 함수, 동작 모듈, 모델 배율). 배율은 크기 배율 1에서 몸높이를 약 1칸에 맞춘다(render.py가 찾는다).
+BUILDERS = {
+    "machine-infantry": (machine_infantry, "biped", 1.18),
+    "machine-runner": (machine_runner, "legged", 1.18),
+    "machine-special": (machine_special, "hover", 1.15),
+}

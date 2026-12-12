@@ -10,8 +10,10 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -172,13 +174,20 @@ def main() -> None:
     ap.add_argument("--entity", action="append")
     args = ap.parse_args()
     entities = args.entity or sorted(p.name[:-len(".layout.json")] for p in args.src.glob("*.layout.json"))
-    index = json.loads(INDEX.read_text()) if INDEX.exists() else {"version": 1, "entities": {}}
+    metas = {}
     for entity in entities:
         meta = pack_entity(args.src, entity)
-        index["entities"][entity] = meta
+        metas[entity] = meta
         print(f"[monsters3d] {entity}: hi {meta['hi']['pixels']} {meta['hi']['bytes'] // 1024}KiB · lo {meta['lo']['pixels']} {meta['lo']['bytes'] // 1024}KiB · 몸높이 {meta['bodyHeight']} world px")
-    index["entities"] = dict(sorted(index["entities"].items()))
-    INDEX.write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n")
+    # 여러 작업자가 동시에 패킹해도 색인 항목을 잃지 않게: 잠근 채 다시 읽고 합쳐 원자적으로 쓴다.
+    with open(INDEX.with_suffix(".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        index = json.loads(INDEX.read_text()) if INDEX.exists() else {"version": 1, "entities": {}}
+        index["entities"].update(metas)
+        index["entities"] = dict(sorted(index["entities"].items()))
+        tmp = INDEX.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n")
+        os.replace(tmp, INDEX)
 
 
 if __name__ == "__main__":
