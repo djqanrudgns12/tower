@@ -1,5 +1,6 @@
 import type { Species } from '../../contracts/balanceV2';
 import r6MapThemes from '../../content/theme/r6MapThemes.json';
+import { monster3dPortrait } from './monsters3d';
 
 export type MapBiome = 'meadow' | 'river' | 'ochre' | 'snow';
 
@@ -125,7 +126,8 @@ const STUDY_PORTRAIT_SPECIES: Record<Species, string> = {
   stone: 'golem',
 };
 
-/** 웨이브 예고 카드에 쓰는 256×256 종족 초상화 경로. */
+/** 웨이브 예고 카드에 쓰는 256×256 종족 초상화 경로. 3D 보병 초상화가 있으면 그것을(맵·타워와 같은 화풍), 없으면 옛 그림. */
 export function speciesPortraitUrl(species: Species): string {
-  return `assets/ui/study/r6.portrait.${STUDY_PORTRAIT_SPECIES[species]}.01.webp`;
+  const portrait3d = monster3dPortrait(`${species}-infantry-t1`);
+  return portrait3d ? `assets/r6/${portrait3d}` : `assets/ui/study/r6.portrait.${STUDY_PORTRAIT_SPECIES[species]}.01.webp`;
 }

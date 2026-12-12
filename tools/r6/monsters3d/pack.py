@@ -26,6 +26,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[3]
 OUT_DIR = ROOT / "public/assets/r6/monsters3d"
 INDEX = ROOT / "src/game/r6/monsters3d.json"
+PORTRAIT_PX = 256
 PAD = 4          # 고밀도 기준 투명 여백(짝수: 저밀도에서 2px)
 GAP = 2          # 아틀라스 칸 사이 간격(고밀도)
 MAX_W = 4096
@@ -152,6 +153,18 @@ def pack_entity(src: Path, entity: str) -> dict:
                 "pixels": [width // k, height // k],
                 "hash": sha(out_img),
             }
+    # 초상화(웨이브 예고·도감): 남쪽(앞 3/4) 걷기 첫 프레임을 정사각 256px로. UI가 맵·타워와 같은 화풍을 쓰게 한다.
+    face = next(f for f in frames if f["name"] in ("walk.s.0", "walk.e.0"))
+    img = Image.fromarray(face["pixels"], "RGBA")
+    side = int(max(img.width, img.height) * 1.12)
+    square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    square.paste(img, ((side - img.width) // 2, side - img.height - int(side * 0.04)))
+    with tempfile.TemporaryDirectory() as tmp:
+        png = Path(tmp) / "portrait.png"
+        square.convert("RGBa").resize((PORTRAIT_PX, PORTRAIT_PX), Image.Resampling.LANCZOS).convert("RGBA").save(png)
+        out_img = OUT_DIR / species / f"{entity}-portrait.webp"
+        webp(png, out_img)
+    result["portrait"] = {"image": f"monsters3d/{species}/{out_img.name}", "bytes": out_img.stat().st_size, "hash": sha(out_img)}
     grids = layout["grids"]
     return {
         "archetype": layout["archetype"],

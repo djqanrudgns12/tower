@@ -33,6 +33,8 @@ const entity = z.object({
   bodyHalfWidth: z.number().positive(),
   hi: density,
   lo: density,
+  /** 남쪽 3/4 걷기 첫 프레임 256px 초상화(웨이브 예고·도감). 옛 색인에는 없다. */
+  portrait: z.object({ image: z.string(), bytes: z.number().int().positive(), hash: z.string() }).optional(),
 });
 
 export type Monster3dMeta = z.infer<typeof entity>;
@@ -101,4 +103,9 @@ export function monster3dFrameName(anim: 'walk' | 'hit' | 'fall', dir: Monster3d
 
 export function monster3dEntities(): readonly string[] {
   return Object.keys(MONSTERS3D);
+}
+
+/** 개체의 3D 초상화 경로(public/assets 기준). 없으면 null. */
+export function monster3dPortrait(entityId: string): string | null {
+  return monster3dMeta(entityId)?.portrait?.image ?? null;
 }
