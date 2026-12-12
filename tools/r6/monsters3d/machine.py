@@ -259,3 +259,8 @@ BUILDERS = {
     "machine-runner": (machine_runner, "legged", 1.18),
     "machine-special": (machine_special, "hover", 1.15),
 }
+
+# 장갑·대장 8개체는 machine_heavy.py(모델과 중량 보행 동작 원형)에 있다.
+from machine_heavy import HEAVY_BUILDERS  # noqa: E402
+
+BUILDERS.update(HEAVY_BUILDERS)
