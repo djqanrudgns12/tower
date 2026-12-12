@@ -173,6 +173,36 @@
   --icon-sm: 16px;
   --icon-md: 20px;
   --icon-lg: 24px;
+
+  /* 8. 층(elevation) — 디오라마 게임 판: 1px 안쪽 하이라이트 + 2단 그림자(가까운 접지 + 먼 확산). 그라데이션 없이 깊이를 만든다. */
+  --hi-inset: inset 0 1px 0 rgb(255 255 255 / 6%);
+  --lo-inset: inset 0 -1px 0 rgb(0 0 0 / 24%);
+  --elev-1: inset 0 1px 0 rgb(255 255 255 / 6%), 0 1px 2px rgb(0 0 0 / 30%), 0 4px 10px -6px rgb(0 0 0 / 40%);
+  --elev-2: inset 0 1px 0 rgb(255 255 255 / 7%), 0 2px 4px rgb(0 0 0 / 30%), 0 12px 28px -12px rgb(0 0 0 / 55%);
+  --elev-3: inset 0 1px 0 rgb(255 255 255 / 8%), 0 4px 10px rgb(0 0 0 / 32%), 0 22px 48px -16px rgb(0 0 0 / 62%);
+  --elev-hover: inset 0 1px 0 rgb(255 255 255 / 8%), 0 2px 4px rgb(0 0 0 / 34%), 0 10px 20px -8px rgb(0 0 0 / 52%);
+  --key-drop: rgb(0 0 0 / 38%);
+  --key-hi: rgb(255 255 255 / 7%);
+  /* 선택·강조 고리: 2px 실선 + 바깥 옅은 테(빛 번짐 없이 또렷하게) */
+  --ring-teal-soft: rgb(69 199 179 / 26%);
+  --ring-amber-soft: rgb(234 176 74 / 28%);
+  --ring-danger-soft: rgb(244 146 136 / 28%);
+  --flash-danger: rgb(244 146 136 / 55%);
+
+  /* 9. 타워 역할 색(비텍스트 표식 · 받침 테) */
+  --role-rail: #45C7B3;
+  --role-mortar: #E49D52;
+  --role-cryo: #7DB8E8;
+  --role-prism: #B59AE8;
+  --role-hangar: #7CC46E;
+  --role-bastion: #C2B49C;
+
+  /* 10. 움직임: 피드백 120~220ms ease-out, 팝은 약한 스프링 */
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 220ms;
+  --ease-pop: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* 글자 크기 설정 단계 */
@@ -298,6 +328,26 @@
   --keycap-lip-amber: #B5720C;
   --keycap-lip-teal: #0F5A4F;
   --keycap-lip-danger: #8A241B;
+
+  --hi-inset: inset 0 1px 0 rgb(255 255 255 / 85%);
+  --lo-inset: inset 0 -1px 0 rgb(35 30 24 / 6%);
+  --elev-1: inset 0 1px 0 rgb(255 255 255 / 85%), 0 1px 2px rgb(35 30 24 / 7%), 0 4px 10px -6px rgb(35 30 24 / 16%);
+  --elev-2: inset 0 1px 0 rgb(255 255 255 / 85%), 0 1px 3px rgb(35 30 24 / 8%), 0 12px 28px -14px rgb(35 30 24 / 22%);
+  --elev-3: inset 0 1px 0 rgb(255 255 255 / 90%), 0 3px 8px rgb(35 30 24 / 10%), 0 24px 48px -18px rgb(35 30 24 / 30%);
+  --elev-hover: inset 0 1px 0 rgb(255 255 255 / 90%), 0 2px 4px rgb(35 30 24 / 9%), 0 10px 20px -8px rgb(35 30 24 / 22%);
+  --key-drop: rgb(35 30 24 / 14%);
+  --key-hi: rgb(255 255 255 / 80%);
+  --ring-teal-soft: rgb(18 107 93 / 18%);
+  --ring-amber-soft: rgb(181 114 12 / 20%);
+  --ring-danger-soft: rgb(168 46 36 / 16%);
+  --flash-danger: rgb(196 52 40 / 42%);
+
+  --role-rail: #1F8F7E;
+  --role-mortar: #C2762B;
+  --role-cryo: #3E86C4;
+  --role-prism: #8667C7;
+  --role-hangar: #4F8A47;
+  --role-bastion: #8E7F66;
 }
 
 /* ==========================================================================

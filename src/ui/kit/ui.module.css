@@ -12,16 +12,18 @@
   border: 1px solid var(--edge-color);
   border-radius: var(--radius-control, 10px);
   background: var(--surface-color);
-  box-shadow: 0 2px 0 var(--lip-color);
+  /* 키캡: 1px 윗면 하이라이트 + 2px 립 + 옅은 접지 그림자(그라데이션 없이 층을 만든다) */
+  box-shadow: inset 0 1px 0 var(--btn-hi, var(--key-hi)), 0 2px 0 var(--lip-color), 0 4px 8px -4px var(--key-drop);
   color: var(--text, var(--text-strong));
   font: 700 var(--fs-body)/1.25 var(--font-display);
   touch-action: manipulation;
-  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 .primary, .accent {
   --face: var(--cta-amber, var(--accent-amber));
   --button-edge: var(--cta-amber, var(--accent-amber));
   --button-lip: var(--keycap-lip-amber, var(--amber-lip));
+  --btn-hi: rgb(255 255 255 / 32%);
   --text: var(--cta-amber-ink, var(--on-accent));
 }
 .danger {
@@ -53,11 +55,11 @@
 }
 .btn:active:not(:disabled, [aria-disabled='true']) {
   --face: var(--bg-pressed);
-  box-shadow: 0 1px 0 var(--lip-color);
+  box-shadow: inset 0 1px 2px var(--key-drop), 0 1px 0 var(--lip-color);
 }
 .btn:is(.primary, .accent):active:not(:disabled, [aria-disabled='true']) {
   --face: var(--cta-amber, var(--accent-amber-pressed));
-  box-shadow: 0 1px 0 var(--lip-color);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 18%), 0 1px 0 var(--lip-color);
 }
 .btn.ghost:active:not(:disabled, [aria-disabled='true']) { box-shadow: none; }
 .btn:is(:disabled, [aria-disabled='true']) {
