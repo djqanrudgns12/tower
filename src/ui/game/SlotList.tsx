@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { battleTowerName } from './r6Display';
 import type { TowerId } from '../../contracts/balance';
 import type { MapConfig } from '../../contracts/maps';
@@ -48,7 +49,7 @@ interface Props {
   onPick(slotId: string): void;
 }
 
-export function SlotList({ ctx, view, towers, selectedSlotId, onPick }: Props) {
+export const SlotList = memo(function SlotList({ ctx, view, towers, selectedSlotId, onPick }: Props) {
   const empty = ctx.map.slots.filter(s => !view.towers.some(t => t.slotId === s.id)).length;
   const built = view.towers.length;
   const prices = towers.map(t => `${battleTowerName(ctx.balance, t)} ${buildCost(ctx.balance, t)}골드`).join(' · ');
@@ -79,4 +80,11 @@ export function SlotList({ ctx, view, towers, selectedSlotId, onPick }: Props) {
       </ol>
     </details>
   );
-}
+}, (prev, next) => (
+  prev.ctx === next.ctx
+  && prev.towers === next.towers
+  && prev.selectedSlotId === next.selectedSlotId
+  && prev.onPick === next.onPick
+  && prev.view.towers === next.view.towers
+  && prev.view.relics === next.view.relics
+));

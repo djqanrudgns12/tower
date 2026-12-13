@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { LineIcon, isLineIcon } from '../icons/LineIcon';
 import { BattleIcon } from './BattleIcon';
 import type { Balance } from '../../contracts/balance';
@@ -22,7 +23,7 @@ interface Props {
  * 가진 원정 보물(prd-r4 §7.2-F): 작은 아이콘 줄 또는 보물 상자 + 개수. 이름·한 줄 규칙은 화면 읽기 이름과 호버 안내(title)로 읽힌다.
  * 상태 카드 줄 높이를 늘리지 않게 아이콘은 18~20px다.
  */
-export function RelicStrip({ balance, relics, icons, variant, size = 20, max = 4, labeled = false }: Props) {
+export const RelicStrip = memo(function RelicStrip({ balance, relics, icons, variant, size = 20, max = 4, labeled = false }: Props) {
   if (relics.length === 0) return null;
   const lines = relics.map(id => relicLine(balance, id));
   const said = `보물 ${relics.length}개: ${lines.join(', ')}`;
@@ -48,4 +49,4 @@ export function RelicStrip({ balance, relics, icons, variant, size = 20, max = 4
       {relics.length > max && <span className={css.relicMore}>+{relics.length - max}</span>}
     </span>
   );
-}
+});

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import type { Balance, TowerId } from '../../contracts/balance';
 import { speciesPortraitUrl } from '../../game/r6/mapPhase';
 import type { LineIconName } from '../icons/LineIcon';
@@ -24,7 +24,7 @@ interface ForecastProps {
 /**
  * 상황 카드 — v1 다음 웨이브 적 예고(레거시 ?balance=v1 보존).
  */
-export function WaveForecast({ balance, preview, urlOf, icons, warning, compact = false }: ForecastProps) {
+export const WaveForecast = memo(function WaveForecast({ balance, preview, urlOf, icons, warning, compact = false }: ForecastProps) {
   const foes: PreviewFoe[] = [...(preview.bossFoe ? [preview.bossFoe] : []), ...preview.kinds];
   const traits = preview.traits.map(t => TRAIT_ICON[t]);
   const said = foes.map(f => `${ENEMY_NAME[f.kind]} ${f.count}`).join(', ') + (traits.length ? `, 특성 ${traits.map(t => t.label).join(', ')}` : '');
@@ -59,17 +59,17 @@ export function WaveForecast({ balance, preview, urlOf, icons, warning, compact 
       )}
     </section>
   );
-}
+});
 
 /** 상황 카드 — v1 전투 중: 남은 적 수 하나. */
-export function Remaining({ count }: { count: number }) {
+export const Remaining = memo(function Remaining({ count }: { count: number }) {
   return (
     <div className={css.remain} role="img" aria-label={`남은 적 ${count}마리`}>
       <span className={css.remainLabel} aria-hidden="true">남은 적</span>
       <strong className={css.remainNum} aria-hidden="true">{count}</strong>
     </div>
   );
-}
+});
 
 const TRAIT_NAMES: Partial<Record<LineIconName, string>> = {
   'traits/armor': '장갑',
@@ -210,7 +210,7 @@ function R6StripSpeciesChip({ species }: { species: ReturnType<typeof r6Forecast
  * - strip(모바일/태블릿 세로 전술 바)
  * - micro(크롬북·모바일 가로 독 칩)
  */
-export function R6WaveForecast({
+export const R6WaveForecast = memo(function R6WaveForecast({
   preview,
   airGap,
   wave,
@@ -358,4 +358,4 @@ export function R6WaveForecast({
       )}
     </section>
   );
-}
+});

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type LastCorrectReview, type QuestionView } from '../../application/view';
 import { DEFAULTS } from '../../content';
 import type { OptionId } from '../../contracts/questions';
@@ -50,7 +50,7 @@ interface Props {
  * - 답하기 전후 높이·위치 0.0px 고정, 오답 해설은 사이드카(넓은 화면) 또는 단어책 내부 오버레이(좁은 화면)에 표시.
  * - wp-b-ux.test.ts 및 layout.spec.ts의 접근성/문구/수직선 계약 100% 보존.
  */
-export function QuestionPanel({
+export const QuestionPanel = memo(function QuestionPanel({
   question,
   phase,
   prep,
@@ -472,7 +472,7 @@ export function QuestionPanel({
       )}
     </Card>
   );
-}
+});
 
 /** 빈칸 ‘(    )’을 읽기 쉬운 밑줄 칸으로 바꾼다. 스크린리더에는 ‘빈칸’으로 읽힌다. */
 function Stem({ text }: { text: string }) {

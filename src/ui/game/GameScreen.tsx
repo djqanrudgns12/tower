@@ -75,6 +75,12 @@ interface Props {
 }
 
 const EMPTY: FieldSelection = { slotId: null, towerId: null, previewType: null, previewBranch: null };
+const EMPTY_FRESH_SET: ReadonlySet<TowerId> = new Set();
+const EMPTY_AFFORDABLE: readonly { readonly name: string; readonly cost: number }[] = [];
+const PHASE_WRAPUP: PhaseTag = { text: '마무리', tone: 'prep' };
+const PHASE_PREP: PhaseTag = { text: '준비', tone: 'prep' };
+const PHASE_BOSS: PhaseTag = { text: '보스', tone: 'boss' };
+const PHASE_BATTLE: PhaseTag = { text: '전투', tone: 'battle' };
 const FLASH_MS = 2400;
 const HINT_WAVES = 3;
 const READY_HINT = '준비되면 전투 시작을 눌러요.';
@@ -274,16 +280,31 @@ export function GameScreen({
   const lock = view.phase === 'PREP_QUIZ' ? '준비 문제를 먼저 풀어 주세요' : view.phase === 'WAVE_WRAPUP' ? '다음 웨이브 준비 중이에요' : null;
   const towers = view.owned;
   const occupied = useMemo(() => new Set(view.towers.map(t => t.slotId)), [view.towers]);
-  const [goldSeen, setGoldSeen] = useState<{ gold: number; fresh: ReadonlySet<TowerId>; n: number }>({ gold: view.gold, fresh: new Set(), n: 0 });
-  if (goldSeen.gold !== view.gold) {
-    const fresh = new Set(towers.filter(t => goldSeen.gold < buildCost(b, t) && view.gold >= buildCost(b, t)));
-    setGoldSeen({ gold: view.gold, fresh: fresh.size > 0 ? fresh : goldSeen.fresh, n: fresh.size > 0 ? goldSeen.n + 1 : goldSeen.n });
-  }
+  const prevGoldRef = useRef(view.gold);
+  const [freshBurst, setFreshBurst] = useState<{ fresh: ReadonlySet<TowerId>; n: number }>({ fresh: EMPTY_FRESH_SET, n: 0 });
   useEffect(() => {
-    if (goldSeen.n === 0) return undefined;
-    const t = window.setTimeout(() => setGoldSeen(g => ({ ...g, fresh: new Set() })), 700);
+    const prevGold = prevGoldRef.current;
+    prevGoldRef.current = view.gold;
+    if (view.gold <= prevGold) return;
+    let newlyAffordable: Set<TowerId> | null = null;
+    for (let i = 0; i < towers.length; i++) {
+      const t = towers[i]!;
+      const cost = buildCost(b, t);
+      if (prevGold < cost && view.gold >= cost) {
+        if (!newlyAffordable) newlyAffordable = new Set();
+        newlyAffordable.add(t);
+      }
+    }
+    if (newlyAffordable) {
+      const fresh = newlyAffordable;
+      setFreshBurst(prev => ({ fresh, n: prev.n + 1 }));
+    }
+  }, [view.gold, towers, b]);
+  useEffect(() => {
+    if (freshBurst.n === 0) return undefined;
+    const t = window.setTimeout(() => setFreshBurst(g => (g.fresh.size > 0 ? { ...g, fresh: EMPTY_FRESH_SET } : g)), 700);
     return () => window.clearTimeout(t);
-  }, [goldSeen.n]);
+  }, [freshBurst.n]);
 
   const showFlash = useCallback((text: string, slotId: string | null = null) => {
     flashSeq.current += 1;
@@ -307,9 +328,10 @@ export function GameScreen({
   }), []);
 
   const build = useCallback((slotId: string, type: TowerId, keepArmed: boolean) => {
+    const curGold = controller.state.gold;
     const r = controller.dispatch({ type: 'build', slotId, tower: type });
     if (!r.ok) {
-      showFlash(commandErrorText(r.error, r.error === 'NOT_ENOUGH_GOLD' ? { need: buildCost(b, type) - view.gold } : undefined), slotId);
+      showFlash(commandErrorText(r.error, r.error === 'NOT_ENOUGH_GOLD' ? { need: buildCost(b, type) - curGold } : undefined), slotId);
       return false;
     }
     for (const e of r.events) if (e.type === 'towerBuilt') setLastBuilt(e.towerId);
@@ -317,10 +339,10 @@ export function GameScreen({
     setCoachDone(d => markCoachDone(d, 'place'));
     refocusField();
     const cost = buildCost(b, type);
-    setSelection(keepArmed && view.gold - cost >= cost ? { ...EMPTY, previewType: type } : EMPTY);
+    setSelection(keepArmed && curGold - cost >= cost ? { ...EMPTY, previewType: type } : EMPTY);
     setEvolveOpen(false);
     return true;
-  }, [controller, b, view.gold, showFlash, refocusField]);
+  }, [controller, b, showFlash, refocusField]);
 
   const onTap = useCallback((tap: FieldTap) => {
     if (tap.kind === 'empty') {
@@ -368,8 +390,9 @@ export function GameScreen({
   const blockReason = useCallback((type: TowerId) => {
     if (!trading) return lock ?? '지금은 할 수 없어요';
     const cost = buildCost(b, type);
-    return view.gold < cost ? `골드 ${cost - view.gold} 부족` : null;
-  }, [trading, lock, b, view.gold]);
+    const curGold = controller.state.gold;
+    return curGold < cost ? `골드 ${cost - curGold} 부족` : null;
+  }, [trading, lock, b, controller]);
 
   const { begin: beginDrag, takeClick, ghostRef, ghostType } = useTowerDrag({
     fieldRef,
@@ -414,18 +437,37 @@ export function GameScreen({
     }
   }, [armed, clear, blockReason, showFlash, map.slots, occupied]);
 
-  const focusOverlay = () => requestAnimationFrame(() => {
+  const focusOverlay = useCallback(() => requestAnimationFrame(() => {
     const control = fieldRef.current?.querySelector<HTMLElement>('[data-overlay] button:not([disabled])')
       ?? document.querySelector<HTMLElement>('[data-tower-tools] button:not([disabled])');
     control?.focus();
-  });
+  }), []);
 
   const pickSlot = useCallback((slotId: string) => {
     const tower = view.towers.find(t => t.slotId === slotId);
     onTap(tower ? { kind: 'tower', towerId: tower.id, slotId } : { kind: 'slot', slotId });
   }, [view.towers, onTap]);
 
-  const onFieldKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+  const onFieldBlur = useCallback(() => setFieldFocused(false), []);
+  const onFieldFocus = useCallback(() => {
+    setFieldFocused(true);
+    setCursor(c => c ?? selection.slotId ?? selectedTower?.slotId ?? map.slots[0]?.id ?? null);
+  }, [selection.slotId, selectedTower?.slotId, map.slots]);
+
+  const onUndo = useCallback((towerId: number) => {
+    const tower = view.towers.find(t => t.id === towerId);
+    const r = controller.dispatch(undoBuildCommand(towerId));
+    if (!r.ok) {
+      showFlash(commandErrorText(r.error), tower?.slotId ?? null);
+      return;
+    }
+    setFlash(null);
+    setLastBuilt(null);
+    clear();
+    refocusField();
+  }, [controller, view.towers, showFlash, clear, refocusField]);
+
+  const onFieldKey = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return;
     if (!e.altKey && !e.ctrlKey && !e.metaKey) {
       const idx = ['1', '2', '3', '4', '5', '6'].indexOf(e.key);
@@ -460,11 +502,7 @@ export function GameScreen({
       e.preventDefault();
       clear();
     }
-  };
-  const onFieldFocus = () => {
-    setFieldFocused(true);
-    setCursor(c => c ?? selection.slotId ?? selectedTower?.slotId ?? map.slots[0]?.id ?? null);
-  };
+  }, [towers, onArm, map.slots, cursor, occupied, view.towers, armed, build, pickSlot, focusOverlay, lastBuilt, onUndo, clear]);
 
   useEffect(() => {
     controller.start();
@@ -515,25 +553,25 @@ export function GameScreen({
     if (view.question) controller.dispatch({ type: 'next', encounterId: view.question.encounterId });
   }, [controller, view.question]);
 
-  const towerResult = (r: ReturnType<RunController['dispatch']>, need?: number) => {
+  const towerResult = useCallback((r: ReturnType<RunController['dispatch']>, need?: number) => {
     if (r.ok) setFlash(null);
     else showFlash(commandErrorText(r.error, need !== undefined ? { need } : undefined), selectedTower?.slotId ?? null);
     return r.ok;
-  };
-  const onUpgrade = () => {
+  }, [showFlash, selectedTower?.slotId]);
+  const onUpgrade = useCallback(() => {
     if (!selectedTower) return;
     const cost = upgradeCost(b, selectedTower.type, selectedTower.level);
-    towerResult(controller.dispatch(upgradeCommand(selectedTower.id)), cost !== null ? cost - view.gold : undefined);
-  };
-  const onEvolve = () => {
+    towerResult(controller.dispatch(upgradeCommand(selectedTower.id)), cost !== null ? cost - controller.state.gold : undefined);
+  }, [selectedTower, b, controller, towerResult]);
+  const onEvolve = useCallback(() => {
     if (!selectedTower) return;
     if (!trading && lock) { showFlash(lock, selectedTower.slotId); return; }
     setEvolveOpen(true);
-  };
+  }, [selectedTower, trading, lock, showFlash]);
   const onChooseForm = (form: FormId) => {
     if (!selectedTower) return;
     const cost = upgradeCost(b, selectedTower.type, selectedTower.level);
-    if (towerResult(controller.dispatch(upgradeCommand(selectedTower.id, form)), cost !== null ? cost - view.gold : undefined)) {
+    if (towerResult(controller.dispatch(upgradeCommand(selectedTower.id, form)), cost !== null ? cost - controller.state.gold : undefined)) {
       fxSeq.current += 1;
       setPillar({ id: fxSeq.current, slotId: selectedTower.slotId });
       setEvolveOpen(false);
@@ -541,18 +579,6 @@ export function GameScreen({
       focusOverlay();
     }
   };
-  const onUndo = useCallback((towerId: number) => {
-    const tower = view.towers.find(t => t.id === towerId);
-    const r = controller.dispatch(undoBuildCommand(towerId));
-    if (!r.ok) {
-      showFlash(commandErrorText(r.error), tower?.slotId ?? null);
-      return;
-    }
-    setFlash(null);
-    setLastBuilt(null);
-    clear();
-    refocusField();
-  }, [controller, view.towers, showFlash, clear, refocusField]);
 
   useEffect(() => {
     if (paused || evolveOpen || recruitOpen) return;
@@ -594,13 +620,23 @@ export function GameScreen({
     return () => window.removeEventListener('keydown', down);
   }, [paused, evolveOpen, recruitOpen, view.phase, view.towers, towers, lastBuilt, onArm, onUndo, fullscreen]);
 
-  const onSell = () => {
+  const onSell = useCallback(() => {
     if (!selectedTower) return;
     if (towerResult(controller.dispatch({ type: 'sell', towerId: selectedTower.id }))) {
       clear();
       refocusField();
     }
-  };
+  }, [selectedTower, controller, towerResult, clear, refocusField]);
+  const onPause = useCallback(() => controller.pause('USER'), [controller]);
+  const onPillarDone = useCallback((id: number) => setPillar(p => (p?.id === id ? null : p)), []);
+  const onOverlayBuild = useCallback((slotId: string, type: TowerId) => { build(slotId, type, false); }, [build]);
+  const onOverlayPreview = useCallback((type: TowerId | null) => setSelection(s => (s.slotId ? { ...s, previewType: type } : s)), []);
+  const onOverlayClose = useCallback(() => {
+    clear();
+    fieldRef.current?.querySelector<HTMLElement>('[role="application"]')?.focus();
+  }, [clear]);
+  const onCoinFlightDone = useCallback((id: number) => setFlights(f => f.filter(x => x.id !== id)), []);
+  const onBandDone = useCallback(() => setBand(x => (x ? null : x)), []);
   const onStart = () => {
     if (view.towers.length === 0 && !confirmEmpty) {
       setConfirmEmpty(true);
@@ -661,7 +697,7 @@ export function GameScreen({
         variant={variant}
         r6Layout={r6Layout}
         compact={variant === 'rail' && compact}
-        fresh={goldSeen.fresh}
+        fresh={freshBurst.fresh}
         locked={locked}
         lockedWave={locked ? nextDraft ?? null : null}
         lockedType={nextUnlock?.type ?? null}
@@ -673,10 +709,10 @@ export function GameScreen({
     </DevProfiler>
   );
 
-  const pickFromList = (slotId: string) => {
+  const pickFromList = useCallback((slotId: string) => {
     pickSlot(slotId);
     focusOverlay();
-  };
+  }, [pickSlot, focusOverlay]);
   const slotList = (
     <SlotList
       ctx={controller.ctx}
@@ -708,9 +744,9 @@ export function GameScreen({
   const isBuildSeam = isV9 ? (battleFit.arrangement === '1A' || battleFit.arrangement === '2' || battleFit.arrangement === 'T-P') : layout.mode === 'R';
   const seamClass = isBuildSeam ? css.seamR : css.stack;
   const phase: PhaseTag = view.question?.wrapup || view.phase === 'WAVE_WRAPUP'
-    ? { text: '마무리', tone: 'prep' }
-    : view.phase === 'PREP_QUIZ' ? { text: '준비', tone: 'prep' }
-      : view.milestoneWave ? { text: '보스', tone: 'boss' } : { text: '전투', tone: 'battle' };
+    ? PHASE_WRAPUP
+    : view.phase === 'PREP_QUIZ' ? PHASE_PREP
+      : view.milestoneWave ? PHASE_BOSS : PHASE_BATTLE;
   const placeNote = mark === 'place' && !hasSelection && !armed && !dragging;
   const buildHint = practice
     ? (coach?.at === 'start' ? coach.text : null)
@@ -861,11 +897,12 @@ export function GameScreen({
         bridge={bridge}
         width={mapW}
         height={mapH}
+        layoutTrigger={magnify ? (selection.slotId ?? (selection.towerId !== null ? String(selection.towerId) : null)) : null}
         label={`전장: 웨이브 ${view.wave}, 성문 ${view.gateHp}/${view.gateMaxHp}, 타워 ${view.towers.length}개`}
         hintId="field-keys"
         onKeyDown={onFieldKey}
         onFocus={onFieldFocus}
-        onBlur={() => setFieldFocused(false)}
+        onBlur={onFieldBlur}
       />
       <p id="field-keys" className="sr-only">{FIELD_KEY_HINT}</p>
       <p className="sr-only" aria-live="polite">
@@ -894,24 +931,21 @@ export function GameScreen({
           tower={evolveOpen || (r6 && hasPillarContext && !camera.projected) ? null : selectedTower}
           flash={flash}
           pillar={pillar}
-          onPillarDone={id => setPillar(p => (p?.id === id ? null : p))}
+          onPillarDone={onPillarDone}
           avoidTopLeft={magnify}
           avoidBottom={coach?.at === 'field'}
-          onBuild={(slotId, type) => build(slotId, type, false)}
-          onPreview={type => setSelection(s => (s.slotId ? { ...s, previewType: type } : s))}
+          onBuild={onOverlayBuild}
+          onPreview={onOverlayPreview}
           onUpgrade={onUpgrade}
           onEvolve={onEvolve}
           onSell={onSell}
           undo={lastBuilt !== null && (!r6 || !selectedTower) ? view.towers.find(t => t.id === lastBuilt) ?? null : null}
           onUndo={onUndo}
-          onClose={() => {
-            clear();
-            fieldRef.current?.querySelector<HTMLElement>('[role="application"]')?.focus();
-          }}
+          onClose={onOverlayClose}
         />
       </div>
       {band && (
-        <WaveBand key={band.id} wave={band.wave} boss={band.boss} kind={band.kind} gold={band.gold} bossArt={bossArt} onDone={() => setBand(x => (x?.id === band.id ? null : x))} />
+        <WaveBand key={band.id} wave={band.wave} boss={band.boss} kind={band.kind} gold={band.gold} bossArt={bossArt} onDone={onBandDone} />
       )}
       {r6 && gateFlash > 0 && (
         <span key={gateFlash} className={css.gateFlash} aria-hidden="true" onAnimationEnd={() => setGateFlash(f => (f === gateFlash ? 0 : f))} />
@@ -965,13 +999,23 @@ export function GameScreen({
 
   const themeLabel = r6 ? mapThemeLabel(Math.max(1, view.wave), runGrade) : null;
   const runBiome = r6 ? biomeForGrade(runGrade) : undefined;
-  const affordableTowers = useMemo(() => (
-    r6
-      ? towers
-          .map(t => ({ name: battleTowerName(b, t), cost: buildCost(b, t) }))
-          .filter(x => view.gold >= x.cost)
-      : []
-  ), [r6, towers, b, view.gold]);
+  let affordMask = 0;
+  if (r6) {
+    for (let i = 0; i < towers.length; i++) {
+      if (view.gold >= buildCost(b, towers[i]!)) affordMask |= 1 << i;
+    }
+  }
+  const affordableTowers = useMemo(() => {
+    if (!r6 || affordMask === 0) return EMPTY_AFFORDABLE;
+    const list: { readonly name: string; readonly cost: number }[] = [];
+    for (let i = 0; i < towers.length; i++) {
+      if ((affordMask & (1 << i)) !== 0) {
+        const t = towers[i]!;
+        list.push({ name: battleTowerName(b, t), cost: buildCost(b, t) });
+      }
+    }
+    return list;
+  }, [r6, towers, b, affordMask]);
 
   const nextBossWave = Math.ceil(Math.max(1, view.wave) / 5) * 5;
   const milestoneTipData: TooltipData | null = r6
@@ -1023,7 +1067,7 @@ export function GameScreen({
         onToggleFullscreen={fullscreen.toggle}
         onSound={onSound}
         {...(onToggleTheme ? { onToggleTheme } : {})}
-        onPause={() => controller.pause('USER')}
+        onPause={onPause}
       />
     </DevProfiler>
   );
@@ -1199,7 +1243,7 @@ export function GameScreen({
         )}
       </main>
 
-      {flights.length > 0 && <CoinFlight flights={flights} onDone={id => setFlights(f => f.filter(x => x.id !== id))} />}
+      {flights.length > 0 && <CoinFlight flights={flights} onDone={onCoinFlightDone} />}
       {ghostType && (
         <div ref={ghostRef} className={css.ghost} aria-hidden="true">
           <BattleTowerPortrait type={ghostType} icons={icons} size={Math.max(44, Math.round(currentCell * 1.1))} />

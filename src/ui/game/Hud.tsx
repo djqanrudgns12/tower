@@ -1,4 +1,4 @@
-import { useState, type Ref } from 'react';
+import { memo, useState, type Ref } from 'react';
 import type { GameView } from '../../application/view';
 import type { Balance } from '../../contracts/balance';
 import type { MapBiome } from '../../game/r6/mapPhase';
@@ -71,13 +71,25 @@ const CHAPTER_GLYPHS: Record<string, BattleIconName> = {
 
 const CYCLE_STEP_LABELS = ['아침', '한낮', '노을', '달밤'] as const;
 
+/** 골드 증감 팝업 배지: Hud 본체의 이중 렌더를 막기 위해 작은 독립 컴포넌트로 분리한다. */
+const GoldDeltaBadge = memo(function GoldDeltaBadge({ gold, reducedMotion }: { gold: number; reducedMotion: boolean }) {
+  const [fx, setFx] = useState({ gold, delta: 0, n: 0 });
+  if (fx.gold !== gold) setFx({ gold, delta: gold - fx.gold, n: fx.n + 1 });
+  if (reducedMotion || fx.n === 0 || fx.delta === 0) return null;
+  return (
+    <span key={fx.n} className={css.delta} data-sign={fx.delta > 0 ? 'gain' : 'spend'} aria-hidden="true">
+      {fx.delta > 0 ? '+' : '−'}{fmtNumber(Math.abs(fx.delta))}
+    </span>
+  );
+});
+
 /**
  * 상태 카드 / V9.3 통합 지휘 명판 & 전장·챕터 크레스트:
  * - r6=false: 기존 v1(r5-battle-hud) 구조 100% 보존.
  * - r6=true: 스모크드 월넛 독립 모듈(#13100E + 샴페인 브라스 크라운).
  *   1단(미니맵·바이옴·시간대 StageCrest) | 2단(성문·웨이브·골드·점수 2×2 계기판) | 3단(통합 세그먼트 컨트롤 레일).
  */
-export function Hud({
+export const Hud = memo(function Hud({
   view,
   burning: rule,
   mode,
@@ -114,8 +126,6 @@ export function Hud({
     const lost = view.gateHp < gate.hp;
     setGate({ hp: view.gateHp, hits: lost ? gate.hits + 1 : gate.hits, lost: lost ? gate.hp - view.gateHp : gate.lost });
   }
-  const [goldFx, setGoldFx] = useState({ gold: view.gold, delta: 0, n: 0 });
-  if (goldFx.gold !== view.gold) setGoldFx({ gold: view.gold, delta: view.gold - goldFx.gold, n: goldFx.n + 1 });
 
   const phone = mode === 'S';
   const big = !phone && !compactRail;
@@ -354,11 +364,7 @@ export function Hud({
         <BattleIcon name="gold" size={iconSize} className={css.emblem} />
         <span className={css.goldReadout}>
           <RollingNumber ref={goldRef} value={view.gold} className={`${css.goldVal} num`} reducedMotion={reducedMotion} />
-          {!reducedMotion && goldFx.n > 0 && goldFx.delta !== 0 && (
-            <span key={goldFx.n} className={css.delta} data-sign={goldFx.delta > 0 ? 'gain' : 'spend'} aria-hidden="true">
-              {goldFx.delta > 0 ? '+' : '−'}{fmtNumber(Math.abs(goldFx.delta))}
-            </span>
-          )}
+          <GoldDeltaBadge gold={view.gold} reducedMotion={reducedMotion} />
         </span>
       </div>
     );
@@ -764,4 +770,43 @@ export function Hud({
       )}
     </Card>
   );
-}
+}, (prev, next) => (
+  prev.view.gateHp === next.view.gateHp
+  && prev.view.gateMaxHp === next.view.gateMaxHp
+  && prev.view.wave === next.view.wave
+  && prev.view.milestoneWave === next.view.milestoneWave
+  && prev.view.gold === next.view.gold
+  && prev.view.pt === next.view.pt
+  && prev.view.stats.ptFromQuestions === next.view.stats.ptFromQuestions
+  && prev.view.stats.ptFromKills === next.view.stats.ptFromKills
+  && prev.view.battleStreak === next.view.battleStreak
+  && prev.view.burningSecondsLeft === next.view.burningSecondsLeft
+  && prev.view.relics === next.view.relics
+  && prev.view.phase === next.view.phase
+  && prev.burning === next.burning
+  && prev.mode === next.mode
+  && prev.compactRail === next.compactRail
+  && prev.layoutVariant === next.layoutVariant
+  && prev.goldRef === next.goldRef
+  && prev.reducedMotion === next.reducedMotion
+  && prev.relicInfo === next.relicInfo
+  && prev.icons === next.icons
+  && prev.r6 === next.r6
+  && prev.remaining === next.remaining
+  && prev.biome === next.biome
+  && prev.biomeLabel === next.biomeLabel
+  && prev.biomeTitle === next.biomeTitle
+  && prev.phaseBadge === next.phaseBadge
+  && prev.phaseId === next.phaseId
+  && prev.phaseIndex === next.phaseIndex
+  && prev.affordableTowers === next.affordableTowers
+  && prev.nextCorrectGold === next.nextCorrectGold
+  && prev.lightTheme === next.lightTheme
+  && prev.soundOn === next.soundOn
+  && prev.fullscreenSupported === next.fullscreenSupported
+  && prev.isFullscreen === next.isFullscreen
+  && prev.onToggleFullscreen === next.onToggleFullscreen
+  && prev.onSound === next.onSound
+  && prev.onToggleTheme === next.onToggleTheme
+  && prev.onPause === next.onPause
+));

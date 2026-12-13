@@ -1,4 +1,4 @@
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import { memo, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Balance, TowerId } from '../../contracts/balance';
 import { R6_TOWERS, type R6TowerId } from '../../contracts/balanceV2';
 import { buildCost } from '../../domain/towers';
@@ -288,7 +288,17 @@ function DockLockedChip({
  *   - grid-2x3(데스크톱 필러): 독립 월넛 캐비닛(#1C1713). 보유 타워 2단 위계(초반 1열 럭셔리 행 카드 / 5종+ 2열 카드) + 하단 슬림 잠금 도크 분리.
  *   - grid-3x2(모바일 세로) · strip-6(태블릿 세로) · dock(크롬북·모바일 가로·소형 세로).
  */
-export function Armory({
+function armoryGoldEquivalent(prev: Props, next: Props): boolean {
+  if (prev.gold === next.gold) return true;
+  // 모든 보유 타워를 이전·다음 모두 살 수 있으면(short 없음) 골드 변동이 무기고 UI·툴팁을 바꾸지 않는다.
+  for (let i = 0; i < next.towers.length; i++) {
+    const cost = buildCost(next.balance, next.towers[i]!);
+    if (prev.gold < cost || next.gold < cost) return false;
+  }
+  return true;
+}
+
+export const Armory = memo(function Armory({
   balance,
   towers,
   gold,
@@ -523,4 +533,21 @@ export function Armory({
       {locked && <span id={lockId} className="sr-only">잠긴 칸: {locked}</span>}
     </section>
   );
-}
+}, (prev, next) => (
+  prev.balance === next.balance
+  && prev.towers === next.towers
+  && armoryGoldEquivalent(prev, next)
+  && prev.armed === next.armed
+  && prev.icons === next.icons
+  && prev.variant === next.variant
+  && prev.r6Layout === next.r6Layout
+  && prev.compact === next.compact
+  && prev.fresh === next.fresh
+  && prev.locked === next.locked
+  && prev.lockedWave === next.lockedWave
+  && prev.lockedType === next.lockedType
+  && prev.hotkeyActive === next.hotkeyActive
+  && prev.onArm === next.onArm
+  && prev.onPress === next.onPress
+  && prev.takeClick === next.takeClick
+));

@@ -1,5 +1,5 @@
+import { memo, type CSSProperties } from 'react';
 import { BattleIcon } from './BattleIcon';
-import type { CSSProperties } from 'react';
 import css from './CoinFlight.module.css';
 
 export interface Flight { id: number; from: { x: number; y: number }; to: { x: number; y: number }; coins: number }
@@ -12,7 +12,7 @@ export const coinsFor = (gold: number) => Math.max(2, Math.min(5, Math.round(gol
  * 동전 그림은 상태 카드·타워 칸과 같은 원화 coin이다(R5 C6).
  * 바깥 층은 가로로 곧게, 안쪽 층은 위로 솟았다 내려오며 날아 호를 그린다. 600ms 안에 끝나고 스스로 지워진다.
  */
-export function CoinFlight({ flights, onDone }: { flights: readonly Flight[]; onDone(id: number): void }) {
+export const CoinFlight = memo(function CoinFlight({ flights, onDone }: { flights: readonly Flight[]; onDone(id: number): void }) {
   return (
     <div className={css.layer} aria-hidden="true">
       {flights.map(f => (
@@ -41,4 +41,4 @@ export function CoinFlight({ flights, onDone }: { flights: readonly Flight[]; on
       ))}
     </div>
   );
-}
+});

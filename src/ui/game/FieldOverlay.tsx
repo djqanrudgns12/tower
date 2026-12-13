@@ -1,7 +1,7 @@
 import { battleTowerName } from './r6Display';
 import { BattleIcon } from './BattleIcon';
 import { BattleTowerPortrait } from './BattleTowerPortrait';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Balance, TowerId } from '../../contracts/balance';
 import type { MapConfig } from '../../contracts/maps';
 import type { TowerView } from '../../application/view';
@@ -69,7 +69,7 @@ const Cost = ({ value, plus = false }: { value: number; plus?: boolean }) => (
  * 전장 위 DOM 겹층(R4 PRD §9.2): 빈 자리 옆 작은 고르기 메뉴, 설치된 타워 옆 도구 묶음(진화·강화·판매 키캡), 짧은 이유 표.
  * 칸 위치는 카메라가 알려 준 보이는 영역으로 맞춘다. 겹층 자체는 누르기를 받지 않고 메뉴만 받는다.
  */
-export function FieldOverlay(p: Props) {
+export const FieldOverlay = memo(function FieldOverlay(p: Props) {
   const slotOf = (id: string | null) => (id ? p.map.slots.find(s => s.id === id) ?? null : null);
   const rectOf = (id: string | null) => {
     const s = slotOf(id);
@@ -182,7 +182,37 @@ export function FieldOverlay(p: Props) {
       )}
     </div>
   );
-}
+}, (prev, next) => {
+  const prevEmpty = prev.slotId === null && prev.tower === null && prev.flash === null && !prev.pillar && !prev.undo;
+  const nextEmpty = next.slotId === null && next.tower === null && next.flash === null && !next.pillar && !next.undo;
+  if (prevEmpty && nextEmpty) return true;
+  return (
+    prev.balance === next.balance
+    && prev.map === next.map
+    && prev.towers === next.towers
+    && prev.built === next.built
+    && prev.gold === next.gold
+    && prev.icons === next.icons
+    && prev.boxW === next.boxW
+    && prev.boxH === next.boxH
+    && prev.camera === next.camera
+    && prev.slotId === next.slotId
+    && prev.tower === next.tower
+    && prev.flash === next.flash
+    && prev.pillar === next.pillar
+    && prev.undo === next.undo
+    && prev.avoidTopLeft === next.avoidTopLeft
+    && prev.avoidBottom === next.avoidBottom
+    && prev.onBuild === next.onBuild
+    && prev.onPreview === next.onPreview
+    && prev.onUpgrade === next.onUpgrade
+    && prev.onEvolve === next.onEvolve
+    && prev.onSell === next.onSell
+    && prev.onUndo === next.onUndo
+    && prev.onClose === next.onClose
+    && prev.onPillarDone === next.onPillarDone
+  );
+});
 
 /** 설치된 타워 옆 도구 묶음: 진화(호박색)·강화(초록)·판매(빨강) 키캡. 설치 직후에는 판매 자리가 되돌리기다. */
 export function TowerTools(p: Pick<Props, 'balance' | 'gold' | 'onUpgrade' | 'onEvolve' | 'onSell' | 'onUndo'> & {

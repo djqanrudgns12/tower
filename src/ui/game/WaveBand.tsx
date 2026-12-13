@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { BattleIcon } from './BattleIcon';
 import { fmtNumber } from '../copy';
 import css from './WaveBand.module.css';
@@ -21,7 +22,7 @@ interface Props {
  * - 방어 성공: 틸 체크 + '방어 성공' + 받은 웨이브 골드 칩
  * 움직임을 줄이면(OS·게임 설정) 자리에서 나타났다 사라진다. 화면 읽기에는 상태 카드·알림이 이미 알리므로 숨긴다.
  */
-export function WaveBand({ wave, boss, kind = 'start', gold = 0, bossArt, onDone }: Props) {
+export const WaveBand = memo(function WaveBand({ wave, boss, kind = 'start', gold = 0, bossArt, onDone }: Props) {
   const clear = kind === 'clear';
   const kicker = clear ? '방어 성공' : boss ? '보스 웨이브' : '웨이브 시작';
   return (
@@ -45,4 +46,4 @@ export function WaveBand({ wave, boss, kind = 'start', gold = 0, bossArt, onDone
       )}
     </div>
   );
-}
+});
