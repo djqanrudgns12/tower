@@ -17,18 +17,29 @@ export interface EnemyStatusBadges {
   grounded: boolean;
 }
 
+const BOSS_HP_TICKS: readonly number[] = Object.freeze([0.25, 0.5, 0.75]);
+const EMPTY_HP_TICKS: readonly number[] = Object.freeze([]);
+
 /**
  * 현재 화면 배율(`cssPerWorld`)에서 소형 화면(360px)에서도 체력바를 식별할 수 있는 월드 크기와 보스 눈금을 계산한다.
  */
-export function hpBarMetrics(cssPerWorld: number, boss: boolean, elite: boolean): HpBarMetrics {
+export function hpBarMetrics(cssPerWorld: number, boss: boolean, elite: boolean, out?: HpBarMetrics): HpBarMetrics {
   const zoom = Math.max(0.01, cssPerWorld);
   const width = boss ? 52 : elite ? 32 : 28;
   const height = boss ? Math.max(6, Math.ceil(5 / zoom)) : Math.max(4, Math.ceil(3 / zoom));
+  const ticks = boss ? BOSS_HP_TICKS : EMPTY_HP_TICKS;
+  if (out) {
+    out.width = width;
+    out.height = height;
+    out.border = 1.5;
+    out.ticks = ticks;
+    return out;
+  }
   return {
     width,
     height,
     border: 1.5,
-    ticks: boss ? [0.25, 0.5, 0.75] : [],
+    ticks,
   };
 }
 
@@ -48,21 +59,40 @@ export function hpFillColor(ratio: number, boss: boolean, palette: Pick<R6Battle
 export function collectStatusBadges(
   e: Pick<Enemy, 'slows' | 'burns' | 'stunUntilTick' | 'vulns' | 'shreds' | 'flying' | 'groundedUntilTick'>,
   tick: number,
+  out?: EnemyStatusBadges,
 ): EnemyStatusBadges {
-  const rightSlots: StatusBadgeKind[] = [];
-  if (e.slows.some(slow => slow.untilTick > tick)) rightSlots.push('frost');
-  if (e.burns.some(burn => burn.expiresTick > tick)) rightSlots.push('burn');
-  if (
-    rightSlots.length < 2
-    && (e.vulns.some(v => v.untilTick > tick) || e.shreds.some(shred => shred.untilTick > tick))
-  ) {
-    rightSlots.push('vuln');
+  const rightSlots: StatusBadgeKind[] = out ? out.rightSlots : [];
+  rightSlots.length = 0;
+  const slows = e.slows;
+  for (let i = 0; i < slows.length; i++) {
+    if (slows[i]!.untilTick > tick) { rightSlots.push('frost'); break; }
   }
-  return {
-    rightSlots,
-    stunned: e.stunUntilTick > tick,
-    grounded: e.flying && e.groundedUntilTick > tick,
-  };
+  const burns = e.burns;
+  for (let i = 0; i < burns.length; i++) {
+    if (burns[i]!.expiresTick > tick) { rightSlots.push('burn'); break; }
+  }
+  if (rightSlots.length < 2) {
+    let hasVuln = false;
+    const vulns = e.vulns;
+    for (let i = 0; i < vulns.length; i++) {
+      if (vulns[i]!.untilTick > tick) { hasVuln = true; break; }
+    }
+    if (!hasVuln) {
+      const shreds = e.shreds;
+      for (let i = 0; i < shreds.length; i++) {
+        if (shreds[i]!.untilTick > tick) { hasVuln = true; break; }
+      }
+    }
+    if (hasVuln) rightSlots.push('vuln');
+  }
+  const stunned = e.stunUntilTick > tick;
+  const grounded = e.flying && e.groundedUntilTick > tick;
+  if (out) {
+    out.stunned = stunned;
+    out.grounded = grounded;
+    return out;
+  }
+  return { rightSlots, stunned, grounded };
 }
 
 /**

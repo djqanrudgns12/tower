@@ -37,8 +37,6 @@ const R6_MOTE_STYLE: Readonly<Record<R6BiomeAmbient, { tint: number; vx: number;
   snow: { tint: 0xeaf6ff, vx: 5, vy: 12, alpha: 0.58, size: 13 },
 };
 
-const split = (c: number) => ({ r: (c >> 16) & 255, g: (c >> 8) & 255, b: c & 255 });
-
 interface Fly { spec: Wanderer; img: Phaser.GameObjects.Image; phase: number; frames: readonly [string, string] | null }
 interface Flake { spec: Drifter; img: Phaser.GameObjects.Image; kind: DriftKind }
 interface R6Mote { img: Phaser.GameObjects.Image; x: number; y: number; vx: number; vy: number; phase: number; baseAlpha: number; scale: number }
@@ -297,9 +295,13 @@ export class AmbientLayer {
   private syncTint(deltaMs: number, snap: boolean) {
     const wave = Math.max(1, this.c.bridge.controller.state.wave);
     if (wave !== this.wave) { this.wave = wave; this.target = timeOfDay(wave, this.cfg.tint); }
-    const to = split(this.target.color), k = snap ? 1 : Math.min(1, deltaMs / TINT_FADE_MS);
+    const tc = this.target.color;
+    const k = snap ? 1 : Math.min(1, deltaMs / TINT_FADE_MS);
     const n = this.now;
-    n.r += (to.r - n.r) * k; n.g += (to.g - n.g) * k; n.b += (to.b - n.b) * k; n.a += (this.target.alpha - n.a) * k;
+    n.r += (((tc >> 16) & 255) - n.r) * k;
+    n.g += (((tc >> 8) & 255) - n.g) * k;
+    n.b += ((tc & 255) - n.b) * k;
+    n.a += (this.target.alpha - n.a) * k;
     const color = (Math.round(n.r) << 16) | (Math.round(n.g) << 8) | Math.round(n.b);
     // 목표에 닿은 뒤에는 색조 층을 건드리지 않는다(매 프레임 다시 칠하지 않는다).
     if (color !== this.paintedColor || Math.abs(n.a - this.paintedAlpha) > 0.0005) { this.tint.setFillStyle(color, n.a); this.paintedColor = color; this.paintedAlpha = n.a; }

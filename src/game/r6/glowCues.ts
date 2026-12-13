@@ -28,14 +28,20 @@ export interface PadBeaconMood {
  * 지금 상황의 받침 빛 세기·주기. 고르는 중이 가장 밝고 빠르며, 전투 중에는 적의 빛이 주인공이 되도록 낮춘다.
  * 살 돈이 없으면 흐리게, 처음 타워 3개를 세우기 전에는 자리를 익히도록 조금 더 밝게 한다.
  */
-export function padBeaconMood(o: { phase: Phase; placing: boolean; affordable: boolean; towersBuilt: number }): PadBeaconMood {
-  if (o.phase === 'GAME_OVER') return { intensity: 0, periodMs: 2400 };
-  if (o.placing) return { intensity: 1, periodMs: 1400 };
+export function padBeaconMood(
+  o: { phase: Phase; placing: boolean; affordable: boolean; towersBuilt: number },
+  out?: PadBeaconMood,
+): PadBeaconMood {
+  const res = out ?? { intensity: 0, periodMs: 2400 };
+  if (o.phase === 'GAME_OVER') { res.intensity = 0; res.periodMs = 2400; return res; }
+  if (o.placing) { res.intensity = 1; res.periodMs = 1400; return res; }
   let intensity = o.phase === 'BATTLE' ? 0.42 : 0.78;
   const periodMs = o.phase === 'BATTLE' ? 2600 : 2400;
   if (!o.affordable) intensity *= 0.5;
   else if (o.towersBuilt < 3) intensity = Math.min(1, intensity * 1.2);
-  return { intensity, periodMs };
+  res.intensity = intensity;
+  res.periodMs = periodMs;
+  return res;
 }
 
 /** 받침 하나의 빛 밝기(0~1). 칸의 화면 x만큼 위상을 밀어 빛이 왼쪽에서 오른쪽으로 물결처럼 지나간다. */
@@ -49,19 +55,25 @@ export function padBeaconAlpha(timeMs: number, worldX: number, mood: PadBeaconMo
 }
 
 /** 타워가 선 칸의 착지 빛: 커지며 사라진다. 끝나면 null. */
-export function padLandingFrame(elapsedMs: number): { alpha: number; scale: number } | null {
+export function padLandingFrame(elapsedMs: number, out?: { alpha: number; scale: number }): { alpha: number; scale: number } | null {
   if (elapsedMs < 0 || elapsedMs >= PAD_LANDING_MS) return null;
   const t = elapsedMs / PAD_LANDING_MS;
-  const out = 1 - (1 - t) ** 3;
-  return { alpha: 0.9 * (1 - t) ** 1.5, scale: 1 + 0.32 * out };
+  const outEase = 1 - (1 - t) ** 3;
+  const alpha = 0.9 * (1 - t) ** 1.5;
+  const scale = 1 + 0.32 * outEase;
+  if (out) { out.alpha = alpha; out.scale = scale; return out; }
+  return { alpha, scale };
 }
 
 /** 반짝이 한 개의 모양: 빠르게 커졌다가 천천히 사라진다. 끝나면 null. */
-export function padGlintFrame(elapsedMs: number): { alpha: number; scale: number; rotation: number } | null {
+export function padGlintFrame(elapsedMs: number, out?: { alpha: number; scale: number; rotation: number }): { alpha: number; scale: number; rotation: number } | null {
   if (elapsedMs < 0 || elapsedMs >= PAD_GLINT_LIFE_MS) return null;
   const t = elapsedMs / PAD_GLINT_LIFE_MS;
   const env = t < 0.3 ? t / 0.3 : 1 - (t - 0.3) / 0.7;
-  return { alpha: env, scale: 0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, t * 1.25)), rotation: t * 0.9 };
+  const scale = 0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, t * 1.25));
+  const rotation = t * 0.9;
+  if (out) { out.alpha = env; out.scale = scale; out.rotation = rotation; return out; }
+  return { alpha: env, scale, rotation };
 }
 
 /** 받침 육각 테두리 위 한 점(가운데 기준 오프셋). t는 0~1 둘레 비율. InputLayer.strokePad와 같은 육각형이다. */

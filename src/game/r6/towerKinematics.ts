@@ -43,9 +43,15 @@ export function stepTowerAngle(
   dtSec: number,
   maxSpeed: number,
   zeta = 0.88,
+  out?: { angle: number; velocity: number },
 ): { angle: number; velocity: number } {
+  const res = out ?? { angle: 0, velocity: 0 };
   const clamped = Math.min(0.05, Math.max(0, dtSec));
-  if (clamped <= 0) return { angle: wrapAngle(currentRad), velocity: velRad };
+  if (clamped <= 0) {
+    res.angle = wrapAngle(currentRad);
+    res.velocity = velRad;
+    return res;
+  }
   const steps = Math.max(1, Math.ceil(clamped / (1 / 120)));
   const h = clamped / steps;
   const omega = Math.max(2.0, maxSpeed * 1.65);
@@ -62,9 +68,13 @@ export function stepTowerAngle(
 
   const remaining = wrapAngle(targetRad - angle);
   if (Math.abs(remaining) < 0.008 && Math.abs(velocity) < 0.25) {
-    return { angle: wrapAngle(targetRad), velocity: 0 };
+    res.angle = wrapAngle(targetRad);
+    res.velocity = 0;
+    return res;
   }
-  return { angle, velocity };
+  res.angle = angle;
+  res.velocity = velocity;
+  return res;
 }
 
 /** 연속 방위각을 16방향 인덱스(±3° 히스테리시스 데드존 포함)로 변환한다. */
@@ -84,6 +94,19 @@ export function directionFromAngle(
   return Math.round(raw) % 16;
 }
 
+export interface TowerAttackMotionResult {
+  recoilOffsetPx: number;
+  headScaleX: number;
+  headScaleY: number;
+  bodyScaleX: number;
+  bodyScaleY: number;
+  muzzleReflectAlpha: number;
+}
+
+const IDLE_ATTACK_MOTION: Readonly<TowerAttackMotionResult> = Object.freeze({
+  recoilOffsetPx: 0, headScaleX: 1, headScaleY: 1, bodyScaleX: 1, bodyScaleY: 1, muzzleReflectAlpha: 0,
+});
+
 /** Type A(절차적 60fps 후퇴·스쿼시) 및 Type B(부위 시트·받침 완충) 공격 모션 계산 순수 함수. */
 export function towerAttackMotion(
   type: R6TowerId | undefined,
@@ -92,73 +115,91 @@ export function towerAttackMotion(
   attack: TowerFormArt['attack'],
   reduced: boolean,
   quality: number,
-): {
-  recoilOffsetPx: number;
-  headScaleX: number;
-  headScaleY: number;
-  bodyScaleX: number;
-  bodyScaleY: number;
-  muzzleReflectAlpha: number;
-} {
+  out?: TowerAttackMotionResult,
+): TowerAttackMotionResult {
   if (reduced || ageMs < 0 || ageMs > 600) {
-    return { recoilOffsetPx: 0, headScaleX: 1, headScaleY: 1, bodyScaleX: 1, bodyScaleY: 1, muzzleReflectAlpha: 0 };
+    if (out) {
+      out.recoilOffsetPx = 0; out.headScaleX = 1; out.headScaleY = 1;
+      out.bodyScaleX = 1; out.bodyScaleY = 1; out.muzzleReflectAlpha = 0;
+      return out;
+    }
+    return IDLE_ATTACK_MOTION as TowerAttackMotionResult;
   }
   if ('mode' in attack) {
     if (ageMs >= attack.recoverMs) {
-      return { recoilOffsetPx: 0, headScaleX: 1, headScaleY: 1, bodyScaleX: 1, bodyScaleY: 1, muzzleReflectAlpha: 0 };
+      if (out) {
+        out.recoilOffsetPx = 0; out.headScaleX = 1; out.headScaleY = 1;
+        out.bodyScaleX = 1; out.bodyScaleY = 1; out.muzzleReflectAlpha = 0;
+        return out;
+      }
+      return IDLE_ATTACK_MOTION as TowerAttackMotionResult;
     }
     const u = ageMs / attack.recoverMs;
     const decay = (1 - u) ** 2.2;
     const amp = Math.min(1.25, Math.max(0, recoilAmt));
     const kick = (attack.pitchKick ?? 0.04) * decay * Math.min(1.15, amp);
     const bodyComp = quality <= 1 ? (type === 'mortar' ? 0.09 : 0.035) * decay * Math.min(1.15, amp) : 0;
-    return {
-      recoilOffsetPx: attack.recoilPx * amp * decay,
-      headScaleX: 1 + kick * 0.45,
-      headScaleY: 1 - kick,
-      bodyScaleX: 1 + bodyComp * 0.55,
-      bodyScaleY: 1 - bodyComp,
-      muzzleReflectAlpha: quality <= 1 && ageMs <= 45 ? 0.52 * (1 - ageMs / 45) : 0,
-    };
+    const res = out ?? { recoilOffsetPx: 0, headScaleX: 1, headScaleY: 1, bodyScaleX: 1, bodyScaleY: 1, muzzleReflectAlpha: 0 };
+    res.recoilOffsetPx = attack.recoilPx * amp * decay;
+    res.headScaleX = 1 + kick * 0.45;
+    res.headScaleY = 1 - kick;
+    res.bodyScaleX = 1 + bodyComp * 0.55;
+    res.bodyScaleY = 1 - bodyComp;
+    res.muzzleReflectAlpha = quality <= 1 && ageMs <= 45 ? 0.52 * (1 - ageMs / 45) : 0;
+    return res;
   }
   const recoverMs = 220;
   const decay = ageMs < recoverMs ? (1 - ageMs / recoverMs) ** 2 : 0;
   const bodyComp = quality === 0 ? 0.025 * decay : 0;
-  return {
-    recoilOffsetPx: 0,
-    headScaleX: 1,
-    headScaleY: 1,
-    bodyScaleX: 1 + bodyComp * 0.5,
-    bodyScaleY: 1 - bodyComp,
-    muzzleReflectAlpha: quality === 0 && ageMs <= 45 ? 0.35 * (1 - ageMs / 45) : 0,
-  };
+  const res = out ?? { recoilOffsetPx: 0, headScaleX: 1, headScaleY: 1, bodyScaleX: 1, bodyScaleY: 1, muzzleReflectAlpha: 0 };
+  res.recoilOffsetPx = 0;
+  res.headScaleX = 1;
+  res.headScaleY = 1;
+  res.bodyScaleX = 1 + bodyComp * 0.5;
+  res.bodyScaleY = 1 - bodyComp;
+  res.muzzleReflectAlpha = quality === 0 && ageMs <= 45 ? 0.35 * (1 - ageMs / 45) : 0;
+  return res;
 }
+
+export interface TowerDeployMotionResult {
+  bodyScaleX: number;
+  bodyScaleY: number;
+  headDropPx: number;
+}
+
+const IDLE_DEPLOY_MOTION: Readonly<TowerDeployMotionResult> = Object.freeze({
+  bodyScaleX: 1, bodyScaleY: 1, headDropPx: 0,
+});
 
 /** 타워 설치(Deploy) 하단 피벗 고정 스쿼시 + 포두 하강 안착 모션 계산 순수 함수(180ms). */
 export function towerDeployMotion(
   ageMs: number,
   reduced: boolean,
-): { bodyScaleX: number; bodyScaleY: number; headDropPx: number } {
+  out?: TowerDeployMotionResult,
+): TowerDeployMotionResult {
   if (reduced || ageMs < 0 || ageMs >= 180) {
-    return { bodyScaleX: 1, bodyScaleY: 1, headDropPx: 0 };
+    if (out) {
+      out.bodyScaleX = 1; out.bodyScaleY = 1; out.headDropPx = 0;
+      return out;
+    }
+    return IDLE_DEPLOY_MOTION as TowerDeployMotionResult;
   }
+  const res = out ?? { bodyScaleX: 1, bodyScaleY: 1, headDropPx: 0 };
   const t = ageMs / 180;
   if (t < 0.45) {
     const p = t / 0.45;
     const bell = Math.sin(p * Math.PI);
-    return {
-      bodyScaleX: 1 + 0.12 * bell,
-      bodyScaleY: 1 - 0.14 * bell,
-      headDropPx: 18 * (1 - p) * (1 - p),
-    };
+    res.bodyScaleX = 1 + 0.12 * bell;
+    res.bodyScaleY = 1 - 0.14 * bell;
+    res.headDropPx = 18 * (1 - p) * (1 - p);
+    return res;
   }
   const p = (t - 0.45) / 0.55;
   const rebound = Math.sin(p * Math.PI);
-  return {
-    bodyScaleX: 1 - 0.03 * rebound,
-    bodyScaleY: 1 + 0.05 * rebound,
-    headDropPx: 0,
-  };
+  res.bodyScaleX = 1 - 0.03 * rebound;
+  res.bodyScaleY = 1 + 0.05 * rebound;
+  res.headDropPx = 0;
+  return res;
 }
 
 /** 16방향 최단 거리 step(최대 2스텝/프레임, >4스텝 차이나면 즉시 스냅) 계산 순수 함수. */

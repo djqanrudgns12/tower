@@ -26,6 +26,8 @@ import { projectField, r6Overview, R6_MAP_SCALE } from './r6/mapProjection';
 import { r6BiomeAmbientKind, towerAmbientTint } from './r6/vfxTiming';
 import { isBattlePerfEnabled, recordBattleFrame, recordBattleSection } from './perfProbe';
 
+const SPECIES_SET: ReadonlySet<string> = new Set<string>(SPECIES);
+
 /**
  * 전장 장면: 층(지면·타워·적·효과·입력/선택 표시)을 만들고 카메라·미니맵과 사건 전달만 맡는다.
  * 도메인 상태를 읽기만 하고 판정·보상을 만들지 않는다(PRD §11.4, §13.2).
@@ -45,9 +47,18 @@ export class BattleScene extends Phaser.Scene {
   private offEvents: (() => void) | null = null;
   private cssCell = 0;
   private canvasDensityLimit = 2;
-  private cameraKey = '';
-  private layoutKey = '';
+  private camValid = false;
+  private lastCamX10 = 0;
+  private lastCamY10 = 0;
+  private lastCamW10 = 0;
+  private lastCamH10 = 0;
+  private layoutValid = false;
+  private lastLayoutW = 0;
+  private lastLayoutH = 0;
+  private lastLayoutZoom = 0;
+  private lastLayoutSelId: string | null = null;
   private lastLightTheme = true;
+  private readonly activeSpecies = new Set<Species>();
   private readonly enemyPosLookup = (id: number) => this.enemyLayer.enemyPosOf(id);
   private readonly enemyProgressLookup = (id: number, a: number) => this.enemyLayer.progressOf(id, a);
   private readonly enemyLiftLookup = (id: number) => this.enemyLayer.liftOf(id);
@@ -188,9 +199,19 @@ export class BattleScene extends Phaser.Scene {
     const cam = this.cameras.main;
     const w = this.scale.width, h = this.scale.height;
     const sel = this.bridge.magnify ? selectedCell(this.bridge) : null;
-    const key = `${w}:${h}:${this.scale.zoom}:${sel?.id ?? ''}`;
-    if (this.layoutKey === key) return;
-    this.layoutKey = key;
+    const selId = sel?.id ?? null;
+    if (
+      this.layoutValid
+      && this.lastLayoutW === w
+      && this.lastLayoutH === h
+      && this.lastLayoutZoom === this.scale.zoom
+      && this.lastLayoutSelId === selId
+    ) return;
+    this.layoutValid = true;
+    this.lastLayoutW = w;
+    this.lastLayoutH = h;
+    this.lastLayoutZoom = this.scale.zoom;
+    this.lastLayoutSelId = selId;
     cam.setViewport(0, 0, w, h);
     const frame = this.layerContext.projected ? r6Overview : { x: 0, y: 0, width: WORLD_W, height: WORLD_H };
     const fit = Math.min(w / frame.width, h / frame.height);
@@ -235,11 +256,10 @@ export class BattleScene extends Phaser.Scene {
     // 분열 파생체·호위병은 처음 그릴 때 등장 연출을 한다(cues.spawnIntros).
     const intros = spawnIntros(balance, events);
     if (intros.length) this.enemyLayer.expectIntros(intros);
-    const enemyLift = (id: number) => this.enemyLayer.liftOf(id);
     for (const e of events) {
       if (e.type === 'hit') {
         this.enemyLayer.onHit(e.enemyId, e.towerType);
-        this.effects.onHit(e, enemyLift(e.enemyId));
+        this.effects.onHit(e, this.enemyLiftLookup(e.enemyId));
       } else if (e.type === 'kill') {
         this.enemyLayer.onKill(e.enemyId);
         const splits = Boolean(balance.enemies[e.kind].split);
@@ -283,11 +303,11 @@ export class BattleScene extends Phaser.Scene {
         if (e.phase === 'PREP_QUIZ') {
           this.ground.applyMood(false);
           if (this.r6Assets && this.bridge.controller.ctx.balance.r6 && state.wave >= 1) {
-            const activeSpecies = new Set<Species>();
+            const activeSpecies = this.activeSpecies;
+            activeSpecies.clear();
             for (const live of state.enemies) {
               if (!live.alive) continue;
-              const sp = SPECIES.find(s => s === live.faction);
-              if (sp) activeSpecies.add(sp);
+              if (SPECIES_SET.has(live.faction)) activeSpecies.add(live.faction as Species);
             }
             for (const next of previewR6Wave(this.bridge.controller.ctx.balance.r6.rules, this.bridge.controller.ctx.map.id, state.config.seed, state.wave)) {
               activeSpecies.add(next.species);
@@ -354,10 +374,19 @@ export class BattleScene extends Phaser.Scene {
     const v = this.cameras.main.worldView;
     if (this.miniCam?.visible) this.miniFrame.clear().lineStyle(6, 0xf5ebd4, 1).strokeRect(v.x, v.y, v.width, v.height);
     // 보이는 영역이 바뀌면 DOM 겹층(타워 옆 도구 묶음 등)이 칸 위치를 다시 맞춘다.
-    const cameraKey = `${v.x.toFixed(1)},${v.y.toFixed(1)},${v.width.toFixed(1)},${v.height.toFixed(1)}`;
-    if (cameraKey !== this.cameraKey && v.width > 0) {
-      this.cameraKey = cameraKey;
-      this.bridge.onCamera?.({ x: v.x, y: v.y, width: v.width, height: v.height, ...(this.layerContext.projected ? { projected: true } : {}) });
+    if (v.width > 0) {
+      const cx10 = Math.round(v.x * 10);
+      const cy10 = Math.round(v.y * 10);
+      const cw10 = Math.round(v.width * 10);
+      const ch10 = Math.round(v.height * 10);
+      if (!this.camValid || cx10 !== this.lastCamX10 || cy10 !== this.lastCamY10 || cw10 !== this.lastCamW10 || ch10 !== this.lastCamH10) {
+        this.camValid = true;
+        this.lastCamX10 = cx10;
+        this.lastCamY10 = cy10;
+        this.lastCamW10 = cw10;
+        this.lastCamH10 = ch10;
+        this.bridge.onCamera?.({ x: v.x, y: v.y, width: v.width, height: v.height, ...(this.layerContext.projected ? { projected: true } : {}) });
+      }
     }
     if (perfOn) {
       const tEnd = performance.now();

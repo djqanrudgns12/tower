@@ -9,7 +9,7 @@ import { BLAST_BURST_MS, blastCharge, blastLook, formBlastRadius, fusePuffCount,
 import { R6CombatVfx } from '../r6/CombatVfx';
 import { r6BattlePalette } from '../r6/manifest';
 import { CALLOUT_POP_MS, calloutFontPx, calloutPopScale, R6_REWARD_MS } from '../r6/vfxTiming';
-import { DEPTH, fieldPosition, toWorld, type LayerContext } from './shared';
+import { DEPTH, fieldPosition, fieldPositionInto, toWorld, type LayerContext } from './shared';
 
 /** 처치 보상 표찰의 화면 최소 글자 크기(CSS px, v3 §1-2 13px 하한). */
 const CALLOUT_MIN_CSS_PX = 13;
@@ -54,6 +54,10 @@ export class EffectLayer {
   readonly callouts: Phaser.GameObjects.Container;
   private readonly rewardViews: RewardView[] = [];
   private readonly freeRewards: RewardView[] = [];
+  private readonly seenShotIds = new Set<number>();
+  private readonly seenHazardIds = new Set<number>();
+  private readonly tmpFrom = { x: 0, y: 0 };
+  private readonly tmpDest = { x: 0, y: 0 };
 
   constructor(c: LayerContext, private readonly r6 = false) {
     this.c = c;
@@ -443,7 +447,9 @@ export class EffectLayer {
       return;
     }
     const { scene, bridge } = this.c;
-    const seen = new Set<number>();
+    if (s.projectiles.length === 0 && this.shots.size === 0) return;
+    const seen = this.seenShotIds;
+    seen.clear();
     const path = bridge.controller.ctx.path;
     for (const p of s.projectiles) {
       seen.add(p.id);
@@ -455,10 +461,13 @@ export class EffectLayer {
         this.shots.set(p.id, img);
       }
       const f = Phaser.Math.Clamp((s.tick + alpha - p.firedTick) / Math.max(1, p.arrivalTick - p.firedTick), 0, 1);
-      const target = p.targetId !== null ? s.enemies.find(e => e.id === p.targetId) : null;
-      const to = target ? positionAt(path, progressOf(target.id, alpha) ?? target.progress) : { x: p.toX, y: p.toY };
-      const from = fieldPosition(this.c, p.fromX, p.fromY);
-      const dest = fieldPosition(this.c, to.x, to.y);
+      let target: RunState['enemies'][number] | null = null;
+      if (p.targetId !== null) {
+        for (let i = 0; i < s.enemies.length; i++) if (s.enemies[i]!.id === p.targetId) { target = s.enemies[i]!; break; }
+      }
+      const to = target ? positionAt(path, progressOf(target.id, alpha) ?? target.progress) : null;
+      const from = fieldPositionInto(this.c, p.fromX, p.fromY, this.tmpFrom);
+      const dest = fieldPositionInto(this.c, to ? to.x : p.toX, to ? to.y : p.toY, this.tmpDest);
       const fx = from.x, fy = from.y - CELL_PX * 0.32 - liftOf(p.towerId);
       const tx = dest.x, ty = dest.y - CELL_PX * 0.08 - (target ? enemyLift(target.id) : 0);
       const arc = lofted ? Math.sin(f * Math.PI) * CELL_PX * 0.55 : 0;
@@ -495,8 +504,10 @@ export class EffectLayer {
    * 장판·덫은 놓인 자리에 한 번 그리고, 굴림체는 상태의 진행도로 매 프레임 길 위를 옮긴다. 땅 위의 것이라 발밑 기준(FOOT)에 맞춘다.
    */
   syncHazards(s: RunState, alpha: number) {
+    if (s.hazards.length === 0 && this.hazards.size === 0 && this.blasts.size === 0 && this.blastRadii.size === 0) return;
     const path = this.c.bridge.controller.ctx.path;
-    const seen = new Set<number>();
+    const seen = this.seenHazardIds;
+    seen.clear();
     for (const h of s.hazards) {
       const blastRadius = hazardBlastRadius(h);
       if (blastRadius !== null) this.blastRadii.set(h.id, blastRadius);

@@ -5,7 +5,7 @@ import { towerStats } from '../../domain/towers';
 import type { RunState } from '../../domain/types';
 import { CELL_PX } from '../assets';
 import { topFit } from '../layers/cues';
-import { DEPTH, fieldPosition, r6UnitDepth, toWorld, type LayerContext } from '../layers/shared';
+import { DEPTH, fieldPositionInto, r6UnitDepth, toWorld, type LayerContext } from '../layers/shared';
 import { R6_MAP_FX_KEY, R6_VFX_ATLAS_KEY, type R6BattleAssets } from './BattleAssets';
 import { projectFieldDelta, R6_MAP_SCALE, R6_MAP_SQUASH, r6Overview } from './mapProjection';
 import { headDirection, R6_COLORS, type R6Manifest, type TowerFormArt } from './manifest';
@@ -19,6 +19,8 @@ import {
   TOWER_TURN_PROFILES,
   towerAttackMotion,
   towerDeployMotion,
+  type TowerAttackMotionResult,
+  type TowerDeployMotionResult,
   wrapAngle,
 } from './towerKinematics';
 
@@ -48,6 +50,18 @@ const TOWER_GLOW_COLORS: Readonly<Record<R6TowerId, number>> = {
   bastion: R6_COLORS.amber,
 };
 
+const DUST_OFFSETS: readonly number[] = [-1, -0.55, 0.55, 1];
+const SHADOW_VFX = { key: R6_VFX_ATLAS_KEY, frame: 'tower_shadow' } as const;
+const SHADOW_MAP_FX = { key: R6_MAP_FX_KEY, frame: 'contact_shadow' } as const;
+const SHADOW_FALLBACK = { key: TOWER_SHADOW_KEY } as const;
+
+export interface TowerIdleSpec {
+  breathY: number;
+  glowAlpha: number;
+  glowColor: number;
+  scanOffset: -1 | 0 | 1;
+}
+
 /** 타워 대기(Idle) 미세 호흡·글로우·경계 스캔 계산. 품질 1에서 글로우 오프, 품질 2+/reducedMotion에서 전체 오프. */
 export function towerIdleSpec(
   towerId: number,
@@ -57,12 +71,18 @@ export function towerIdleSpec(
   quality: number,
   reducedMotion: boolean,
   burning = false,
-): { breathY: number; glowAlpha: number; glowColor: number; scanOffset: -1 | 0 | 1 } {
+  out?: TowerIdleSpec,
+): TowerIdleSpec {
   const glowColor = burning && quality === 0 && !reducedMotion
     ? R6_COLORS.amber
     : (type ? TOWER_GLOW_COLORS[type] : R6_COLORS.teal);
+  const res = out ?? { breathY: 0, glowAlpha: 0, glowColor, scanOffset: 0 as -1 | 0 | 1 };
   if (reducedMotion || quality >= 2) {
-    return { breathY: 0, glowAlpha: 0, glowColor, scanOffset: 0 };
+    res.breathY = 0;
+    res.glowAlpha = 0;
+    res.glowColor = glowColor;
+    res.scanOffset = 0;
+    return res;
   }
   const phase = towerId * 1.37 + timeMs * 0.0024;
   const breathY = Math.sin(phase) * 0.9;
@@ -74,7 +94,11 @@ export function towerIdleSpec(
     const cycle = Math.floor(((idleMs - 1400) / 520 + towerId) % 4);
     scanOffset = cycle === 1 ? 1 : cycle === 3 ? -1 : 0;
   }
-  return { breathY, glowAlpha, glowColor, scanOffset };
+  res.breathY = breathY;
+  res.glowAlpha = glowAlpha;
+  res.glowColor = glowColor;
+  res.scanOffset = scanOffset;
+  return res;
 }
 
 function ensureTowerGlowTexture(scene: Phaser.Scene): boolean {
@@ -115,14 +139,14 @@ function ensureFallbackShadowTexture(scene: Phaser.Scene): boolean {
   return true;
 }
 
-function resolveShadowTexture(scene: Phaser.Scene): { key: string; frame?: string } | null {
+function resolveShadowTexture(scene: Phaser.Scene): { readonly key: string; readonly frame?: string } | null {
   if (scene.textures.exists(R6_VFX_ATLAS_KEY) && scene.textures.get(R6_VFX_ATLAS_KEY).has('tower_shadow')) {
-    return { key: R6_VFX_ATLAS_KEY, frame: 'tower_shadow' };
+    return SHADOW_VFX;
   }
   if (scene.textures.exists(R6_MAP_FX_KEY) && scene.textures.get(R6_MAP_FX_KEY).has('contact_shadow')) {
-    return { key: R6_MAP_FX_KEY, frame: 'contact_shadow' };
+    return SHADOW_MAP_FX;
   }
-  return ensureFallbackShadowTexture(scene) ? { key: TOWER_SHADOW_KEY } : null;
+  return ensureFallbackShadowTexture(scene) ? SHADOW_FALLBACK : null;
 }
 
 export type EnemyPosLookup = (enemyId: number) => Readonly<{ x: number; y: number; lift: number }> | null;
@@ -152,6 +176,13 @@ interface TowerView {
   headDrawY: number;
   lastScale: number;
   shotLift: number;
+  bodyKey: string;
+  bodyFrame: number;
+  headKey: string;
+  headFrame: number;
+  shadowKey: string;
+  shadowFrame: string | undefined;
+  lastTint: number;
 }
 
 export class R6TowerPlayback {
@@ -159,6 +190,14 @@ export class R6TowerPlayback {
   private readonly placeholders = new Map<number, Phaser.GameObjects.Rectangle>();
   private readonly presentIds = new Set<number>();
   private readonly activeSheets = new Set<string>();
+  private readonly tmpPos = { x: 0, y: 0 };
+  private readonly tmpIdle: TowerIdleSpec = { breathY: 0, glowAlpha: 0, glowColor: 0, scanOffset: 0 };
+  private readonly tmpStep = { angle: 0, velocity: 0 };
+  private readonly tmpAttack: TowerAttackMotionResult = {
+    recoilOffsetPx: 0, bodyScaleX: 1, bodyScaleY: 1, headScaleX: 1, headScaleY: 1, muzzleReflectAlpha: 0,
+  };
+  private readonly tmpDeploy: TowerDeployMotionResult = { bodyScaleX: 1, bodyScaleY: 1, headDropPx: 0 };
+  private cachedShadowSpec: { readonly key: string; readonly frame?: string } | null = null;
   private readonly onDeploy?: ((x: number, y: number, type: R6TowerId | undefined) => void) | undefined;
 
   constructor(
@@ -228,6 +267,7 @@ export class R6TowerPlayback {
     present.clear();
     sheets.clear();
     const dtSec = Math.min(0.05, Math.max(0, delta / 1000));
+    const shadowSpec = this.cachedShadowSpec === SHADOW_VFX ? SHADOW_VFX : (this.cachedShadowSpec = resolveShadowTexture(scene));
 
     for (const tower of state.towers) {
       present.add(tower.id);
@@ -236,7 +276,8 @@ export class R6TowerPlayback {
       const { stage, weapon } = evolutionAt(tower.level);
       const forms = manifest && type ? manifest.towers[type] : undefined;
       const form = forms?.[stage];
-      const { x, y } = fieldPosition(this.c, tower.x, tower.y);
+      const pos = fieldPositionInto(this.c, tower.x, tower.y, this.tmpPos);
+      const x = pos.x, y = pos.y;
       if (!manifest || !forms || !form) {
         this.removeView(tower.id);
         this.placeholder(tower.id, x, y, type);
@@ -250,7 +291,9 @@ export class R6TowerPlayback {
         if (view) {
           const previous = forms[view.stage]!;
           this.wantForm(sheets, previous, bridge.reducedMotion);
-          this.draw(tower.id, view, tower, state, manifest, previous, x, y, time, dtSec, sheets, enemyPosOf, ambientTint);
+          const prevBody = this.assets.towerTexture(previous.body, sheets)!;
+          const prevHead = this.assets.towerTexture(previous.head, sheets)!;
+          this.draw(tower.id, view, tower, state, manifest, previous, prevBody, prevHead, shadowSpec, x, y, time, dtSec, sheets, enemyPosOf, ambientTint);
         } else this.placeholder(tower.id, x, y, type);
         continue;
       }
@@ -259,7 +302,6 @@ export class R6TowerPlayback {
       if (!view) {
         const initDir = headDirection(0, -1, manifest.projection);
         const initAngle = directionAngle(initDir, manifest.projection);
-        const shadowSpec = resolveShadowTexture(scene);
         const shadow = shadowSpec
           ? scene.add.image(x, y, shadowSpec.key, shadowSpec.frame)
             .setBlendMode(BLEND_NORMAL)
@@ -286,6 +328,10 @@ export class R6TowerPlayback {
           spawnAt: time,
           attachAt: -Infinity, attachMs: 600,
           headX: x, headDrawY: y, lastScale: r6TowerScale(type, stage, form.scale), shotLift: 0,
+          bodyKey: bodyTexture, bodyFrame: form.bodyFrame,
+          headKey: headTexture, headFrame: initDir,
+          shadowKey: shadowSpec?.key ?? '', shadowFrame: shadowSpec?.frame,
+          lastTint: -1,
         };
         this.views.set(tower.id, view);
         if (time > 250 && !bridge.reducedMotion) {
@@ -300,7 +346,7 @@ export class R6TowerPlayback {
         view.stage = stage;
       }
       view.type = type;
-      this.draw(tower.id, view, tower, state, manifest, form, x, y, time, dtSec, sheets, enemyPosOf, ambientTint);
+      this.draw(tower.id, view, tower, state, manifest, form, bodyTexture, headTexture, shadowSpec, x, y, time, dtSec, sheets, enemyPosOf, ambientTint);
     }
     for (const id of this.views.keys()) if (!present.has(id)) this.removeView(id);
     for (const [id, shape] of this.placeholders) if (!present.has(id)) { shape.destroy(); this.placeholders.delete(id); }
@@ -358,6 +404,9 @@ export class R6TowerPlayback {
     state: RunState,
     manifest: R6Manifest,
     form: TowerFormArt,
+    bodyTexture: string,
+    defaultHeadTexture: string,
+    shadowTex: { readonly key: string; readonly frame?: string } | null,
     x: number,
     y: number,
     time: number,
@@ -406,7 +455,7 @@ export class R6TowerPlayback {
 
     const burning = controller.state.burningUntilTick > controller.state.tick;
     const idleMs = Number.isFinite(v.attackAt) ? Math.max(0, time - v.attackAt) : 1400 + time;
-    const idle = towerIdleSpec(towerId, v.type, time, idleMs, quality, reduced, burning);
+    const idle = towerIdleSpec(towerId, v.type, time, idleMs, quality, reduced, burning, this.tmpIdle);
     if (v.trackedEnemyId === null && idle.scanOffset !== 0 && idleMs >= 1400) {
       const scanDir = (((v.aimDirection + idle.scanOffset) % 16) + 16) % 16;
       v.targetAngleRad = directionAngle(scanDir, manifest.projection);
@@ -420,7 +469,7 @@ export class R6TowerPlayback {
       v.angVel = 0;
       v.direction = directionFromAngle(v.targetAngleRad, -1, manifest.projection);
     } else {
-      const stepped = stepTowerAngle(v.angleRad, v.targetAngleRad, v.angVel, dtSec, profile.maxSpeed, profile.zeta);
+      const stepped = stepTowerAngle(v.angleRad, v.targetAngleRad, v.angVel, dtSec, profile.maxSpeed, profile.zeta, this.tmpStep);
       v.angleRad = stepped.angle;
       v.angVel = stepped.velocity;
       v.direction = directionFromAngle(v.angleRad, v.direction, manifest.projection);
@@ -430,17 +479,18 @@ export class R6TowerPlayback {
     const ticksLeft = tower.nextAttackTick !== null ? tower.nextAttackTick - state.tick : -1;
     const windup = !reduced && quality <= 1 && ticksLeft > 0 && ticksLeft <= 3 ? (4 - ticksLeft) / 3 : 0;
     const attackAge = time - v.attackAt;
-    const motion = towerAttackMotion(v.type, attackAge, v.recoilAmt, form.attack, reduced, quality);
+    const motion = towerAttackMotion(v.type, attackAge, v.recoilAmt, form.attack, reduced, quality, this.tmpAttack);
     if (!Number.isFinite(v.attackAt) || attackAge > 260) {
       v.recoilAmt = Math.max(1, v.recoilAmt - dtSec * 3.5);
     }
-    const deploy = towerDeployMotion(time - v.spawnAt, reduced);
+    const deploy = towerDeployMotion(time - v.spawnAt, reduced, this.tmpDeploy);
 
     // 3. Z-Band 접지 그림자 (GROUND+0.45, NORMAL — 유닛 대역과 분리)
     if (v.shadow) {
-      const shadowTex = resolveShadowTexture(this.c.scene);
-      if (shadowTex && (v.shadow.texture.key !== shadowTex.key || (shadowTex.frame && v.shadow.frame.name !== shadowTex.frame))) {
+      if (shadowTex && (v.shadowKey !== shadowTex.key || v.shadowFrame !== shadowTex.frame)) {
         v.shadow.setTexture(shadowTex.key, shadowTex.frame);
+        v.shadowKey = shadowTex.key;
+        v.shadowFrame = shadowTex.frame;
       }
       const shadowW = r6TowerShadowWidth(v.type, v.stage, scale, body.width) * deploy.bodyScaleX;
       const shadowH = shadowW * 0.56;
@@ -451,26 +501,44 @@ export class R6TowerPlayback {
     }
 
     // 4. 본체(body) — 발판 고정 + 설치/반동 스쿼시 + 바이옴 색조
-    const bodyTexture = this.assets.towerTexture(form.body, sheets)!;
-    if (v.body.texture.key !== bodyTexture || Number(v.body.frame.name) !== form.bodyFrame) v.body.setTexture(bodyTexture, form.bodyFrame);
+    if (v.bodyKey !== bodyTexture || v.bodyFrame !== form.bodyFrame) {
+      v.body.setTexture(bodyTexture, form.bodyFrame);
+      v.bodyKey = bodyTexture;
+      v.bodyFrame = form.bodyFrame;
+    }
     const bodyW = body.width * scale * deploy.bodyScaleX * motion.bodyScaleX;
     const bodyH = body.height * scale * deploy.bodyScaleY * motion.bodyScaleY;
     v.body.setOrigin(bx / body.width, by / body.height).setPosition(x, footY)
       .setDisplaySize(bodyW, bodyH).setDepth(depth);
-    if (quality <= 1 && ambientTint !== undefined && ambientTint !== 0xffffff) v.body.setTint(ambientTint);
-    else v.body.clearTint();
+    const effectiveTint = quality <= 1 && ambientTint !== undefined && ambientTint !== 0xffffff ? ambientTint : 0xffffff;
+    const tintChanged = v.lastTint !== effectiveTint;
+    if (tintChanged) {
+      if (effectiveTint !== 0xffffff) v.body.setTint(effectiveTint);
+      else v.body.clearTint();
+    }
 
     // 5. 포두(head) — Type A 연속 60fps 반동 vs Type B 16방향 시트
     const { attack } = form;
     const procedural = 'mode' in attack;
     const directional = 'sheets' in attack;
     const attackFrame = reduced || procedural ? -1 : Math.floor((time - v.attackAt) * attack.fps / 1000);
-    const clip = directional ? {
-      sheet: attack.sheets[v.direction < 8 ? 0 : 1], first: (v.direction % 8) * attack.frames, count: attack.frames,
-    } : 'clip' in attack && attack.clip?.direction === v.direction ? attack.clip : undefined;
-    const clipTexture = clip && attackFrame >= 0 && attackFrame < clip.count ? this.assets.towerTexture(clip.sheet, sheets) : undefined;
-    const useClip = Boolean(clip && clipTexture);
-    const headArt = useClip ? manifest.sheets[clip!.sheet]! : head;
+    let clipSheet: string | undefined;
+    let clipFirst = 0;
+    let clipCount = 0;
+    if (directional) {
+      clipSheet = attack.sheets[v.direction < 8 ? 0 : 1];
+      clipFirst = (v.direction % 8) * attack.frames;
+      clipCount = attack.frames;
+    } else if ('clip' in attack && attack.clip?.direction === v.direction) {
+      clipSheet = attack.clip.sheet;
+      clipFirst = attack.clip.first;
+      clipCount = attack.clip.count;
+    }
+    const clipTexture = clipSheet !== undefined && attackFrame >= 0 && attackFrame < clipCount
+      ? this.assets.towerTexture(clipSheet, sheets)
+      : undefined;
+    const useClip = clipTexture !== undefined;
+    const headArt = useClip ? manifest.sheets[clipSheet!]! : head;
 
     const legacyRecoil = !procedural && !directional && !useClip && 'recoilPixels' in attack
       ? (attack.recoilPixels[attackFrame] ?? 0) * scale
@@ -489,15 +557,22 @@ export class R6TowerPlayback {
     v.headX = headX;
     v.headDrawY = headDrawY;
 
-    const headTexture = clipTexture ?? this.assets.towerTexture(form.head, sheets)!;
-    const headFrame = useClip ? clip!.first + attackFrame : v.direction;
-    if (v.head.texture.key !== headTexture || Number(v.head.frame.name) !== headFrame) v.head.setTexture(headTexture, headFrame);
+    const headTexture = clipTexture ?? defaultHeadTexture;
+    const headFrame = useClip ? clipFirst + attackFrame : v.direction;
+    if (v.headKey !== headTexture || v.headFrame !== headFrame) {
+      v.head.setTexture(headTexture, headFrame);
+      v.headKey = headTexture;
+      v.headFrame = headFrame;
+    }
     v.head.setOrigin(headArt.pivot[0] / headArt.width, headArt.pivot[1] / headArt.height)
       .setPosition(headX, headDrawY)
       .setDisplaySize(headArt.width * scale * motion.headScaleX * chargeGrow, headArt.height * scale * motion.headScaleY * chargeGrow)
       .setDepth(this.c.projected ? depth : depth + 1);
-    if (quality <= 1 && ambientTint !== undefined && ambientTint !== 0xffffff) v.head.setTint(ambientTint);
-    else v.head.clearTint();
+    if (tintChanged) {
+      if (effectiveTint !== 0xffffff) v.head.setTint(effectiveTint);
+      else v.head.clearTint();
+      v.lastTint = effectiveTint;
+    }
 
     // 6. Z-Band 글로우 (DEPTH.fx - 50, ADD — 유닛 배칭 방해 0건)
     if (v.glow) {
@@ -527,7 +602,8 @@ export class R6TowerPlayback {
     const spread = (progress - .48) / .52;
     const dust = v.dust ??= this.c.scene.add.graphics().setDepth(this.c.projected ? depth : depth + 2).setName(v.body.name + ':dust');
     dust.clear().fillStyle(R6_COLORS.silver, .43 * (1 - spread));
-    for (const offset of [-1, -.55, .55, 1]) {
+    for (let i = 0; i < DUST_OFFSETS.length; i++) {
+      const offset = DUST_OFFSETS[i]!;
       dust.fillCircle(x + offset * (9 + 12 * spread), y - 1 - 4 * spread / Math.abs(offset), 1.5 - spread);
     }
   }

@@ -121,6 +121,9 @@ export function padOcclusionRatio(
   return covered / samples.length;
 }
 
+const SCRATCH_VERTS_X = new Float64Array(6);
+const SCRATCH_VERTS_Y = new Float64Array(6);
+
 /** 육각 6개 꼭짓점의 R04 짧은 L자 모서리 선분(총 12개)을 사전 할당 버퍼에 기록한다(Zero-Alloc). */
 export function writePadCornerSegments(
   cx: number,
@@ -132,33 +135,28 @@ export function writePadCornerSegments(
   out: PadCornerSegment[],
 ): number {
   const ry = radius * squash;
-  const vx0 = cx + radius;
-  const vy0 = cy;
   const cos60 = 0.5;
   const sin60 = 0.8660254037844386;
-  const vx1 = cx + radius * cos60;
-  const vy1 = cy + ry * sin60;
-  const vx2 = cx - radius * cos60;
-  const vy2 = vy1;
-  const vx3 = cx - radius;
-  const vy3 = cy;
-  const vx4 = vx2;
-  const vy4 = cy - ry * sin60;
-  const vx5 = vx1;
-  const vy5 = vy4;
+  const rx60 = radius * cos60;
+  const ry60 = ry * sin60;
 
-  const vertsX = [vx0, vx1, vx2, vx3, vx4, vx5];
-  const vertsY = [vy0, vy1, vy2, vy3, vy4, vy5];
+  SCRATCH_VERTS_X[0] = cx + radius; SCRATCH_VERTS_Y[0] = cy;
+  SCRATCH_VERTS_X[1] = cx + rx60;   SCRATCH_VERTS_Y[1] = cy + ry60;
+  SCRATCH_VERTS_X[2] = cx - rx60;   SCRATCH_VERTS_Y[2] = cy + ry60;
+  SCRATCH_VERTS_X[3] = cx - radius; SCRATCH_VERTS_Y[3] = cy;
+  SCRATCH_VERTS_X[4] = cx - rx60;   SCRATCH_VERTS_Y[4] = cy - ry60;
+  SCRATCH_VERTS_X[5] = cx + rx60;   SCRATCH_VERTS_Y[5] = cy - ry60;
+
   let count = 0;
   for (let i = 0; i < 6; i++) {
-    const curX = vertsX[i]!;
-    const curY = vertsY[i]!;
+    const curX = SCRATCH_VERTS_X[i]!;
+    const curY = SCRATCH_VERTS_Y[i]!;
     const prevIdx = (i + 5) % 6;
     const nextIdx = (i + 1) % 6;
-    const prevX = vertsX[prevIdx]!;
-    const prevY = vertsY[prevIdx]!;
-    const nextX = vertsX[nextIdx]!;
-    const nextY = vertsY[nextIdx]!;
+    const prevX = SCRATCH_VERTS_X[prevIdx]!;
+    const prevY = SCRATCH_VERTS_Y[prevIdx]!;
+    const nextX = SCRATCH_VERTS_X[nextIdx]!;
+    const nextY = SCRATCH_VERTS_Y[nextIdx]!;
     let overlap = false;
     for (let j = 0; j < enemies.length; j++) {
       const e = enemies[j]!;
@@ -169,21 +167,26 @@ export function writePadCornerSegments(
     }
     const ratio = overlap ? R6_PAD_CORNER_RATIO_OVERLAP : R6_PAD_CORNER_RATIO_CLEAR;
     const alpha = overlap ? R6_PAD_CORNER_ALPHA_OVERLAP : R6_PAD_CORNER_ALPHA_CLEAR;
-    const write = (x1: number, y1: number, x2: number, y2: number) => {
-      const slot = out[count];
-      if (slot) {
-        slot.x1 = x1;
-        slot.y1 = y1;
-        slot.x2 = x2;
-        slot.y2 = y2;
-        slot.alpha = alpha;
-      } else {
-        out.push({ x1, y1, x2, y2, alpha });
-      }
-      count++;
-    };
-    write(curX, curY, curX + (prevX - curX) * ratio, curY + (prevY - curY) * ratio);
-    write(curX, curY, curX + (nextX - curX) * ratio, curY + (nextY - curY) * ratio);
+
+    let slot = out[count];
+    const x2a = curX + (prevX - curX) * ratio;
+    const y2a = curY + (prevY - curY) * ratio;
+    if (slot) {
+      slot.x1 = curX; slot.y1 = curY; slot.x2 = x2a; slot.y2 = y2a; slot.alpha = alpha;
+    } else {
+      out.push({ x1: curX, y1: curY, x2: x2a, y2: y2a, alpha });
+    }
+    count++;
+
+    slot = out[count];
+    const x2b = curX + (nextX - curX) * ratio;
+    const y2b = curY + (nextY - curY) * ratio;
+    if (slot) {
+      slot.x1 = curX; slot.y1 = curY; slot.x2 = x2b; slot.y2 = y2b; slot.alpha = alpha;
+    } else {
+      out.push({ x1: curX, y1: curY, x2: x2b, y2: y2b, alpha });
+    }
+    count++;
   }
   return count;
 }

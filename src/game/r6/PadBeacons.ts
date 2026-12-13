@@ -123,7 +123,14 @@ export class PadBeacons {
   private nextGlintAt = 0;
   private primed = false;
   private readonly occupiedNow = new Set<string>();
+  private occupiedCount = -1;
+  private occupiedSig = 0;
   private mood: PadBeaconMood = { intensity: 0, periodMs: 2400 };
+  private readonly moodInput: { phase: RunState['phase']; placing: boolean; affordable: boolean; towersBuilt: number } = {
+    phase: 'BUILD', placing: false, affordable: false, towersBuilt: 0,
+  };
+  private readonly tmpLanding = { alpha: 0, scale: 1 };
+  private readonly tmpGlint = { alpha: 0, scale: 1, rotation: 0 };
   /** 반짝이 위치·간격용 연출 난수(mulberry32). 게임 판정과 무관하고, 판정 시드와도 섞이지 않는다. */
   private randState = 0x9e3779b9;
   private rand(): number {
@@ -174,12 +181,25 @@ export class PadBeacons {
     const color = o.colorblind ? PAD_BEACON_GOLD_CB : snow ? PAD_BEACON_GOLD_DEEP : PAD_BEACON_GOLD;
     // 밝은 눈 바닥에서 더하기(ADD) 빛은 하얗게 날아가므로 보통 섞기로 진한 금색을 얹는다.
     const blend = snow ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD;
-    this.mood = padBeaconMood({ phase: s.phase, placing: o.placing, affordable: s.gold >= this.cheapestCost, towersBuilt: s.towers.length });
+    const mi = this.moodInput;
+    mi.phase = s.phase;
+    mi.placing = o.placing;
+    mi.affordable = s.gold >= this.cheapestCost;
+    mi.towersBuilt = s.towers.length;
+    padBeaconMood(mi, this.mood);
     const still = o.reducedMotion || o.highContrast;
-    this.occupiedNow.clear();
-    for (let i = 0; i < s.towers.length; i++) this.occupiedNow.add(s.towers[i]!.slotId);
+    let sig = 0;
+    for (let i = 0; i < s.towers.length; i++) sig = (sig * 31 + s.towers[i]!.id) | 0;
+    if (s.towers.length !== this.occupiedCount || sig !== this.occupiedSig) {
+      this.occupiedNow.clear();
+      for (let i = 0; i < s.towers.length; i++) this.occupiedNow.add(s.towers[i]!.slotId);
+      this.occupiedCount = s.towers.length;
+      this.occupiedSig = sig;
+    }
+    const baseScale = this.radius / TEX_RADIUS;
 
-    for (const slot of this.slots) {
+    for (let i = 0; i < this.slots.length; i++) {
+      const slot = this.slots[i]!;
       const occupied = this.occupiedNow.has(slot.id);
       if (occupied && !slot.occupied && this.primed && !o.reducedMotion) slot.landingAt = time;
       slot.occupied = occupied;
@@ -187,11 +207,11 @@ export class PadBeacons {
       if (img.blendMode !== blend) img.setBlendMode(blend);
       if (img.tintTopLeft !== color) img.setTint(color);
       if (occupied) {
-        const landing = padLandingFrame(time - slot.landingAt);
+        const landing = padLandingFrame(time - slot.landingAt, this.tmpLanding);
         if (landing) {
-          img.setVisible(true).setAlpha(landing.alpha).setScale((this.radius / TEX_RADIUS) * landing.scale);
+          img.setVisible(true).setAlpha(landing.alpha).setScale(baseScale * landing.scale);
         } else if (img.visible) {
-          img.setVisible(false).setAlpha(0).setScale(this.radius / TEX_RADIUS);
+          img.setVisible(false).setAlpha(0).setScale(baseScale);
         }
         continue;
       }
@@ -200,7 +220,7 @@ export class PadBeacons {
         if (img.visible) img.setVisible(false);
         continue;
       }
-      if (img.scaleX !== this.radius / TEX_RADIUS) img.setScale(this.radius / TEX_RADIUS);
+      if (img.scaleX !== baseScale) img.setScale(baseScale);
       img.setVisible(true).setAlpha(alpha);
     }
     this.primed = true;
@@ -213,7 +233,7 @@ export class PadBeacons {
     for (let i = 0; i < this.glints.length; i++) {
       const g = this.glints[i]!;
       const slot = g.slot >= 0 ? this.slots[g.slot] : undefined;
-      const frame = slot && !slot.occupied && i < cap ? padGlintFrame(time - g.start) : null;
+      const frame = slot && !slot.occupied && i < cap ? padGlintFrame(time - g.start, this.tmpGlint) : null;
       if (!frame) {
         if (g.img.visible) g.img.setVisible(false);
         g.slot = -1;
@@ -234,7 +254,10 @@ export class PadBeacons {
       if (this.slots[i]!.occupied) continue;
       if (pick-- === 0) { slotIndex = i; break; }
     }
-    const free = this.glints.find((g, i) => i < cap && g.slot < 0);
+    let free: Glint | undefined;
+    for (let i = 0; i < this.glints.length && i < cap; i++) {
+      if (this.glints[i]!.slot < 0) { free = this.glints[i]; break; }
+    }
     if (!free || slotIndex < 0) return;
     const slot = this.slots[slotIndex]!;
     const off = padHexPerimeterPoint(this.rand(), this.radius, this.squash);

@@ -33,34 +33,41 @@ export interface OutlineStyle {
   alpha: number;
 }
 
+const OUTLINE_OFF_SILVER: OutlineStyle = Object.freeze({ enabled: false, color: R6_COLORS.silver, alpha: 0 });
+const OUTLINE_OFF_CARBON: OutlineStyle = Object.freeze({ enabled: false, color: R6_COLORS.carbon, alpha: 0 });
+const OUTLINE_LIGHT_BOSS: OutlineStyle = Object.freeze({ enabled: true, color: R6_COLORS.carbon, alpha: 0.36 });
+const OUTLINE_LIGHT_DEFAULT: OutlineStyle = Object.freeze({ enabled: true, color: R6_COLORS.carbon, alpha: 0.28 });
+const OUTLINE_DARK_HIGH_BOSS: OutlineStyle = Object.freeze({ enabled: true, color: R6_COLORS.carbon, alpha: 0.32 });
+const OUTLINE_DARK_MID_BOSS: OutlineStyle = Object.freeze({ enabled: true, color: R6_COLORS.silver, alpha: 0.36 });
+const OUTLINE_DARK_DEFAULT: OutlineStyle = Object.freeze({ enabled: true, color: R6_COLORS.silver, alpha: 0.42 });
+
+function hasDarkSpeciesPrefix(entityId: string): boolean {
+  for (let i = 0; i < DARK_SPECIES_PREFIXES.length; i++) {
+    if (entityId.startsWith(DARK_SPECIES_PREFIXES[i]!)) return true;
+  }
+  return false;
+}
+
 /** silhouettes.json의 groundContrastRaw 및 V2 밝은 석판 도로 대비에 따른 개체·품질별 4방위 테두리 정책. */
 export function r6OutlineStyle(entityId: string | undefined, quality: number, lightGround = false): OutlineStyle {
-  if (quality >= 2) return { enabled: false, color: R6_COLORS.silver, alpha: 0 };
+  if (quality >= 2) return OUTLINE_OFF_SILVER;
   if (lightGround) {
     // V3 밝은 지형(#768B56/#6F898E/#B38E5D/#C8D5E0) 위에서는 이미 어두운 종족(기계·바위·곤충)과 고대비 일반 개체의
     // 아웃라인을 꺼서 드로우콜을 절감하고, 보스·밝은 개체(요정·인간 밝은 계열)에만 4방위 카본 테두리를 둔다.
     const isBoss = Boolean(entityId?.includes('-boss-'));
-    if (isBoss) {
-      return { enabled: true, color: R6_COLORS.carbon, alpha: 0.36 };
+    if (isBoss) return OUTLINE_LIGHT_BOSS;
+    if (entityId && (HIGH_CONTRAST_ENTITIES.has(entityId) || hasDarkSpeciesPrefix(entityId))) {
+      return OUTLINE_OFF_CARBON;
     }
-    if (entityId && (HIGH_CONTRAST_ENTITIES.has(entityId) || DARK_SPECIES_PREFIXES.some(p => entityId.startsWith(p)))) {
-      return { enabled: false, color: R6_COLORS.carbon, alpha: 0 };
-    }
-    return { enabled: true, color: R6_COLORS.carbon, alpha: 0.28 };
+    return OUTLINE_LIGHT_DEFAULT;
   }
   if (entityId && HIGH_CONTRAST_ENTITIES.has(entityId)) {
-    if (entityId.includes('-boss-')) {
-      return { enabled: true, color: R6_COLORS.carbon, alpha: 0.32 };
-    }
-    return { enabled: false, color: R6_COLORS.carbon, alpha: 0 };
+    return entityId.includes('-boss-') ? OUTLINE_DARK_HIGH_BOSS : OUTLINE_OFF_CARBON;
   }
   if (entityId && MID_CONTRAST_ENTITIES.has(entityId)) {
-    if (entityId.includes('-boss-')) {
-      return { enabled: true, color: R6_COLORS.silver, alpha: 0.36 };
-    }
-    return { enabled: false, color: R6_COLORS.silver, alpha: 0 };
+    return entityId.includes('-boss-') ? OUTLINE_DARK_MID_BOSS : OUTLINE_OFF_SILVER;
   }
-  return { enabled: true, color: R6_COLORS.silver, alpha: 0.42 };
+  return OUTLINE_DARK_DEFAULT;
 }
 
 /** 리그 1보행 주기당 이상 화면 보폭(px, scale=1 기준). */
@@ -101,27 +108,49 @@ export function r6TurnStep(
   turnStartMs: number,
   timeMs: number,
   reducedMotion: boolean,
+  out?: TurnStepResult,
 ): TurnStepResult {
+  const res = out ?? { facing: 1 as 1 | -1, displayFacing: 1 as 1 | -1, turnStartMs: -1, scaleXFactor: 1 };
   const facing: 1 | -1 = Math.abs(aheadDeltaX) >= 2 ? (aheadDeltaX > 0 ? 1 : -1) : currentFacing;
   if (reducedMotion) {
-    return { facing, displayFacing: facing, turnStartMs: -1, scaleXFactor: facing };
+    res.facing = facing;
+    res.displayFacing = facing;
+    res.turnStartMs = -1;
+    res.scaleXFactor = facing;
+    return res;
   }
   if (displayFacing === facing && turnStartMs < 0) {
-    return { facing, displayFacing, turnStartMs: -1, scaleXFactor: facing };
+    res.facing = facing;
+    res.displayFacing = displayFacing;
+    res.turnStartMs = -1;
+    res.scaleXFactor = facing;
+    return res;
   }
   const startMs = turnStartMs < 0 ? timeMs : turnStartMs;
   const elapsed = Math.max(0, timeMs - startMs);
   if (elapsed >= 100) {
-    return { facing, displayFacing: facing, turnStartMs: -1, scaleXFactor: facing };
+    res.facing = facing;
+    res.displayFacing = facing;
+    res.turnStartMs = -1;
+    res.scaleXFactor = facing;
+    return res;
   }
   if (elapsed < 50) {
     const t = elapsed / 50;
     const widthK = 1 - 0.75 * t;
-    return { facing, displayFacing, turnStartMs: startMs, scaleXFactor: displayFacing * widthK };
+    res.facing = facing;
+    res.displayFacing = displayFacing;
+    res.turnStartMs = startMs;
+    res.scaleXFactor = displayFacing * widthK;
+    return res;
   }
   const t = (elapsed - 50) / 50;
   const widthK = 0.25 + 0.75 * t;
-  return { facing, displayFacing: facing, turnStartMs: startMs, scaleXFactor: facing * widthK };
+  res.facing = facing;
+  res.displayFacing = facing;
+  res.turnStartMs = startMs;
+  res.scaleXFactor = facing * widthK;
+  return res;
 }
 
 /** 품질 단계별 동시 낙하 스켈레톤 상한. */
@@ -150,7 +179,10 @@ const R6_VISUAL_LIFT_CELLS: ReadonlyArray<readonly [prefix: string, liftCells: n
 export function isR6VisualFlyer(entityId: string | undefined, flying: boolean): boolean {
   if (flying) return true;
   if (!entityId) return false;
-  return R6_VISUAL_LIFT_CELLS.some(([prefix]) => entityId.startsWith(prefix));
+  for (let i = 0; i < R6_VISUAL_LIFT_CELLS.length; i++) {
+    if (entityId.startsWith(R6_VISUAL_LIFT_CELLS[i]![0])) return true;
+  }
+  return false;
 }
 
 /** R6 비행 개체의 시각적 부유 높이(칸). 끌어내려진 동안은 0이다. */
@@ -210,18 +242,24 @@ export function r6EnemyBodyTint(
   colorblind: boolean,
   tick: number,
 ): number | null {
-  if (enemy.slows.some(s => s.untilTick > tick)) {
-    return colorblind ? 0x99d9ff : 0x9bd7ff;
+  const slows = enemy.slows;
+  for (let i = 0; i < slows.length; i++) {
+    if (slows[i]!.untilTick > tick) return colorblind ? 0x99d9ff : 0x9bd7ff;
   }
-  if (enemy.burns.some(b => b.expiresTick > tick)) {
-    return colorblind ? 0xffcb85 : 0xffc594;
+  const burns = enemy.burns;
+  for (let i = 0; i < burns.length; i++) {
+    if (burns[i]!.expiresTick > tick) return colorblind ? 0xffcb85 : 0xffc594;
   }
-  if (
-    enemy.stunUntilTick > tick
-    || enemy.shreds.some(s => s.untilTick > tick)
-    || enemy.vulns.some(v => v.untilTick > tick)
-  ) {
+  if (enemy.stunUntilTick > tick) {
     return colorblind ? 0xf6e896 : 0xf4d6a8;
+  }
+  const shreds = enemy.shreds;
+  for (let i = 0; i < shreds.length; i++) {
+    if (shreds[i]!.untilTick > tick) return colorblind ? 0xf6e896 : 0xf4d6a8;
+  }
+  const vulns = enemy.vulns;
+  for (let i = 0; i < vulns.length; i++) {
+    if (vulns[i]!.untilTick > tick) return colorblind ? 0xf6e896 : 0xf4d6a8;
   }
   const ambient = r6BiomeAmbientTint(biome, lightGround);
   return ambient === 0xffffff ? null : ambient;
@@ -367,7 +405,7 @@ export function attachR6SilhouetteOutline(
     const entityId = options?.getEntityId ? options.getEntityId() : options?.entityId;
     const falling = Boolean(options?.isFalling?.());
     const style = falling
-      ? { enabled: false, color: R6_OUTLINE_COLOR, alpha: 0 }
+      ? OUTLINE_OFF_SILVER
       : r6OutlineStyle(entityId, quality, Boolean(options?.isLightGround?.()));
 
     const glow = falling ? null : options?.getThreatGlow?.() ?? null;
@@ -522,12 +560,27 @@ export function attachImageThreatGlow(
   state: ImageGlowState,
 ): void {
   const img = image as GlowImage;
-  type AnyRender = (this: unknown, ...args: unknown[]) => void;
+  type AnyRender = (
+    this: unknown,
+    renderer: unknown,
+    src: GlowImage,
+    drawingContext: unknown,
+    parentMatrix: unknown,
+    renderStep: unknown,
+    displayList: unknown,
+    displayListIndex: unknown,
+  ) => void;
   const baseRender = img.renderWebGL as unknown as AnyRender;
-  const renderWithGlow: AnyRender = function renderWithGlow(this: unknown, ...args: unknown[]) {
-    const s = args[1] as GlowImage;
-    const drawingContext = args[2];
-    const parentMatrix = args[3];
+  const renderWithGlow: AnyRender = function renderWithGlow(
+    this: unknown,
+    renderer,
+    s,
+    drawingContext,
+    parentMatrix,
+    renderStep,
+    displayList,
+    displayListIndex,
+  ) {
     if (state.alpha > 0.004 && s.alpha > 0.01 && s.visible) {
       const nodes = s as unknown as {
         customRenderNodes: Record<string, RenderNodeHost | undefined>;
@@ -562,7 +615,7 @@ export function attachImageThreatGlow(
         }
       }
     }
-    baseRender.apply(this, args);
+    baseRender.call(this, renderer, s, drawingContext, parentMatrix, renderStep, displayList, displayListIndex);
   };
   img.renderWebGL = renderWithGlow;
   const steps = img._renderSteps as unknown[] | undefined;

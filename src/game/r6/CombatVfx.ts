@@ -4,7 +4,7 @@ import type { RunState } from '../../domain/types';
 import { auraReaches, towerStats } from '../../domain/towers';
 import { CELL_PX, WORLD_H } from '../assets';
 import { isColorblind } from '../bridge';
-import { DEPTH, fieldPosition, toWorld, type LayerContext } from '../layers/shared';
+import { DEPTH, fieldPosition, fieldPositionInto, toWorld, type LayerContext } from '../layers/shared';
 import { R6_VFX3D_KEYS, R6_VFX_ATLAS_KEY } from './BattleAssets';
 import { r6BattlePalette, type R6BattlePalette } from './manifest';
 import { R6_MAP_SCALE, R6_MAP_SQUASH } from './mapProjection';
@@ -70,6 +70,9 @@ const DEFAULT_CELL = 128;
 const FOOT = CELL_PX * 0.14;
 /** 쓰러진 3D 몸이 땅에 닿는 때(쓰러짐 11프레임 중 약 7번째, 30fps). 착지 먼지를 이때 피운다. */
 const LANDING_MS = 230;
+const VFX3D_INDEX: Readonly<Record<Vfx3dEffect, number>> = Object.fromEntries(
+  VFX3D_ORDER.map((name, i) => [name, i]),
+) as Record<Vfx3dEffect, number>;
 
 // 4개 고정 Z-Band (유닛 계층 내부 BLEND_ADD 진입 0건, 블렌드 전환 최소화)
 const DEPTH_GROUND_NORMAL = DEPTH.overlay + 2.4;
@@ -358,6 +361,10 @@ export class R6CombatVfx {
   private readonly seenTowerIds = new Set<number>();
   private readonly seenShellIds = new Set<number>();
   private readonly tmpMuzzle = { x: 0, y: 0 };
+  private readonly tmpFrom = { x: 0, y: 0 };
+  private readonly tmpTo = { x: 0, y: 0 };
+  private lastTowerCount = -1;
+  private lastTowerSig = 0;
   private readonly polyPts: Point[] = Array.from({ length: 9 }, () => ({ x: 0, y: 0 }));
 
   private readonly particlePool: ParticleSlot[] = [];
@@ -473,7 +480,7 @@ export class R6CombatVfx {
     const idx = this.particleIdxPool.allocate(vfxParticleCap(bridge.controller.renderQuality.current, reduced));
     if (idx < 0) return false;
     const spec = VFX3D_EFFECTS[effect];
-    const order = VFX3D_ORDER.indexOf(effect);
+    const order = VFX3D_INDEX[effect];
     const frames = this.flipFrames[set]![order]!;
     const k = (size * this.cellK) / (set === 0 ? VFX3D_TEXEL.hi : VFX3D_TEXEL.lo);
     const grow = o.grow ?? 1;
@@ -551,11 +558,11 @@ export class R6CombatVfx {
         mx = this.tmpMuzzle.x;
         my = this.tmpMuzzle.y;
       } else {
-        const fp = fieldPosition(this.c, m.fromX, m.fromY);
+        const fp = fieldPositionInto(this.c, m.fromX, m.fromY, this.tmpFrom);
         mx = fp.x;
         my = fp.y - CELL_PX * 0.32 - liftOf(m.towerId);
       }
-      const to = fieldPosition(this.c, m.toX, m.toY);
+      const to = fieldPositionInto(this.c, m.toX, m.toY, this.tmpTo);
       // 포탄 궤적(sync의 포물선)의 출발 접선: 위로 솟는 방향으로 섬광을 튼다.
       const ang = Math.atan2(to.y - my - 4 * CELL_PX * 0.58, to.x - mx);
       const w = weaponStageScale(m.level);
@@ -1025,72 +1032,84 @@ export class R6CombatVfx {
       shapeBudget -= Math.max(1, Math.round((after - before) / 4));
     }
 
-    this.seenTowerIds.clear();
-    for (let i = 0; i < s.towers.length; i++) this.seenTowerIds.add(s.towers[i]!.id);
-    for (const id of this.railVolleys.keys()) if (!this.seenTowerIds.has(id)) this.railVolleys.delete(id);
-    for (const id of this.hangarLaunchAt.keys()) if (!this.seenTowerIds.has(id)) this.hangarLaunchAt.delete(id);
-
-    // 2. 곡사 포탄 궤적 리본 + 회전 shell_orb 스프라이트 + 착탄 예고 링 + 비행 연기
-    this.shellRadii.clear();
-    this.seenShellIds.clear();
-    for (let i = 0; i < s.projectiles.length; i++) {
-      const p = s.projectiles[i]!;
-      if (p.towerType !== 'mortar') continue;
-      this.shellRadii.set(p.id, p.splashRadius);
-      if (p.part && p.part !== 'shell') continue;
-      this.seenShellIds.add(p.id);
-
-      const f = Math.max(0, Math.min(1, (s.tick + alpha - p.firedTick) / Math.max(1, p.arrivalTick - p.firedTick)));
-      let fromX: number;
-      let fromY: number;
-      if (muzzleOf?.(p.towerId, this.tmpMuzzle, 0)) {
-        fromX = this.tmpMuzzle.x;
-        fromY = this.tmpMuzzle.y;
-      } else {
-        const fp = fieldPosition(this.c, p.fromX, p.fromY);
-        fromX = fp.x;
-        fromY = fp.y - CELL_PX * 0.32 - liftOf(p.towerId);
-      }
-      const to = fieldPosition(this.c, p.toX, p.toY);
-      const height = reduced ? 0 : CELL_PX * 0.58;
-      const headX = fromX + (to.x - fromX) * f;
-      const headY = fromY + (to.y - fromY) * f - 4 * height * f * (1 - f);
-      const prevF = Math.max(0, f - 0.12);
-      const tailX = fromX + (to.x - fromX) * prevF;
-      const tailY = fromY + (to.y - fromY) * prevF - 4 * height * prevF * (1 - prevF);
-
-      this.flight.lineStyle(2.2, pal.amber, 0.72).lineBetween(tailX, tailY, headX, headY)
-        .fillStyle(pal.gold, 0.95).fillCircle(headX, headY, 3.0);
-
-      // 착탄 예고 링
-      if (shapeBudget > 2) {
-        const targetR = toWorld(p.splashRadius);
-        this.ellipseCoords(this.ground, to.x, to.y, targetR, pal.amber, 0.34, 1.2);
-      }
-
-      if (this.atlasReady) {
-        let img = this.shellSprites.get(p.id);
-        if (!img) {
-          img = scene.add.image(headX, headY, R6_VFX_ATLAS_KEY, 'shell_orb')
-            .setDepth(DEPTH.projectiles + 1)
-            .setBlendMode(BLEND_NORMAL)
-            .setTint(pal.amber)
-            .setScale(0.24);
-          this.shellSprites.set(p.id, img);
-        }
-        img.setPosition(headX, headY).setRotation(Math.atan2(headY - tailY, headX - tailX));
-        const lastSmoke = this.shellSmokeAt.get(p.id) ?? -Infinity;
-        if (!reduced && quality <= 1 && now - lastSmoke >= 72) {
-          this.shellSmokeAt.set(p.id, now);
-          this.spawnParticle('smoke_soft', headX, headY, pal.silver, 0.10, 0.24, 190, 0, -10, 0, 0, 0.6, false);
-        }
+    if (this.railVolleys.size > 0 || this.hangarLaunchAt.size > 0) {
+      let tSig = 0;
+      for (let i = 0; i < s.towers.length; i++) tSig = (tSig * 31 + s.towers[i]!.id) | 0;
+      if (s.towers.length !== this.lastTowerCount || tSig !== this.lastTowerSig) {
+        this.lastTowerCount = s.towers.length;
+        this.lastTowerSig = tSig;
+        this.seenTowerIds.clear();
+        for (let i = 0; i < s.towers.length; i++) this.seenTowerIds.add(s.towers[i]!.id);
+        for (const id of this.railVolleys.keys()) if (!this.seenTowerIds.has(id)) this.railVolleys.delete(id);
+        for (const id of this.hangarLaunchAt.keys()) if (!this.seenTowerIds.has(id)) this.hangarLaunchAt.delete(id);
       }
     }
-    for (const [id, img] of this.shellSprites) {
-      if (!this.seenShellIds.has(id)) {
-        img.destroy();
-        this.shellSprites.delete(id);
-        this.shellSmokeAt.delete(id);
+
+    // 2. 곡사 포탄 궤적 리본 + 회전 shell_orb 스프라이트 + 착탄 예고 링 + 비행 연기
+    if (s.projectiles.length > 0 || this.shellRadii.size > 0 || this.shellSprites.size > 0) {
+      this.shellRadii.clear();
+      this.seenShellIds.clear();
+      for (let i = 0; i < s.projectiles.length; i++) {
+        const p = s.projectiles[i]!;
+        if (p.towerType !== 'mortar') continue;
+        this.shellRadii.set(p.id, p.splashRadius);
+        if (p.part && p.part !== 'shell') continue;
+        this.seenShellIds.add(p.id);
+
+        const f = Math.max(0, Math.min(1, (s.tick + alpha - p.firedTick) / Math.max(1, p.arrivalTick - p.firedTick)));
+        let fromX: number;
+        let fromY: number;
+        if (muzzleOf?.(p.towerId, this.tmpMuzzle, 0)) {
+          fromX = this.tmpMuzzle.x;
+          fromY = this.tmpMuzzle.y;
+        } else {
+          const fp = fieldPositionInto(this.c, p.fromX, p.fromY, this.tmpFrom);
+          fromX = fp.x;
+          fromY = fp.y - CELL_PX * 0.32 - liftOf(p.towerId);
+        }
+        const to = fieldPositionInto(this.c, p.toX, p.toY, this.tmpTo);
+        const height = reduced ? 0 : CELL_PX * 0.58;
+        const headX = fromX + (to.x - fromX) * f;
+        const headY = fromY + (to.y - fromY) * f - 4 * height * f * (1 - f);
+        const prevF = Math.max(0, f - 0.12);
+        const tailX = fromX + (to.x - fromX) * prevF;
+        const tailY = fromY + (to.y - fromY) * prevF - 4 * height * prevF * (1 - prevF);
+
+        this.flight.lineStyle(2.2, pal.amber, 0.72).lineBetween(tailX, tailY, headX, headY)
+          .fillStyle(pal.gold, 0.95).fillCircle(headX, headY, 3.0);
+
+        // 착탄 예고 링
+        if (shapeBudget > 2) {
+          const targetR = toWorld(p.splashRadius);
+          this.ellipseCoords(this.ground, to.x, to.y, targetR, pal.amber, 0.34, 1.2);
+        }
+
+        if (this.atlasReady) {
+          let img = this.shellSprites.get(p.id);
+          if (!img) {
+            img = scene.add.image(headX, headY, R6_VFX_ATLAS_KEY, 'shell_orb')
+              .setDepth(DEPTH.projectiles + 1)
+              .setBlendMode(BLEND_NORMAL)
+              .setTint(pal.amber)
+              .setScale(0.24);
+            this.shellSprites.set(p.id, img);
+          }
+          img.setPosition(headX, headY).setRotation(Math.atan2(headY - tailY, headX - tailX));
+          const lastSmoke = this.shellSmokeAt.get(p.id) ?? -Infinity;
+          if (!reduced && quality <= 1 && now - lastSmoke >= 72) {
+            this.shellSmokeAt.set(p.id, now);
+            this.spawnParticle('smoke_soft', headX, headY, pal.silver, 0.10, 0.24, 190, 0, -10, 0, 0, 0.6, false);
+          }
+        }
+      }
+      if (this.shellSprites.size > 0) {
+        for (const [id, img] of this.shellSprites) {
+          if (!this.seenShellIds.has(id)) {
+            img.destroy();
+            this.shellSprites.delete(id);
+            this.shellSmokeAt.delete(id);
+          }
+        }
       }
     }
 

@@ -105,15 +105,57 @@ export function monster3dOnceFrame(elapsedMs: number, frames: number, fps: numbe
   return hold ? frames - 1 : null;
 }
 
+const NO_SQUASH: Readonly<{ sx: number; sy: number }> = Object.freeze({ sx: 1, sy: 1 });
+
 /** 피격 찌그러짐: 맞는 순간 납작(가로 +7%, 세로 -9%)했다가 160ms 안에 살짝 넘쳐 돌아온다. */
-export function monster3dHitSquash(elapsedMs: number): { sx: number; sy: number } {
-  if (elapsedMs < 0 || elapsedMs >= 160) return { sx: 1, sy: 1 };
+export function monster3dHitSquash(elapsedMs: number, out?: { sx: number; sy: number }): { sx: number; sy: number } {
+  if (elapsedMs < 0 || elapsedMs >= 160) {
+    if (out) {
+      out.sx = 1;
+      out.sy = 1;
+      return out;
+    }
+    return NO_SQUASH as { sx: number; sy: number };
+  }
   const t = elapsedMs / 160;
   const k = Math.cos(t * Math.PI * 1.5) * (1 - t);
-  return { sx: 1 + 0.07 * k, sy: 1 - 0.09 * k };
+  const sx = 1 + 0.07 * k;
+  const sy = 1 - 0.09 * k;
+  if (out) {
+    out.sx = sx;
+    out.sy = sy;
+    return out;
+  }
+  return { sx, sy };
 }
 
+const FRAME_CACHE_MAX = 32;
+const FRAME_NAME_TABLE: Record<'walk' | 'hit' | 'fall', Record<Monster3dDir, readonly string[]>> = {
+  walk: {
+    e: Array.from({ length: FRAME_CACHE_MAX }, (_, i) => `walk.e.${i}`),
+    s: Array.from({ length: FRAME_CACHE_MAX }, (_, i) => `walk.s.${i}`),
+    w: Array.from({ length: FRAME_CACHE_MAX }, (_, i) => `walk.w.${i}`),
+    n: Array.from({ length: FRAME_CACHE_MAX }, (_, i) => `walk.n.${i}`),
+  },
+  hit: {
+    e: Array.from({ length: FRAME_CACHE_MAX }, (_, i) => `hit.e.${i}`),
+    s: Array.from({ length: FRAME_CACHE_MAX }, (_, i) => `hit.s.${i}`),
+    w: Array.from({ length: FRAME_CACHE_MAX }, (_, i) => `hit.w.${i}`),
+    n: Array.from({ length: FRAME_CACHE_MAX }, (_, i) => `hit.n.${i}`),
+  },
+  fall: {
+    e: Array.from({ length: FRAME_CACHE_MAX }, (_, i) => `fall.e.${i}`),
+    s: Array.from({ length: FRAME_CACHE_MAX }, (_, i) => `fall.s.${i}`),
+    w: Array.from({ length: FRAME_CACHE_MAX }, (_, i) => `fall.w.${i}`),
+    n: Array.from({ length: FRAME_CACHE_MAX }, (_, i) => `fall.n.${i}`),
+  },
+};
+
 export function monster3dFrameName(anim: 'walk' | 'hit' | 'fall', dir: Monster3dDir, frame: number): string {
+  if (frame >= 0 && frame < FRAME_CACHE_MAX) {
+    const cached = FRAME_NAME_TABLE[anim][dir][frame];
+    if (cached !== undefined) return cached;
+  }
   return `${anim}.${dir}.${frame}`;
 }
 

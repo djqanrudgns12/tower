@@ -20,7 +20,7 @@ import {
   type TerrainTier,
 } from '../r6/BattleAssets';
 import { biomeForGrade, mapPhase, resolveRunGrade, type MapBiome } from '../r6/mapPhase';
-import { projectField, R6_MAP_SQUASH, r6Overview, r6Pad } from '../r6/mapProjection';
+import { projectField, projectFieldInto, R6_MAP_SQUASH, r6Overview, r6Pad } from '../r6/mapProjection';
 import { isColorblind } from '../bridge';
 import { PadBeacons } from '../r6/PadBeacons';
 import { R6_COLORS, r6BattlePalette } from '../r6/manifest';
@@ -99,6 +99,11 @@ export class GroundLayer {
   private r6Slots: Array<{ id: string; x: number; y: number; samples: readonly PadSamplePoint[]; bounds: PadBounds }> = [];
   private r6OutlinesActive = false;
   private readonly occupiedSlots = new Set<string>();
+  private readonly focusSlots = new Set<string | null | undefined>();
+  private readonly padBeaconOpts: {
+    placing: boolean; reducedMotion: boolean; highContrast: boolean; colorblind: boolean; quality: number; biome: MapBiome;
+  } = { placing: false, reducedMotion: false, highContrast: false, colorblind: false, quality: 0, biome: 'meadow' };
+  private readonly tmpProj = { x: 0, y: 0 };
   private occupiedCount = -1;
   private occupiedSig = 0;
   private padOutlineAccumMs = 999;
@@ -327,20 +332,28 @@ export class GroundLayer {
         if (id) this.pads.get(id)?.setFrame(1);
         this.activePad = id;
       }
-      this.padBeacons?.sync(s, this.c.scene.time.now, {
-        placing: isPlacing(s.phase, bridge.selection, Boolean(bridge.drag)),
-        reducedMotion: bridge.reducedMotion,
-        highContrast: Boolean((bridge as { highContrastMap?: boolean }).highContrastMap),
-        colorblind: isColorblind(bridge),
-        quality: bridge.controller.renderQuality.current,
-        biome: this.r6Biome,
-      });
+      if (this.padBeacons) {
+        const opts = this.padBeaconOpts;
+        opts.placing = isPlacing(s.phase, bridge.selection, Boolean(bridge.drag));
+        opts.reducedMotion = bridge.reducedMotion;
+        opts.highContrast = Boolean((bridge as { highContrastMap?: boolean }).highContrastMap);
+        opts.colorblind = isColorblind(bridge);
+        opts.quality = bridge.controller.renderQuality.current;
+        opts.biome = this.r6Biome;
+        this.padBeacons.sync(s, this.c.scene.time.now, opts);
+      }
       this.syncR6PadOutlines(s, enemies, deltaMs);
       return;
     }
     const placing = isPlacing(s.phase, bridge.selection, Boolean(bridge.drag));
-    const occupied = new Set(s.towers.map(t => t.slotId));
-    const focus = new Set([selectedCell(bridge)?.id, bridge.keyboardSlotId, bridge.drag?.slotId]);
+    const occupied = this.occupiedSlots;
+    occupied.clear();
+    for (let i = 0; i < s.towers.length; i++) occupied.add(s.towers[i]!.slotId);
+    const focus = this.focusSlots;
+    focus.clear();
+    focus.add(selectedCell(bridge)?.id);
+    focus.add(bridge.keyboardSlotId);
+    focus.add(bridge.drag?.slotId);
     const highContrast = Boolean((bridge as { highContrastMap?: boolean }).highContrastMap);
     const step = bridge.reducedMotion || bridge.controller.renderQuality.current >= 2 ? 1 : Math.min(1, deltaMs / PAD_FADE_MS);
     for (const [slotId, img] of this.pads) {
@@ -512,7 +525,7 @@ export class GroundLayer {
         this.pathPreviewGfx.lineStyle(4, palette.teal, 0.36).beginPath();
         for (let i = 0; i < n; i++) {
           const [cx, cy] = this.mapPathCells[i]!;
-          const p = projectField((cx + 0.5) * CELL_PX, (cy + 0.5) * CELL_PX);
+          const p = projectFieldInto((cx + 0.5) * CELL_PX, (cy + 0.5) * CELL_PX, this.tmpProj);
           if (i === 0) this.pathPreviewGfx.moveTo(p.x, p.y);
           else this.pathPreviewGfx.lineTo(p.x, p.y);
         }
@@ -520,7 +533,7 @@ export class GroundLayer {
         const head = reduced ? -1 : ((tSecPreview * 10) % n);
         for (let i = 0; i < n; i += 2) {
           const [cx, cy] = this.mapPathCells[i]!;
-          const p = projectField((cx + 0.5) * CELL_PX, (cy + 0.5) * CELL_PX);
+          const p = projectFieldInto((cx + 0.5) * CELL_PX, (cy + 0.5) * CELL_PX, this.tmpProj);
           const dist = head < 0 ? 99 : Math.min(Math.abs(i - head), n - Math.abs(i - head));
           const highlight = dist < 4 ? 1 - dist / 4 : 0;
           const color = highlight > 0.35 ? palette.amber : palette.teal;

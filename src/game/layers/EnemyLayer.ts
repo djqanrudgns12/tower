@@ -17,6 +17,7 @@ import {
   r6HitFlashSpec,
   r6MaxFallingSkeletons,
   r6TurnStep,
+  type TurnStepResult,
   r6VisualFlyerLiftCells,
   r6WalkTimeScale,
 } from '../r6/enemyDisplay';
@@ -42,7 +43,51 @@ import { acceptsHit, enemyPose, HIT_MS } from '../animation/pose';
 import { PALETTE } from '../art';
 import { ASSETS, CELL_PX, enemyArt, type EnemyArt } from '../assets';
 import { bossStatus, flyerLift, introFrame, wardDotOffsets, type BossStatus, type SpawnIntro } from './cues';
-import { DEPTH, fieldPosition, r6UnitDepth, toWorld, type LayerContext } from './shared';
+import { DEPTH, fieldPositionInto, r6UnitDepth, toWorld, type LayerContext } from './shared';
+
+const SPECIES_SET: ReadonlySet<string> = new Set<string>(SPECIES);
+const NO_SQUASH = { sx: 1, sy: 1 };
+
+interface HpQueueItem {
+  enemy: Enemy | null;
+  x: number;
+  y: number;
+  foot: number;
+  bx: number;
+  by: number;
+  metrics: HpBarMetrics;
+  trailRatio: number;
+  portalFade: number;
+  barAlpha: number;
+  showBar: boolean;
+  r6Boss: boolean;
+  badges: EnemyStatusBadges;
+  priority: number;
+}
+
+function createHpQueueItem(): HpQueueItem {
+  return {
+    enemy: null,
+    x: 0,
+    y: 0,
+    foot: 0,
+    bx: 0,
+    by: 0,
+    metrics: { width: 0, height: 0, border: 1, ticks: [] },
+    trailRatio: 0,
+    portalFade: 1,
+    barAlpha: 1,
+    showBar: false,
+    r6Boss: false,
+    badges: { rightSlots: [], stunned: false, grounded: false },
+    priority: 0,
+  };
+}
+
+function hasEnemyId(enemies: readonly Enemy[], id: number): boolean {
+  for (let i = 0; i < enemies.length; i++) if (enemies[i]!.id === id) return true;
+  return false;
+}
 
 interface EnemyView {
   sprite: Phaser.GameObjects.Image | null; spine: EnemySpine | null; spineRevision: number; badge: Phaser.GameObjects.Image | null;
@@ -67,6 +112,8 @@ interface EnemyView {
   x: number; y: number; lift: number;
   /** 현재 프레임 화면 바운딩 박스(월드 px). 빈 설치 칸 가림 판정에 쓴다. */
   bounds: EnemyFootprint | null;
+  /** bounds 재사용 객체(매 프레임 할당 방지). */
+  boundsBox: { footY: number; left: number; top: number; right: number; bottom: number };
   /** 분열·호위 등장 연출(시작 시각 ms). */
   intro: (SpawnIntro & { start: number }) | null;
 }
@@ -100,6 +147,7 @@ interface FallingModel {
   /** 땅 위치(월드 px)와 죽을 때 떠 있던 높이: 비행 개체는 쓰러지며 땅까지 떨어진다. */
   groundY: number;
   lift: number;
+  lastFrame: number;
 }
 
 /** 쓰러진 3D 몬스터를 다 눕힌 뒤 머무는 시간과 사라지는 시간(ms). */
@@ -317,6 +365,17 @@ export class EnemyLayer {
   private readonly ringPool: Phaser.GameObjects.Image[] = [];
   /** 매 프레임 재사용하는 빛 계산 결과(할당 없음). */
   private readonly glowScratch: ThreatGlow = { alpha: 0, color: 0 };
+  private readonly glowInput = {
+    timeMs: 0, seed: 0, progressRatio: 0, boss: false, elite: false,
+    reducedMotion: false, colorblind: false, hitFlash: false, hidden: false, sinceSpawnMs: 0,
+  };
+  private readonly seenIds = new Set<number>();
+  private readonly hpQueuePool: HpQueueItem[] = [];
+  private readonly tmpPoint = { x: 0, y: 0 };
+  private readonly tmpAhead = { x: 0, y: 0 };
+  private readonly tmpAux = { x: 0, y: 0 };
+  private readonly tmpTurn: TurnStepResult = { facing: 1, displayFacing: 1, turnStartMs: -1, scaleXFactor: 1 };
+  private readonly tmpSquash = { sx: 1, sy: 1 };
   private readonly hookStates = new WeakMap<SpineGameObject, SpineHookState>();
   private readonly enteredBossIds = new Set<number>();
   private lastTick = -1;
@@ -471,7 +530,7 @@ export class EnemyLayer {
       this.releaseRing(v);
       this.enteredBossIds.delete(enemyId);
       this.enemies.delete(enemyId);
-      this.fallingModels.push({ sprite, species, meta, dir: fallDir, elapsedMs: 0, baseAlpha: sprite.alpha, groundY: sprite.y + v.lift, lift: v.lift });
+      this.fallingModels.push({ sprite, species, meta, dir: fallDir, elapsedMs: 0, baseAlpha: sprite.alpha, groundY: sprite.y + v.lift, lift: v.lift, lastFrame: 0 });
       return;
     }
     const spine = v?.spine;
@@ -564,23 +623,9 @@ export class EnemyLayer {
     const colorblind = isColorblind(bridge);
     const biome = biomeForGrade(resolveRunGrade({ ctx: bridge.controller.ctx, state: s }));
     const cssPerWorld = Math.max(0.01, (scene.cameras?.main?.zoom ?? 1) * (scene.scale?.zoom ?? 1));
-    const hpQueue: Array<{
-      enemy: Enemy;
-      x: number;
-      y: number;
-      foot: number;
-      bx: number;
-      by: number;
-      metrics: HpBarMetrics;
-      trailRatio: number;
-      portalFade: number;
-      barAlpha: number;
-      showBar: boolean;
-      r6Boss: boolean;
-      badges: EnemyStatusBadges;
-      priority: number;
-    }> = [];
-    const seen = new Set<number>();
+    let hpQueueLen = 0;
+    const seen = this.seenIds;
+    seen.clear();
     this.footprints.length = 0;
     this.hpBars.clear();
     this.ground.clear();
@@ -635,7 +680,7 @@ export class EnemyLayer {
           emaSpeedPx: 0, hasScreenPos: false,
           knockUntil: 0, knockDirX: -1, knockDirY: 0,
           prevHp: e.hp, trailHp: e.hp, trailUntilMs: 0,
-          x: 0, y: 0, lift: initLift, bounds: null, intro: intro ? { ...intro, start: time } : null };
+          x: 0, y: 0, lift: initLift, bounds: null, boundsBox: { footY: 0, left: 0, top: 0, right: 0, bottom: 0 }, intro: intro ? { ...intro, start: time } : null };
         this.enemies.set(e.id, v);
       }
       if (!v.m3d && this.assets && v.spineRevision !== this.assets.revision && (!v.spine || this.assets.hasModel3d(e))) {
@@ -646,9 +691,9 @@ export class EnemyLayer {
       const progress = v.prev + (v.cur - v.prev) * alpha;
       const p = positionAt(path, progress);
       const ahead = positionAt(path, Math.min(path.length, progress + 200));
-      const point = fieldPosition(this.c, p.x, p.y);
-      const aheadPt = fieldPosition(this.c, ahead.x, ahead.y);
-      const turn = r6TurnStep(aheadPt.x - point.x, v.facing, v.displayFacing, v.turnStartMs, time, reduced);
+      const point = fieldPositionInto(this.c, p.x, p.y, this.tmpPoint);
+      const aheadPt = fieldPositionInto(this.c, ahead.x, ahead.y, this.tmpAhead);
+      const turn = r6TurnStep(aheadPt.x - point.x, v.facing, v.displayFacing, v.turnStartMs, time, reduced, this.tmpTurn);
       v.facing = turn.facing;
       v.displayFacing = turn.displayFacing;
       v.turnStartMs = turn.turnStartMs;
@@ -701,7 +746,7 @@ export class EnemyLayer {
       // 땅굴 속이면 흐리게(표적이 안 되는 동안). 엔진 판정과 같은 함수를 쓴다.
       const under = e.trait === 'burrow' && burrowed(balance, path, e);
       if (intro && v.intro) {
-        if (v.intro.from) { const { x: fx, y: fy } = fieldPosition(this.c, v.intro.from.x, v.intro.from.y); x = fx + (x - fx) * intro.t; y = fy + (y - fy) * intro.t; }
+        if (v.intro.from) { const fromPt = fieldPositionInto(this.c, v.intro.from.x, v.intro.from.y, this.tmpAux); x = fromPt.x + (x - fromPt.x) * intro.t; y = fromPt.y + (y - fromPt.y) * intro.t; }
         x += intro.sway * CELL_PX;
         hop = intro.lift * CELL_PX;
         scaleK = intro.scale;
@@ -769,13 +814,21 @@ export class EnemyLayer {
         this.groundShadow(x, y + foot, art.displayCells * scaleK, e.kind === 'boss');
       }
       // 진격 빛: 몸을 그리는 같은 프레임의 같은 위치(x, y)에서 한 번 계산해 테두리·발밑 고리가 함께 쓴다.
-      const glow = this.c.projected && this.assets
-        ? threatGlow({
-          timeMs: time, seed: v.phase, progressRatio: progress / Math.max(1, path.length),
-          boss: e.kind === 'boss', elite: e.elite !== null, reducedMotion: reduced, colorblind,
-          hitFlash: time < v.flashUntil, hidden: under, sinceSpawnMs: time - v.bornAt,
-        }, this.glowScratch)
-        : null;
+      let glow: ThreatGlow | null = null;
+      if (this.c.projected && this.assets) {
+        const gi = this.glowInput;
+        gi.timeMs = time;
+        gi.seed = v.phase;
+        gi.progressRatio = progress / Math.max(1, path.length);
+        gi.boss = e.kind === 'boss';
+        gi.elite = e.elite !== null;
+        gi.reducedMotion = reduced;
+        gi.colorblind = colorblind;
+        gi.hitFlash = time < v.flashUntil;
+        gi.hidden = under;
+        gi.sinceSpawnMs = time - v.bornAt;
+        glow = threatGlow(gi, this.glowScratch);
+      }
       if (glow && glow.alpha > 0.004 && quality < 2) {
         if (!v.ring) v.ring = this.acquireRing();
         if (v.ring) {
@@ -805,7 +858,7 @@ export class EnemyLayer {
         }
         const originY = y + foot - v.lift - hop;
         const base = (m.scale / m.texelPerWorld) * scaleK;
-        const squash = reduced ? { sx: 1, sy: 1 } : monster3dHitSquash(sinceHit);
+        const squash = reduced ? NO_SQUASH : monster3dHitSquash(sinceHit, this.tmpSquash);
         const widthFactor = portalFade < 1 ? 0.55 + 0.45 * portalFade : 1;
         m.baseScale = base;
         m.sprite.setPosition(x, originY).setDepth(depth)
@@ -823,8 +876,10 @@ export class EnemyLayer {
         const h = m.meta.bodyHeight * m.scale * scaleK;
         const hw = m.meta.bodyHalfWidth * m.scale * scaleK;
         m.headTop = originY - h;
-        v.bounds = { footY: y, left: x - hw, top: originY - h, right: x + hw, bottom: originY };
-        this.footprints.push(v.bounds);
+        const bb = v.boundsBox;
+        bb.footY = y; bb.left = x - hw; bb.top = originY - h; bb.right = x + hw; bb.bottom = originY;
+        v.bounds = bb;
+        this.footprints.push(bb);
       } else if (v.spine) {
         const { object, scale, stridePx, bounds, hook } = v.spine;
         hook.flashUntil = v.flashUntil;
@@ -843,14 +898,10 @@ export class EnemyLayer {
           .setScale(turn.scaleXFactor * widthFactor * sAbs, sAbs * burrowSquash * breathe).setAlpha(alphaK);
         const topPx = originY - bounds.top * sAbs;
         const leftPx = v.facing > 0 ? x + bounds.left * sAbs : x - (bounds.left + bounds.width) * sAbs;
-        v.bounds = {
-          footY: y,
-          left: leftPx,
-          top: topPx,
-          right: leftPx + bounds.width * sAbs,
-          bottom: topPx + bounds.height * sAbs,
-        };
-        this.footprints.push(v.bounds);
+        const bb = v.boundsBox;
+        bb.footY = y; bb.left = leftPx; bb.top = topPx; bb.right = leftPx + bounds.width * sAbs; bb.bottom = topPx + bounds.height * sAbs;
+        v.bounds = bb;
+        this.footprints.push(bb);
         object.animationState.timeScale = reduced || s.pause.length ? 0 : 1;
         const walk = object.animationState.getTrack(0);
         if (walk) {
@@ -880,8 +931,10 @@ export class EnemyLayer {
           .setDisplaySize(size, sprH).setAlpha(alphaK);
         const leftPx = x - art.originX * size;
         const topPx = sprY - art.originY * sprH;
-        v.bounds = { footY: y, left: leftPx, top: topPx, right: leftPx + size, bottom: topPx + sprH };
-        this.footprints.push(v.bounds);
+        const bb = v.boundsBox;
+        bb.footY = y; bb.left = leftPx; bb.top = topPx; bb.right = leftPx + size; bb.bottom = topPx + sprH;
+        v.bounds = bb;
+        this.footprints.push(bb);
         if (!this.assets) this.tint(v, e, time, hitArt);
       }
       if (e.hp < v.prevHp) {
@@ -901,7 +954,12 @@ export class EnemyLayer {
       const top = y - v.lift - hop;
       const boss = e.kind === 'boss';
       const r6Boss = Boolean(this.assets && boss);
-      const metrics = hpBarMetrics(cssPerWorld, boss, e.elite !== null);
+      let qItem = this.hpQueuePool[hpQueueLen];
+      if (!qItem) {
+        qItem = createHpQueueItem();
+        this.hpQueuePool.push(qItem);
+      }
+      const metrics = hpBarMetrics(cssPerWorld, boss, e.elite !== null, qItem.metrics);
       const bx = x - metrics.width / 2;
       const bossBarY = v.m3d ? v.m3d.headTop - metrics.height - 9 : top + foot - (v.spine?.headOffset ?? CELL_PX * .78) - 9;
       const by = r6Boss ? Math.max(scene.cameras.main.worldView.y + 4, bossBarY)
@@ -913,29 +971,36 @@ export class EnemyLayer {
       if (v.trait) v.trait.setPosition(bx - TRAIT_BADGE_PX / 2 - 2, by + metrics.height / 2).setDepth(DEPTH.ui).setAlpha(alphaK);
       const status = bossStatus(balance, e, s.tick);
       if (status) this.bossMarks(status, x, y, progress, time, moving, palette);
-      const badges = collectStatusBadges(e, s.tick);
+      const badges = collectStatusBadges(e, s.tick, qItem.badges);
       const showBar = e.hp < e.maxHp || r6Boss;
       if (showBar || badges.rightSlots.length > 0 || badges.stunned || badges.grounded) {
-        hpQueue.push({
-          enemy: e,
-          x,
-          y,
-          foot,
-          bx,
-          by,
-          metrics,
-          trailRatio: v.trailHp > e.hp ? Math.min(1, v.trailHp / Math.max(1, e.maxHp)) : 0,
-          portalFade,
-          barAlpha,
-          showBar,
-          r6Boss,
-          badges,
-          priority: hpBarDrawPriority(e),
-        });
+        qItem.enemy = e;
+        qItem.x = x;
+        qItem.y = y;
+        qItem.foot = foot;
+        qItem.bx = bx;
+        qItem.by = by;
+        qItem.trailRatio = v.trailHp > e.hp ? Math.min(1, v.trailHp / Math.max(1, e.maxHp)) : 0;
+        qItem.portalFade = portalFade;
+        qItem.barAlpha = barAlpha;
+        qItem.showBar = showBar;
+        qItem.r6Boss = r6Boss;
+        qItem.priority = hpBarDrawPriority(e);
+        hpQueueLen++;
       }
     }
-    hpQueue.sort((a, b) => a.priority - b.priority);
-    for (const item of hpQueue) this.drawHpAndBadges(item, palette);
+    // 소규모(보통 1~25) 안정 삽입 정렬로 배열·클로저 할당 없이 우선순위 정렬한다.
+    for (let i = 1; i < hpQueueLen; i++) {
+      const cur = this.hpQueuePool[i]!;
+      const curPrio = cur.priority;
+      let j = i - 1;
+      while (j >= 0 && this.hpQueuePool[j]!.priority > curPrio) {
+        this.hpQueuePool[j + 1] = this.hpQueuePool[j]!;
+        j--;
+      }
+      this.hpQueuePool[j + 1] = cur;
+    }
+    for (let i = 0; i < hpQueueLen; i++) this.drawHpAndBadges(this.hpQueuePool[i]!, palette);
     for (const [id, v] of this.enemies) if (!seen.has(id)) {
       v.sprite?.destroy();
       v.m3d?.sprite.destroy();
@@ -948,29 +1013,15 @@ export class EnemyLayer {
       this.enemies.delete(id);
     }
     // 그려지기 전에 사라진 적(같은 틱 처치 등)의 예약은 버린다.
-    for (const id of this.pendingIntros.keys()) if (!s.enemies.some(e => e.id === id)) this.pendingIntros.delete(id);
+    if (this.pendingIntros.size > 0) {
+      for (const id of this.pendingIntros.keys()) if (!hasEnemyId(s.enemies, id)) this.pendingIntros.delete(id);
+    }
   }
 
   /** 혼전 우선순위에 맞춰 체력바(최소 CSS 3px/5px, 빈 트랙, 피격 잔상, 눈금)와 상태 도형을 그린다. */
-  private drawHpAndBadges(
-    item: {
-      enemy: Enemy;
-      x: number;
-      y: number;
-      foot: number;
-      bx: number;
-      by: number;
-      metrics: HpBarMetrics;
-      trailRatio: number;
-      portalFade: number;
-      barAlpha: number;
-      showBar: boolean;
-      r6Boss: boolean;
-      badges: EnemyStatusBadges;
-    },
-    palette: R6BattlePalette,
-  ) {
-    const { enemy: e, x, y, foot, bx, by, metrics, trailRatio, portalFade, barAlpha, showBar, r6Boss, badges } = item;
+  private drawHpAndBadges(item: HpQueueItem, palette: R6BattlePalette) {
+    const e = item.enemy!;
+    const { x, y, foot, bx, by, metrics, trailRatio, portalFade, barAlpha, showBar, r6Boss, badges } = item;
     const g = this.hpBars;
     const boss = e.kind === 'boss';
     if (showBar) {
@@ -996,9 +1047,10 @@ export class EnemyLayer {
     }
     const rightY = by + metrics.height / 2;
     const rightStartX = bx + metrics.width + 7;
-    badges.rightSlots.forEach((kind, idx) => {
-      this.drawStatusShape(g, kind, rightStartX + idx * 10, rightY, barAlpha, palette);
-    });
+    const rightSlots = badges.rightSlots;
+    for (let idx = 0; idx < rightSlots.length; idx++) {
+      this.drawStatusShape(g, rightSlots[idx]!, rightStartX + idx * 10, rightY, barAlpha, palette);
+    }
     if (badges.stunned) {
       const sx = x, sy = by - 6;
       g.fillStyle(palette.carbon, barAlpha).fillRect(sx - 4, sy - 1.5, 8, 3).fillRect(sx - 1.5, sy - 4, 3, 8);
@@ -1037,7 +1089,7 @@ export class EnemyLayer {
     if (!this.c.projected) return false;
     const model = this.assets?.enemyModel3d(enemy);
     if (!model) return false;
-    const species = (SPECIES.find(sp => sp === enemy.faction) ?? 'human') as Species;
+    const species = (SPECIES_SET.has(enemy.faction) ? enemy.faction : 'human') as Species;
     const { meta, scale } = model;
     const frame = monster3dFrameName('walk', 's', 0);
     const sprite = this.c.scene.add.image(0, 0, model.key, frame)
@@ -1064,7 +1116,10 @@ export class EnemyLayer {
       f.elapsedMs += delta;
       const playMs = (f.meta.frames.fall / f.meta.fps) * 1000;
       const frame = monster3dOnceFrame(f.elapsedMs, f.meta.frames.fall, f.meta.fps, true) ?? f.meta.frames.fall - 1;
-      f.sprite.setFrame(monster3dFrameName('fall', f.dir, frame));
+      if (frame !== f.lastFrame) {
+        f.lastFrame = frame;
+        f.sprite.setFrame(monster3dFrameName('fall', f.dir, frame));
+      }
       if (f.lift > 0) {
         // 중력처럼 점점 빨라지며 쓰러짐 동작 앞 60% 동안 땅에 닿는다.
         const drop = Math.min(1, (f.elapsedMs / (playMs * 0.6)) ** 2);
@@ -1084,7 +1139,7 @@ export class EnemyLayer {
     const art = this.assets?.enemyArt(enemy);
     if (!art) return;
     const { scene, bridge } = this.c;
-    const species = (SPECIES.find(sp => sp === enemy.faction) ?? 'human') as Species;
+    const species = (SPECIES_SET.has(enemy.faction) ? enemy.faction : 'human') as Species;
     let object: SpineGameObject | undefined;
     let fromPool = false;
     try {
@@ -1213,7 +1268,7 @@ export class EnemyLayer {
       for (let i = 0; i < 3; i++) {
         const back = positionAt(path, Math.max(0, progress - 520 - (i + drift) * 230));
         const r = CELL_PX * (0.17 - i * 0.025), a = (1 - i * 0.25) * (1 - 0.4 * drift);
-        const backPoint = fieldPosition(this.c, back.x, back.y);
+        const backPoint = fieldPositionInto(this.c, back.x, back.y, this.tmpAux);
         const bx = backPoint.x, by = backPoint.y + (this.c.projected ? 0 : FOOT) - r * 0.4;
         g.fillStyle(palette.carbon, 0.8 * a).fillEllipse(bx, by, r * 2 + 5, r * 1.3 + 5);
         g.fillStyle(palette.silver, a).fillEllipse(bx, by, r * 2, r * 1.3);
@@ -1251,7 +1306,10 @@ export class EnemyLayer {
   private tint(v: EnemyView, e: Enemy, time: number, hitArt: boolean) {
     if (time < v.flashUntil && !hitArt) { v.sprite!.setTint(FLASH_TINT).setTintMode(Phaser.TintModes.ADD); return; }
     v.sprite!.setTintMode(Phaser.TintModes.MULTIPLY);
-    if (e.slows.some(x => x.untilTick > this.c.bridge.controller.state.tick)) v.sprite!.setTint(0xb9e2ff);
+    const tick = this.c.bridge.controller.state.tick;
+    let slowed = false;
+    for (let i = 0; i < e.slows.length; i++) if (e.slows[i]!.untilTick > tick) { slowed = true; break; }
+    if (slowed) v.sprite!.setTint(0xb9e2ff);
     else v.sprite!.clearTint();
   }
 }

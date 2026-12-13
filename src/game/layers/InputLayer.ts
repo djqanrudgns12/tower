@@ -15,8 +15,17 @@ import { DEPTH, toWorld, type LayerContext } from './shared';
 /** 지금 고른 설치 자리(빈 자리 또는 고른 타워의 자리). */
 export function selectedCell(bridge: FieldBridge) {
   const sel = bridge.selection;
-  const slotId = sel.slotId ?? bridge.controller.state.towers.find(t => t.id === sel.towerId)?.slotId ?? null;
-  return slotId ? bridge.controller.ctx.map.slots.find(s => s.id === slotId) ?? null : null;
+  let slotId = sel.slotId;
+  if (!slotId && sel.towerId !== null) {
+    const towers = bridge.controller.state.towers;
+    for (let i = 0; i < towers.length; i++) {
+      if (towers[i]!.id === sel.towerId) { slotId = towers[i]!.slotId; break; }
+    }
+  }
+  if (!slotId) return null;
+  const slots = bridge.controller.ctx.map.slots;
+  for (let i = 0; i < slots.length; i++) if (slots[i]!.id === slotId) return slots[i]!;
+  return null;
 }
 
 /** 입력·선택 표시 층: 전장 탭을 설치 자리로 바꿔 화면에 알리고, 선택 칸·사거리 원·키보드 커서·고대비 윤곽을 그린다. */
@@ -24,7 +33,26 @@ export class InputLayer {
   private readonly c: LayerContext;
   private readonly overlay: Phaser.GameObjects.Graphics;
   private readonly r6: boolean;
-  private overlayKey = '';
+  private readonly slotById = new Map<string, ReturnType<typeof selectedCell>>();
+  private overlayInit = false;
+  private lastSlotId: string | null = null;
+  private lastTowerId: number | null = null;
+  private lastPreviewType: TowerId | null = null;
+  private lastPreviewBranch: 'A' | 'B' | null | undefined = null;
+  private lastTowerLevel = -1;
+  private lastTowerForm: string | undefined = undefined;
+  private lastPhase = '';
+  private lastTowerCount = -1;
+  private lastMagnify = false;
+  private lastKeyboardSlotId: string | null = null;
+  private lastHighContrast = false;
+  private lastColorblind = false;
+  private lastLightTheme = true;
+  private lastDragType: TowerId | undefined = undefined;
+  private lastDragSlotId: string | null | undefined = undefined;
+  private lastHoveredId: string | undefined = undefined;
+  private lastRelicsRef: readonly string[] | undefined = undefined;
+  private lastRelicsLen = -1;
   private down: { x: number; y: number } | null = null;
   private hovered: ReturnType<typeof selectedCell> = null;
   /** 미니맵 위 탭인지. 미니맵은 위치 안내용이라 탭을 무시한다(PRD §12.4). */
@@ -35,6 +63,7 @@ export class InputLayer {
     this.overMinimap = overMinimap;
     this.r6 = c.scene.textures.exists(R6_GROUND_KEY);
     this.overlay = c.scene.add.graphics().setDepth(DEPTH.overlay);
+    for (const slot of c.bridge.controller.ctx.map.slots) this.slotById.set(slot.id, slot);
   }
 
   /** 장면 입력에 연결한다. 오버레이 생성 뒤, 다른 층이 준비된 다음에 부른다. */
@@ -104,16 +133,72 @@ export class InputLayer {
   draw(s: RunState) {
     const { bridge } = this.c;
     const sel = bridge.selection;
-    const tower = sel.towerId !== null ? s.towers.find(t => t.id === sel.towerId) ?? null : null;
+    let tower: RunState['towers'][number] | null = null;
+    if (sel.towerId !== null) {
+      for (let i = 0; i < s.towers.length; i++) {
+        if (s.towers[i]!.id === sel.towerId) { tower = s.towers[i]!; break; }
+      }
+    }
     const highContrast = Boolean((bridge as { highContrastMap?: boolean }).highContrastMap);
     const colorblind = isColorblind(bridge);
-    const palette = r6BattlePalette(colorblind);
     const drag = bridge.drag;
-    const hovered = this.hovered && !drag && s.pause.length === 0 && (s.phase === 'BUILD' || s.phase === 'BATTLE')
-      && !s.towers.some(t => t.slotId === this.hovered?.id) ? this.hovered : null;
-    const key = `${sel.slotId}|${sel.towerId}|${sel.previewType}|${sel.previewBranch}|${tower?.level}|${tower?.form}|${s.phase}|${s.towers.length}|${bridge.magnify}|${bridge.keyboardSlotId}|${highContrast}|${colorblind}|${drag?.type}:${drag?.slotId}|${hovered?.id}|${(s.relics ?? []).join(',')}`;
-    if (key === this.overlayKey) return;
-    this.overlayKey = key;
+    let hovered: ReturnType<typeof selectedCell> = null;
+    if (this.hovered && !drag && s.pause.length === 0 && (s.phase === 'BUILD' || s.phase === 'BATTLE')) {
+      let occupied = false;
+      for (let i = 0; i < s.towers.length; i++) {
+        if (s.towers[i]!.slotId === this.hovered.id) { occupied = true; break; }
+      }
+      if (!occupied) hovered = this.hovered;
+    }
+    const towerLevel = tower ? tower.level : -1;
+    const towerForm = tower?.form;
+    const dragType = drag?.type;
+    const dragSlotId = drag?.slotId;
+    const hoveredId = hovered?.id;
+    const relics = s.relics;
+    const relicsLen = relics ? relics.length : 0;
+    if (
+      this.overlayInit
+      && this.lastSlotId === sel.slotId
+      && this.lastTowerId === sel.towerId
+      && this.lastPreviewType === sel.previewType
+      && this.lastPreviewBranch === sel.previewBranch
+      && this.lastTowerLevel === towerLevel
+      && this.lastTowerForm === towerForm
+      && this.lastPhase === s.phase
+      && this.lastTowerCount === s.towers.length
+      && this.lastMagnify === bridge.magnify
+      && this.lastKeyboardSlotId === bridge.keyboardSlotId
+      && this.lastHighContrast === highContrast
+      && this.lastColorblind === colorblind
+      && this.lastLightTheme === bridge.lightTheme
+      && this.lastDragType === dragType
+      && this.lastDragSlotId === dragSlotId
+      && this.lastHoveredId === hoveredId
+      && this.lastRelicsRef === relics
+      && this.lastRelicsLen === relicsLen
+    ) return;
+    this.overlayInit = true;
+    this.lastSlotId = sel.slotId;
+    this.lastTowerId = sel.towerId;
+    this.lastPreviewType = sel.previewType;
+    this.lastPreviewBranch = sel.previewBranch;
+    this.lastTowerLevel = towerLevel;
+    this.lastTowerForm = towerForm;
+    this.lastPhase = s.phase;
+    this.lastTowerCount = s.towers.length;
+    this.lastMagnify = bridge.magnify;
+    this.lastKeyboardSlotId = bridge.keyboardSlotId;
+    this.lastHighContrast = highContrast;
+    this.lastColorblind = colorblind;
+    this.lastLightTheme = bridge.lightTheme;
+    this.lastDragType = dragType;
+    this.lastDragSlotId = dragSlotId;
+    this.lastHoveredId = hoveredId;
+    this.lastRelicsRef = relics;
+    this.lastRelicsLen = relicsLen;
+
+    const palette = r6BattlePalette(colorblind);
     const g = this.overlay.clear();
     const map = bridge.controller.ctx.map;
     // 원정 보물(사거리·깃발 오라 범위)을 적용한 밸런스로 사거리 원을 그린다(엔진 판정과 같은 값).
@@ -153,9 +238,9 @@ export class InputLayer {
     if (!this.r6 && isPlacing(s.phase, sel, Boolean(drag))) {
       for (const slot of map.slots) if (!s.towers.some(t => t.slotId === slot.id)) g.lineStyle(3, 0xf5ebd4, 0.9).strokeRoundedRect(slot.x * CELL_PX + 5, slot.y * CELL_PX + 5, CELL_PX - 10, CELL_PX - 10, 8);
     }
-    const dragCell = drag?.slotId ? map.slots.find(slot => slot.id === drag.slotId) ?? null : null;
+    const dragCell = drag?.slotId ? this.slotById.get(drag.slotId) ?? null : null;
     const keyboardPreviewCell = bridge.keyboardSlotId && sel.previewType && !sel.slotId && !sel.towerId
-      ? map.slots.find(slot => slot.id === bridge.keyboardSlotId) ?? null
+      ? this.slotById.get(bridge.keyboardSlotId) ?? null
       : null;
     const cell = drag ? dragCell : (selectedCell(bridge) ?? keyboardPreviewCell);
     if (hovered && hovered.id !== cell?.id) this.strokePad(hovered, bridge.lightTheme ? 0xffffff : 0xd8fff9, 2.2);
@@ -194,7 +279,7 @@ export class InputLayer {
       }
     }
     // 키보드 커서: 선택(금색)과 구별되는 파란 이중 테두리. 포커스가 전장에 있을 때만 보인다.
-    const cursor = bridge.keyboardSlotId ? map.slots.find(slot => slot.id === bridge.keyboardSlotId) : null;
+    const cursor = bridge.keyboardSlotId ? this.slotById.get(bridge.keyboardSlotId) ?? null : null;
     if (cursor) {
       if (this.r6) this.strokePad(cursor, palette.teal, 2, 4);
       else {

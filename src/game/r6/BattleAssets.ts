@@ -184,10 +184,17 @@ function loadAsyncImage(url: string): Promise<HTMLImageElement> {
 }
 /** 타워 시트 해상도. 1=1x 프레임, 2=2x, 3=3x(픽셀만 배수, 피벗·좌표 계약은 1x 기준). */
 type SheetDensity = 1 | 2 | 3;
-const sheetKey = (id: string, density: SheetDensity | boolean = 1) => {
+const sheetKeyCache = new Map<string, readonly [string, string, string]>();
+const sheetKey = (id: string, density: SheetDensity | boolean = 1): string => {
+  let triple = sheetKeyCache.get(id);
+  if (!triple) {
+    triple = [`r6.sheet.${id}`, `r6.sheet.${id}.2x`, `r6.sheet.${id}.3x`] as const;
+    sheetKeyCache.set(id, triple);
+  }
   const d = density === true ? 2 : density === false ? 1 : density;
-  return `r6.sheet.${id}${d === 1 ? '' : `.${d}x`}`;
+  return triple[d - 1]!;
 };
+const SPECIES_SET = new Set<string>(SPECIES);
 const atlasKey = (id: string) => `r6.atlas.${id}`;
 const rigKey = (id: string) => `r6.rig.${id}`;
 export const HANGAR_FLIGHT = 'hangar-flight';
@@ -352,6 +359,16 @@ export class R6BattleAssets {
   private terrainDemand = 0;
   private currentBiome: MapBiome = 'meadow';
   private currentLight = true;
+  private cachedDensityCheckDemand = -1;
+  private cachedDensityCheckHigh = false;
+  private cachedDensityCheckHasMeta = false;
+  private cachedDensityCheckBiome: MapBiome = 'meadow';
+  private cachedDensityCheckLight = true;
+  private cachedDensityCheckSpec = '';
+  private cachedDensityCheckPadSpec = '';
+  private cachedDensityCheckGateSpec = '';
+  private cachedDensityChanged = false;
+  private lastLruSweepMs = -Infinity;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -476,13 +493,38 @@ export class R6BattleAssets {
 
   /** 화면 밀도 변화로 현재 적재된 지형·설치대·성문 단계와 요구 단계가 어긋났는지 반환한다. */
   terrainDensityChanged(): boolean {
-    if (!this.currentTerrainSpec || performance.now() < this.terrainRetryAt) return false;
+    if (!this.currentTerrainSpec) return false;
+    if (this.terrainRetryAt > 0 && performance.now() < this.terrainRetryAt) return false;
+    const high = this.useHighSheets();
+    const meta = this.mapMeta;
+    const hasMeta = meta !== null;
     const { currentBiome: biome, currentLight: light } = this;
-    const gateChanged = Boolean(this.mapMeta?.gates)
+    if (
+      this.cachedDensityCheckDemand === this.terrainDemand
+      && this.cachedDensityCheckHigh === high
+      && this.cachedDensityCheckHasMeta === hasMeta
+      && this.cachedDensityCheckBiome === biome
+      && this.cachedDensityCheckLight === light
+      && this.cachedDensityCheckSpec === this.currentTerrainSpec
+      && this.cachedDensityCheckPadSpec === this.currentPadSpec
+      && this.cachedDensityCheckGateSpec === this.currentGateSpec
+    ) {
+      return this.cachedDensityChanged;
+    }
+    this.cachedDensityCheckDemand = this.terrainDemand;
+    this.cachedDensityCheckHigh = high;
+    this.cachedDensityCheckHasMeta = hasMeta;
+    this.cachedDensityCheckBiome = biome;
+    this.cachedDensityCheckLight = light;
+    this.cachedDensityCheckSpec = this.currentTerrainSpec;
+    this.cachedDensityCheckPadSpec = this.currentPadSpec;
+    this.cachedDensityCheckGateSpec = this.currentGateSpec;
+    const gateChanged = Boolean(meta?.gates)
       && this.currentGateSpec !== gateSpecOf(light, this.gateTier(light));
-    return this.currentTerrainSpec !== terrainSpec(biome, light, this.terrainTier(biome, light))
-      || this.currentPadSpec !== padSpecOf(biome, light, this.padTier(biome, light), this.mapMeta?.biomePads)
+    this.cachedDensityChanged = this.currentTerrainSpec !== terrainSpec(biome, light, this.terrainTier(biome, light))
+      || this.currentPadSpec !== padSpecOf(biome, light, this.padTier(biome, light), meta?.biomePads)
       || gateChanged;
+    return this.cachedDensityChanged;
   }
 
   private gateTier(lightTheme: boolean): TerrainTier {
@@ -762,12 +804,21 @@ export class R6BattleAssets {
     const spec = this.manifest?.sheets[id];
     if (!spec) return undefined;
     const density = this.sheetDensity(id, spec);
-    const wanted = sheetKey(id, density);
+    const k1 = sheetKey(id, 1);
+    const k2 = sheetKey(id, 2);
+    const k3 = sheetKey(id, 3);
+    const wanted = density === 3 ? k3 : density === 2 ? k2 : k1;
     keep?.add(wanted);
     const { textures } = this.scene;
-    // 원하는 해상도가 오기 전에는 이미 있는 가장 가까운 해상도를 쓴다.
-    const order: SheetDensity[] = density === 3 ? [3, 2, 1] : density === 2 ? [2, 3, 1] : [1, 2, 3];
-    const ready = order.map(d => sheetKey(id, d)).find(key => textures.exists(key));
+    // 원하는 해상도가 오기 전에는 이미 있는 가장 가까운 해상도를 쓴다(배열·클로저 할당 없음).
+    let ready: string | undefined;
+    if (density === 3) {
+      ready = textures.exists(k3) ? k3 : textures.exists(k2) ? k2 : textures.exists(k1) ? k1 : undefined;
+    } else if (density === 2) {
+      ready = textures.exists(k2) ? k2 : textures.exists(k3) ? k3 : textures.exists(k1) ? k1 : undefined;
+    } else {
+      ready = textures.exists(k1) ? k1 : textures.exists(k2) ? k2 : textures.exists(k3) ? k3 : undefined;
+    }
     if (ready) keep?.add(ready);
     return ready;
   }
@@ -844,38 +895,43 @@ export class R6BattleAssets {
       added = true;
     }
 
-    // 1차: 만료된 미사용 시트(또는 nowMs === 0 즉시 회수 모드) 정리
-    let vram = this.estimatedTowerVramBytes();
-    for (const key of this.stagedTowerSheets) {
-      if (keys.has(key) || !textures.exists(key)) continue;
-      const last = this.sheetLastUsed.get(key) ?? 0;
-      const expired = nowMs <= 0 || stamp - last >= TOWER_LRU_GRACE_MS;
-      if (!expired && vram <= TOWER_VRAM_SOFT_CAP_BYTES) continue;
-      textures.remove(key);
-      this.stagedTowerSheets.delete(key);
-      this.sheetLastUsed.delete(key);
-      vram -= this.sheetVramBytes.get(key) ?? 0;
-      this.sheetVramBytes.delete(key);
-    }
-
-    // 2차: 소프트 캡(36 MiB) 초과 시 가장 오래전에 쓰인 미사용 시트 추가 회수
-    while (vram > TOWER_VRAM_SOFT_CAP_BYTES) {
-      let oldestKey: string | null = null;
-      let oldestTime = Infinity;
+    // 1차: 만료된 미사용 시트(또는 nowMs === 0 즉시 회수 모드) 정리.
+    // nowMs > 0 일반 프레임에서는 500ms 간격으로 LRU 만료를 검사해 정상 프레임 반복 비용을 줄인다.
+    const shouldSweep = nowMs <= 0 || added || stamp - this.lastLruSweepMs >= 500 || this.estimatedTowerVramBytes() > TOWER_VRAM_SOFT_CAP_BYTES;
+    if (shouldSweep && this.stagedTowerSheets.size > 0) {
+      if (nowMs > 0) this.lastLruSweepMs = stamp;
+      let vram = this.estimatedTowerVramBytes();
       for (const key of this.stagedTowerSheets) {
         if (keys.has(key) || !textures.exists(key)) continue;
         const last = this.sheetLastUsed.get(key) ?? 0;
-        if (last < oldestTime) {
-          oldestTime = last;
-          oldestKey = key;
-        }
+        const expired = nowMs <= 0 || stamp - last >= TOWER_LRU_GRACE_MS;
+        if (!expired && vram <= TOWER_VRAM_SOFT_CAP_BYTES) continue;
+        textures.remove(key);
+        this.stagedTowerSheets.delete(key);
+        this.sheetLastUsed.delete(key);
+        vram -= this.sheetVramBytes.get(key) ?? 0;
+        this.sheetVramBytes.delete(key);
       }
-      if (!oldestKey) break;
-      textures.remove(oldestKey);
-      this.stagedTowerSheets.delete(oldestKey);
-      this.sheetLastUsed.delete(oldestKey);
-      vram -= this.sheetVramBytes.get(oldestKey) ?? 0;
-      this.sheetVramBytes.delete(oldestKey);
+
+      // 2차: 소프트 캡(36 MiB) 초과 시 가장 오래전에 쓰인 미사용 시트 추가 회수
+      while (vram > TOWER_VRAM_SOFT_CAP_BYTES) {
+        let oldestKey: string | null = null;
+        let oldestTime = Infinity;
+        for (const key of this.stagedTowerSheets) {
+          if (keys.has(key) || !textures.exists(key)) continue;
+          const last = this.sheetLastUsed.get(key) ?? 0;
+          if (last < oldestTime) {
+            oldestTime = last;
+            oldestKey = key;
+          }
+        }
+        if (!oldestKey) break;
+        textures.remove(oldestKey);
+        this.stagedTowerSheets.delete(oldestKey);
+        this.sheetLastUsed.delete(oldestKey);
+        vram -= this.sheetVramBytes.get(oldestKey) ?? 0;
+        this.sheetVramBytes.delete(oldestKey);
+      }
     }
     if (added && !load.isLoading()) load.start();
   }
@@ -1143,7 +1199,7 @@ export class R6BattleAssets {
 
   enemyArt(enemy: Enemy) {
     const { manifest, scene } = this;
-    const species = SPECIES.find(id => id === enemy.faction);
+    const species = (SPECIES_SET.has(enemy.faction) ? enemy.faction : undefined) as Species | undefined;
     const pack = manifest && species && manifest.species[species];
     if (!manifest || !pack || !species) return null;
     const monsters = monsterPacks.get(species);

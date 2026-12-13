@@ -14,7 +14,9 @@ import { R6_MAP_SQUASH } from '../r6/mapProjection';
 import { R6TowerPlayback, type EnemyPosLookup } from '../r6/TowerPlayback';
 import { r6HangarDroneScale } from '../r6/towerScale';
 import { flyerLift, topFit, WIND_SPIN, windSpinStep } from './cues';
-import { DEPTH, fieldPosition, FIXED_WEAPON, toWorld, type LayerContext } from './shared';
+import { DEPTH, fieldPosition, fieldPositionInto, FIXED_WEAPON, toWorld, type LayerContext } from './shared';
+
+const DRONE_BURST_STARTS: readonly number[] = [0.22, 0.65];
 
 /**
  * `form`은 본체 그림이 맞춰진 형태, `lift`는 무기를 기본 높이보다 올리는 높이(월드 px, 형태에 따른 올림 + 장착점이 정한 올림), `mountX`는 장착점이 정한 가로 이동(월드 px).
@@ -37,6 +39,7 @@ interface DroneFlight {
   goal: { x: number; y: number };
   lastBurst: number;
   lastTrailAt: number;
+  lastFrame: number;
 }
 
 /** 알파 경계 상자를 잴 때 이보다 옅은 픽셀(가장자리 잔여 알파)은 무시한다. */
@@ -55,7 +58,10 @@ export class TowerLayer {
   private readonly r6: R6TowerPlayback | null;
   private readonly flights = new Map<number, DroneFlight>();
   private readonly r6TowerMap = new Map<number, RunState['towers'][number]>();
+  private readonly seenTowerIds = new Set<number>();
   private readonly tmpMuzzle = { x: 0, y: 0 };
+  private readonly tmpFoot = { x: 0, y: 0 };
+  private readonly tmpTarget = { x: 0, y: 0 };
 
   constructor(
     c: LayerContext,
@@ -144,7 +150,7 @@ export class TowerLayer {
     this.flights.set(e.towerId, {
       image, shadow, shots, start: scene.time.now, fps: form.attack.fps,
       weapon, targetId: first.enemyId, target: { ...target }, goal: target, facing: 0,
-      lastBurst: -1, lastTrailAt: -Infinity,
+      lastBurst: -1, lastTrailAt: -Infinity, lastFrame: weapon * 8,
     });
     return false;
   }
@@ -188,19 +194,22 @@ export class TowerLayer {
           flight.goal.x = ePos.x;
           flight.goal.y = ePos.y - ePos.lift;
         } else {
-          const enemy = s.enemies.find(value => value.id === flight.targetId);
+          let enemy: RunState['enemies'][number] | undefined;
+          for (let ei = 0; ei < s.enemies.length; ei++) {
+            if (s.enemies[ei]!.id === flight.targetId) { enemy = s.enemies[ei]; break; }
+          }
           if (enemy) {
             const point = positionAt(bridge.controller.ctx.path, enemy.progress);
-            const target = fieldPosition(this.c, point.x, point.y);
-            target.y -= flyerLift(enemy, s.tick) * CELL_PX;
-            flight.goal = target;
+            const target = fieldPositionInto(this.c, point.x, point.y, this.tmpTarget);
+            flight.goal.x = target.x;
+            flight.goal.y = target.y - flyerLift(enemy, s.tick) * CELL_PX;
           }
         }
         flight.target.x = Phaser.Math.Linear(flight.target.x, flight.goal.x, 0.28);
         flight.target.y = Phaser.Math.Linear(flight.target.y, flight.goal.y, 0.28);
       }
 
-      const foot = fieldPosition(this.c, tower.x, tower.y);
+      const foot = fieldPositionInto(this.c, tower.x, tower.y, this.tmpFoot);
       const hasMuzzle = this.r6!.muzzleWorldPos(id, this.tmpMuzzle, 0);
       const deckX = hasMuzzle ? this.tmpMuzzle.x : foot.x - 4;
       const deckY = hasMuzzle ? this.tmpMuzzle.y : foot.y - CELL_PX * .32 - this.weaponLift(id) + 6;
@@ -277,10 +286,14 @@ export class TowerLayer {
       } else if (Math.hypot(dx, dy) >= 0.25) {
         flight.facing = Math.round(headDirection(dx, dy, projection) / 2) % 8;
       }
+      const nextFrame = flight.weapon * 8 + flight.facing;
       image.setPosition(x, y)
         .setDisplaySize(art.width * baseSize * scaleFactor, art.height * baseSize * scaleFactor)
-        .setFrame(flight.weapon * 8 + flight.facing)
         .setVisible(true);
+      if (nextFrame !== flight.lastFrame) {
+        flight.lastFrame = nextFrame;
+        image.setFrame(nextFrame);
+      }
 
       if (shadow) {
         const shScale = Math.max(0.24, 0.42 - altitude * 0.004) * scaleFactor;
@@ -308,7 +321,8 @@ export class TowerLayer {
 
   private droneBurst(g: Phaser.GameObjects.Graphics, x: number, y: number, tx: number, ty: number) {
     g.lineStyle(1.5, R6_COLORS.amber, .91);
-    for (const start of [.22, .65]) {
+    for (let i = 0; i < DRONE_BURST_STARTS.length; i++) {
+      const start = DRONE_BURST_STARTS[i]!;
       g.lineBetween(Phaser.Math.Linear(x, tx, start), Phaser.Math.Linear(y, ty, start),
         Phaser.Math.Linear(x, tx, start + .22), Phaser.Math.Linear(y, ty, start + .22));
     }
@@ -325,7 +339,8 @@ export class TowerLayer {
   sync(s: RunState, time: number, delta = 16.67, enemyPosOf?: EnemyPosLookup, ambientTint?: number) {
     if (this.r6) { this.syncR6(s, time, delta, enemyPosOf, ambientTint); return; }
     const { scene, bridge } = this.c;
-    const seen = new Set<number>();
+    const seen = this.seenTowerIds;
+    seen.clear();
     for (const t of s.towers) {
       seen.add(t.id);
       let v = this.towers.get(t.id);
