@@ -63,6 +63,9 @@ export class BattleScene extends Phaser.Scene {
   private lastLayoutZoom = 0;
   private lastLayoutSelId: string | null = null;
   private lastLightTheme = true;
+  private cachedGrade: 3 | 4 | 5 | 6 = 3;
+  private cachedAmbientKind: ReturnType<typeof r6BiomeAmbientKind> = 'meadow';
+  private cachedAmbientTint: number | undefined = undefined;
   private readonly activeSpecies = new Set<Species>();
   private readonly enemyPosLookup = (id: number) => this.enemyLayer.enemyPosOf(id);
   private readonly enemyProgressLookup = (id: number, a: number) => this.enemyLayer.progressOf(id, a);
@@ -124,6 +127,9 @@ export class BattleScene extends Phaser.Scene {
     };
     this.layerContext = c;
     this.lastLightTheme = this.bridge.lightTheme;
+    this.cachedGrade = resolveRunGrade(this.bridge.controller);
+    this.cachedAmbientKind = r6BiomeAmbientKind(this.bridge.controller.ctx.map.id, this.cachedGrade);
+    this.cachedAmbientTint = this.r6Assets ? towerAmbientTint(this.cachedAmbientKind, this.lastLightTheme) : undefined;
     this.ground = new GroundLayer(c, this.r6Assets);
     this.ground.bake();
     drawSprites(this);
@@ -339,9 +345,13 @@ export class BattleScene extends Phaser.Scene {
 
     const { controller } = this.bridge;
     if (this.scale.zoom !== 1 / this.canvasDensity()) this.resizeToHost();
-    if (this.layerContext.projected && this.r6Assets && (this.bridge.lightTheme !== this.lastLightTheme || this.r6Assets.terrainDensityChanged())) {
+    const themeChanged = this.bridge.lightTheme !== this.lastLightTheme;
+    if (themeChanged) {
       this.lastLightTheme = this.bridge.lightTheme;
-      const grade = resolveRunGrade(controller);
+      this.cachedAmbientTint = this.r6Assets ? towerAmbientTint(this.cachedAmbientKind, this.lastLightTheme) : undefined;
+    }
+    if (this.layerContext.projected && this.r6Assets && (themeChanged || this.r6Assets.terrainDensityChanged())) {
+      const grade = this.cachedGrade;
       this.r6Assets.swapMapTheme(grade, this.lastLightTheme, (key, padKey, gateBackKey, gateFrontKey, gateTier) =>
         this.ground.setGroundTexture(key, grade, this.lastLightTheme, padKey, gateBackKey, gateFrontKey, gateTier));
     }
@@ -358,10 +368,7 @@ export class BattleScene extends Phaser.Scene {
     this.enemyLayer.sync(s, time, alpha, delta);
     if (perfOn) { const t1 = performance.now(); recordBattleSection('enemySync', t1 - t0); t0 = t1; }
 
-    const ambientTint = this.r6Assets
-      ? towerAmbientTint(r6BiomeAmbientKind(controller.ctx.map.id, resolveRunGrade(controller)), this.bridge.lightTheme)
-      : undefined;
-    this.towerLayer.sync(s, time, delta, this.enemyPosLookup, ambientTint);
+    this.towerLayer.sync(s, time, delta, this.enemyPosLookup, this.cachedAmbientTint);
     if (perfOn) { const t1 = performance.now(); recordBattleSection('towerSync', t1 - t0); t0 = t1; }
 
     this.ambient?.update(delta, controller.renderQuality.current >= 2);

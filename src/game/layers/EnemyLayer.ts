@@ -21,7 +21,7 @@ import {
   r6VisualFlyerLiftCells,
   r6WalkTimeScale,
 } from '../r6/enemyDisplay';
-import { biomeForGrade, resolveRunGrade } from '../r6/mapPhase';
+import { biomeForGrade, resolveRunGrade, type MapBiome } from '../r6/mapPhase';
 import {
   monster3dDir,
   monster3dFrameName,
@@ -386,11 +386,16 @@ export class EnemyLayer {
   private readonly ground: Phaser.GameObjects.Graphics;
   private hpBarsHasInk = false;
   private groundHasInk = false;
+  private cachedGradeKey: number | undefined = -1;
+  private cachedBiome: MapBiome = 'meadow';
 
   constructor(c: LayerContext, private readonly assets: R6BattleAssets | null = null) {
     this.c = c;
     this.hpBars = c.scene.add.graphics().setDepth(DEPTH.ui);
     this.ground = c.scene.add.graphics().setDepth(DEPTH.overlay + 1);
+    const grade = resolveRunGrade(c.bridge.controller);
+    this.cachedGradeKey = c.bridge.controller.state?.config?.grade;
+    this.cachedBiome = biomeForGrade(grade);
   }
 
   /** 새 틱이 오면 보간 구간을 한 칸 민다. */
@@ -623,7 +628,12 @@ export class EnemyLayer {
     this.lastTime = time;
     const palette = r6BattlePalette(isColorblind(bridge));
     const colorblind = isColorblind(bridge);
-    const biome = biomeForGrade(resolveRunGrade({ ctx: bridge.controller.ctx, state: s }));
+    const rawGrade = s.config?.grade;
+    if (rawGrade !== this.cachedGradeKey) {
+      this.cachedGradeKey = rawGrade;
+      this.cachedBiome = biomeForGrade(resolveRunGrade({ ctx: bridge.controller.ctx, state: s }));
+    }
+    const biome = this.cachedBiome;
     const cssPerWorld = Math.max(0.01, (scene.cameras?.main?.zoom ?? 1) * (scene.scale?.zoom ?? 1));
     let hpQueueLen = 0;
     const seen = this.seenIds;

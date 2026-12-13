@@ -183,6 +183,20 @@ interface TowerView {
   shadowKey: string;
   shadowFrame: string | undefined;
   lastTint: number;
+  geomForm: TowerFormArt | null;
+  geomX: number;
+  geomY: number;
+  geomScale: number;
+  geomFootY: number;
+  geomHeadY: number;
+  geomDepth: number;
+  geomShadowBaseW: number;
+  headOriginArt: R6Manifest['sheets'][string] | null;
+  statsLevel: number;
+  statsForm: string;
+  statsRangeSq: number;
+  statsPreferFlyer: boolean;
+  statsCanHitFlyer: boolean;
 }
 
 export class R6TowerPlayback {
@@ -332,6 +346,10 @@ export class R6TowerPlayback {
           headKey: headTexture, headFrame: initDir,
           shadowKey: shadowSpec?.key ?? '', shadowFrame: shadowSpec?.frame,
           lastTint: -1,
+          geomForm: null, geomX: NaN, geomY: NaN,
+          geomScale: 1, geomFootY: y, geomHeadY: y, geomDepth: DEPTH.units + y, geomShadowBaseW: 32,
+          headOriginArt: null,
+          statsLevel: -1, statsForm: '', statsRangeSq: 0, statsPreferFlyer: false, statsCanHitFlyer: false,
         };
         this.views.set(tower.id, view);
         if (time > 250 && !bridge.reducedMotion) {
@@ -367,14 +385,21 @@ export class R6TowerPlayback {
     y: number,
     enemyPosOf: EnemyPosLookup,
   ) {
-    const { balance } = this.c.bridge.controller.ctx;
-    const stats = towerStats(balance, tower.type, tower.level, tower.form);
-    const scale = this.c.projected ? R6_MAP_SCALE : 1;
     const squash = this.c.projected ? this.assets.manifest?.projection.squashY ?? R6_MAP_SQUASH : 1;
-    const rangePx = toWorld(stats.range) * scale + 12;
-    const rangeSq = rangePx * rangePx;
-    const preferFlyer = Boolean(stats.preferFlyer);
-    const canHitFlyer = stats.canHitFlyer;
+    if (v.statsLevel !== tower.level || v.statsForm !== tower.form) {
+      const { balance } = this.c.bridge.controller.ctx;
+      const stats = towerStats(balance, tower.type, tower.level, tower.form);
+      const scale = this.c.projected ? R6_MAP_SCALE : 1;
+      const rangePx = toWorld(stats.range) * scale + 12;
+      v.statsRangeSq = rangePx * rangePx;
+      v.statsPreferFlyer = Boolean(stats.preferFlyer);
+      v.statsCanHitFlyer = stats.canHitFlyer;
+      v.statsLevel = tower.level;
+      v.statsForm = tower.form;
+    }
+    const rangeSq = v.statsRangeSq;
+    const preferFlyer = v.statsPreferFlyer;
+    const canHitFlyer = v.statsCanHitFlyer;
 
     let bestId: number | null = null;
     let bestScore = -1;
@@ -421,18 +446,35 @@ export class R6TowerPlayback {
     const head = manifest.sheets[form.head]!;
     const [bx, by] = body.pivot;
     const [mx, my] = form.mount;
-    const baseScale = r6TowerScale(v.type, v.stage, form.scale);
-    const foot = this.c.projected ? y : y + CELL_PX * 0.32;
-    const above = Math.max(by, by - my + head.pivot[1]) * baseScale;
-    const fit = this.c.projected
-      ? topFit(foot, above, CELL_PX * R6_MAP_SCALE, r6Overview.y)
-      : topFit(foot, above, CELL_PX);
-    const scale = fit.scale * baseScale;
-    const footY = foot + fit.drop;
-    const headY = footY + (my - by) * scale;
-    const depth = this.c.projected ? r6UnitDepth(y, 'tower') : DEPTH.units + y;
-    v.shotLift = y - CELL_PX * 0.32 - headY;
-    v.lastScale = scale;
+    const geomDirty = v.geomForm !== form || v.geomX !== x || v.geomY !== y;
+    if (geomDirty) {
+      const baseScale = r6TowerScale(v.type, v.stage, form.scale);
+      const foot = this.c.projected ? y : y + CELL_PX * 0.32;
+      const above = Math.max(by, by - my + head.pivot[1]) * baseScale;
+      const fit = this.c.projected
+        ? topFit(foot, above, CELL_PX * R6_MAP_SCALE, r6Overview.y)
+        : topFit(foot, above, CELL_PX);
+      const s = fit.scale * baseScale;
+      const fy = foot + fit.drop;
+      const hy = fy + (my - by) * s;
+      const d = this.c.projected ? r6UnitDepth(y, 'tower') : DEPTH.units + y;
+      v.geomForm = form;
+      v.geomX = x;
+      v.geomY = y;
+      v.geomScale = s;
+      v.geomFootY = fy;
+      v.geomHeadY = hy;
+      v.geomDepth = d;
+      v.geomShadowBaseW = r6TowerShadowWidth(v.type, v.stage, s, body.width);
+      v.shotLift = y - CELL_PX * 0.32 - hy;
+      v.lastScale = s;
+      v.body.setOrigin(bx / body.width, by / body.height).setPosition(x, fy).setDepth(d);
+      v.head.setDepth(this.c.projected ? d : d + 1);
+    }
+    const scale = v.geomScale;
+    const footY = v.geomFootY;
+    const headY = v.geomHeadY;
+    const depth = v.geomDepth;
 
     // 1. O(T) 10Hz 스태거 선행 추적 (매 프레임 trackedEnemyId 보간 좌표만 조회)
     if (enemyPosOf) {
@@ -492,7 +534,7 @@ export class R6TowerPlayback {
         v.shadowKey = shadowTex.key;
         v.shadowFrame = shadowTex.frame;
       }
-      const shadowW = r6TowerShadowWidth(v.type, v.stage, scale, body.width) * deploy.bodyScaleX;
+      const shadowW = v.geomShadowBaseW * deploy.bodyScaleX;
       const shadowH = shadowW * 0.56;
       v.shadow.setPosition(x, footY + 2)
         .setDisplaySize(shadowW, shadowH)
@@ -508,8 +550,7 @@ export class R6TowerPlayback {
     }
     const bodyW = body.width * scale * deploy.bodyScaleX * motion.bodyScaleX;
     const bodyH = body.height * scale * deploy.bodyScaleY * motion.bodyScaleY;
-    v.body.setOrigin(bx / body.width, by / body.height).setPosition(x, footY)
-      .setDisplaySize(bodyW, bodyH).setDepth(depth);
+    v.body.setDisplaySize(bodyW, bodyH);
     const effectiveTint = quality <= 1 && ambientTint !== undefined && ambientTint !== 0xffffff ? ambientTint : 0xffffff;
     const tintChanged = v.lastTint !== effectiveTint;
     if (tintChanged) {
@@ -564,10 +605,13 @@ export class R6TowerPlayback {
       v.headKey = headTexture;
       v.headFrame = headFrame;
     }
-    v.head.setOrigin(headArt.pivot[0] / headArt.width, headArt.pivot[1] / headArt.height)
+    if (v.headOriginArt !== headArt) {
+      v.head.setOrigin(headArt.pivot[0] / headArt.width, headArt.pivot[1] / headArt.height);
+      v.headOriginArt = headArt;
+    }
+    v.head
       .setPosition(headX, headDrawY)
-      .setDisplaySize(headArt.width * scale * motion.headScaleX * chargeGrow, headArt.height * scale * motion.headScaleY * chargeGrow)
-      .setDepth(this.c.projected ? depth : depth + 1);
+      .setDisplaySize(headArt.width * scale * motion.headScaleX * chargeGrow, headArt.height * scale * motion.headScaleY * chargeGrow);
     if (tintChanged) {
       if (effectiveTint !== 0xffffff) v.head.setTint(effectiveTint);
       else v.head.clearTint();

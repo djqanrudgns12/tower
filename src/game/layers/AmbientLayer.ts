@@ -59,6 +59,9 @@ export class AmbientLayer {
   private readonly r6Motes: R6Mote[] = [];
   private readonly r6Clouds: R6Cloud[] = [];
   private readonly r6Kind: R6BiomeAmbient;
+  private readonly r6Grade: 3 | 4 | 5 | 6;
+  private r6Wave = -1;
+  private r6SpecCount = 4;
   private r6AtlasBound = false;
   private readonly bounds: Bounds;
   private readonly rand: () => number;
@@ -80,7 +83,8 @@ export class AmbientLayer {
     this.r6Mode = Boolean(c.projected);
     const map = bridge.controller.ctx.map;
     const cfg = (this.cfg = ambientSettings(map.id));
-    this.r6Kind = r6BiomeAmbientKind(map.id, resolveRunGrade(bridge.controller));
+    this.r6Grade = resolveRunGrade(bridge.controller);
+    this.r6Kind = r6BiomeAmbientKind(map.id, this.r6Grade);
     const has = (key: string) => scene.textures.exists(key);
     this.bounds = butterflyBounds(WORLD_W, WORLD_H, CELL_PX);
     this.rand = rng(ambientSeed(map.id, 'flight'));
@@ -331,8 +335,11 @@ export class AmbientLayer {
       }
 
       const wave = Math.max(1, bridge.controller.state.wave);
-      const grade = resolveRunGrade(bridge.controller);
-      const specCount = mapPhase(wave, grade).particleCount;
+      if (wave !== this.r6Wave) {
+        this.r6Wave = wave;
+        this.r6SpecCount = mapPhase(wave, this.r6Grade).particleCount;
+      }
+      const specCount = this.r6SpecCount;
       const maxMotes = !active || quality >= 2 ? 0 : quality === 1 ? Math.min(8, Math.ceil(specCount / 2)) : Math.min(MAX_R6_MOTES, specCount);
       const sec = this.clockMs / 1000;
       for (let i = 0; i < this.r6Motes.length; i++) {
