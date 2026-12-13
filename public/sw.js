@@ -109,6 +109,10 @@ self.addEventListener('fetch', event => {
 
   if (request.mode === 'navigate') {
     const shellUrl = getShellUrl();
+    // 게임 셸(범위 루트·index.html)만 가로챈다. /guide/ 같은 정적 안내 페이지를 셸 캐시에 덮어쓰거나
+    // 오프라인 때 게임 화면으로 바꿔치지 않도록 그대로 네트워크에 맡긴다.
+    const shellPath = new URL(shellUrl).pathname;
+    if (url.pathname !== shellPath && url.pathname !== `${shellPath}index.html`) return;
     event.respondWith(
       (async () => {
         try {
