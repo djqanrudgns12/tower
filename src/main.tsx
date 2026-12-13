@@ -1,4 +1,3 @@
-import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './ui/styles/global.css';
 import './ui/styles/accessibility.css';
 import { APP_BUILD_ID } from './appMeta';

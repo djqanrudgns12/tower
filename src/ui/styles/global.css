@@ -101,29 +101,22 @@ html {
   --on-dark: #fff6e3;
   --on-dark-2: #dfccb0;
   --green: #2e6234;
-  --green-base: #1c3d21;
   --amber: var(--brass-2);
   --amber-base: var(--brass-3);
   --red: #a3352b;
-  --red-base: #6e2018;
   --blue: #235885;
   --focus-on-dark: #8fd0ff;
   --ring: var(--blue);
-  --scrim: rgba(24, 16, 10, 0.64);
 
   /* ── 깊이 ── */
-  --shadow: 0 2px 0 var(--walnut-3);
   --shadow-board: 0 4px 0 rgba(35, 22, 13, 0.28);
-  --shadow-pressed: none;
   --float: var(--shadow-board);
 
   --r-sm: 6px;
   --r-md: 10px;
-  --frame-lg: 12px;
-  --frame-sm: 8px;
 
-  --fs-1: 13px; --fs-2: 16px; --fs-3: 20px; --fs-4: 24px; --fs-5: 32px; --fs-6: 44px;
-  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 40px; --s8: 48px;
+  --fs-1: 13px; --fs-2: 16px; --fs-3: 20px; --fs-4: 24px; --fs-5: 32px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
   --touch: 44px;
   --ease-out: cubic-bezier(0.22, 0.8, 0.3, 1);
   --t-ui: 180ms;
@@ -132,34 +125,9 @@ html {
   --read-font: calc(var(--fs-2) + var(--read-step));
   --font: var(--font-body);
 
-  /* ── 홈 토큰 별칭 ── */
+  /* ── 하위 화면 호환 별칭 ── */
   --edge: var(--walnut-3);
-  --oak-frame-edge: var(--walnut-3);
-  --oak-plaque-bg: var(--walnut-3);
-  --oak-plaque-border: var(--walnut-1);
-  --oak-frame-outer: var(--walnut-2);
-  --oak-plaque-cell: var(--walnut-4);
-  --oak-board-molding: var(--oak-1);
-  --oak-inset-border: var(--oak-2);
-  --oak-card-bg: var(--parch-1);
-  --oak-board-bg: var(--parch-2);
-  --oak-inset-bg: var(--parch-3);
-  --oak-plaque-gold: var(--brass-1);
-  --oak-rank-gold: var(--brass-2);
-  --oak-amber-accent: var(--brass-3);
-  --oak-plaque-ink: var(--on-dark);
-  --oak-plaque-muted: var(--on-dark-2);
-  --ink-soft: var(--ink-2);
-  --oak-cta-green: var(--green);
   --danger: var(--red);
-  --oak-cta-green-hover: #25512a;
-  --oak-rank-silver: #a7b0b8;
-  --oak-rank-bronze: #c98352;
-  --oak-world-fallback: #5d7b41;
-  --online: #5ce068;
-  --offline: #b5a38e;
-  --r-input: var(--r-sm);
-  --r-panel: var(--r-md);
 }
 
 :root[data-font='large'] { --q-font: 21px; --read-step: 1px; }
@@ -205,15 +173,6 @@ body[data-screen='note'] {
   color: var(--text-body);
 }
 
-/* 홈 전환 중 쓰는 장식. */
-:root {
-  --art-frame-sm: url('/assets/ui/oak/frame.sm.webp');
-  --art-board: url('/assets/ui/oak/board.webp');
-  --art-parch: url('/assets/ui/oak/parch.webp');
-  --art-groove: url('/assets/ui/oak/groove.webp');
-  --art-key-parch: url('/assets/ui/oak/key.parch.webp');
-}
-
 /* 전투/모달 표면에서도 기존 화면의 색상 별칭이 웜 세라믹 대비를 유지한다. */
 .r04-panel-colors {
   --bg: var(--bg-canvas);
@@ -231,11 +190,9 @@ body[data-screen='note'] {
   --brass-2: var(--accent-amber);
   --brass-3: var(--accent-amber);
   --green: var(--accent-teal);
-  --green-base: var(--accent-teal-pressed);
   --amber: var(--accent-amber);
   --amber-base: var(--accent-amber);
   --red: var(--status-danger);
-  --red-base: var(--status-danger-bg);
   --ring: var(--focus-ring);
   --blue: var(--focus-ring);
   --focus-on-dark: var(--focus-ring);

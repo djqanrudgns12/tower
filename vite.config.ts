@@ -140,8 +140,38 @@ const stampServiceWorker: Plugin = {
   },
 };
 
+const FIRST_SCREEN_FONT_RE = /^assets\/(?:Paperlogy-7Bold|Paperlogy-8ExtraBold|SchoolSafeNadeuriB|SUIT-Variable)-[^/]+\.woff2$/;
+
+const preloadFirstScreenFonts: Plugin = {
+  name: 'tower-preload-first-screen-fonts',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(_html, ctx) {
+      const bundle = ctx.bundle;
+      if (!bundle) return [];
+      const base = ctx.server?.config.base ?? '/';
+      const prefix = base.endsWith('/') ? base : `${base}/`;
+      const fontPaths = Object.keys(bundle)
+        .filter(fileName => FIRST_SCREEN_FONT_RE.test(fileName))
+        .sort();
+      return fontPaths.map(fileName => ({
+        tag: 'link',
+        attrs: {
+          rel: 'preload',
+          as: 'font',
+          type: 'font/woff2',
+          href: `${prefix}${fileName}`,
+          crossorigin: '',
+        },
+        injectTo: 'head' as const,
+      }));
+    },
+  },
+};
+
 export default defineConfig({
-  plugins: [react(), hostGuardIdentity, localAudioDevMiddleware, stampServiceWorker],
+  plugins: [react(), hostGuardIdentity, localAudioDevMiddleware, preloadFirstScreenFonts, stampServiceWorker],
   build: {
     target: 'es2023',
     chunkSizeWarningLimit: 1600,

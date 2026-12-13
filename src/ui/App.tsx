@@ -25,7 +25,10 @@ type SessionApi = typeof SessionModule;
 let sessionModulePromise: Promise<SessionApi> | null = null;
 const loadSession = (): Promise<SessionApi> => (sessionModulePromise ??= import('../application/session'));
 
-const loadGameScreen = () => import('./game/GameScreen');
+const loadGameScreen = () => {
+  void import('pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css');
+  return import('./game/GameScreen');
+};
 const loadResultScreen = () => import('./screens/ResultScreen');
 const loadNoteScreen = () => import('./screens/NoteScreen');
 
