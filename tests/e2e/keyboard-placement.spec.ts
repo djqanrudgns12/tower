@@ -98,7 +98,7 @@ test.describe('키보드 배치·되돌리기 및 연습/정규 조작 안내 �
       localStorage.removeItem('vocabulary-td.settings');
     });
     await page.reload();
-    await page.getByRole('button', { name: '처음이라면 연습부터' }).click();
+    await page.getByRole('button', { name: '튜토리얼 추천' }).click();
 
     const panel = page.getByRole('region', { name: '어휘 문제' });
     await expect(panel).toBeVisible({ timeout: 15_000 });
@@ -149,8 +149,8 @@ test.describe('키보드 배치·되돌리기 및 연습/정규 조작 안내 �
     });
     await page.reload();
 
-    // 마우스로 '처음이라면 연습부터' 클릭 직후(키보드 keyup 선행 없이) 숫자 3 한 번에 제출
-    await page.getByRole('button', { name: '처음이라면 연습부터' }).click();
+    // 마우스로 '튜토리얼 추천' 클릭 직후(키보드 keyup 선행 없이) 숫자 3 한 번에 제출
+    await page.getByRole('button', { name: '튜토리얼 추천' }).click();
     const panel = page.getByRole('region', { name: '어휘 문제' });
     await expect(panel).toBeVisible({ timeout: 15_000 });
     const opts = panel.getByRole('group', { name: '보기' }).getByRole('button');

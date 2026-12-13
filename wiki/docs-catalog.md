@@ -10,14 +10,14 @@ generated_by: tools/wiki/gen.mjs
 
 > 이 파일은 `npm run wiki:sync` (`tools/wiki/gen.mjs`)가 코드·계약 JSON·SQL에서 결정적으로 자동 생성합니다. 직접 수정하지 마세요.
 
-- 스캔된 마크다운 총계: **247개 파일** · **2,416,633자** · 추정 **약 1,570,930 토큰**
+- 스캔된 마크다운 총계: **247개 파일** · **2,416,634자** · 추정 **약 1,570,931 토큰**
 - **경고**: `해시 고정(validate-plan)` 문서는 1바이트도 수정·이동하면 안 되며, `링크·참조 검사(validate-plan)` 및 `코드·시험 경로 참조` 문서도 기존 경로를 그대로 유지해야 합니다.
 
 ## 분류별 요약
 
 | 분류 | 파일 수 | 글자 수 | 추정 토큰 |
 | --- | ---: | ---: | ---: |
-| 01. 진입·규약 및 LLM Wiki | 37 | 175,346 | 113,992 |
+| 01. 진입·규약 및 LLM Wiki | 37 | 175,347 | 113,993 |
 | 02. 리뉴얼 현행 기준 (PRD보다 우선) | 106 | 1,099,001 | 714,402 |
 | 03. 호스팅·배포·운영 기준 | 3 | 36,412 | 23,669 |
 | 04. 문제은행 CR-1000 공동검수 | 6 | 201,954 | 131,272 |
@@ -44,7 +44,7 @@ generated_by: tools/wiki/gen.mjs
 | [wiki/_inbox/2026-11-30-agent-r6-공용-지형에서-ctxmapgrade-대신-resolv-eb9206.md](../wiki/_inbox/2026-11-30-agent-r6-공용-지형에서-ctxmapgrade-대신-resolv-eb9206.md) | 현행 활성 | Reference / Navigation | - | 1 | 779 |
 | [wiki/_inbox/2026-12-12-agent-phaser-카메라-흔들림을-css-px로-맞추는-계산-543662.md](../wiki/_inbox/2026-12-12-agent-phaser-카메라-흔들림을-css-px로-맞추는-계산-543662.md) | 현행 활성 | Reference / Navigation | - | 1 | 760 |
 | [wiki/_inbox/2026-12-12-claude-전투-ui-깊이채점-연출은-그라데이션보기-상자-이동-없이-7cf43b.md](../wiki/_inbox/2026-12-12-claude-전투-ui-깊이채점-연출은-그라데이션보기-상자-이동-없이-7cf43b.md) | 현행 활성 | Reference / Navigation | - | 1 | 883 |
-| [wiki/codemap.md](../wiki/codemap.md) | 현행 활성 | Reference / Navigation | - | 15 | 14,413 |
+| [wiki/codemap.md](../wiki/codemap.md) | 현행 활성 | Reference / Navigation | - | 15 | 14,414 |
 | [wiki/commands.md](../wiki/commands.md) | 현행 활성 | Reference / Navigation | - | 3 | 6,614 |
 | [wiki/concepts/architecture-and-layers.md](../wiki/concepts/architecture-and-layers.md) | 현행 활성 | Explanation | - | 5 | 4,586 |
 | [wiki/concepts/combat-towers-and-balance.md](../wiki/concepts/combat-towers-and-balance.md) | 현행 활성 | Explanation | - | 6 | 4,449 |

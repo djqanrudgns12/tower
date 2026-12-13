@@ -120,11 +120,11 @@ export function RankingModal({
             </Card>
           ) : (
             <div className={css.rankScrollModal} tabIndex={0} role="region" aria-label={RANKING_EXTRA.listLabel}>
-              <ol className={`${css.rankList} ${css.rankListModal}`}>
+              <ol className={`${css.rankList} ${css.rankListModal}`} data-tab={tab}>
                 {data.entries.map(entry => (
-                  <li key={`${entry.rank}-${entry.playerIdHash}`} className={css.rankRow} data-me={entry.isMe || undefined}>
-                    <span className={css.rankNum} data-rank={entry.rank <= 3 ? entry.rank : undefined}>
-                      {entry.rank}
+                  <li key={`${entry.rank}-${entry.playerIdHash}`} className={css.rankRow} data-tab={tab} data-me={entry.isMe || undefined}>
+                    <span className={css.rankNum} data-tab={tab} data-rank={entry.rank <= 3 ? entry.rank : undefined}>
+                      {tab === 'local_device' ? `#${entry.rank}` : entry.rank}
                     </span>
                     <img
                       src={avatarForNickname(entry.nickname)}
@@ -143,7 +143,7 @@ export function RankingModal({
                         {formatRankingSubLabel(tab, entry, grade, difficulty)}
                       </span>
                     </div>
-                    <strong className={css.rankScore}>{formatPrimaryMetric(tab, entry.primaryValue)}</strong>
+                    <strong className={css.rankScore} data-tab={tab}>{formatPrimaryMetric(tab, entry.primaryValue)}</strong>
                   </li>
                 ))}
               </ol>
@@ -151,7 +151,7 @@ export function RankingModal({
           )}
 
           {data?.myEntry && (
-            <div className={`${css.myRankDock} ${css.myRankDockModal}`}>
+            <div className={`${css.myRankDock} ${css.myRankDockModal}`} data-tab={tab}>
               <div className={css.myRankTop}>
                 <span className={css.myRankLabel}>내 순위 · {data.myEntry.nickname}</span>
                 <span className={css.myRankValue} data-has-entry="true">

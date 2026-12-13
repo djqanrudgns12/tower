@@ -5,11 +5,16 @@ import type { HomeRankingTabId, RankingDifficultyFilter, RankingGradeFilter } fr
 import type { Settings } from '../../application/session';
 import { isGradeAvailable } from '../../content';
 import { type LocalBalanceVersion } from '../../application/balanceSession';
+import { biomeForGrade } from '../../game/r6/mapPhase';
+import { AtelierBackdropCanvas } from './home/AtelierBackdropCanvas';
+import { AtelierFooter } from './home/AtelierFooter';
 import { ClassroomQrModal } from './home/ClassroomQrModal';
 import { LaunchDeck } from './home/LaunchDeck';
 import { RankingBoard } from './home/RankingBoard';
 import { RankingModal } from './home/RankingModal';
 import { SteleStudyPanel } from './home/SteleStudyPanel';
+import { StudioGovernanceBand } from './home/StudioGovernanceBand';
+import { StudioPolicyModal, type PolicyTabId } from './home/StudioPolicyModal';
 import css from './home/home.module.css';
 import { NewGameScreen } from './NewGameScreen';
 import { SettingsModal } from './SettingsModal';
@@ -30,6 +35,10 @@ type ModalState =
       tab: HomeRankingTabId;
       grade: RankingGradeFilter;
       difficulty: RankingDifficultyFilter;
+    }
+  | {
+      kind: 'policy';
+      tab: PolicyTabId;
     };
 
 interface Props {
@@ -51,10 +60,10 @@ interface Props {
 }
 
 /**
- * v3 데이라이트 랜딩 화면:
- * 1) 초슬림 상단 헤더(엠블럼 + 유틸리티 4종)
- * 2) 좌측 플레이 허브(전장 슬롯 + 닉네임/학년/난이도 1-Click 시작) + 오늘의 낱말
- * 3) 우측 3탭 포디움 랭킹(1~100위 스크롤 + 내 순위 점프)
+ * v5 Studio Edition 랜딩 화면:
+ * 1) 1280px 4행 수직 축 0px 정렬(플로팅 헤더 · 2열 허브 · 스튜디오 거버넌스 · 4열 공식 푸터)
+ * 2) 좌측 0% 하드코딩 SSOT 실시간 전투 디오라마 + 튜토리얼 + 오늘의 낱말
+ * 3) 우측 3탭 포디움 · 4~N등 구분선 랭킹 레저(최고 점수·최고 웨이브·내 기록)
  */
 export function HomeScreen({
   balanceVersion,
@@ -83,6 +92,8 @@ export function HomeScreen({
   const selectedDifficulty: DifficultyId = (DIFFICULTY_IDS as readonly string[]).includes(settings.lastDifficulty)
     ? (settings.lastDifficulty as DifficultyId)
     : 'Normal';
+  const selectedBiome = biomeForGrade(selectedGrade);
+  const isLight = settings.lightTheme !== false;
 
   useEffect(() => () => {
     startPendingRef.current?.abort();
@@ -137,17 +148,41 @@ export function HomeScreen({
     void executeStart(confirmedNickname);
   };
 
+  const handleTriggerTutorial = () => {
+    onClearMessage();
+    onPractice?.();
+  };
+
+  const scrollAndFocus = (elementId: string, focusNick = false) => {
+    const target = document.getElementById(elementId);
+    target?.scrollIntoView({
+      behavior: settings.reducedMotion ? 'auto' : 'smooth',
+      block: 'center',
+    });
+    if (focusNick) {
+      nickInputRef.current?.focus({ preventScroll: true });
+    }
+  };
+
   return (
-    <div className={css.lobbyRoot}>
+    <div className={css.lobbyRoot} data-biome={selectedBiome}>
+      <AtelierBackdropCanvas
+        grade={selectedGrade}
+        lightTheme={isLight}
+        motionMode={settings.motionMode}
+        className={css.worldBackdrop}
+      />
+
       <div className={css.foreground} inert={activeModal !== null}>
         <header className={css.headerBar}>
           <div className={css.headerInner}>
             <div className={css.brandGroup} title={`${APP_NAME_KO} (${APP_NAME_EN}) v${APP_VERSION}`}>
               <div className={css.crestWrap} aria-hidden="true">
-                <img src={R6_HOME_CREST} width={38} height={38} alt="" className={css.crestImg} />
+                <img src={R6_HOME_CREST} width={34} height={34} alt="" className={css.crestImg} />
               </div>
               <div className={css.brandText}>
                 <h1 className={css.brandTitle}>어휘력 타워 디펜스</h1>
+                <span className={css.brandSub}>초등 3~6학년 어휘 전략 디펜스</span>
               </div>
             </div>
 
@@ -160,7 +195,7 @@ export function HomeScreen({
                   aria-label={noteCount > 0 ? `오답 노트 ${noteCount}개` : '오답 노트'}
                   onClick={onOpenNote}
                 >
-                  <img src={R6_HOME_ICONS.note} width={22} height={22} alt="" aria-hidden="true" className={css.navIconImg} />
+                  <img src={R6_HOME_ICONS.note} width={20} height={20} alt="" aria-hidden="true" className={css.navIconImg} />
                   <span className={css.navLabelWrap}>
                     <span className={css.navLabel}>오답 노트</span>
                     {noteCount > 0 && (
@@ -178,7 +213,7 @@ export function HomeScreen({
                 className={css.navGhostBtn}
                 onClick={() => setActiveModal('guide')}
               >
-                <img src={R6_HOME_ICONS.guide} width={22} height={22} alt="" aria-hidden="true" className={css.navIconImg} />
+                <img src={R6_HOME_ICONS.lexicon} width={20} height={20} alt="" aria-hidden="true" className={css.navIconImg} />
                 <span className={css.navLabel}>사용 설명서</span>
               </button>
               <button
@@ -188,103 +223,149 @@ export function HomeScreen({
                 className={css.navGhostBtn}
                 onClick={() => setActiveModal('qr')}
               >
-                <img src={R6_HOME_ICONS.qr} width={22} height={22} alt="" aria-hidden="true" className={css.navIconImg} />
+                <img src={R6_HOME_ICONS.qr} width={20} height={20} alt="" aria-hidden="true" className={css.navIconImg} />
                 <span className={css.navLabel}>교실 QR</span>
               </button>
+            </nav>
+
+            <div className={css.headerUtilityZone}>
               <button
                 id="settingsBtn"
                 type="button"
                 aria-label="설정"
-                className={css.navGhostBtn}
+                className={css.utilityKeycapBtn}
                 onClick={() => setActiveModal('settings')}
               >
-                <img src={R6_HOME_ICONS.settings} width={22} height={22} alt="" aria-hidden="true" className={css.navIconImg} />
-                <span className={css.navLabel}>설정</span>
+                <img src={R6_HOME_ICONS.settings} width={20} height={20} alt="" aria-hidden="true" className={css.navIconImg} />
+                <span className={css.utilityBtnLabel}>설정</span>
               </button>
-            </nav>
 
-            <span className={css.headerDivider} aria-hidden="true" />
+              <button
+                id="themeToggleBtn"
+                type="button"
+                className={css.themeToggleBtn}
+                aria-label={isLight ? '어두운 화면으로 전환' : '밝은 화면으로 전환'}
+                aria-pressed={!isLight}
+                title={isLight ? '어두운 화면으로 전환' : '밝은 화면으로 전환'}
+                onClick={() => onSettings({ lightTheme: !isLight })}
+              >
+                <span className={css.themeSegDesk} aria-hidden="true">
+                  <span className={css.themeSegChip} data-active={isLight ? 'true' : undefined}>
+                    <svg width="16" height="16" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" strokeWidth="2" />
+                      <path
+                        d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </span>
+                  <span className={css.themeSegChip} data-active={!isLight ? 'true' : undefined}>
+                    <svg width="15" height="15" viewBox="0 0 24 24">
+                      <path
+                        d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                </span>
 
-            <button
-              id="themeToggleBtn"
-              type="button"
-              className={css.themeToggleBtn}
-              aria-label={settings.lightTheme ? '어두운 화면으로 전환' : '밝은 화면으로 전환'}
-              aria-pressed={!settings.lightTheme}
-              title={settings.lightTheme ? '어두운 화면으로 전환' : '밝은 화면으로 전환'}
-              onClick={() => onSettings({ lightTheme: !settings.lightTheme })}
-            >
-              {settings.lightTheme ? (
-                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" className={css.themeToggleSvg}>
-                  <path
-                    d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.9"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              ) : (
-                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" className={css.themeToggleSvg}>
-                  <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" strokeWidth="1.9" />
-                  <path
-                    d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.9"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              )}
-            </button>
+                <span className={css.themeSegCompact} aria-hidden="true">
+                  {isLight ? (
+                    <svg width="18" height="18" viewBox="0 0 24 24" className={css.themeToggleSvg}>
+                      <path
+                        d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  ) : (
+                    <svg width="18" height="18" viewBox="0 0 24 24" className={css.themeToggleSvg}>
+                      <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" strokeWidth="1.9" />
+                      <path
+                        d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  )}
+                </span>
+              </button>
+            </div>
           </div>
         </header>
 
-        <main className={css.homeGrid}>
-          <div className={css.leftColumn}>
-            <LaunchDeck
-              balanceVersion={balanceVersion}
-              savedNickname={settings.lastNickname}
-              grade={selectedGrade}
-              difficulty={selectedDifficulty}
-              lightTheme={settings.lightTheme !== false}
-              starting={starting}
-              message={startError ?? message}
-              practiceLabel={settings.practiceSeen ? '연습하기' : '처음이라면 연습부터'}
-              inputRef={nickInputRef}
-              onGradeChange={next => {
-                setStartError(null);
-                onSettings({ lastGrade: next });
-              }}
-              onDifficultyChange={next => {
-                setStartError(null);
-                onSettings({ lastDifficulty: next });
-              }}
-              onCommitNickname={nick => onSettings({ lastNickname: nick })}
-              onStartPlay={handleStartPlay}
-              onPractice={() => {
-                onClearMessage();
-                onPractice?.();
-              }}
+        <div className={css.pageBody}>
+          <main className={css.homeGrid}>
+            <div className={css.leftColumn} id="launchDeckCard">
+              <LaunchDeck
+                balanceVersion={balanceVersion}
+                savedNickname={settings.lastNickname}
+                grade={selectedGrade}
+                difficulty={selectedDifficulty}
+                lightTheme={isLight}
+                motionMode={settings.motionMode}
+                paused={activeModal !== null}
+                starting={starting}
+                message={startError ?? message}
+                tutorialRecommended={!settings.practiceSeen}
+                practiceLabel={settings.practiceSeen ? '튜토리얼' : '튜토리얼 추천'}
+                inputRef={nickInputRef}
+                onGradeChange={next => {
+                  setStartError(null);
+                  onSettings({ lastGrade: next });
+                }}
+                onDifficultyChange={next => {
+                  setStartError(null);
+                  onSettings({ lastDifficulty: next });
+                }}
+                onCommitNickname={nick => onSettings({ lastNickname: nick })}
+                onStartPlay={handleStartPlay}
+                onPractice={onPractice ? handleTriggerTutorial : undefined}
+              />
+
+              <SteleStudyPanel id="steleStudyPanel" preferredGrade={selectedGrade} />
+            </div>
+
+            <RankingBoard
+              tab={rankingTab}
+              onTabChange={setRankingTab}
+              playerId={settings.playerId}
+              currentNickname={settings.lastNickname}
+              defaultGrade={selectedGrade}
+              defaultDifficulty={selectedDifficulty}
+              refreshTick={refreshTick}
+              reducedMotion={settings.reducedMotion}
+              boardRef={rankingBoardRef}
+              onOpenDetailModal={initial => setActiveModal({ kind: 'ranking', ...initial })}
             />
+          </main>
 
-            <SteleStudyPanel preferredGrade={selectedGrade} />
-          </div>
+          <StudioGovernanceBand />
+        </div>
 
-          <RankingBoard
-            tab={rankingTab}
-            onTabChange={setRankingTab}
-            playerId={settings.playerId}
-            currentNickname={settings.lastNickname}
-            defaultGrade={selectedGrade}
-            defaultDifficulty={selectedDifficulty}
-            refreshTick={refreshTick}
-            reducedMotion={settings.reducedMotion}
-            boardRef={rankingBoardRef}
-            onOpenDetailModal={initial => setActiveModal({ kind: 'ranking', ...initial })}
-          />
-        </main>
+        <AtelierFooter
+          onFocusPlay={() => scrollAndFocus('launchDeckCard', true)}
+          onStartTutorial={onPractice ? handleTriggerTutorial : undefined}
+          onOpenRanking={() => setActiveModal({ kind: 'ranking', tab: rankingTab, grade: 'all', difficulty: 'all' })}
+          onFocusStudy={() => scrollAndFocus('steleStudyPanel')}
+          onOpenNote={onOpenNote}
+          onOpenGuide={() => setActiveModal('guide')}
+          onOpenQr={() => setActiveModal('qr')}
+          onOpenSettings={() => setActiveModal('settings')}
+          onOpenPolicy={policyTab => setActiveModal({ kind: 'policy', tab: policyTab })}
+        />
       </div>
 
       {activeModal === 'new' && (
@@ -343,6 +424,13 @@ export function HomeScreen({
           initialDifficulty={activeModal.difficulty}
           playerId={settings.playerId}
           currentNickname={settings.lastNickname}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      {typeof activeModal === 'object' && activeModal !== null && activeModal.kind === 'policy' && (
+        <StudioPolicyModal
+          initialTab={activeModal.tab}
           onClose={() => setActiveModal(null)}
         />
       )}

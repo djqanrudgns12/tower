@@ -6,7 +6,7 @@ test.describe('모바일 오답 진행 레이아웃 및 포커스 복원', () =>
     await page.goto('/');
 
     // 연습 시작
-    await page.getByRole('button', { name: '처음이라면 연습부터' }).click();
+    await page.getByRole('button', { name: '튜토리얼 추천' }).click();
     const panel = page.getByRole('region', { name: '어휘 문제' });
     await expect(panel).toBeVisible({ timeout: 15_000 });
 
@@ -28,7 +28,7 @@ test.describe('모바일 오답 진행 레이아웃 및 포커스 복원', () =>
     }
     if (!pickedWrong) {
       await page.goto('/');
-      await page.getByRole('button', { name: '처음이라면 연습부터' }).click();
+      await page.getByRole('button', { name: '튜토리얼 추천' }).click();
       await expect(panel).toBeVisible({ timeout: 15_000 });
       await opts.nth(1).focus();
       await page.keyboard.press('Enter');
@@ -112,7 +112,7 @@ test.describe('모바일 오답 진행 레이아웃 및 포커스 복원', () =>
       }, combo);
       await page.reload();
 
-      await page.getByRole('button', { name: '처음이라면 연습부터' }).click();
+      await page.getByRole('button', { name: '튜토리얼 추천' }).click();
       const panel = page.getByRole('region', { name: '어휘 문제' });
       await expect(panel).toBeVisible({ timeout: 15_000 });
 

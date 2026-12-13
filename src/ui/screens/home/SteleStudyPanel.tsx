@@ -10,6 +10,7 @@ import {
 } from '../../../application/lobby';
 import { gradeContent, loadGradeContent, PUBLISHED_GRADES } from '../../../content';
 import { useGradeContent } from '../../useGradeContent';
+import { R6_HOME_ICONS } from '../r6Map';
 import css from './home.module.css';
 import {
   STUDY_MONSTER_ARTS,
@@ -20,10 +21,11 @@ import {
 export { STUDY_MONSTER_ARTS };
 
 interface Props {
+  id?: string | undefined;
   preferredGrade: number;
 }
 
-export function SteleStudyPanel({ preferredGrade }: Props) {
+export function SteleStudyPanel({ id, preferredGrade }: Props) {
   const date = kstDateKey();
   // 초기 화면에서는 첫 학년 1개만 적재(W6 지연 적재)하고, 랜덤 전환 시 전학년을 순환한다.
   const [seedGrade] = useState(preferredGrade);
@@ -66,9 +68,12 @@ export function SteleStudyPanel({ preferredGrade }: Props) {
 
   if (!card) {
     return (
-      <section className={`${css.ceramicCard} ${css.studyCard}`} aria-label="오늘의 낱말">
+      <section id={id} className={`${css.ceramicCard} ${css.studyCard}`} aria-label="오늘의 낱말">
         <div className={css.studyHeader}>
-          <h2 className={css.studyHeading}>오늘의 낱말</h2>
+          <div className={css.studyTitleWrap}>
+            <img src={R6_HOME_ICONS.lexicon} width={20} height={20} alt="" aria-hidden="true" className={css.studyHeadingIcon} />
+            <h2 className={css.studyHeading}>오늘의 낱말</h2>
+          </div>
         </div>
         <p className={css.exampleText} role="status">
           {status === 'error'
@@ -134,12 +139,13 @@ export function SteleStudyPanel({ preferredGrade }: Props) {
   };
 
   return (
-    <section className={`${css.ceramicCard} ${css.studyCard}`} aria-label="오늘의 낱말">
+    <section id={id} className={`${css.ceramicCard} ${css.studyCard}`} aria-label="오늘의 낱말">
       <div className={css.studyHeader}>
         <div className={css.studyTitleWrap}>
+          <img src={R6_HOME_ICONS.lexicon} width={20} height={20} alt="" aria-hidden="true" className={css.studyHeadingIcon} />
           <h2 className={css.studyHeading}>오늘의 낱말</h2>
           <span className={css.studyMeta}>
-            · {card.gradeLabel} {card.levelLabel}
+            {`${card.gradeLabel} · ${card.levelLabel}`}
           </span>
         </div>
         <button

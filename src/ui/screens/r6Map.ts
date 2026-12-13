@@ -7,6 +7,7 @@ export const R6_MAP_PREVIEW = `${import.meta.env.BASE_URL}assets/r6/map/meadow-p
 export const R6_MAP_DIAGRAM = `${import.meta.env.BASE_URL}assets/r6/meadow-plateau.webp`;
 export const R6_HOME_HERO = `${import.meta.env.BASE_URL}assets/r6/home/hero-meadow-daylight.webp`;
 export const R6_HOME_CREST = `${import.meta.env.BASE_URL}assets/r6/home/brand-crest.webp`;
+export const R6_HOME_CREATOR = `${import.meta.env.BASE_URL}assets/r6/home/chaltteok.webp`;
 export const R6_HOME_ICONS = {
   note: `${import.meta.env.BASE_URL}assets/r6/home/icons/note.webp`,
   guide: `${import.meta.env.BASE_URL}assets/r6/home/icons/guide.webp`,
@@ -14,6 +15,9 @@ export const R6_HOME_ICONS = {
   settings: `${import.meta.env.BASE_URL}assets/r6/home/icons/settings.webp`,
   trophy: `${import.meta.env.BASE_URL}assets/r6/home/icons/trophy.webp`,
   dice: `${import.meta.env.BASE_URL}assets/r6/home/icons/dice.webp`,
+  tutorial: `${import.meta.env.BASE_URL}assets/r6/home/icons/tutorial-compass.webp`,
+  lexicon: `${import.meta.env.BASE_URL}assets/r6/home/icons/lexicon-book.webp`,
+  crown: `${import.meta.env.BASE_URL}assets/r6/home/icons/crown-gold.webp`,
 } as const;
 
 export interface R6BiomePreview {

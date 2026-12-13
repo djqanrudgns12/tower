@@ -24,16 +24,16 @@ generated_by: tools/wiki/gen.mjs
 | 영역 | 파일 수 | 총 줄 수 | 책임 |
 | --- | ---: | ---: | --- |
 | `src/domain` | 21 | 3,960 | 30Hz 고정 틱 전투·경제·징집·보물·퀴즈·시드 PRNG 순수 도메인 |
-| `src/contracts` | 8 | 1,543 | 밸런스·맵·문제은행·초안·로비·원화 manifest Zod 런타임 계약 |
+| `src/contracts` | 9 | 1,569 | 밸런스·맵·문제은행·초안·로비·원화 manifest Zod 런타임 계약 |
 | `src/content` | 4 | 542 | 학년별 문제은행 지연 로더·의미 검사·철회 목록 적용 |
 | `src/application` | 13 | 2,164 | RunController(유일한 상태 작성자)·세션·로비·NEIS·QA 장면 상태 |
 | `src/persistence` | 6 | 1,775 | IndexedDB 로컬 기록·오답 노트·기기 인증·서버 동기화 큐 |
-| `src/game` | 33 | 10,949 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
-| `src/ui` | 90 | 18,372 | React 19 화면(홈·새 게임·전투 HUD/카드·오답 노트·설명서·결과) 및 오디오 |
+| `src/game` | 34 | 10,976 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
+| `src/ui` | 96 | 20,292 | React 19 화면(홈·새 게임·전투 HUD/카드·오답 노트·설명서·결과) 및 오디오 |
 | `server/src` | 15 | 1,891 | Cloudflare Workers + D1 기기 발급·판 재채점·통합 랭킹·일일 정리 서버 |
 | `tools/content & orchestrate` | 20 | 4,980 | 공개 은행 컴파일러·학년 띠 공유·CR-1000 다중 모델 공동검수 및 commit-lock |
 | `tools/sim, qa & assets` | 14 | 3,621 | 밸런스 봇 시뮬레이터·관문 평가기·성능/장면 QA·WebP 알파 보존 변환기 |
-| `tests/unit & e2e` | 172 | 31,260 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
+| `tests/unit & e2e` | 173 | 31,311 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
 
 ## 3. 영역별 대표 진입 모듈
 
@@ -104,8 +104,8 @@ generated_by: tools/wiki/gen.mjs
 | [src/game/r6/BattleAssets.ts](../src/game/r6/BattleAssets.ts) | 1206 | `R6_GROUND_KEY`, `R6_PAD_KEY`, `R6_GATE_BACK_KEY`, `R6_GATE_FRONT_KEY`, `R6_AURA_KEY` | - |
 | [src/game/layers/EnemyLayer.ts](../src/game/layers/EnemyLayer.ts) | 1156 | `EnemyLayer` | - |
 | [src/game/layers/GroundLayer.ts](../src/game/layers/GroundLayer.ts) | 707 | `GroundLayer` | - |
-| [src/game/r6/TowerPlayback.ts](../src/game/r6/TowerPlayback.ts) | 704 | `TOWER_TURN_PROFILES`, `wrapAngle`, `bearingAngleOf`, `directionAngle`, `stepTowerAngle` | - |
 | [src/game/layers/EffectLayer.ts](../src/game/layers/EffectLayer.ts) | 677 | `EffectLayer` | - |
+| [src/game/r6/TowerPlayback.ts](../src/game/r6/TowerPlayback.ts) | 553 | `towerIdleSpec`, `EnemyPosLookup`, `R6TowerPlayback` | - |
 | [src/game/layers/TowerLayer.ts](../src/game/layers/TowerLayer.ts) | 496 | `TowerLayer` | - |
 | [src/game/r6/enemyDisplay.ts](../src/game/r6/enemyDisplay.ts) | 468 | `OutlineStyle`, `r6OutlineStyle`, `r6EnemyStridePx`, `r6WalkTimeScale`, `TurnStepResult` | - |
 
@@ -115,12 +115,12 @@ generated_by: tools/wiki/gen.mjs
 | --- | ---: | --- | --- |
 | [src/ui/audio/sound.ts](../src/ui/audio/sound.ts) | 1383 | `AudioConfig`, `UiSfx`, `Sfx`, `Voice`, `admit` | - |
 | [src/ui/game/GameScreen.tsx](../src/ui/game/GameScreen.tsx) | 1111 | `GameScreen` | - |
+| [src/ui/screens/home/HomeDioramaEngine.ts](../src/ui/screens/home/HomeDioramaEngine.ts) | 982 | `DioramaGrade`, `DioramaTowerSpec`, `PathSegment`, `DioramaStaticWorld`, `MonsterAtlasFrame` | - |
 | [src/ui/screens/home/MiniStageCanvas.tsx](../src/ui/screens/home/MiniStageCanvas.tsx) | 718 | `DemoEnemy`, `DemoProjectile`, `StageDemoSnapshot`, `sampleStageDemo`, `MiniStageCanvas` | - |
 | [src/ui/audio/bgmManifest.ts](../src/ui/audio/bgmManifest.ts) | 582 | `AppAudioScreen`, `BgmTrackId`, `AmbientId`, `CreditDisplayRule`, `BgmTrackMeta` | - |
 | [src/ui/audio/bgmStreamer.ts](../src/ui/audio/bgmStreamer.ts) | 577 | `BgmEngineMode`, `selectStreamExtension`, `StreamerCallbacks`, `BgmStreamer` | - |
 | [src/ui/screens/guide/guideModel.ts](../src/ui/screens/guide/guideModel.ts) | 560 | `GUIDE_CHAPTER_IDS`, `GuideChapterId`, `GuideRowIconId`, `GuideSummaryRow`, `GuideChapterSpec` | - |
-| [src/ui/screens/home/RankingBoard.tsx](../src/ui/screens/home/RankingBoard.tsx) | 516 | `TAB_LABELS`, `formatPrimaryMetric`, `formatRankingSubLabel`, `formatPodiumMeta`, `avatarForNickname` | - |
-| [src/ui/screens/home/terrainBaker.ts](../src/ui/screens/home/terrainBaker.ts) | 501 | `TonePool`, `SplineSample`, `ArcSample`, `hash2d`, `lowFreqNoise` | - |
+| [src/ui/screens/home/RankingBoard.tsx](../src/ui/screens/home/RankingBoard.tsx) | 553 | `TAB_LABELS`, `formatPrimaryMetric`, `formatRankingSubLabel`, `formatPodiumMeta`, `avatarForNickname` | - |
 
 ### server/src
 

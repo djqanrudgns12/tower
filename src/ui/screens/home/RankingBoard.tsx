@@ -79,11 +79,28 @@ export function avatarForNickname(nickname: string): string {
   return `${import.meta.env.BASE_URL}${R6_PORTRAITS[idx]!.path}`;
 }
 
-function CrownSvg() {
+const TAB_DOT_TONES: Record<RankingTabId, 'amber' | 'teal' | 'slate'> = {
+  single_score: 'amber',
+  best_wave: 'teal',
+  local_device: 'slate',
+};
+
+const TAB_COLUMN_LABELS: Record<RankingTabId, string> = {
+  single_score: '최고 점수',
+  best_wave: '도달 웨이브',
+  local_device: '기록 점수',
+};
+
+function PodiumCrownArt() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" className={css.podiumCrown}>
-      <path d="M3 18h18l-1.5-9-4.5 3.5-3-5.5-3 5.5-4.5-3.5L3 18z" fill="#F59E0B" stroke="#C27803" strokeWidth="1.5" strokeLinejoin="round" />
-    </svg>
+    <img
+      src={R6_HOME_ICONS.crown}
+      width={26}
+      height={26}
+      alt=""
+      aria-hidden="true"
+      className={css.podiumCrown}
+    />
   );
 }
 
@@ -268,7 +285,7 @@ export function RankingBoard({
 
   return (
     <aside ref={boardRef} className={css.rankingColLock} aria-label="랭킹">
-      <div className={`${css.ceramicCard} ${css.rankingPanel}`}>
+      <div className={`${css.ceramicCard} ${css.rankingPanel}`} data-tab={tab}>
         <div className={css.rankHeader}>
           <div className={css.rankTitleGroup}>
             <img src={R6_HOME_ICONS.trophy} width={22} height={22} alt="" aria-hidden="true" className={css.rankTrophyImg} />
@@ -291,7 +308,7 @@ export function RankingBoard({
           </button>
         </div>
 
-        <div className={css.rankTabRail} role="tablist" aria-label="순위 분류">
+        <div className={css.rankTabRail} role="tablist" aria-label="순위 분류" data-tab={tab}>
           {HOME_RANKING_TAB_IDS.map((id, i) => (
             <button
               key={id}
@@ -304,10 +321,12 @@ export function RankingBoard({
               aria-selected={tab === id}
               aria-controls="rank-tabpanel"
               tabIndex={tab === id ? 0 : -1}
+              data-tab-id={id}
               className={css.rankTabBtn}
               onClick={() => onTabChange(id)}
               onKeyDown={e => moveTabRoving(e, i)}
             >
+              <span className={css.rankTabDot} data-tone={TAB_DOT_TONES[id]} aria-hidden="true" />
               {TAB_LABELS[id]}
             </button>
           ))}
@@ -387,7 +406,7 @@ export function RankingBoard({
                 )}
 
                 {showPodium && (
-                  <div className={css.podiumGrid} aria-label="상위 3위">
+                  <div className={css.podiumGrid} data-tab={tab} aria-label="상위 3위">
                     {[data.entries[1]!, data.entries[0]!, data.entries[2]!].map((entry, idx) => {
                       const place = idx === 1 ? 1 : idx === 0 ? 2 : 3;
                       const podiumMeta = formatPodiumMeta(entry, grade, difficulty);
@@ -396,9 +415,10 @@ export function RankingBoard({
                           key={`${entry.rank}-${entry.playerIdHash}`}
                           className={css.podiumCard}
                           data-place={place}
+                          data-tab={tab}
                           data-me={entry.isMe || undefined}
                         >
-                          {place === 1 && <CrownSvg />}
+                          {place === 1 && <PodiumCrownArt />}
                           <div className={css.podiumAvatarWrap}>
                             <img
                               src={avatarForNickname(entry.nickname)}
@@ -416,7 +436,7 @@ export function RankingBoard({
                             {entry.nickname}
                             {entry.isMe && <span className={css.meTagInline}>나</span>}
                           </span>
-                          <strong className={css.podiumScore}>
+                          <strong className={css.podiumScore} data-tab={tab}>
                             {formatPrimaryMetric(tab, entry.primaryValue)}
                           </strong>
                           {podiumMeta && <span className={css.podiumMeta}>{podiumMeta}</span>}
@@ -426,18 +446,28 @@ export function RankingBoard({
                   </div>
                 )}
 
-                <ol className={css.rankList}>
+                {listEntries.length > 0 && (
+                  <div className={css.rankListHeader} data-tab={tab} aria-hidden="true">
+                    <span className={css.rankListHeaderLeft}>
+                      {tab === 'local_device' ? '최근 도전 기록' : showPodium ? '4위 이하 순위' : '전체 순위'}
+                    </span>
+                    <span className={css.rankListHeaderRight}>{TAB_COLUMN_LABELS[tab]}</span>
+                  </div>
+                )}
+
+                <ol className={css.rankList} data-tab={tab}>
                   {listEntries.map(entry => (
                     <li
                       key={`${entry.rank}-${entry.playerIdHash}`}
                       ref={entry.isMe ? myRowRef : undefined}
                       className={css.rankRow}
+                      data-tab={tab}
                       data-rank-num={entry.rank <= 3 ? entry.rank : undefined}
                       data-me={entry.isMe || undefined}
                       data-highlighted={entry.isMe && highlightedMe ? 'true' : undefined}
                     >
-                      <span className={css.rankNum} data-rank={entry.rank <= 3 ? entry.rank : undefined}>
-                        {entry.rank}
+                      <span className={css.rankNum} data-tab={tab} data-rank={entry.rank <= 3 ? entry.rank : undefined}>
+                        {tab === 'local_device' ? `#${entry.rank}` : entry.rank}
                       </span>
                       <img
                         src={avatarForNickname(entry.nickname)}
@@ -456,12 +486,19 @@ export function RankingBoard({
                           {formatRankingSubLabel(tab, entry, grade, difficulty)}
                         </span>
                       </div>
-                      <strong className={css.rankScore}>
+                      <strong className={css.rankScore} data-tab={tab}>
                         {formatPrimaryMetric(tab, entry.primaryValue)}
                       </strong>
                     </li>
                   ))}
                 </ol>
+                {listEntries.length > 0 && listEntries.length <= 5 && !showSparseInvite && (
+                  <p className={css.rankListFooterHint}>
+                    {tab === 'local_device'
+                      ? '이 기기에서 완주한 판이 순서대로 기록돼요.'
+                      : '새 게임을 마칠 때마다 순위가 실시간으로 반영돼요.'}
+                  </p>
+                )}
                 {showSparseInvite && (
                   <div className={css.sparseInvite}>
                     {[2, 3].filter(rank => rank > data!.entries.length).map(rank => (
@@ -479,7 +516,7 @@ export function RankingBoard({
             )}
           </div>
 
-          <div className={css.myRankDock} aria-label="내 순위 요약">
+          <div className={css.myRankDock} data-tab={tab} aria-label="내 순위 요약">
             <div className={css.myRankTop}>
               <span className={css.myRankLabel}>내 순위 · {displayName}</span>
               <div className={css.myRankRight}>

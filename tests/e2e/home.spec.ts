@@ -66,8 +66,8 @@ test.describe('v3 홈 화면 통합 검증', () => {
     // 기본 밝은 테마 적용 확인
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
-    // 처음 온 학생에게는 '처음이라면 연습부터'를 보이고, 학교 입력/검색·중복 '내 기록' 헤더 버튼은 없다.
-    await expect(page.getByRole('button', { name: '처음이라면 연습부터' })).toBeVisible();
+    // 처음 온 학생에게는 '튜토리얼 추천'을 보이고, 학교 입력/검색·중복 '내 기록' 헤더 버튼은 없다.
+    await expect(page.getByRole('button', { name: '튜토리얼 추천' })).toBeVisible();
     await expect(page.getByRole('button', { name: '새 게임' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: '학교 이름' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '학교 검색' })).toHaveCount(0);
@@ -294,12 +294,22 @@ test.describe('v3 홈 화면 통합 검증', () => {
     await page.screenshot({ path: 'test-results/shots/v4-dropdown-open.png' });
     await page.keyboard.press('Escape');
 
-    // 1920×1080 울트라와이드 헤더 좌우 정렬 일치 확인
+    // 1920×1080 울트라와이드 4행(헤더·본문 허브·스튜디오 밴드·푸터) 좌우 축 정렬 일치 확인
     await page.setViewportSize({ width: 1920, height: 1080 });
     const headerInnerBox = (await page.locator('header > div').first().boundingBox())!;
     const gridBox = (await page.locator('main').boundingBox())!;
+    const studioBox = (await page.getByLabel('개발자 및 교실 서비스 안내').boundingBox())!;
+    const footerBox = (await page.locator('#footerInner').boundingBox())!;
     expect(Math.abs(headerInnerBox.x - gridBox.x)).toBeLessThanOrEqual(1);
     expect(Math.abs((headerInnerBox.x + headerInnerBox.width) - (gridBox.x + gridBox.width))).toBeLessThanOrEqual(1);
+    expect(Math.abs(studioBox.x - gridBox.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs((studioBox.x + studioBox.width) - (gridBox.x + gridBox.width))).toBeLessThanOrEqual(1);
+    expect(Math.abs(footerBox.x - gridBox.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs((footerBox.x + footerBox.width) - (gridBox.x + gridBox.width))).toBeLessThanOrEqual(1);
+
+    // 하단 스튜디오 거버넌스 및 공식 4요소 저작권 문구 노출 검증
+    await expect(page.getByText('MADE IN CLASSROOM')).toBeVisible();
+    await expect(page.getByText('Copyright © 2026 초등교사 찰떡쌤. All rights reserved.')).toBeVisible();
 
     // PRD §12.8 스타일 검사: linear/radial gradient 0건, backdrop-filter 0건
     const styleViolations = await page.evaluate(() => {

@@ -330,7 +330,7 @@ test('첫 연습 판: 문제 1개 → 레일 포탑 설치 → 적 3마리 → �
   await page.goto('/');
   await page.evaluate(() => { indexedDB.deleteDatabase('vocabulary-td'); localStorage.clear(); });
   await page.reload();
-  await page.getByRole('button', { name: '처음이라면 연습부터' }).click();
+  await page.getByRole('button', { name: '튜토리얼 추천' }).click();
   await expect(page.getByText('문제를 풀면 골드를 받아요. 알맞은 답을 눌러 보세요.')).toBeVisible();
   await expect(page.getByRole('img', { name: '준비 1/1' })).toBeVisible();
   await shot(page, 'practice-question');
@@ -349,9 +349,9 @@ test('첫 연습 판: 문제 1개 → 레일 포탑 설치 → 적 3마리 → �
   await page.getByRole('button', { name: '새 게임 시작' }).click();
   // 닉네임이 없으면 홈의 닉네임 칸으로 안내한다.
   await expect(page.getByRole('textbox', { name: '닉네임' })).toBeFocused();
-  // 다시 홈에 오면 연습 권유 대신 ‘연습하기’가 보인다. 연습은 기록에 남지 않는다.
-  await expect(page.getByRole('button', { name: '연습하기' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '처음이라면 연습부터' })).toHaveCount(0);
+  // 다시 홈에 오면 추천 배지 대신 ‘튜토리얼’이 보인다. 연습은 기록에 남지 않는다.
+  await expect(page.getByRole('button', { name: '튜토리얼', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '튜토리얼 추천' })).toHaveCount(0);
   const records = await page.evaluate(() => new Promise<number>((resolve, reject) => {
     const req = indexedDB.open('vocabulary-td');
     req.onsuccess = () => {
@@ -364,7 +364,7 @@ test('첫 연습 판: 문제 1개 → 레일 포탑 설치 → 적 3마리 → �
   }));
   expect(records).toBe(0);
   // 연습은 언제든 건너뛸 수 있다.
-  await page.getByRole('button', { name: '연습하기' }).click();
+  await page.getByRole('button', { name: '튜토리얼', exact: true }).click();
   await page.getByRole('button', { name: '연습 건너뛰기' }).click();
   await expect(page.getByRole('button', { name: '새 게임', exact: true })).toBeVisible();
 });

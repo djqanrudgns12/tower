@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { DIFFICULTY_IDS, type DifficultyId } from '../../../contracts/balance';
+import { createTutorialLaunchOptions, type TutorialLaunchOptions } from '../../../contracts/tutorial';
 import { isGradeAvailable } from '../../../content';
 import { getR6Battle, type LocalBalanceVersion } from '../../../application/balanceSession';
 import { recommendNickname } from '../../../application/lobby';
+import type { MotionMode } from '../../../application/session';
+import { biomeForGrade } from '../../../game/r6/mapPhase';
 import { useGradeContent } from '../../useGradeContent';
 import { DIFFICULTY_COPY, cleanNickname } from '../../copy';
 import { difficultyReadout } from '../guide/difficultyReadout';
 import { R6_HOME_ICONS, r6BiomePreview, showMapDiagram } from '../r6Map';
+import { HomeDioramaCanvas } from './HomeDioramaCanvas';
+import { BIOME_QUIZ_PREVIEW } from './HomeDioramaEngine';
 import { HomeSelect, type HomeSelectOption, type HomeSelectTone } from './HomeSelect';
 import css from './home.module.css';
 
@@ -25,17 +30,20 @@ interface Props {
   savedNickname: string;
   grade: Grade;
   difficulty: DifficultyId;
-  lightTheme?: boolean;
+  lightTheme?: boolean | undefined;
+  motionMode?: MotionMode | undefined;
+  paused?: boolean | undefined;
   starting: boolean;
   message: string | null;
-  /** 처음 온 학생에게는 ‘처음이라면 연습부터’, 해 본 학생에게는 ‘연습하기’. */
-  practiceLabel?: string;
+  /** 처음 방문한 학습자에게 튜토리얼 버튼 옆 ‘추천’ 배지를 표시한다. */
+  tutorialRecommended?: boolean | undefined;
+  practiceLabel?: string | undefined;
   inputRef: RefObject<HTMLInputElement | null>;
   onGradeChange(next: Grade): void;
   onDifficultyChange(next: DifficultyId): void;
   onCommitNickname(nickname: string): void;
   onStartPlay(confirmedNickname: string): void;
-  onPractice?(): void;
+  onPractice?: ((options?: TutorialLaunchOptions) => void) | undefined;
 }
 
 export function LaunchDeck({
@@ -44,9 +52,12 @@ export function LaunchDeck({
   grade,
   difficulty,
   lightTheme = true,
+  motionMode = 'full',
+  paused = false,
   starting,
   message,
-  practiceLabel = '연습하기',
+  tutorialRecommended = false,
+  practiceLabel,
   inputRef,
   onGradeChange,
   onDifficultyChange,
@@ -56,6 +67,10 @@ export function LaunchDeck({
 }: Props) {
   const [draft, setDraft] = useState(savedNickname);
   const [touched, setTouched] = useState(false);
+  const [hudState, setHudState] = useState<{ gold: number; toastVisible: boolean }>(() => ({
+    gold: grade === 3 ? 180 : grade === 4 ? 215 : grade === 5 ? 240 : 275,
+    toastVisible: true,
+  }));
   const composingRef = useRef(false);
   const prevSavedRef = useRef(savedNickname);
   const commitRef = useRef(onCommitNickname);
@@ -64,6 +79,7 @@ export function LaunchDeck({
   const r6 = balanceVersion === '2.0.0' ? getR6Battle() : null;
   const readout = difficultyReadout(difficulty, r6?.balance);
   const preview = r6BiomePreview(grade, lightTheme, 'home');
+  const quizPreview = BIOME_QUIZ_PREVIEW[grade];
 
   const gradeOptions: HomeSelectOption<`${Grade}`>[] = GRADES.map(g => ({
     value: `${g}`,
@@ -151,21 +167,89 @@ export function LaunchDeck({
     onStartPlay(cleaned.value);
   };
 
+  const handleTutorialClick = () => {
+    if (!onPractice) return;
+    const cleaned = cleanNickname(draft);
+    const options = createTutorialLaunchOptions({
+      grade,
+      nickname: cleaned.error === null ? cleaned.value : savedNickname,
+    });
+    onPractice(options);
+  };
+
   const startDisabled = starting || status !== 'ready';
+  const showRecommendTag = tutorialRecommended || Boolean(practiceLabel?.includes('추천'));
 
   return (
     <section className={`${css.ceramicCard} ${css.launchCard}`} aria-label="새 게임 준비">
-      <div className={css.stageViewport} data-biome={preview.biome} data-tone={lightTheme ? 'day' : 'dark'}>
-        <img
-          src={preview.src}
-          onError={showMapDiagram}
-          width={960}
-          height={540}
-          alt={`${preview.name} 전장 미리보기`}
-          className={css.stageImage}
-          draggable={false}
-        />
-        <span className={css.stageTag}>{`${grade}학년 · ${preview.name}`}</span>
+      <div className={css.stageBezel}>
+        <div className={css.stageViewport} data-biome={preview.biome} data-tone={lightTheme ? 'day' : 'dark'}>
+          <img
+            src={preview.src}
+            onError={showMapDiagram}
+            width={960}
+            height={540}
+            alt={`${preview.name} 전장 미리보기`}
+            className={css.stageImage}
+            draggable={false}
+          />
+          <HomeDioramaCanvas
+            grade={grade}
+            lightTheme={lightTheme}
+            motionMode={motionMode}
+            paused={paused}
+            onHudChange={setHudState}
+            className={css.stageCanvas}
+          />
+
+          <div className={css.stageLiveChip}>
+            <span className={css.livePulseDot} aria-hidden="true" />
+            <span className={css.hideOnMobile}>실시간 전장</span>
+            <span className={css.stageLiveWave}>W04</span>
+            <span className={css.stageChipSep} aria-hidden="true">·</span>
+            <span>{`${grade}학년 · ${preview.name}`}</span>
+          </div>
+
+          <div className={css.stageHudChip} aria-hidden="true">
+            <span className={css.hudMetric}>
+              <span className={css.hudDotTeal} />
+              <span>성문 15</span>
+            </span>
+            <span className={css.hudMetric}>
+              <span className={css.hudDotAmber} />
+              <span>{`${hudState.gold}G`}</span>
+            </span>
+          </div>
+
+          <div className={css.stageQuizToast} data-visible={hudState.toastVisible ? 'true' : 'false'} aria-hidden="true">
+            <span className={css.quizBadge}>정답</span>
+            <span className={css.quizWord}>{`‘${quizPreview.lemma}’`}</span>
+            <span className={css.quizReward}>{`+${quizPreview.rewardGold}G · 프리즘 배치`}</span>
+          </div>
+        </div>
+
+        <div className={css.stageDockBar}>
+          <div className={css.stageDockInfo}>
+            <span className={css.stageSimTag}>15×9 실전 시뮬레이션</span>
+            <span className={css.stageDockCaption}>어휘 정답 › 골드 획득 › 타워 배치·진화</span>
+          </div>
+          <div className={css.dockBiomeGroup} role="group" aria-label="전장 학년 미리보기 선택">
+            {GRADES.map(g => (
+              <button
+                key={g}
+                type="button"
+                className={css.dockBiomeBtn}
+                data-biome={biomeForGrade(g)}
+                aria-pressed={grade === g}
+                disabled={starting || !isGradeAvailable(g)}
+                onClick={() => onGradeChange(g)}
+              >
+                <span className={css.dockBiomeDot} aria-hidden="true" />
+                <span>{`${g}학년`}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className={css.launchBody}>
@@ -293,13 +377,11 @@ export function LaunchDeck({
               id="practiceBtn"
               type="button"
               className={css.ctaSecondary}
-              onClick={onPractice}
+              onClick={handleTutorialClick}
             >
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                <circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" strokeWidth="1.6" />
-                <circle cx="8" cy="8" r="2.1" fill="currentColor" />
-              </svg>
-              <span>{practiceLabel}</span>
+              <img src={R6_HOME_ICONS.tutorial} width={22} height={22} alt="" aria-hidden="true" className={css.tutorialIcon} />
+              <span>튜토리얼</span>
+              {showRecommendTag && <span className={css.tutorialRecTag}>추천</span>}
             </button>
           )}
         </div>
