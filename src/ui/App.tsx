@@ -2,22 +2,15 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { THEME_COLOR_DARK, THEME_COLOR_LIGHT } from '../appMeta';
 import type { LocalBalanceVersion } from '../application/balanceSession';
 import { consumeEntryUrlPatch } from '../application/entryUrl';
-import { mapPreviewFromLocation } from '../application/mapPreview';
-import { qaRunFromLocation } from '../application/qaRun';
 import type { RunController } from '../application/RunController';
-import {
-  bestWaveFor,
-  loadSettings,
-  normalizeSettings,
-  reviewNoteItems,
-  saveSettings,
-  startNewRun,
-  startPractice,
-  type FontScale,
-  type ReviewDelta,
-  type Settings,
-  type VolumeStepBgm,
-  type VolumeStepSfx,
+import type * as SessionModule from '../application/session';
+import type {
+  FontScale,
+  ReviewDelta,
+  ReviewNoteItem,
+  Settings,
+  VolumeStepBgm,
+  VolumeStepSfx,
 } from '../application/session';
 import type { DifficultyId } from '../contracts/balance';
 import { PILOT_TOWERS, prefetchGradeContent, reviewQuestions } from '../content';
@@ -25,13 +18,76 @@ import type { RunState } from '../domain/types';
 import { cleanNickname } from './copy';
 import { enterFullscreen, isAutomatedBrowser, isFullscreen, supportsFullscreen } from './fullscreen';
 import { HomeScreen } from './screens/HomeScreen';
-import { NoteScreen } from './screens/NoteScreen';
-import { ResultScreen } from './screens/ResultScreen';
 import { ScreenErrorBoundary } from './ScreenErrorBoundary';
-import { buildNoteEntries } from './screens/noteModel';
 import { useGradeContent } from './useGradeContent';
 
-const GameScreen = lazy(() => import('./game/GameScreen').then(m => ({ default: m.GameScreen })));
+type SessionApi = typeof SessionModule;
+let sessionModulePromise: Promise<SessionApi> | null = null;
+const loadSession = (): Promise<SessionApi> => (sessionModulePromise ??= import('../application/session'));
+
+const loadGameScreen = () => import('./game/GameScreen');
+const loadResultScreen = () => import('./screens/ResultScreen');
+const loadNoteScreen = () => import('./screens/NoteScreen');
+
+const GameScreen = lazy(() => loadGameScreen().then(m => ({ default: m.GameScreen })));
+const ResultScreen = lazy(() => loadResultScreen().then(m => ({ default: m.ResultScreen })));
+const NoteScreenRoute = lazy(() =>
+  loadNoteScreen().then(m => ({
+    default: function NoteScreenRouteInner({
+      items,
+      grade,
+      loading,
+      loadError,
+      onRetry,
+      onBack,
+    }: {
+      items: readonly ReviewNoteItem[];
+      grade: number;
+      loading: boolean;
+      loadError: boolean;
+      onRetry(): void;
+      onBack(): void;
+    }) {
+      return (
+        <m.NoteScreen
+          entries={m.buildNoteEntries(items, reviewQuestions(grade))}
+          loading={loading}
+          loadError={loadError}
+          onRetry={onRetry}
+          onBack={onBack}
+        />
+      );
+    },
+  })),
+);
+
+const REVIEW_NOTE_STORAGE_KEY = 'vocabulary-td.reviewNote.v2';
+function hasStoredReviewNotes(): boolean {
+  try {
+    const raw = localStorage.getItem(REVIEW_NOTE_STORAGE_KEY);
+    return typeof raw === 'string' && raw.length > 20;
+  } catch {
+    return false;
+  }
+}
+
+function scheduleIdle(task: () => void, delayMs: number): () => void {
+  let idleId: number | null = null;
+  const ric = typeof window !== 'undefined'
+    ? (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void })
+    : null;
+  const timer = setTimeout(() => {
+    if (ric?.requestIdleCallback) {
+      idleId = ric.requestIdleCallback(task, { timeout: 2500 });
+    } else {
+      task();
+    }
+  }, delayMs);
+  return () => {
+    clearTimeout(timer);
+    if (idleId !== null) ric?.cancelIdleCallback?.(idleId);
+  };
+}
 
 type Screen =
   | { name: 'home'; initialModal?: 'new' | null; focusNickname?: boolean }
@@ -40,17 +96,23 @@ type Screen =
   | { name: 'result'; state: RunState; controller: RunController; reviewDelta: ReviewDelta | null; previousBest: number | null }
   | { name: 'note'; back: Exclude<Screen, { name: 'note' | 'game' }> };
 
-function loadInitialSettings(): Settings {
-  const base = loadSettings();
+export interface SettingsStore {
+  load(): Settings;
+  normalize(base: Settings, patch: Partial<Settings>): Settings;
+  save(next: Settings): void;
+}
+
+function loadInitialSettings(store: SettingsStore): Settings {
+  const base = store.load();
   const patch = consumeEntryUrlPatch();
   if (!patch) return base;
-  const next = normalizeSettings(base, patch);
-  saveSettings(next);
+  const next = store.normalize(base, patch);
+  store.save(next);
   return next;
 }
 
-export function App() {
-  const [settings, setSettings] = useState<Settings>(loadInitialSettings);
+export function App({ settingsStore }: { settingsStore: SettingsStore }) {
+  const [settings, setSettings] = useState<Settings>(() => loadInitialSettings(settingsStore));
   const [balanceVersion] = useState<LocalBalanceVersion>(() =>
     import.meta.env.DEV && new URLSearchParams(window.location.search).get('balance') === 'v1' ? '1.0.0' : '2.0.0',
   );
@@ -59,27 +121,37 @@ export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
   const [message, setMessage] = useState<string | null>(null);
   const [restarting, setRestarting] = useState(false);
+  const [sessionMod, setSessionMod] = useState<SessionApi | null>(null);
   const replayAbortRef = useRef<AbortController | null>(null);
+  const practicePendingRef = useRef(false);
   useEffect(() => () => { replayAbortRef.current?.abort(); }, []);
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     let cancelled = false;
-    void Promise.resolve().then(() => mapPreviewFromLocation(settings.playerId) ?? qaRunFromLocation()).then(controller => {
-      if (!controller) return;
-      if (cancelled) controller.dispose();
-      else setScreen({ name: 'game', controller });
-    }).catch(() => { if (!cancelled) setMessage('점검 장면을 불러오지 못했어요.'); });
+    void Promise.all([
+      import('../application/mapPreview'),
+      import('../application/qaRun'),
+    ])
+      .then(([mp, qr]) => mp.mapPreviewFromLocation(settings.playerId) ?? qr.qaRunFromLocation())
+      .then(controller => {
+        if (!controller) return;
+        if (cancelled) controller.dispose();
+        else setScreen({ name: 'game', controller });
+      })
+      .catch(() => { if (!cancelled) setMessage('점검 장면을 불러오지 못했어요.'); });
     return () => { cancelled = true; };
   }, [settings.playerId]);
 
-  // 홈 첫 화면이 안정된 뒤 백그라운드에서 전투 화면·Phaser 청크·현재 학년 문제은행을 미리 데워 두어 교실 와이파이 지연이나 순간 끊김에도 즉시 시작되게 한다.
+  // 홈 첫 화면 페인트·상호작용이 안정된 뒤 유휴 시간에 전투·세션·오답 노트·결과 청크와 현재 학년 문제은행을 미리 데워 둔다.
   useEffect(() => {
     if (screen.name !== 'home') return;
-    const timer = setTimeout(() => {
-      void import('./game/GameScreen').catch(() => undefined);
+    return scheduleIdle(() => {
+      void loadSession().then(mod => setSessionMod(prev => prev ?? mod)).catch(() => undefined);
+      void loadGameScreen().catch(() => undefined);
+      void loadNoteScreen().catch(() => undefined);
+      void loadResultScreen().catch(() => undefined);
       prefetchGradeContent(settings.lastGrade);
-    }, 900);
-    return () => clearTimeout(timer);
+    }, 1500);
   }, [screen.name, settings.lastGrade]);
 
   // 기록 지우기 뒤 오답 노트 개수를 다시 읽게 App을 다시 그린다(noteItems는 렌더 때 저장소에서 읽는다).
@@ -106,29 +178,32 @@ export function App() {
       if (target?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return;
       e.preventDefault();
       setSettings(prev => {
-        const next = normalizeSettings(prev, { soundOn: !prev.soundOn });
-        saveSettings(next);
+        const next = settingsStore.normalize(prev, { soundOn: !prev.soundOn });
+        settingsStore.save(next);
         return next;
       });
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [settingsStore]);
 
   const update = useCallback((patch: Partial<Settings>) => {
     setSettings(prev => {
-      const next = normalizeSettings(prev, patch);
-      saveSettings(next);
+      const next = settingsStore.normalize(prev, patch);
+      settingsStore.save(next);
       return next;
     });
-  }, []);
+  }, [settingsStore]);
 
   const startNew = async (input: { grade: 3 | 4 | 5 | 6; difficulty: DifficultyId; nickname: string }, signal: AbortSignal) => {
     if (settings.autoFullscreen !== false && supportsFullscreen() && !isAutomatedBrowser() && !isFullscreen()) {
       void enterFullscreen();
     }
+    const mod = sessionMod ?? await loadSession();
+    if (!sessionMod) setSessionMod(mod);
+    if (signal.aborted) return;
     const [result, bestWave] = await Promise.all([
-      startNewRun(
+      mod.startNewRun(
         {
           ...input,
           balanceVersion,
@@ -138,7 +213,7 @@ export function App() {
         },
         signal,
       ),
-      bestWaveFor(input.grade, input.difficulty, balanceVersion),
+      mod.bestWaveFor(input.grade, input.difficulty, balanceVersion),
     ]);
     if (signal.aborted) { if (result.ok) result.controller.dispose(); return; }
     update({ lastGrade: input.grade, lastDifficulty: input.difficulty, lastNickname: input.nickname });
@@ -153,11 +228,24 @@ export function App() {
   };
 
   const startPracticeRun = () => {
+    if (practicePendingRef.current) return;
     if (settings.autoFullscreen !== false && supportsFullscreen() && !isAutomatedBrowser() && !isFullscreen()) {
       void enterFullscreen();
     }
     setMessage(null);
-    setScreen({ name: 'game', controller: startPractice(settings.playerId), practice: true });
+    if (sessionMod) {
+      setScreen({ name: 'game', controller: sessionMod.startPractice(settings.playerId), practice: true });
+      return;
+    }
+    practicePendingRef.current = true;
+    void loadSession().then(mod => {
+      setSessionMod(mod);
+      setScreen({ name: 'game', controller: mod.startPractice(settings.playerId), practice: true });
+    }).catch(() => {
+      setMessage('연습을 시작하지 못했어요. 다시 시도해 주세요.');
+    }).finally(() => {
+      practicePendingRef.current = false;
+    });
   };
 
   /** 연습은 기록·결과 화면 없이 끝난다. 마치거나 건너뛰면 홈의 연습 권유를 그만 보인다. */
@@ -217,7 +305,16 @@ export function App() {
   const noteSource = screen.name === 'note' ? screen.back : screen;
   const noteGrade = noteSource.name === 'result' ? noteSource.state.config.grade : settings.lastGrade;
   const noteContent = useGradeContent(noteGrade);
-  const noteItems = screen.name === 'home' || screen.name === 'note' ? reviewNoteItems(noteGrade) : [];
+  const needReviewNotes = screen.name === 'note' || (screen.name === 'home' && noteContent.status === 'ready' && hasStoredReviewNotes());
+  useEffect(() => {
+    if (!needReviewNotes || sessionMod) return;
+    let active = true;
+    void loadSession().then(mod => {
+      if (active) setSessionMod(mod);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [needReviewNotes, sessionMod]);
+  const noteItems = sessionMod && (screen.name === 'home' || screen.name === 'note') ? sessionMod.reviewNoteItems(noteGrade) : [];
   const protectSession = screen.name === 'game' || screen.name === 'result';
 
   useEffect(() => {
@@ -283,27 +380,32 @@ export function App() {
         );
       case 'result':
         return (
-          <ResultScreen
-            state={screen.state}
-            controller={screen.controller}
-            reviewDelta={screen.reviewDelta}
-            previousBest={screen.previousBest}
-            lightTheme={settings.lightTheme !== false}
-            restarting={restarting}
-            onOpenNote={() => setScreen({ name: 'note', back: screen })}
-            onAgain={() => { void restartFromResult(screen.state.config); }}
-            onHome={() => setScreen({ name: 'home' })}
-          />
+          <Suspense fallback={null}>
+            <ResultScreen
+              state={screen.state}
+              controller={screen.controller}
+              reviewDelta={screen.reviewDelta}
+              previousBest={screen.previousBest}
+              lightTheme={settings.lightTheme !== false}
+              restarting={restarting}
+              onOpenNote={() => setScreen({ name: 'note', back: screen })}
+              onAgain={() => { void restartFromResult(screen.state.config); }}
+              onHome={() => setScreen({ name: 'home' })}
+            />
+          </Suspense>
         );
       case 'note':
         return (
-          <NoteScreen
-            entries={buildNoteEntries(noteItems, reviewQuestions(noteGrade))}
-            loading={noteContent.status === 'loading' || noteContent.status === 'unloaded'}
-            loadError={noteContent.status === 'error'}
-            onRetry={noteContent.retry}
-            onBack={() => setScreen(screen.back)}
-          />
+          <Suspense fallback={null}>
+            <NoteScreenRoute
+              items={noteItems}
+              grade={noteGrade}
+              loading={noteContent.status === 'loading' || noteContent.status === 'unloaded' || !sessionMod}
+              loadError={noteContent.status === 'error'}
+              onRetry={noteContent.retry}
+              onBack={() => setScreen(screen.back)}
+            />
+          </Suspense>
         );
     }
   };

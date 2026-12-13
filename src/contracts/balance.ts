@@ -1,64 +1,74 @@
 import type { R6Runtime } from '../domain/r6Balance';
 import { z } from 'zod';
+import {
+  ART_ROLES,
+  BASE_ROLES,
+  BOSS_RANKS,
+  BOSS_SKILL_KINDS,
+  BOSS_TIERS,
+  BRANCH_IDS,
+  DIFFICULTY_IDS,
+  ELITE_IDS,
+  ENEMY_KINDS,
+  FOE_TAGS,
+  FORM_IDS,
+  REGULAR_KINDS,
+  TOWER_IDS,
+  TRAIT_KINDS,
+  TRAIT_TAG,
+  type ArtRole,
+  type BaseRole,
+  type BossRank,
+  type BossSkillKind,
+  type BossTier,
+  type BranchId,
+  type DifficultyId,
+  type EliteId,
+  type EnemyKind,
+  type FoeTag,
+  type FormId,
+  type RegularKind,
+  type TowerId,
+  type TraitKind,
+} from './balanceIds';
+
+export {
+  ART_ROLES,
+  BASE_ROLES,
+  BOSS_RANKS,
+  BOSS_SKILL_KINDS,
+  BOSS_TIERS,
+  BRANCH_IDS,
+  DIFFICULTY_IDS,
+  ELITE_IDS,
+  ENEMY_KINDS,
+  FOE_TAGS,
+  FORM_IDS,
+  REGULAR_KINDS,
+  TOWER_IDS,
+  TRAIT_KINDS,
+  TRAIT_TAG,
+  type ArtRole,
+  type BaseRole,
+  type BossRank,
+  type BossSkillKind,
+  type BossTier,
+  type BranchId,
+  type DifficultyId,
+  type EliteId,
+  type EnemyKind,
+  type FoeTag,
+  type FormId,
+  type RegularKind,
+  type TowerId,
+  type TraitKind,
+};
 
 // docs/contracts/balance.candidate.v0.4.json(스키마 0.4, 리뉴얼 성장·진화)의 런타임 계약. 단위는 정수 ms·BP(10000=1.0)·milli.
+function buildBalanceSchemas() {
 const int = z.number().int().refine(Number.isSafeInteger, '안전 정수가 아니다');
 const nonNeg = int.min(0);
 const bp = int.min(0).max(100000);
-
-export const DIFFICULTY_IDS = ['Easy', 'Normal', 'Hard', 'Crazy'] as const;
-/** 적 역할(role). 같은 역할은 종족(faction)이 달라도 수치·규칙이 같다(docs/renewal/catalog/monsters.md §1). */
-export const ENEMY_KINDS = ['walker', 'runner', 'brute', 'shell', 'wisp', 'swarm', 'flyer', 'splitter', 'splitling', 'boss'] as const;
-/** 웨이브 편성에 쓰는 일반 역할(대장 제외). */
-export const REGULAR_KINDS = ['walker', 'runner', 'brute', 'shell', 'wisp', 'swarm', 'flyer', 'splitter'] as const;
-/** 주력 종족의 기본 6역할. 맵마다 해금 순서(campaigns.roleOrder)가 다르다. */
-export const BASE_ROLES = ['walker', 'runner', 'brute', 'shell', 'wisp', 'swarm'] as const;
-/** 대장 단계: 1~4단 = 5·10·15·20웨이브 대장. 그림·이름 키는 BOSS_RANKS(boss5~boss20)다. */
-export const BOSS_TIERS = [1, 2, 3, 4] as const;
-export const BOSS_RANKS = ['boss5', 'boss10', 'boss15', 'boss20'] as const;
-/** 종족 팩의 그림·이름 키: 일반 역할 + 대장 단계. 그림 id는 `<artPrefix>.<키>`(예: acorn.runner, river.boss10). */
-export const ART_ROLES = [...REGULAR_KINDS, ...BOSS_RANKS] as const;
-export const ELITE_IDS = ['armored', 'swift'] as const;
-/** 기존 10종 뒤에 리뉴얼 신규 10종(docs/renewal/catalog/towers.md §1). */
-export const TOWER_IDS = [
-  'archer', 'crossbow', 'cannon', 'mage', 'frost', 'lightning', 'flame', 'spear', 'guardian', 'banner',
-  'sling', 'ballista', 'falcon', 'mortar', 'hwacha', 'roller', 'alchemist', 'wind', 'trap', 'bell',
-] as const;
-/**
- * 상성 표지(prd-r4 §7.2 D): 타워의 strongVs·weakVs에 적는 적의 역할·특성. 역할 8종(분열 조각은 분열로 본다)·대장·정예와
- * 종족 특성(B3: clay 흙 보호막, burrow 땅굴). 화면은 이 표지로 "잘 잡는 적·약한 적" 아이콘을 만든다(docs/balance/r4-b2.md).
- */
-export const FOE_TAGS = ['walker', 'runner', 'brute', 'shell', 'wisp', 'swarm', 'flyer', 'splitter', 'boss', 'elite', 'clay', 'burrow'] as const;
-/** 1차형(Lv4 진화). 화면의 길 표식(동그라미·마름모)이 이 둘을 쓴다. */
-export const BRANCH_IDS = ['A', 'B'] as const;
-/** 타워 형태: 기본형 → 1차형(A·B) → 2차형(A1·A2·B1·B2). docs/renewal/progression.md §1. */
-export const FORM_IDS = ['base', 'A', 'B', 'A1', 'A2', 'B1', 'B2'] as const;
-
-export type DifficultyId = (typeof DIFFICULTY_IDS)[number];
-export type EnemyKind = (typeof ENEMY_KINDS)[number];
-export type RegularKind = (typeof REGULAR_KINDS)[number];
-export type BaseRole = (typeof BASE_ROLES)[number];
-export type BossTier = (typeof BOSS_TIERS)[number];
-export type BossRank = (typeof BOSS_RANKS)[number];
-export type ArtRole = (typeof ART_ROLES)[number];
-export type EliteId = (typeof ELITE_IDS)[number];
-export type TowerId = (typeof TOWER_IDS)[number];
-export type BranchId = (typeof BRANCH_IDS)[number];
-export type FormId = (typeof FORM_IDS)[number];
-export type FoeTag = (typeof FOE_TAGS)[number];
-
-/**
- * 종족 특성(prd-r4 §7.2 E, R4 B3). 침입 종족의 일반 적(대장 제외, 분열·호위 파생체 포함)에게 fromWave부터 붙는다.
- * shell = 단단한 등껍질(물리 저항 +, 상한 유지), clay = 흙 보호막(타격마다 고정 피해 감소), burrow = 땅굴(경로의 정해진 구간에서
- * 표적이 안 됨), flyers = 그 종족 일반 적의 비행 비율.
- */
-export const TRAIT_KINDS = ['shell', 'clay', 'burrow', 'flyers'] as const;
-export type TraitKind = (typeof TRAIT_KINDS)[number];
-/**
- * 특성 → 상성 표지(타워 strongVs·weakVs가 쓰는 이름이자 화면 아이콘). shell·clay·burrow는 특성이 붙은 적에게 그 표지를 더하고,
- * flyers는 비행 역할의 비율만 바꾸므로 표지를 더하지 않는다(그 종족의 비행 적은 이미 flyer다).
- */
-export const TRAIT_TAG: Record<TraitKind, FoeTag> = { shell: 'shell', clay: 'clay', burrow: 'burrow', flyers: 'flyer' };
 
 const tiers = z.object({ regular: nonNeg, elite: nonNeg, boss: nonNeg });
 
@@ -217,7 +227,7 @@ const effects = {
   /** 버닝 중에는 오라 반경과 공격 속도 오라가 커진다(깃발 B1). */
   auraBurning: z.object({ rangeAddMilli: nonNeg, speedBP: bp }).optional(),
 };
-export const EFFECT_KEYS = Object.keys(effects) as Array<keyof typeof effects>;
+const effectKeys = Object.keys(effects) as Array<keyof typeof effects>;
 
 const tower = z.object({
   label: z.string().min(1),
@@ -270,7 +280,6 @@ const factionId = z.string().regex(/^[a-z][a-z_]*$/);
  * 대장 기믹 프리미티브 6종(monsters.md §2.0). 32 대장은 이 가운데 하나에 수치만 묶는다(대장별 코드 없음).
  * 모두 statusCaps(대장 감속·평생 기절·대장 저항·합산 속도 상한)를 지킨다.
  */
-export const BOSS_SKILL_KINDS = ['iron_stance', 'burst_march', 'rally_haste', 'ward_layers', 'snack_mend', 'call_escort'] as const;
 const bossSkill = z.discriminatedUnion('kind', [
   /** 방어 태세: 체력이 triggerBP 이하로 처음 내려가면 durationMs 동안 저항 +. */
   z.object({ kind: z.literal('iron_stance'), triggerBP: bp, durationMs: nonNeg, physicalBP: bp.optional(), magicBP: bp.optional() }),
@@ -374,7 +383,7 @@ const towerForms = z.object({
   B2: form.extend({ parent: z.literal('B') }),
 });
 
-export const balanceSchema = z.object({
+const balanceSchema = z.object({
   schemaVersion: z.literal('0.4'),
   balanceVersion: z.string().min(1),
   units: z.object({ tickHz: z.literal(30) }).loose(),
@@ -534,18 +543,39 @@ export const balanceSchema = z.object({
   }
 });
 
+  const difficultyRulesSchema = difficulty.omit({ label: true }).strict();
+  return {
+    effectKeys,
+    balanceSchema,
+    difficultyRulesSchema,
+    relicEffectSchema: relicEffect,
+    form,
+    faction,
+    factionTrait,
+    relic,
+    relicEffect,
+    bossSkill,
+    campaign,
+  };
+}
+
+type BalanceSchemas = ReturnType<typeof buildBalanceSchemas>;
+let cachedBalanceSchemas: BalanceSchemas | undefined;
+const getBalanceSchemas = (): BalanceSchemas => (cachedBalanceSchemas ??= buildBalanceSchemas());
+
+export const EFFECT_KEYS: BalanceSchemas['effectKeys'] = /* @__PURE__ */ (() => getBalanceSchemas().effectKeys)();
+export const balanceSchema: BalanceSchemas['balanceSchema'] = /* @__PURE__ */ (() => getBalanceSchemas().balanceSchema)();
+// 두 계약에서 같은 단위와 범위를 사용하는 필드.
+export const difficultyRulesSchema: BalanceSchemas['difficultyRulesSchema'] = /* @__PURE__ */ (() => getBalanceSchemas().difficultyRulesSchema)();
+export const relicEffectSchema: BalanceSchemas['relicEffectSchema'] = /* @__PURE__ */ (() => getBalanceSchemas().relicEffectSchema)();
+
 export type Balance = z.infer<typeof balanceSchema> & { r6?: R6Runtime };
 export type DifficultyConfig = Balance['difficulties'][DifficultyId];
 export type TowerConfig = Balance['towers'][TowerId];
-export type FormConfig = z.infer<typeof form>;
-export type FactionConfig = z.infer<typeof faction>;
-export type FactionTrait = z.infer<typeof factionTrait>;
-export type RelicConfig = z.infer<typeof relic>;
-export type RelicEffect = z.infer<typeof relicEffect>;
-export type BossSkill = z.infer<typeof bossSkill>;
-export type BossSkillKind = (typeof BOSS_SKILL_KINDS)[number];
-export type CampaignConfig = z.infer<typeof campaign>;
-
-// 두 계약에서 같은 단위와 범위를 사용하는 필드.
-export const difficultyRulesSchema = difficulty.omit({ label: true }).strict();
-export const relicEffectSchema = relicEffect;
+export type FormConfig = z.infer<BalanceSchemas['form']>;
+export type FactionConfig = z.infer<BalanceSchemas['faction']>;
+export type FactionTrait = z.infer<BalanceSchemas['factionTrait']>;
+export type RelicConfig = z.infer<BalanceSchemas['relic']>;
+export type RelicEffect = z.infer<BalanceSchemas['relicEffect']>;
+export type BossSkill = z.infer<BalanceSchemas['bossSkill']>;
+export type CampaignConfig = z.infer<BalanceSchemas['campaign']>;

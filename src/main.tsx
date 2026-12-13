@@ -4,6 +4,7 @@ import './ui/styles/accessibility.css';
 import { APP_BUILD_ID } from './appMeta';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { loadSettings, normalizeSettings, saveSettings } from './persistence/settings';
 import { App } from './ui/App';
 
 document.documentElement.dataset.buildId = APP_BUILD_ID;
@@ -18,10 +19,12 @@ const fontsReady = typeof document.fonts?.ready?.then === 'function'
   ? Promise.race([document.fonts.ready, new Promise<void>(resolve => setTimeout(resolve, 1200))])
   : Promise.resolve();
 
+const settingsStore = { load: loadSettings, normalize: normalizeSettings, save: saveSettings };
+
 void fontsReady.finally(() => {
   createRoot(root).render(
     <StrictMode>
-      <App />
+      <App settingsStore={settingsStore} />
     </StrictMode>,
   );
 });

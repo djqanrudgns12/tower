@@ -8,19 +8,27 @@ import { type LocalBalanceVersion } from '../../application/balanceSession';
 import { biomeForGrade } from '../../game/r6/mapPhase';
 import { AtelierBackdropCanvas } from './home/AtelierBackdropCanvas';
 import { AtelierFooter } from './home/AtelierFooter';
-import { ClassroomQrModal } from './home/ClassroomQrModal';
 import { LaunchDeck } from './home/LaunchDeck';
 import { RankingBoard } from './home/RankingBoard';
-import { RankingModal } from './home/RankingModal';
 import { SteleStudyPanel } from './home/SteleStudyPanel';
 import { StudioGovernanceBand } from './home/StudioGovernanceBand';
-import { StudioPolicyModal, type PolicyTabId } from './home/StudioPolicyModal';
+import type { PolicyTabId } from './home/StudioPolicyModal';
 import css from './home/home.module.css';
-import { NewGameScreen } from './NewGameScreen';
-import { SettingsModal } from './SettingsModal';
 import { R6_HOME_CREST, R6_HOME_ICONS } from './r6Map';
 
-const GuideScreen = lazy(() => import('./GuideScreen').then(m => ({ default: m.GuideScreen })));
+const loadGuideScreen = () => import('./GuideScreen');
+const loadNewGameScreen = () => import('./NewGameScreen');
+const loadSettingsModal = () => import('./SettingsModal');
+const loadClassroomQrModal = () => import('./home/ClassroomQrModal');
+const loadRankingModal = () => import('./home/RankingModal');
+const loadStudioPolicyModal = () => import('./home/StudioPolicyModal');
+
+const GuideScreen = lazy(() => loadGuideScreen().then(m => ({ default: m.GuideScreen })));
+const NewGameScreen = lazy(() => loadNewGameScreen().then(m => ({ default: m.NewGameScreen })));
+const SettingsModal = lazy(() => loadSettingsModal().then(m => ({ default: m.SettingsModal })));
+const ClassroomQrModal = lazy(() => loadClassroomQrModal().then(m => ({ default: m.ClassroomQrModal })));
+const RankingModal = lazy(() => loadRankingModal().then(m => ({ default: m.RankingModal })));
+const StudioPolicyModal = lazy(() => loadStudioPolicyModal().then(m => ({ default: m.StudioPolicyModal })));
 
 type Grade = 3 | 4 | 5 | 6;
 
@@ -97,6 +105,30 @@ export function HomeScreen({
 
   useEffect(() => () => {
     startPendingRef.current?.abort();
+  }, []);
+
+  // 첫 화면 안정화 뒤 유휴 시간에 보조 모달 청크를 미리 데워 클릭 시 체감 지연을 없앤다.
+  useEffect(() => {
+    const ric = typeof window !== 'undefined'
+      ? (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void })
+      : null;
+    let idleId: number | null = null;
+    const warmModals = () => {
+      void loadGuideScreen().catch(() => undefined);
+      void loadSettingsModal().catch(() => undefined);
+      void loadClassroomQrModal().catch(() => undefined);
+      void loadRankingModal().catch(() => undefined);
+      void loadStudioPolicyModal().catch(() => undefined);
+      void loadNewGameScreen().catch(() => undefined);
+    };
+    const timer = setTimeout(() => {
+      if (ric?.requestIdleCallback) idleId = ric.requestIdleCallback(warmModals, { timeout: 3000 });
+      else warmModals();
+    }, 1800);
+    return () => {
+      clearTimeout(timer);
+      if (idleId !== null) ric?.cancelIdleCallback?.(idleId);
+    };
   }, []);
 
   useEffect(() => {
@@ -211,6 +243,8 @@ export function HomeScreen({
                 type="button"
                 aria-label="사용 설명서"
                 className={css.navGhostBtn}
+                onPointerEnter={() => { void loadGuideScreen().catch(() => undefined); }}
+                onFocus={() => { void loadGuideScreen().catch(() => undefined); }}
                 onClick={() => setActiveModal('guide')}
               >
                 <img src={R6_HOME_ICONS.lexicon} width={20} height={20} alt="" aria-hidden="true" className={css.navIconImg} />
@@ -221,6 +255,8 @@ export function HomeScreen({
                 type="button"
                 aria-label="교실 QR"
                 className={css.navGhostBtn}
+                onPointerEnter={() => { void loadClassroomQrModal().catch(() => undefined); }}
+                onFocus={() => { void loadClassroomQrModal().catch(() => undefined); }}
                 onClick={() => setActiveModal('qr')}
               >
                 <img src={R6_HOME_ICONS.qr} width={20} height={20} alt="" aria-hidden="true" className={css.navIconImg} />
@@ -234,6 +270,8 @@ export function HomeScreen({
                 type="button"
                 aria-label="설정"
                 className={css.utilityKeycapBtn}
+                onPointerEnter={() => { void loadSettingsModal().catch(() => undefined); }}
+                onFocus={() => { void loadSettingsModal().catch(() => undefined); }}
                 onClick={() => setActiveModal('settings')}
               >
                 <img src={R6_HOME_ICONS.settings} width={20} height={20} alt="" aria-hidden="true" className={css.navIconImg} />
@@ -369,28 +407,32 @@ export function HomeScreen({
       </div>
 
       {activeModal === 'new' && (
-        <NewGameScreen
-          balanceVersion={balanceVersion}
-          settings={settings}
-          onBack={() => setActiveModal(null)}
-          onEditNickname={() => {
-            focusNickAfterClose.current = true;
-            setActiveModal(null);
-          }}
-          onStart={onStartNew}
-        />
+        <Suspense fallback={null}>
+          <NewGameScreen
+            balanceVersion={balanceVersion}
+            settings={settings}
+            onBack={() => setActiveModal(null)}
+            onEditNickname={() => {
+              focusNickAfterClose.current = true;
+              setActiveModal(null);
+            }}
+            onStart={onStartNew}
+          />
+        </Suspense>
       )}
 
       {activeModal === 'settings' && (
-        <SettingsModal
-          settings={settings}
-          onUpdate={onSettings}
-          onHistoryCleared={() => {
-            setRefreshTick(t => t + 1);
-            onHistoryCleared?.();
-          }}
-          onClose={() => setActiveModal(null)}
-        />
+        <Suspense fallback={null}>
+          <SettingsModal
+            settings={settings}
+            onUpdate={onSettings}
+            onHistoryCleared={() => {
+              setRefreshTick(t => t + 1);
+              onHistoryCleared?.();
+            }}
+            onClose={() => setActiveModal(null)}
+          />
+        </Suspense>
       )}
 
       {activeModal === 'guide' && (
@@ -410,31 +452,37 @@ export function HomeScreen({
       )}
 
       {activeModal === 'qr' && (
-        <ClassroomQrModal
-          defaultGrade={selectedGrade}
-          onClose={() => {
-            setActiveModal(null);
-            requestAnimationFrame(() => document.getElementById('openQrModalBtn')?.focus());
-          }}
-        />
+        <Suspense fallback={null}>
+          <ClassroomQrModal
+            defaultGrade={selectedGrade}
+            onClose={() => {
+              setActiveModal(null);
+              requestAnimationFrame(() => document.getElementById('openQrModalBtn')?.focus());
+            }}
+          />
+        </Suspense>
       )}
 
       {typeof activeModal === 'object' && activeModal !== null && activeModal.kind === 'ranking' && (
-        <RankingModal
-          initialTab={activeModal.tab}
-          initialGrade={activeModal.grade}
-          initialDifficulty={activeModal.difficulty}
-          playerId={settings.playerId}
-          currentNickname={settings.lastNickname}
-          onClose={() => setActiveModal(null)}
-        />
+        <Suspense fallback={null}>
+          <RankingModal
+            initialTab={activeModal.tab}
+            initialGrade={activeModal.grade}
+            initialDifficulty={activeModal.difficulty}
+            playerId={settings.playerId}
+            currentNickname={settings.lastNickname}
+            onClose={() => setActiveModal(null)}
+          />
+        </Suspense>
       )}
 
       {typeof activeModal === 'object' && activeModal !== null && activeModal.kind === 'policy' && (
-        <StudioPolicyModal
-          initialTab={activeModal.tab}
-          onClose={() => setActiveModal(null)}
-        />
+        <Suspense fallback={null}>
+          <StudioPolicyModal
+            initialTab={activeModal.tab}
+            onClose={() => setActiveModal(null)}
+          />
+        </Suspense>
       )}
     </div>
   );
