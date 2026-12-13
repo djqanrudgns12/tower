@@ -108,6 +108,7 @@ export function HomeScreen({
   }, []);
 
   // 첫 화면 안정화 뒤 유휴 시간에 보조 모달 청크를 미리 데워 클릭 시 체감 지연을 없앤다.
+  // 오디오(sound.ts)를 포함하는 SettingsModal은 첫 사용자 동작(pointerdown·keydown) 이후에만 불러온다(WP-A6).
   useEffect(() => {
     const ric = typeof window !== 'undefined'
       ? (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void })
@@ -115,7 +116,6 @@ export function HomeScreen({
     let idleId: number | null = null;
     const warmModals = () => {
       void loadGuideScreen().catch(() => undefined);
-      void loadSettingsModal().catch(() => undefined);
       void loadClassroomQrModal().catch(() => undefined);
       void loadRankingModal().catch(() => undefined);
       void loadStudioPolicyModal().catch(() => undefined);
@@ -125,9 +125,23 @@ export function HomeScreen({
       if (ric?.requestIdleCallback) idleId = ric.requestIdleCallback(warmModals, { timeout: 3000 });
       else warmModals();
     }, 1800);
+
+    let warmedAudio = false;
+    const warmSettingsOnGesture = () => {
+      if (warmedAudio) return;
+      warmedAudio = true;
+      window.removeEventListener('pointerdown', warmSettingsOnGesture);
+      window.removeEventListener('keydown', warmSettingsOnGesture);
+      void loadSettingsModal().catch(() => undefined);
+    };
+    window.addEventListener('pointerdown', warmSettingsOnGesture, { passive: true, once: true });
+    window.addEventListener('keydown', warmSettingsOnGesture, { once: true });
+
     return () => {
       clearTimeout(timer);
       if (idleId !== null) ric?.cancelIdleCallback?.(idleId);
+      window.removeEventListener('pointerdown', warmSettingsOnGesture);
+      window.removeEventListener('keydown', warmSettingsOnGesture);
     };
   }, []);
 
