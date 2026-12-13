@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { BALANCE, DEFAULTS } from '../../content';
+import { DEFAULTS, getBalance } from '../../content';
 import { biomeFromMapId } from './scales';
 import { SoundDirector } from './sound';
 
@@ -20,11 +20,11 @@ export function AudioProvider({
   bgmVolume,
   sfxVolume,
   lastGrade,
-  bossEveryWaves = BALANCE.waves.bossEveryWaves,
+  bossEveryWaves,
   children,
 }: AudioProviderProps) {
   const [director] = useState(
-    () => new SoundDirector(DEFAULTS.audio, bossEveryWaves),
+    () => new SoundDirector(DEFAULTS.audio, bossEveryWaves ?? getBalance().waves.bossEveryWaves),
   );
 
   useEffect(() => {

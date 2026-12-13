@@ -1,30 +1,48 @@
-import balanceJson from '../../docs/contracts/balance.candidate.v0.4.json';
 import balanceV2Json from '../../docs/contracts/balance.v2.json';
-import mapsJson from '../../docs/contracts/maps.candidate.v0.4.json';
 import defaultsJson from '../../docs/contracts/product.defaults.v0.5.json';
-import { balanceSchema, type DifficultyId, type TowerId } from '../contracts/balance';
+import type { DifficultyId, TowerId } from '../contracts/balance';
 import { balanceV2Schema } from '../contracts/balanceV2';
-import { mapsFileSchema, type MapConfig } from '../contracts/maps';
-import { bankFileSchema, bankManifestSchema, difficultyGateSchema, readingLoad, retractionListSchema, type BankFile, type DifficultyTier, type RetractionList } from '../contracts/questions';
+import type { MapConfig } from '../contracts/maps';
+import {
+  bankFileSchema,
+  bankManifestSchema,
+  difficultyGateSchema,
+  readingLoad,
+  retractionListSchema,
+  type BankFile,
+  type BankManifest,
+  type DifficultyTier,
+  type RetractionList,
+} from '../contracts/questions';
 import { createContext, isQuestionEligibleForDifficulty, type DifficultyGate, type GameContext, type RuntimeQuestion } from '../domain/context';
 import { compileR6Balance } from '../domain/r6Balance';
+import { BALANCE, getBalance } from './balance';
+import { MAPS, getMaps } from './maps';
 import manifestJson from './questions/manifest.json';
 import { createGradeLoader, type BankLoader } from './gradeLoader';
 import practiceJson from './questions/practice.json';
 import retractionsJson from './retractions.json';
 
-// 계약 JSON을 런타임 스키마로 한 번 검사한 뒤 쓴다. 숨은 상수를 화면·도메인에 따로 두지 않는다(PRD §10.1).
-export const BALANCE = balanceSchema.parse(balanceJson);
-export const MAPS: readonly MapConfig[] = mapsFileSchema.parse(mapsJson).maps;
+// 계약 JSON을 지연 메모화해 첫 화면 진입 시 불필요한 동기 zod 파싱을 줄인다(PRD §10.1, WP-A3).
+export { BALANCE, getBalance, MAPS, getMaps };
 export const DEFAULTS = defaultsJson;
 
 export const PILOT_TOWERS = defaultsJson.pilot.towers as TowerId[];
-export const RETRACTIONS: RetractionList = retractionListSchema.parse(retractionsJson);
+
+let cachedRetractions: RetractionList | undefined;
+export function getRetractions(): RetractionList {
+  return (cachedRetractions ??= import.meta.env.PROD
+    ? (retractionsJson as RetractionList)
+    : retractionListSchema.parse(retractionsJson));
+}
+export const RETRACTIONS: RetractionList = /* @__PURE__ */ getRetractions();
 
 // 사용자에게는 공동검수를 통과한 공개 은행(grade<N>.json, status=published)만 싣는다(PRD §9.3 "승인 문항만 배포",
 // §9.4 "미승인 문항을 가져오지 않는다"). 공동검수 전 후보 은행(grade<N>.candidate.json)은 제작 도구만 읽고 번들에 넣지 않는다.
 const publishedRaw = import.meta.glob<unknown>('./questions/grade[3-6].json', { import: 'default' });
-const manifest = bankManifestSchema.parse(manifestJson);
+const manifest: BankManifest = import.meta.env.PROD
+  ? (manifestJson as BankManifest)
+  : bankManifestSchema.parse(manifestJson);
 const loaders: Record<number, BankLoader> = {};
 for (const entry of manifest.banks) {
   const load = publishedRaw[`./questions/grade${entry.grade}.json`];
@@ -37,7 +55,13 @@ export const gradeLoadState = gradeLoader.state;
 export const subscribeGradeContent = gradeLoader.subscribe;
 export const prefetchGradeContent = gradeLoader.prefetch;
 
-export const DIFFICULTY_GATE: DifficultyGate = difficultyGateSchema.parse(defaultsJson.questionSelection.difficultyGate);
+let cachedDifficultyGate: DifficultyGate | undefined;
+export function getDifficultyGate(): DifficultyGate {
+  return (cachedDifficultyGate ??= import.meta.env.PROD
+    ? (defaultsJson.questionSelection.difficultyGate as DifficultyGate)
+    : difficultyGateSchema.parse(defaultsJson.questionSelection.difficultyGate));
+}
+export const DIFFICULTY_GATE: DifficultyGate = /* @__PURE__ */ getDifficultyGate();
 
 export interface GradeContent {
   grade: number;
@@ -46,7 +70,7 @@ export interface GradeContent {
 }
 
 export function gradeContent(grade: number): GradeContent {
-  const map = MAPS.find(m => m.grade === grade);
+  const map = getMaps().find(m => m.grade === grade);
   if (!map) throw new Error(`${grade}학년 맵이 없다`);
   return { grade, map, bank: gradeLoader.peek(grade) };
 }
@@ -93,14 +117,14 @@ function getRuntimeEntry(bank: BankFile, retractions: RetractionList): RuntimeBa
 }
 
 /** 철회 목록을 겹친 뒤 남은 문항. 같은 ID라도 철회된 revision만 뺀다(PRD §9.5, A26). */
-export function toRuntime(bank: BankFile, retractions: RetractionList = RETRACTIONS): RuntimeQuestion[] {
+export function toRuntime(bank: BankFile, retractions: RetractionList = getRetractions()): RuntimeQuestion[] {
   return getRuntimeEntry(bank, retractions).list.slice();
 }
 
 /** 복습 화면용 조회. 철회된 문항은 해설을 다시 보여 주지 않는다. 문항이 하나도 없어도 던지지 않는다. */
 export function reviewQuestions(grade: number): ReadonlyMap<string, RuntimeQuestion> {
-  const { bank } = gradeContent(grade);
-  return bank ? getRuntimeEntry(bank, RETRACTIONS).map : EMPTY_REVIEW_MAP;
+  const bank = gradeLoader.peek(grade);
+  return bank ? getRuntimeEntry(bank, getRetractions()).map : EMPTY_REVIEW_MAP;
 }
 
 /**
@@ -108,21 +132,26 @@ export function reviewQuestions(grade: number): ReadonlyMap<string, RuntimeQuest
  * 시도 수·마릿수·등장 간격만 줄인다. 문항은 연습 전용 묶음이며 정규 은행·기록에 쓰지 않는다.
  */
 export const PRACTICE = { grade: 3, difficulty: 'Easy' as DifficultyId, seed: 20261028, enemies: 3, spawnIntervalMs: 2200 };
-const practiceBank = bankFileSchema.parse(practiceJson);
+let cachedPracticeBank: BankFile | undefined;
+export function getPracticeBank(): BankFile {
+  return (cachedPracticeBank ??= import.meta.env.PROD
+    ? (practiceJson as BankFile)
+    : bankFileSchema.parse(practiceJson));
+}
 
 export function practiceContext(): GameContext {
   const rules = structuredClone(balanceV2Schema.parse(balanceV2Json));
   rules.run.prepAttempts.firstWave = 1;
   rules.waves.count = { ...rules.waves.count, base: PRACTICE.enemies, step: 0, max: PRACTICE.enemies };
   rules.waves.spawnIntervalMs = { ...rules.waves.spawnIntervalMs, overrides: { 1: PRACTICE.spawnIntervalMs } };
-  const balance = compileR6Balance(BALANCE, rules);
+  const balance = compileR6Balance(getBalance(), rules);
   balance.balanceVersion = `${rules.balanceVersion}+practice`;
-  const map = MAPS.find(m => m.id === rules.prototypeMap);
+  const map = getMaps().find(m => m.id === rules.prototypeMap);
   if (!map) throw new Error('연습 맵이 없다');
-  return createContext({ balance, difficulty: PRACTICE.difficulty, map, questions: toRuntime(practiceBank), battleReadingLoadMax: 70 });
+  return createContext({ balance, difficulty: PRACTICE.difficulty, map, questions: toRuntime(getPracticeBank()), battleReadingLoadMax: 70 });
 }
 
-export const PRACTICE_BANK = { bankId: practiceBank.bankId, bankVersion: practiceBank.bankVersion };
+export const PRACTICE_BANK = { bankId: practiceJson.bankId, bankVersion: practiceJson.bankVersion };
 
 export class ContentUnavailableError extends Error {
   constructor(message: string) { super(message); this.name = 'ContentUnavailableError'; }
@@ -131,7 +160,7 @@ export class ContentNotLoadedError extends Error {
   constructor(grade: number) { super(`${grade}학년 문제를 먼저 불러와야 한다`); this.name = 'ContentNotLoadedError'; }
 }
 
-export function contextFor(grade: number, difficulty: DifficultyId, retractions: RetractionList = RETRACTIONS): GameContext {
+export function contextFor(grade: number, difficulty: DifficultyId, retractions: RetractionList = getRetractions()): GameContext {
   const { map, bank } = gradeContent(grade);
   if (!bank) {
     if (isGradeAvailable(grade)) throw new ContentNotLoadedError(grade);
@@ -140,12 +169,12 @@ export function contextFor(grade: number, difficulty: DifficultyId, retractions:
   const active = toRuntime(bank, retractions);
   // 전부 철회되면 판을 시작하지 않는다. 학생 패배가 아니라 복구 안내다(PRD §16.2).
   if (active.length === 0) throw new ContentUnavailableError(`${grade}학년 문항이 모두 철회되었다`);
-  const questions = active.filter(q => isQuestionEligibleForDifficulty(q, difficulty, DIFFICULTY_GATE));
+  const questions = active.filter(q => isQuestionEligibleForDifficulty(q, difficulty, getDifficultyGate()));
   if (questions.length === 0) throw new ContentUnavailableError(`${grade}학년 ${difficulty} 난이도에 쓸 수 있는 문항이 없다`);
   const caps = defaultsJson.questionSelection.battleReadingLoadMaxSyllables as Record<string, number>;
   const schedules = defaultsJson.questionSelection.difficultyTierSchedule as Record<DifficultyId, DifficultyTier[]>;
   return createContext({
-    balance: BALANCE,
+    balance: getBalance(),
     difficulty,
     map,
     questions,

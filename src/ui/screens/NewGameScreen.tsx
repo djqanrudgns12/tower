@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { DIFFICULTY_IDS, type DifficultyId } from '../../contracts/balance';
-import { isGradeAvailable, MAPS } from '../../content';
+import { getMaps, isGradeAvailable } from '../../content';
 import { useGradeContent } from '../useGradeContent';
 import type { Settings } from '../../application/session';
 import { getR6Battle, type LocalBalanceVersion } from '../../application/balanceSession';
@@ -42,7 +42,7 @@ export function NewGameScreen({ balanceVersion, settings, onBack, onEditNickname
   const { status, retry } = useGradeContent(grade);
   const problemId = useId();
   const r6 = balanceVersion === '2.0.0' ? getR6Battle() : null;
-  const map = r6?.map ?? MAPS.find(m => m.grade === grade)!;
+  const map = r6?.map ?? getMaps().find(m => m.grade === grade)!;
   const preview = r6 ? r6BiomePreview(grade, settings.lightTheme !== false, 'modal') : null;
   const mapName = preview ? preview.name : (MAP_NAMES[map.id] ?? map.id);
   const { nickname, problem } = nickProblemOf(settings.lastNickname);

@@ -17,3 +17,15 @@ it('요청한 학년만 적재하고 같은 학년의 동시 요청은 같은 �
   expect(() => content.contextFor(6, 'Normal')).toThrow(content.ContentNotLoadedError);
   expect(content.contextFor(5, 'Normal').questionIds.length).toBeGreaterThan(0);
 });
+
+it('A3 계약 메모 함수는 기존 상수·structuredClone과 동일하게 동작한다', () => {
+  expect(content.getBalance()).toBe(content.BALANCE);
+  expect(content.getMaps()).toBe(content.MAPS);
+  expect(content.getRetractions()).toBe(content.RETRACTIONS);
+  expect(content.getDifficultyGate()).toBe(content.DIFFICULTY_GATE);
+  expect(structuredClone(content.BALANCE).balanceVersion).toBe(content.BALANCE.balanceVersion);
+  const practiceBank = content.getPracticeBank();
+  expect(practiceBank.bankId).toBe(content.PRACTICE_BANK.bankId);
+  expect(practiceBank.bankVersion).toBe(content.PRACTICE_BANK.bankVersion);
+  expect(content.getPracticeBank()).toBe(practiceBank);
+});
