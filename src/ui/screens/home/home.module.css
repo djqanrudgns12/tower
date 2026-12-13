@@ -2091,7 +2091,7 @@
   display: inline-block;
 }
 
-/* ── ROW 3: 1280px 2열 스튜디오 & 교실 거버넌스 Bento (상단 1.32fr : 1fr 일치) ── */
+/* ── ROW 3: 1280px 2열 스튜디오 & 교실 도구 Bento (상단 1.32fr : 1fr 일치) ── */
 .studioBand {
   width: 100%;
   max-width: 1280px;
@@ -2103,28 +2103,28 @@
 }
 
 .studioLeftCard {
-  padding: 20px 22px;
+  padding: 22px 24px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 14px;
+  gap: 18px;
   box-shadow: var(--elev-2), inset 0 3px 0 var(--home-biome-line);
 }
 
 .studioCreatorTop {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  align-items: flex-start;
+  gap: 18px;
 }
 
 .creatorAvatarFrame {
-  width: 66px;
-  height: 66px;
+  width: 72px;
+  height: 72px;
   padding: 3px;
   border-radius: 999px;
   background: var(--home-elevated-bg);
   border: 2px solid var(--amber-border);
-  box-shadow: var(--elev-1), 0 0 0 3px var(--ring-amber-soft);
+  box-shadow: var(--elev-1), 0 0 0 4px var(--ring-amber-soft);
   flex-shrink: 0;
   overflow: hidden;
 }
@@ -2139,7 +2139,7 @@
 
 .creatorIdentity {
   display: grid;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -2151,7 +2151,7 @@
 }
 
 .madeInBadge {
-  padding: 2px 9px;
+  padding: 2px 10px;
   border-radius: 999px;
   background: var(--accent-amber-dim);
   border: 1px solid var(--amber-border);
@@ -2164,7 +2164,7 @@
 }
 
 .creatorRoleChip {
-  padding: 2px 9px;
+  padding: 2px 10px;
   border-radius: 999px;
   background: var(--home-elevated-bg);
   border: 1px solid var(--home-control-border);
@@ -2176,57 +2176,134 @@
 
 .creatorName {
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
   color: var(--text-strong);
 }
 
 .creatorBio {
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.5;
+  margin: 2px 0 0;
+  max-width: 52ch;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.68;
+  letter-spacing: -0.01em;
   color: var(--text-body);
+  text-wrap: pretty;
+  word-break: keep-all;
 }
 
-.studioMetricsGrid {
+.studioSocialSection {
+  padding-top: 15px;
+  border-top: 1px solid var(--home-divider-subtle);
+  display: grid;
+  gap: 10px;
+}
+
+.studioSocialHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.studioSocialTitle {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--text-strong);
+}
+
+.studioSocialNote {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--home-text-muted);
+}
+
+.studioSocialGrid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 
-.studioMetricWell {
-  padding: 10px 12px;
-  border-radius: 13px;
-  background: var(--home-quote-bg);
-  border: 1px solid var(--home-card-border);
-  box-shadow: inset 0 1px 2px var(--key-drop);
-  display: grid;
-  gap: 2px;
+.studioSocialItem {
+  display: flex;
+  min-width: 0;
 }
 
-.studioMetricNum {
-  font-family: var(--font-num);
-  font-size: 16px;
+.studioSocialCard {
+  width: 100%;
+  min-height: 68px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  border: 1px solid var(--home-control-border);
+  background: var(--home-elevated-bg);
+  box-shadow: inset 0 1px 0 var(--key-hi);
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  transition: transform var(--dur-1) var(--ease-settle), border-color var(--dur-1) var(--ease-settle), background-color var(--dur-1) var(--ease-settle), box-shadow var(--dur-1) var(--ease-settle);
+}
+
+.socialCardTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.socialIconWrap {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.socialPlatform {
+  font-size: 14px;
   font-weight: 800;
+  line-height: 1.2;
   color: var(--text-strong);
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.studioMetricLabel {
+.socialArrow {
+  margin-left: auto;
+  color: var(--home-text-muted);
+  flex-shrink: 0;
+  transition: transform var(--dur-1) var(--ease-settle), color var(--dur-1) var(--ease-settle);
+}
+
+.socialHandle {
+  font-family: var(--font-num);
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.25;
   color: var(--home-text-muted);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .studioRightCard {
-  padding: 20px 22px;
+  padding: 22px 24px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
+  box-shadow: var(--elev-2), inset 0 3px 0 var(--home-biome-line);
 }
 
 .ecoCardHead {
@@ -2238,14 +2315,15 @@
 
 .ecoTitle {
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 800;
+  letter-spacing: -0.02em;
   color: var(--text-strong);
   white-space: nowrap;
 }
 
 .ecoMetaBadge {
-  padding: 2px 9px;
+  padding: 2px 10px;
   border-radius: 999px;
   background: var(--home-elevated-bg);
   border: 1px solid var(--home-control-border);
@@ -2256,17 +2334,54 @@
 }
 
 .ecoToolsGrid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
+  align-content: stretch;
 }
 
-.ecoToolChip {
-  padding: 9px 11px;
-  border-radius: 12px;
+.ecoToolItem {
+  display: flex;
+  min-width: 0;
+}
+
+.ecoToolTile {
+  width: 100%;
+  min-height: 64px;
+  padding: 11px 13px;
+  border-radius: 13px;
   border: 1px solid var(--home-control-border);
   background: var(--home-elevated-bg);
   box-shadow: inset 0 1px 0 var(--key-hi);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  text-decoration: none;
+}
+
+.ecoToolTileLink {
+  cursor: pointer;
+  transition: transform var(--dur-1) var(--ease-settle), border-color var(--dur-1) var(--ease-settle), background-color var(--dur-1) var(--ease-settle), box-shadow var(--dur-1) var(--ease-settle);
+}
+
+.ecoToolTile[data-active='true'] {
+  background: var(--accent-teal-soft);
+  border-color: var(--teal-border);
+}
+
+.ecoToolTile[data-soon='true'] {
+  background: var(--home-quote-bg);
+  border-style: dashed;
+  border-color: var(--home-card-border);
+}
+
+.ecoToolTop {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2274,27 +2389,33 @@
   min-width: 0;
 }
 
-.ecoToolChip[data-active='true'] {
-  background: var(--accent-teal-soft);
-  border-color: var(--teal-border);
-  color: var(--home-tab-active-ink);
-}
-
 .ecoToolName {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
   color: var(--text-strong);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  word-break: keep-all;
 }
 
-.ecoToolChip[data-active='true'] .ecoToolName {
+.ecoToolTile[data-active='true'] .ecoToolName {
   color: var(--home-tab-active-ink);
+}
+
+.ecoToolDesc {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--home-text-muted);
+  word-break: keep-all;
+}
+
+.ecoToolTile[data-active='true'] .ecoToolDesc {
+  color: var(--text-body);
 }
 
 .ecoNowTag {
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: 999px;
   background: var(--accent-teal);
   color: var(--on-accent);
@@ -2304,59 +2425,54 @@
   flex-shrink: 0;
 }
 
-.ecoRoleTag {
-  font-size: 13px;
-  font-weight: 600;
+.ecoSoonTag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--home-elevated-bg);
+  border: 1px solid var(--home-card-border);
   color: var(--home-text-muted);
+  font-size: 13px;
+  font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
-.privacyWell {
-  padding: 11px 13px;
-  border-radius: 13px;
-  background: var(--home-quote-bg);
-  border: 1px solid var(--home-card-border);
-  box-shadow: inset 0 1px 2px var(--key-drop);
-  display: grid;
-  gap: 6px;
+.ecoExternalArrow {
+  color: var(--home-text-muted);
+  flex-shrink: 0;
+  transition: transform var(--dur-1) var(--ease-settle), color var(--dur-1) var(--ease-settle);
 }
 
-.privacyHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
+@media (hover: hover) and (pointer: fine) {
+  .studioSocialCard:hover,
+  .ecoToolTileLink:hover {
+    transform: translateY(-1px);
+    background: var(--home-card-bg);
+    border-color: var(--home-control-border-hover);
+    box-shadow: var(--elev-hover);
+  }
+  .studioSocialCard:hover .socialArrow,
+  .ecoToolTileLink:hover .ecoExternalArrow {
+    transform: translate(2px, -2px);
+    color: var(--text-strong);
+  }
 }
 
-.privacyTitle {
-  font-size: 14px;
-  font-weight: 800;
-  color: var(--text-strong);
+.studioSocialCard:active,
+.ecoToolTileLink:active {
+  transform: translateY(0);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
   white-space: nowrap;
-}
-
-.privacyCleanTag {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--accent-teal-soft);
-  border: 1px solid var(--teal-border);
-  color: var(--home-tab-active-ink);
-  font-size: 13px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.privacyList {
-  margin: 0;
-  padding-left: 16px;
-  display: grid;
-  gap: 3px;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.42;
-  color: var(--text-body);
+  border: 0;
 }
 
 /* ── ROW 4: 4열 Atelier 스튜디오 푸터 + 공식 4요소 저작권 스트립 ── */
@@ -2776,8 +2892,13 @@
     grid-template-columns: minmax(0, 1.24fr) minmax(350px, 1fr);
     gap: 14px;
   }
-  .studioMetricLabel {
-    white-space: normal;
+  .studioLeftCard,
+  .studioRightCard {
+    padding: 18px 20px;
+  }
+  .studioSocialCard,
+  .ecoToolTile {
+    padding: 10px 11px;
   }
 }
 
@@ -3042,18 +3163,30 @@
     width: 56px;
     height: 56px;
   }
-  .studioMetricsGrid {
+  .studioSocialGrid {
     grid-template-columns: 1fr;
-    gap: 7px;
+    gap: 8px;
   }
-  .studioMetricWell {
-    display: flex;
+  .studioSocialCard {
+    min-height: 54px;
+    flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    padding: 9px 12px;
+    gap: 10px;
+    padding: 10px 13px;
+  }
+  .socialCardTop {
+    flex: 1;
+  }
+  .socialArrow {
+    margin-left: 4px;
   }
   .ecoToolsGrid {
     grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .ecoToolTile {
+    min-height: 56px;
   }
   .siteFooter {
     padding: 22px 14px calc(22px + env(safe-area-inset-bottom, 0px));
@@ -3207,23 +3340,35 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ctaPrimary:active:not(:disabled, [aria-disabled='true']),
-  .themeToggleBtn:active {
+  .themeToggleBtn:active,
+  .studioSocialCard,
+  .ecoToolTileLink {
     transform: none;
   }
   .selectChevron,
   .stageCanvas,
-  .stageQuizToast {
+  .stageQuizToast,
+  .studioSocialCard,
+  .socialArrow,
+  .ecoToolTileLink,
+  .ecoExternalArrow {
     transition: none;
   }
 }
 
 :global(:root[data-motion='minimal']) .ctaPrimary:active:not(:disabled, [aria-disabled='true']),
-:global(:root[data-motion='minimal']) .themeToggleBtn:active {
+:global(:root[data-motion='minimal']) .themeToggleBtn:active,
+:global(:root[data-motion='minimal']) .studioSocialCard,
+:global(:root[data-motion='minimal']) .ecoToolTileLink {
   transform: none;
 }
 
 :global(:root[data-motion='minimal']) .selectChevron,
 :global(:root[data-motion='minimal']) .stageCanvas,
-:global(:root[data-motion='minimal']) .stageQuizToast {
+:global(:root[data-motion='minimal']) .stageQuizToast,
+:global(:root[data-motion='minimal']) .studioSocialCard,
+:global(:root[data-motion='minimal']) .socialArrow,
+:global(:root[data-motion='minimal']) .ecoToolTileLink,
+:global(:root[data-motion='minimal']) .ecoExternalArrow {
   transition: none;
 }
