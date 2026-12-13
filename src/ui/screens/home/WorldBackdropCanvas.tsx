@@ -332,7 +332,36 @@ export function WorldBackdropCanvas({ motionMode, className }: Props) {
     let raf = 0;
     let resizeRaf = 0;
     let lastDraw = -Infinity;
-    const animate = motionMode === 'full';
+    let inViewport = true;
+    let tabVisible = document.visibilityState !== 'hidden';
+    const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    let osReduced = Boolean(mq?.matches);
+    const shouldAnimate = () => motionMode === 'full' && !osReduced;
+    const canTick = () => shouldAnimate() && inViewport && tabVisible;
+
+    const stopLoop = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+
+    const loop = (now: number) => {
+      raf = 0;
+      if (!canTick()) return;
+      if (now >= lastDraw && now - lastDraw >= FRAME_MS) {
+        lastDraw = now;
+        drawBackdropFrame(ctx, cacheRef, width, height, dpr, sprites, now, true);
+      }
+      if (canTick()) raf = requestAnimationFrame(loop);
+    };
+
+    const startLoop = () => {
+      if (!raf && canTick()) {
+        lastDraw = -Infinity;
+        raf = requestAnimationFrame(loop);
+      }
+    };
 
     const syncSize = () => {
       resizeRaf = 0;
@@ -346,7 +375,8 @@ export function WorldBackdropCanvas({ motionMode, className }: Props) {
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawBackdropFrame(ctx, cacheRef, width, height, dpr, sprites, animate ? performance.now() : STATIC_TIME_MS, animate);
+      const animating = shouldAnimate();
+      drawBackdropFrame(ctx, cacheRef, width, height, dpr, sprites, animating ? performance.now() : STATIC_TIME_MS, animating);
     };
 
     const scheduleResize = () => {
@@ -356,30 +386,42 @@ export function WorldBackdropCanvas({ motionMode, className }: Props) {
 
     syncSize();
     window.addEventListener('resize', scheduleResize);
+    const io = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(entries => {
+          inViewport = entries.some(e => e.isIntersecting);
+          if (inViewport) startLoop();
+          else stopLoop();
+        }, { threshold: 0 })
+      : null;
+    io?.observe(canvas);
 
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        lastDraw = -Infinity;
-      }
+      tabVisible = document.visibilityState !== 'hidden';
+      if (tabVisible) startLoop();
+      else stopLoop();
     };
     document.addEventListener('visibilitychange', onVisibility);
 
-    const loop = (now: number) => {
-      if (!animate) return;
-      raf = requestAnimationFrame(loop);
-      if (document.visibilityState === 'hidden') return;
-      if (now >= lastDraw && now - lastDraw < FRAME_MS) return;
-      lastDraw = now;
-      drawBackdropFrame(ctx, cacheRef, width, height, dpr, sprites, now, true);
+    const onMotionChange = () => {
+      osReduced = Boolean(mq?.matches);
+      if (osReduced) {
+        stopLoop();
+        drawBackdropFrame(ctx, cacheRef, width, height, dpr, sprites, STATIC_TIME_MS, false);
+      } else {
+        startLoop();
+      }
     };
+    mq?.addEventListener?.('change', onMotionChange);
 
-    if (animate) raf = requestAnimationFrame(loop);
+    startLoop();
 
     return () => {
-      cancelAnimationFrame(raf);
+      stopLoop();
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      io?.disconnect();
       window.removeEventListener('resize', scheduleResize);
       document.removeEventListener('visibilitychange', onVisibility);
+      mq?.removeEventListener?.('change', onMotionChange);
     };
   }, [motionMode, sprites]);
 

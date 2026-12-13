@@ -644,7 +644,36 @@ export function MiniStageCanvas({ motionMode, highContrastMap, paused, className
     let raf = 0;
     let resizeRaf = 0;
     let lastDraw = -Infinity;
-    const animateCombat = motionMode === 'full' && !paused;
+    let inViewport = true;
+    let tabVisible = document.visibilityState !== 'hidden';
+    const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    let osReduced = Boolean(mq?.matches);
+    const shouldAnimate = () => motionMode === 'full' && !paused && !osReduced;
+    const canTick = () => shouldAnimate() && inViewport && tabVisible;
+
+    const stopLoop = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+
+    const loop = (now: number) => {
+      raf = 0;
+      if (!canTick()) return;
+      if (now >= lastDraw && now - lastDraw >= FRAME_MS) {
+        lastDraw = now;
+        drawStageFrame(ctx, cacheRef, width, height, pxScale, sprites, now, true, highContrastMap);
+      }
+      if (canTick()) raf = requestAnimationFrame(loop);
+    };
+
+    const startLoop = () => {
+      if (!raf && canTick()) {
+        lastDraw = -Infinity;
+        raf = requestAnimationFrame(loop);
+      }
+    };
 
     const syncSize = () => {
       resizeRaf = 0;
@@ -666,6 +695,7 @@ export function MiniStageCanvas({ motionMode, highContrastMap, paused, className
       canvas.width = Math.round(cssW * dpr);
       canvas.height = Math.round(cssH * dpr);
       ctx.setTransform(pxScale, 0, 0, pxScale, 0, 0);
+      const animating = shouldAnimate();
       drawStageFrame(
         ctx,
         cacheRef,
@@ -673,8 +703,8 @@ export function MiniStageCanvas({ motionMode, highContrastMap, paused, className
         height,
         pxScale,
         sprites,
-        animateCombat ? performance.now() : STATIC_TIME_MS,
-        animateCombat,
+        animating ? performance.now() : STATIC_TIME_MS,
+        animating,
         highContrastMap,
       );
     };
@@ -687,30 +717,42 @@ export function MiniStageCanvas({ motionMode, highContrastMap, paused, className
     syncSize();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleResize) : null;
     ro?.observe(canvas);
+    const io = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(entries => {
+          inViewport = entries.some(e => e.isIntersecting);
+          if (inViewport) startLoop();
+          else stopLoop();
+        }, { threshold: 0 })
+      : null;
+    io?.observe(canvas);
 
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        lastDraw = -Infinity;
-      }
+      tabVisible = document.visibilityState !== 'hidden';
+      if (tabVisible) startLoop();
+      else stopLoop();
     };
     document.addEventListener('visibilitychange', onVisibility);
 
-    const loop = (now: number) => {
-      if (!animateCombat) return;
-      raf = requestAnimationFrame(loop);
-      if (document.visibilityState === 'hidden') return;
-      if (now >= lastDraw && now - lastDraw < FRAME_MS) return;
-      lastDraw = now;
-      drawStageFrame(ctx, cacheRef, width, height, pxScale, sprites, now, true, highContrastMap);
+    const onMotionChange = () => {
+      osReduced = Boolean(mq?.matches);
+      if (osReduced) {
+        stopLoop();
+        drawStageFrame(ctx, cacheRef, width, height, pxScale, sprites, STATIC_TIME_MS, false, highContrastMap);
+      } else {
+        startLoop();
+      }
     };
+    mq?.addEventListener?.('change', onMotionChange);
 
-    if (animateCombat) raf = requestAnimationFrame(loop);
+    startLoop();
 
     return () => {
-      cancelAnimationFrame(raf);
+      stopLoop();
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
       ro?.disconnect();
+      io?.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
+      mq?.removeEventListener?.('change', onMotionChange);
     };
   }, [motionMode, highContrastMap, paused, sprites]);
 

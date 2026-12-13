@@ -337,12 +337,43 @@ export function GuideStageCanvas(props: Props) {
     let height = 100;
     let raf = 0;
     let lastDraw = -Infinity;
+    let inViewport = true;
+    let tabVisible = document.visibilityState !== 'hidden';
+    const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    let osReduced = Boolean(mq?.matches);
+    const shouldAnimate = () => animate && !osReduced;
+    const canTick = () => shouldAnimate() && inViewport && tabVisible;
 
     const renderAt = (now: number) => {
+      const activeAnim = shouldAnimate();
       if (mode === 'wave_loop') {
-        drawWaveLoopFrame(ctx, width, height, sprites, now, animate, pinnedBeat, highContrastMap);
+        drawWaveLoopFrame(ctx, width, height, sprites, now, activeAnim, pinnedBeat, highContrastMap);
       } else {
-        drawRangeDemoFrame(ctx, width, height, sprites, towerId, rangeMilli, now, animate, highContrastMap);
+        drawRangeDemoFrame(ctx, width, height, sprites, towerId, rangeMilli, now, activeAnim, highContrastMap);
+      }
+    };
+
+    const stopLoop = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+
+    const loop = (now: number) => {
+      raf = 0;
+      if (!canTick()) return;
+      if (now >= lastDraw && now - lastDraw >= FRAME_MS) {
+        lastDraw = now;
+        renderAt(now);
+      }
+      if (canTick()) raf = requestAnimationFrame(loop);
+    };
+
+    const startLoop = () => {
+      if (!raf && canTick()) {
+        lastDraw = -Infinity;
+        raf = requestAnimationFrame(loop);
       }
     };
 
@@ -360,29 +391,41 @@ export function GuideStageCanvas(props: Props) {
     syncSize();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncSize) : null;
     ro?.observe(canvas);
+    const io = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(entries => {
+          inViewport = entries.some(e => e.isIntersecting);
+          if (inViewport) startLoop();
+          else stopLoop();
+        }, { threshold: 0 })
+      : null;
+    io?.observe(canvas);
 
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        lastDraw = -Infinity;
-      }
+      tabVisible = document.visibilityState !== 'hidden';
+      if (tabVisible) startLoop();
+      else stopLoop();
     };
     document.addEventListener('visibilitychange', onVisibility);
 
-    const loop = (now: number) => {
-      if (!animate) return;
-      raf = requestAnimationFrame(loop);
-      if (document.visibilityState === 'hidden') return;
-      if (now >= lastDraw && now - lastDraw < FRAME_MS) return;
-      lastDraw = now;
-      renderAt(now);
+    const onMotionChange = () => {
+      osReduced = Boolean(mq?.matches);
+      if (osReduced) {
+        stopLoop();
+        renderAt(performance.now());
+      } else {
+        startLoop();
+      }
     };
+    mq?.addEventListener?.('change', onMotionChange);
 
-    if (animate) raf = requestAnimationFrame(loop);
+    startLoop();
 
     return () => {
-      cancelAnimationFrame(raf);
+      stopLoop();
       ro?.disconnect();
+      io?.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
+      mq?.removeEventListener?.('change', onMotionChange);
     };
   }, [mode, animate, highContrastMap, pinnedBeat, towerId, rangeMilli, sprites]);
 

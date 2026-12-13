@@ -11,7 +11,7 @@ import {
   monster3dMeta,
   type Monster3dDir,
 } from '../../../game/r6/monsters3d';
-import { towerAttackMotion, towerDeployMotion } from '../../../game/r6/towerKinematics';
+import { towerAttackMotion, towerDeployMotion, type TowerAttackMotionResult, type TowerDeployMotionResult } from '../../../game/r6/towerKinematics';
 import { R6_TOWER_SCALES } from '../../../game/r6/towerScale';
 import {
   BIOME_MONSTER_LINEUP,
@@ -120,9 +120,33 @@ export const SPECIES_SHOWCASE_LINEUP: Readonly<Record<Species, readonly [EntityI
 
 const TICK_MS = 1000 / 30;
 const FALLBACK_PROJECTION: R6Manifest['projection'] = { zeroBearingDeg: -135, squashY: R6_MAP_SQUASH };
+const GUIDE_FEATURED_SLOT_SET: ReadonlySet<string> = new Set(GUIDE_FEATURED_SLOTS);
+const EMPTY_SLOT_SET: ReadonlySet<string> = new Set();
+const QUIZ_OCCUPIED_SET: ReadonlySet<string> = new Set(['garden_u-s12']);
+const ROLE_ACCENT: Readonly<Record<R6TowerId, string>> = {
+  rail: '#45C7B3',
+  mortar: '#E49D52',
+  cryo: '#7DB8E8',
+  prism: '#B59AE8',
+  hangar: '#7CC46E',
+  bastion: '#EAB04A',
+};
+const SCRATCH_OCCUPIED_SET = new Set<string>();
+const PROJECTED_CELL_CACHE = new Map<string, { readonly x: number; readonly y: number }>();
+const COVERED_CELLS_CACHE = new Map<string, readonly GuidePathCellInfo[]>();
+const TMP_DEPLOY_MOTION: TowerDeployMotionResult = { bodyScaleX: 1, bodyScaleY: 1, headDropPx: 0 };
+const TMP_ATTACK_MOTION: TowerAttackMotionResult = {
+  recoilOffsetPx: 0, bodyScaleX: 1, bodyScaleY: 1, headScaleX: 1, headScaleY: 1, muzzleReflectAlpha: 0,
+};
 
-function projectCell(cx: number, cy: number): { x: number; y: number } {
-  return projectField((cx + 0.5) * 64, (cy + 0.5) * 64);
+function projectCell(cx: number, cy: number): { readonly x: number; readonly y: number } {
+  const key = `${cx},${cy}`;
+  let pt = PROJECTED_CELL_CACHE.get(key);
+  if (!pt) {
+    pt = projectField((cx + 0.5) * 64, (cy + 0.5) * 64);
+    PROJECTED_CELL_CACHE.set(key, pt);
+  }
+  return pt;
 }
 
 let cachedSlots: readonly GuideSlotInfo[] | null = null;
@@ -152,15 +176,20 @@ export function getGuidePathCells(): readonly GuidePathCellInfo[] {
 
 /** 특정 설치 받침에 사거리(rangeMilli) 타워를 놓았을 때 사거리 안에 들어오는 실제 길 칸들을 반환한다. */
 export function coveredPathCellsForSlot(slotId: string, rangeMilli: number): readonly GuidePathCellInfo[] {
+  const cacheKey = `${slotId}:${rangeMilli}`;
+  const cached = COVERED_CELLS_CACHE.get(cacheKey);
+  if (cached) return cached;
   const slot = getGuideSlots().find(s => s.id === slotId);
   if (!slot) return [];
   const maxDist = rangeMilli / 1000;
   const maxDist2 = maxDist * maxDist + 1e-6;
-  return getGuidePathCells().filter(cell => {
+  const result = getGuidePathCells().filter(cell => {
     const dx = cell.gx - slot.gx;
     const dy = cell.gy - slot.gy;
     return dx * dx + dy * dy <= maxDist2;
   });
+  COVERED_CELLS_CACHE.set(cacheKey, result);
+  return result;
 }
 
 /** 캔버스 CSS 좌표에서 가장 가까운 설치 받침 ID를 찾는다. */
@@ -596,8 +625,8 @@ function drawTowerSprite(
   const baseScale = R6_TOWER_SCALES[type][stage] ?? form.scale;
   const sc = baseScale * mapper.fitScale;
 
-  const deploy = towerDeployMotion(deployAgeMs, false);
-  const atk = towerAttackMotion(type, attackAgeMs, 1, form.attack, false, 0);
+  const deploy = towerDeployMotion(deployAgeMs, false, TMP_DEPLOY_MOTION);
+  const atk = towerAttackMotion(type, attackAgeMs, 1, form.attack, false, 0, TMP_ATTACK_MOTION);
 
   if (boostRing) {
     ctx.save();
@@ -862,8 +891,10 @@ export function renderGuideFlowStage(
   drawTerrainBase(ctx, cssW, cssH, world, assets, mapper, opts.grade, opts.lightTheme, opts.timeMs, opts.highContrastMap);
 
   const activeTowers = opts.beat === 0 ? [] : opts.placedTowers;
-  const occupied = new Set(activeTowers.map(t => t.slotId));
-  const featured = opts.beat === 1 ? new Set(GUIDE_FEATURED_SLOTS) : new Set<string>();
+  const occupied = SCRATCH_OCCUPIED_SET;
+  occupied.clear();
+  for (let i = 0; i < activeTowers.length; i++) occupied.add(activeTowers[i]!.slotId);
+  const featured = opts.beat === 1 ? GUIDE_FEATURED_SLOT_SET : EMPTY_SLOT_SET;
   drawPads(
     ctx,
     mapper,
@@ -1149,7 +1180,7 @@ export function renderGuideQuizMiniStage(
   const level = opts.boostTier === 2 ? 12 : opts.boostTier === 1 ? 6 : 1;
 
   // 발밑 패드
-  drawPads(ctx, mapper, opts.grade, opts.lightTheme, new Set(['garden_u-s12']), new Set(), null, null, false, opts.timeMs, opts.animate);
+  drawPads(ctx, mapper, opts.grade, opts.lightTheme, QUIZ_OCCUPIED_SET, EMPTY_SLOT_SET, null, null, false, opts.timeMs, opts.animate);
 
   const items: Array<{ y: number; draw: () => void }> = [
     {
@@ -1236,7 +1267,10 @@ export function renderGuideTowerSandbox(
   const neighborSlotId = opts.towerId === 'bastion'
     ? (opts.slotId === 'garden_u-s12' ? 'garden_u-s08' : 'garden_u-s12')
     : null;
-  const occupied = new Set<string>([opts.slotId, ...(neighborSlotId ? [neighborSlotId] : [])]);
+  const occupied = SCRATCH_OCCUPIED_SET;
+  occupied.clear();
+  occupied.add(opts.slotId);
+  if (neighborSlotId) occupied.add(neighborSlotId);
 
   drawPads(
     ctx,
@@ -1244,7 +1278,7 @@ export function renderGuideTowerSandbox(
     opts.grade,
     opts.lightTheme,
     occupied,
-    new Set(GUIDE_FEATURED_SLOTS),
+    GUIDE_FEATURED_SLOT_SET,
     opts.slotId,
     opts.hoveredSlotId,
     opts.highContrastMap,
@@ -1254,14 +1288,7 @@ export function renderGuideTowerSandbox(
 
   // 사거리 + 커버 길 칸
   const covered = coveredPathCellsForSlot(opts.slotId, opts.rangeMilli);
-  const roleAccent: Record<R6TowerId, string> = {
-    rail: '#45C7B3',
-    mortar: '#E49D52',
-    cryo: '#7DB8E8',
-    prism: '#B59AE8',
-    hangar: '#7CC46E',
-    bastion: '#EAB04A',
-  };
+  const roleAccent = ROLE_ACCENT;
   drawRangeOverlay(
     ctx,
     mapper,

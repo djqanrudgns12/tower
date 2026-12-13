@@ -11,7 +11,7 @@ import {
   type Monster3dDir,
   type Monster3dMeta,
 } from '../../../game/r6/monsters3d';
-import { towerAttackMotion, towerDeployMotion } from '../../../game/r6/towerKinematics';
+import { towerAttackMotion, towerDeployMotion, type TowerAttackMotionResult, type TowerDeployMotionResult } from '../../../game/r6/towerKinematics';
 import { R6_TOWER_SCALES } from '../../../game/r6/towerScale';
 
 export type DioramaGrade = 3 | 4 | 5 | 6;
@@ -211,9 +211,16 @@ export const DIORAMA_TOWER_LINEUP: readonly DioramaTowerSpec[] = [
 ];
 
 const FALLBACK_PROJECTION: R6Manifest['projection'] = { zeroBearingDeg: -135, squashY: R6_MAP_SQUASH };
+const PROJECTED_CELL_CACHE = new Map<string, { readonly x: number; readonly y: number }>();
 
-function projectCell(cx: number, cy: number): { x: number; y: number } {
-  return projectField((cx + 0.5) * 64, (cy + 0.5) * 64);
+function projectCell(cx: number, cy: number): { readonly x: number; readonly y: number } {
+  const key = `${cx},${cy}`;
+  let pt = PROJECTED_CELL_CACHE.get(key);
+  if (!pt) {
+    pt = projectField((cx + 0.5) * 64, (cy + 0.5) * 64);
+    PROJECTED_CELL_CACHE.set(key, pt);
+  }
+  return pt;
 }
 
 let cachedWorld: DioramaStaticWorld | null = null;
@@ -244,35 +251,50 @@ export function getDioramaStaticWorld(): DioramaStaticWorld {
   return cachedWorld;
 }
 
-function samplePath(world: DioramaStaticWorld, t01: number): { x: number; y: number; dx: number; dy: number; cellProg: number } {
+const TMP_PATH_SAMPLE = { x: 0, y: 0, dx: 1, dy: 0, cellProg: 0 };
+
+function samplePathInto(
+  world: DioramaStaticWorld,
+  t01: number,
+  out: { x: number; y: number; dx: number; dy: number; cellProg: number },
+): void {
   const clamped = Math.max(0, Math.min(1, t01));
   const d = clamped * world.totalPathDist;
-  for (const s of world.pathSegs) {
-    if (d <= s.end || s === world.pathSegs[world.pathSegs.length - 1]) {
+  const segs = world.pathSegs;
+  const lastIdx = segs.length - 1;
+  for (let i = 0; i <= lastIdx; i++) {
+    const s = segs[i]!;
+    if (d <= s.end || i === lastIdx) {
       const u = s.len > 0 ? (d - s.start) / s.len : 0;
-      return {
-        x: s.a.x + (s.b.x - s.a.x) * u,
-        y: s.a.y + (s.b.y - s.a.y) * u,
-        dx: s.b.x - s.a.x,
-        dy: s.b.y - s.a.y,
-        cellProg: clamped * world.pathLength,
-      };
+      out.x = s.a.x + (s.b.x - s.a.x) * u;
+      out.y = s.a.y + (s.b.y - s.a.y) * u;
+      out.dx = s.b.x - s.a.x;
+      out.dy = s.b.y - s.a.y;
+      out.cellProg = clamped * world.pathLength;
+      return;
     }
   }
-  return { x: 0, y: 0, dx: 1, dy: 0, cellProg: 0 };
+  out.x = 0;
+  out.y = 0;
+  out.dx = 1;
+  out.dy = 0;
+  out.cellProg = 0;
 }
 
-/** 30Hz 고정 틱 기반 결정론적 전장 시뮬레이션(DOM 비의존, 단위 테스트 공용). */
-export function simulateDioramaAt(
-  world: DioramaStaticWorld,
-  grade: DioramaGrade,
-  timeMs: number,
-  assets?: Pick<DioramaAssets, 'projection' | 'sheets' | 'towers'> | null,
-): DioramaSimState {
-  const targetTick = Math.floor((((timeMs % LOOP_MS) + LOOP_MS) % LOOP_MS) / TICK_MS);
-  const mIds = BIOME_MONSTER_LINEUP[grade];
-  const projection = assets?.projection ?? FALLBACK_PROJECTION;
+interface MutableSimState {
+  targetTick: number;
+  enemies: SimEnemyState[];
+  towers: SimTowerState[];
+  vfxEvents: SimVfxEvent[];
+  beams: SimBeam[];
+  shells: SimShell[];
+  popups: SimPopup[];
+  gold: number;
+  toastVisible: boolean;
+}
 
+function createInitialSim(world: DioramaStaticWorld, grade: DioramaGrade): MutableSimState {
+  const mIds = BIOME_MONSTER_LINEUP[grade];
   const spawns: readonly { id: number; entityId: EntityId; spawnTick: number; maxHp: number; speed: number; boss: boolean }[] = [
     { id: 1, entityId: mIds[0], spawnTick: 0, maxHp: 145, speed: 0.00235, boss: false },
     { id: 2, entityId: mIds[1], spawnTick: 32, maxHp: 130, speed: 0.00255, boss: false },
@@ -312,14 +334,32 @@ export function simulateDioramaAt(
     };
   });
 
-  const vfxEvents: SimVfxEvent[] = [];
-  const beams: SimBeam[] = [];
-  const shells: SimShell[] = [];
-  const popups: SimPopup[] = [];
-  let gold = grade === 3 ? 180 : grade === 4 ? 215 : grade === 5 ? 240 : 275;
+  return {
+    targetTick: -1,
+    enemies,
+    towers,
+    vfxEvents: [],
+    beams: [],
+    shells: [],
+    popups: [],
+    gold: grade === 3 ? 180 : grade === 4 ? 215 : grade === 5 ? 240 : 275,
+    toastVisible: false,
+  };
+}
 
-  for (let tick = 0; tick <= targetTick; tick++) {
-    for (const e of enemies) {
+function stepDioramaSim(
+  sim: MutableSimState,
+  world: DioramaStaticWorld,
+  targetTick: number,
+  assets?: Pick<DioramaAssets, 'projection' | 'sheets' | 'towers'> | null,
+): void {
+  const projection = assets?.projection ?? FALLBACK_PROJECTION;
+  const { enemies, towers, vfxEvents, beams, shells, popups } = sim;
+  const pos = TMP_PATH_SAMPLE;
+
+  for (let tick = sim.targetTick + 1; tick <= targetTick; tick++) {
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i]!;
       if (tick === e.spawnTick) {
         e.alive = true;
         e.t01 = 0.02;
@@ -328,7 +368,7 @@ export function simulateDioramaAt(
 
       const spd = tick < e.slowUntilTick ? e.speed * 0.52 : e.speed;
       e.t01 = Math.min(0.95, e.t01 + spd);
-      const pos = samplePath(world, e.t01);
+      samplePathInto(world, e.t01, pos);
       e.x = pos.x;
       e.y = pos.y;
       e.cellProg = pos.cellProg;
@@ -336,18 +376,21 @@ export function simulateDioramaAt(
       if (e.t01 >= 0.94) e.alive = false;
     }
 
-    for (const tw of towers) {
+    for (let i = 0; i < towers.length; i++) {
+      const tw = towers[i]!;
       if (tw.buildTick > 0 && tick === tw.buildTick) {
         vfxEvents.push({ kind: 'dust', x: tw.x, y: tw.y + 4, startTick: tick, durationTicks: 10, scale: 0.72 });
         vfxEvents.push({ kind: 'shieldflash', x: tw.x, y: tw.y - 26, startTick: tick, durationTicks: 8, scale: 0.75 });
       }
     }
 
-    for (const sh of shells) {
+    for (let si = 0; si < shells.length; si++) {
+      const sh = shells[si]!;
       if (tick === sh.startTick + sh.flightTicks) {
         vfxEvents.push({ kind: 'explosion', x: sh.tx, y: sh.ty, startTick: tick, durationTicks: 16, scale: 0.62 });
         vfxEvents.push({ kind: 'smoke', x: sh.tx, y: sh.ty - 6, startTick: tick + 2, durationTicks: 18, scale: 0.6 });
-        for (const e of enemies) {
+        for (let ei = 0; ei < enemies.length; ei++) {
+          const e = enemies[ei]!;
           if (!e.alive || e.falling) continue;
           if (Math.hypot(e.x - sh.tx, (e.y - sh.ty) / world.squashY) <= 78) {
             e.hp -= sh.dmg;
@@ -356,7 +399,7 @@ export function simulateDioramaAt(
               e.falling = true;
               e.fallStartTick = tick;
               const reward = e.boss ? 45 : 12;
-              gold += reward;
+              sim.gold += reward;
               popups.push({ x: e.x, y: e.y - 24, text: `+${reward}G`, startTick: tick });
               vfxEvents.push({ kind: 'dust', x: e.x, y: e.y + 2, startTick: tick + 7, durationTicks: 9, scale: 0.55 });
             }
@@ -365,11 +408,13 @@ export function simulateDioramaAt(
       }
     }
 
-    for (const tw of towers) {
+    for (let ti = 0; ti < towers.length; ti++) {
+      const tw = towers[ti]!;
       if (tick < tw.buildTick) continue;
       let target: SimEnemyState | null = null;
       let bestProg = -1;
-      for (const e of enemies) {
+      for (let ei = 0; ei < enemies.length; ei++) {
+        const e = enemies[ei]!;
         if (!e.alive || e.falling) continue;
         const d = Math.hypot(e.x - tw.x, (e.y - tw.y) / world.squashY);
         if (d <= tw.range && e.cellProg > bestProg) {
@@ -411,7 +456,8 @@ export function simulateDioramaAt(
           target.hitTick = tick;
         } else if (tw.type === 'cryo') {
           vfxEvents.push({ kind: 'shatter', x: target.x, y: target.y - 6, startTick: tick, durationTicks: 11, scale: 0.62 });
-          for (const e of enemies) {
+          for (let ei = 0; ei < enemies.length; ei++) {
+            const e = enemies[ei]!;
             if (!e.alive || e.falling) continue;
             if (Math.hypot(e.x - tw.x, (e.y - tw.y) / world.squashY) <= tw.range) {
               e.slowUntilTick = tick + 45;
@@ -421,7 +467,7 @@ export function simulateDioramaAt(
                 e.falling = true;
                 e.fallStartTick = tick;
                 const reward = e.boss ? 45 : 12;
-                gold += reward;
+                sim.gold += reward;
                 popups.push({ x: e.x, y: e.y - 24, text: `+${reward}G`, startTick: tick });
               }
             }
@@ -435,7 +481,7 @@ export function simulateDioramaAt(
           target.falling = true;
           target.fallStartTick = tick;
           const reward = target.boss ? 45 : 12;
-          gold += reward;
+          sim.gold += reward;
           popups.push({ x: target.x, y: target.y - 24, text: `+${reward}G`, startTick: tick });
           vfxEvents.push({ kind: 'dust', x: target.x, y: target.y + 2, startTick: tick + 7, durationTicks: 9, scale: 0.55 });
         }
@@ -443,18 +489,58 @@ export function simulateDioramaAt(
     }
   }
 
-  return {
-    targetTick,
-    enemies,
-    towers,
-    vfxEvents,
-    beams,
-    shells,
-    popups,
-    gold,
-    toastVisible: targetTick >= 115 && targetTick <= 480,
-  };
+  sim.targetTick = targetTick;
+  sim.toastVisible = targetTick >= 115 && targetTick <= 480;
 }
+
+/** 30Hz 고정 틱 기반 결정론적 전장 시뮬레이션(DOM 비의존, 단위 테스트 공용). */
+export function simulateDioramaAt(
+  world: DioramaStaticWorld,
+  grade: DioramaGrade,
+  timeMs: number,
+  assets?: Pick<DioramaAssets, 'projection' | 'sheets' | 'towers'> | null,
+): DioramaSimState {
+  const targetTick = Math.floor((((timeMs % LOOP_MS) + LOOP_MS) % LOOP_MS) / TICK_MS);
+  const sim = createInitialSim(world, grade);
+  stepDioramaSim(sim, world, targetTick, assets);
+  return sim;
+}
+
+/** 렌더러 전용 증분 시뮬레이션 캐시: 같은 루프 안에서 이전 틱 이후만 전진해 0→720 재계산을 없앤다. */
+let cachedSimGrade: DioramaGrade | null = null;
+let cachedSimWorld: DioramaStaticWorld | null = null;
+let cachedSimAssets: Pick<DioramaAssets, 'projection' | 'sheets' | 'towers'> | null | undefined = undefined;
+let cachedSimState: MutableSimState | null = null;
+
+function getIncrementalDioramaSim(
+  world: DioramaStaticWorld,
+  grade: DioramaGrade,
+  timeMs: number,
+  assets?: Pick<DioramaAssets, 'projection' | 'sheets' | 'towers'> | null,
+): DioramaSimState {
+  const targetTick = Math.floor((((timeMs % LOOP_MS) + LOOP_MS) % LOOP_MS) / TICK_MS);
+  if (
+    !cachedSimState
+    || cachedSimGrade !== grade
+    || cachedSimWorld !== world
+    || cachedSimAssets !== assets
+    || targetTick < cachedSimState.targetTick
+  ) {
+    cachedSimGrade = grade;
+    cachedSimWorld = world;
+    cachedSimAssets = assets;
+    cachedSimState = createInitialSim(world, grade);
+  }
+  if (targetTick > cachedSimState.targetTick) {
+    stepDioramaSim(cachedSimState, world, targetTick, assets);
+  }
+  return cachedSimState;
+}
+
+const TMP_DEPLOY_MOTION: TowerDeployMotionResult = { bodyScaleX: 1, bodyScaleY: 1, headDropPx: 0 };
+const TMP_ATTACK_MOTION: TowerAttackMotionResult = {
+  recoilOffsetPx: 0, bodyScaleX: 1, bodyScaleY: 1, headScaleX: 1, headScaleY: 1, muzzleReflectAlpha: 0,
+};
 
 // -----------------------------------------------------------------------------
 // 공용 브라우저 자산 로더 및 동기 캐시
@@ -672,7 +758,7 @@ export function renderDioramaStage(
     ctx.drawImage(mapImg, toX(ov.x), toY(ov.y), drawW, drawH);
   }
 
-  const sim = simulateDioramaAt(world, grade, nowMs, assets);
+  const sim = getIncrementalDioramaSim(world, grade, nowMs, assets);
 
   // 가로등 광원 & 수면 반짝임
   if (fxAtlasImg && assets.mapV2Meta.fxAtlas) {
@@ -773,9 +859,9 @@ export function renderDioramaStage(
       const cy = toY(tw.y);
 
       const deployAgeMs = tw.buildTick > 0 ? (sim.targetTick - tw.buildTick) * TICK_MS : -1;
-      const deploy = towerDeployMotion(deployAgeMs, false);
+      const deploy = towerDeployMotion(deployAgeMs, false, TMP_DEPLOY_MOTION);
       const attackAgeMs = (sim.targetTick - tw.lastFireTick) * TICK_MS;
-      const atk = towerAttackMotion(tw.type, attackAgeMs, 1, form.attack, false, 0);
+      const atk = towerAttackMotion(tw.type, attackAgeMs, 1, form.attack, false, 0, TMP_ATTACK_MOTION);
 
       ctx.save();
       ctx.fillStyle = 'rgba(18, 22, 27, 0.34)';

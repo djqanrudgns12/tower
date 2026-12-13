@@ -53,6 +53,104 @@ const TOWER_LEVEL_STOPS = [1, 6, 12, 18, 20] as const;
 const MATERIAL_LABELS = ['강철', '합금', '세라믹', '금테 완성'] as const;
 const FRAME_MS = 1000 / 30;
 
+function isOsReducedMotion(): boolean {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** 화면 밖(IntersectionObserver)·탭 숨김(visibilitychange)·OS reduced-motion에서 rAF를 완전히 멈추는 공용 루프 바인더. */
+function bindGuideCanvasLoop(
+  canvas: HTMLCanvasElement,
+  animate: boolean,
+  draw: (now: number, activeAnim: boolean) => void,
+  withResizeObserver = false,
+): () => void {
+  let cancelled = false;
+  let rafId = 0;
+  let lastDraw = -Infinity;
+  let inViewport = true;
+  let tabVisible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
+  const mq = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : null;
+  let osReduced = Boolean(mq?.matches);
+
+  const activeAnim = () => animate && !osReduced;
+  const canTick = () => !cancelled && activeAnim() && inViewport && tabVisible;
+
+  const stop = () => {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  };
+
+  const loop = (now: number) => {
+    rafId = 0;
+    if (!canTick()) return;
+    if (now - lastDraw >= FRAME_MS) {
+      lastDraw = now;
+      draw(now, true);
+    }
+    if (canTick()) rafId = requestAnimationFrame(loop);
+  };
+
+  const start = () => {
+    if (!rafId && canTick()) {
+      lastDraw = -Infinity;
+      rafId = requestAnimationFrame(loop);
+    }
+  };
+
+  draw(performance.now(), activeAnim());
+
+  const ro = withResizeObserver && typeof ResizeObserver === 'function'
+    ? new ResizeObserver(() => {
+        if (!cancelled) draw(performance.now(), activeAnim());
+      })
+    : null;
+  ro?.observe(canvas);
+
+  const io = typeof IntersectionObserver !== 'undefined'
+    ? new IntersectionObserver(entries => {
+        inViewport = entries.some(e => e.isIntersecting);
+        if (inViewport) start();
+        else stop();
+      }, { threshold: 0 })
+    : null;
+  io?.observe(canvas);
+
+  const onVisibility = () => {
+    tabVisible = document.visibilityState !== 'hidden';
+    if (tabVisible) start();
+    else stop();
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+
+  const onMotionChange = () => {
+    osReduced = Boolean(mq?.matches);
+    if (osReduced) {
+      stop();
+      if (!cancelled) draw(performance.now(), false);
+    } else {
+      start();
+    }
+  };
+  mq?.addEventListener?.('change', onMotionChange);
+
+  start();
+
+  return () => {
+    cancelled = true;
+    stop();
+    ro?.disconnect();
+    io?.disconnect();
+    document.removeEventListener('visibilitychange', onVisibility);
+    mq?.removeEventListener?.('change', onMotionChange);
+  };
+}
+
 export interface R6StageCommonProps {
   grade?: DioramaGrade | undefined;
   lightTheme?: boolean | undefined;
@@ -147,8 +245,9 @@ export function R6FlowStage({
 
   // 자동 순환 (고정되지 않았고 포커스/호버 밖이며 animate=true일 때)
   useEffect(() => {
-    if (!animate || pinned || hold) return undefined;
+    if (!animate || pinned || hold || isOsReducedMotion()) return undefined;
     const timer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden' || isOsReducedMotion()) return;
       setBeat(prev => ((prev + 1) % 4) as GuideWaveBeatId);
     }, 3600);
     return () => window.clearInterval(timer);
@@ -159,9 +258,7 @@ export function R6FlowStage({
     const canvas = canvasRef.current;
     if (!canvas || typeof window === 'undefined') return undefined;
     let cancelled = false;
-    let rafId = 0;
-    let lastDraw = -Infinity;
-    let cleanupRo: (() => void) | null = null;
+    let cleanupLoop: (() => void) | null = null;
 
     void ensureGuideBiomeResources(grade, lightTheme).then(async assets => {
       if (cancelled || !assets) return;
@@ -177,13 +274,13 @@ export function R6FlowStage({
       ]);
       if (cancelled) return;
 
-      const draw = (now: number) => {
+      const draw = (now: number, activeAnim: boolean) => {
         const mapper = renderGuideFlowStage(canvas, assets, {
           grade,
           lightTheme,
           beat: beatRef.current,
           timeMs: now,
-          animate,
+          animate: activeAnim,
           highContrastMap,
           placedTowers: placedRef.current,
           hoveredSlotId: hoveredRef.current,
@@ -192,29 +289,13 @@ export function R6FlowStage({
         if (mapper) mapperRef.current = mapper;
       };
 
-      draw(performance.now());
+      cleanupLoop = bindGuideCanvasLoop(canvas, animate, draw, true);
       setReady(true);
-
-      const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => draw(performance.now())) : null;
-      ro?.observe(canvas);
-      cleanupRo = () => ro?.disconnect();
-
-      const loop = (now: number) => {
-        if (cancelled) return;
-        rafId = requestAnimationFrame(loop);
-        if (document.visibilityState === 'hidden') return;
-        if (now - lastDraw < FRAME_MS) return;
-        lastDraw = now;
-        draw(now);
-      };
-
-      if (animate) rafId = requestAnimationFrame(loop);
     });
 
     return () => {
       cancelled = true;
-      if (rafId) cancelAnimationFrame(rafId);
-      cleanupRo?.();
+      cleanupLoop?.();
     };
   }, [grade, lightTheme, animate, highContrastMap]);
 
@@ -425,8 +506,7 @@ export function R6QuizStage({
     const canvas = canvasRef.current;
     if (!canvas || typeof window === 'undefined') return undefined;
     let cancelled = false;
-    let rafId = 0;
-    let lastDraw = -Infinity;
+    let cleanupLoop: (() => void) | null = null;
 
     void ensureGuideBiomeResources(grade, lightTheme).then(async assets => {
       if (cancelled || !assets) return;
@@ -441,33 +521,22 @@ export function R6QuizStage({
       ]);
       if (cancelled) return;
 
-      const draw = (now: number) => {
+      cleanupLoop = bindGuideCanvasLoop(canvas, animate, (now, activeAnim) => {
         renderGuideQuizMiniStage(canvas, assets, {
           grade,
           lightTheme,
           streakCount: streakRef.current,
           boostTier: boostTierRef.current,
           timeMs: now,
-          animate,
+          animate: activeAnim,
           rewardFlashMs: rewardFlashRef.current,
         });
-      };
-
-      draw(performance.now());
-      const loop = (now: number) => {
-        if (cancelled) return;
-        rafId = requestAnimationFrame(loop);
-        if (document.visibilityState === 'hidden') return;
-        if (now - lastDraw < FRAME_MS) return;
-        lastDraw = now;
-        draw(now);
-      };
-      if (animate) rafId = requestAnimationFrame(loop);
+      });
     });
 
     return () => {
       cancelled = true;
-      if (rafId) cancelAnimationFrame(rafId);
+      cleanupLoop?.();
     };
   }, [grade, lightTheme, animate]);
 
@@ -711,9 +780,7 @@ export function R6TowerStage({
     const canvas = canvasRef.current;
     if (!canvas || typeof window === 'undefined') return undefined;
     let cancelled = false;
-    let rafId = 0;
-    let lastDraw = -Infinity;
-    let cleanupRo: (() => void) | null = null;
+    let cleanupLoop: (() => void) | null = null;
 
     void ensureGuideBiomeResources(grade, lightTheme).then(async assets => {
       if (cancelled || !assets) return;
@@ -730,7 +797,7 @@ export function R6TowerStage({
       ]);
       if (cancelled) return;
 
-      const draw = (now: number) => {
+      const draw = (now: number, activeAnim: boolean) => {
         const cur = stateRef.current;
         const mapper = renderGuideTowerSandbox(canvas, assets, {
           grade,
@@ -741,7 +808,7 @@ export function R6TowerStage({
           slotId: cur.slotId,
           hoveredSlotId: cur.hoveredSlotId,
           timeMs: now,
-          animate,
+          animate: activeAnim,
           highContrastMap,
           placedAtMs: placedAtRef.current,
           sellFlashMs: sellFlashRef.current,
@@ -749,28 +816,13 @@ export function R6TowerStage({
         if (mapper) mapperRef.current = mapper;
       };
 
-      draw(performance.now());
+      cleanupLoop = bindGuideCanvasLoop(canvas, animate, draw, true);
       setReady(true);
-
-      const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => draw(performance.now())) : null;
-      ro?.observe(canvas);
-      cleanupRo = () => ro?.disconnect();
-
-      const loop = (now: number) => {
-        if (cancelled) return;
-        rafId = requestAnimationFrame(loop);
-        if (document.visibilityState === 'hidden') return;
-        if (now - lastDraw < FRAME_MS) return;
-        lastDraw = now;
-        draw(now);
-      };
-      if (animate) rafId = requestAnimationFrame(loop);
     });
 
     return () => {
       cancelled = true;
-      if (rafId) cancelAnimationFrame(rafId);
-      cleanupRo?.();
+      cleanupLoop?.();
     };
   }, [grade, lightTheme, id, level, animate, highContrastMap]);
 
@@ -1241,8 +1293,7 @@ export function R6SpeciesStage({
     const canvas = canvasRef.current;
     if (!canvas || typeof window === 'undefined') return undefined;
     let cancelled = false;
-    let rafId = 0;
-    let lastDraw = -Infinity;
+    let cleanupLoop: (() => void) | null = null;
 
     void ensureGuideBiomeResources(grade, lightTheme).then(async assets => {
       if (cancelled || !assets) return;
@@ -1250,31 +1301,21 @@ export function R6SpeciesStage({
       await ensureGuideMonsters(SPECIES_SHOWCASE_LINEUP[id]);
       if (cancelled) return;
 
-      const draw = (now: number) => {
+      cleanupLoop = bindGuideCanvasLoop(canvas, animate, (now, activeAnim) => {
         renderGuideSpeciesShowcase(canvas, assets, {
           grade,
           lightTheme,
           species: stateRef.current.id,
           focusedIndex: stateRef.current.focusedUnit,
           timeMs: now,
-          animate,
+          animate: activeAnim,
         });
-      };
-      draw(performance.now());
-      const loop = (now: number) => {
-        if (cancelled) return;
-        rafId = requestAnimationFrame(loop);
-        if (document.visibilityState === 'hidden') return;
-        if (now - lastDraw < FRAME_MS) return;
-        lastDraw = now;
-        draw(now);
-      };
-      if (animate) rafId = requestAnimationFrame(loop);
+      });
     });
 
     return () => {
       cancelled = true;
-      if (rafId) cancelAnimationFrame(rafId);
+      cleanupLoop?.();
     };
   }, [grade, lightTheme, id, animate]);
 
