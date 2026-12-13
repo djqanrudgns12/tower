@@ -2,13 +2,15 @@ import raw from '../../docs/contracts/balance.v2.json';
 import { PILOT_TOWERS, contextFor, getBalance, getMaps, gradeContent } from '../content';
 import { loadR6Theme } from '../content/theme';
 import type { DifficultyId } from '../contracts/balance';
-import { R6_TOWERS, balanceV2Schema } from '../contracts/balanceV2';
+import { R6_TOWERS, balanceV2Schema, type BalanceV2 } from '../contracts/balanceV2';
 import { buildPath } from '../domain/geometry';
 import { compileR6Balance } from '../domain/r6Balance';
 import { createRun, type NewRunInput } from '../domain/run';
 
 function loadR6() {
-  const rules = balanceV2Schema.parse(raw);
+  const rules: BalanceV2 = import.meta.env.PROD
+    ? (raw as unknown as BalanceV2)
+    : balanceV2Schema.parse(raw);
   const map = getMaps().find((m) => m.id === rules.prototypeMap);
   if (!map) throw new Error('R6 지도 좌표가 없습니다');
   return { balance: compileR6Balance(getBalance(), rules), map, path: buildPath(map), theme: loadR6Theme(rules) };

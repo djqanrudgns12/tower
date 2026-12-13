@@ -4,17 +4,17 @@ import type { DifficultyId } from '../contracts/balance';
 import { balanceV2Schema } from '../contracts/balanceV2';
 import {
   bankFileSchema,
-  difficultyGateSchema,
   type BankFile,
   type DifficultyTier,
   type RetractionList,
 } from '../contracts/questions';
-import { createContext, isQuestionEligibleForDifficulty, type DifficultyGate, type GameContext } from '../domain/context';
+import { createContext, isQuestionEligibleForDifficulty, type GameContext } from '../domain/context';
 import { compileR6Balance } from '../domain/r6Balance';
 import { getBalance } from './balance';
 import {
   ContentNotLoadedError,
   ContentUnavailableError,
+  getDifficultyGate,
   getRetractions,
   gradeContent,
   isGradeAvailable,
@@ -22,14 +22,6 @@ import {
 } from './banks';
 import { getMaps } from './maps';
 import practiceJson from './questions/practice.json';
-
-let cachedDifficultyGate: DifficultyGate | undefined;
-export function getDifficultyGate(): DifficultyGate {
-  return (cachedDifficultyGate ??= import.meta.env.PROD
-    ? (defaultsJson.questionSelection.difficultyGate as DifficultyGate)
-    : difficultyGateSchema.parse(defaultsJson.questionSelection.difficultyGate));
-}
-export const DIFFICULTY_GATE: DifficultyGate = /* @__PURE__ */ getDifficultyGate();
 
 /**
  * 첫 연습 판(PRD §12.2): 문제 1개 → 골드 → 레일 포탑 설치 → 적 3마리 → 생존 회복. 시즌 2(R6) 규칙과 전장·기물을 그대로 쓰되

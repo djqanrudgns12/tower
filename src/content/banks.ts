@@ -3,13 +3,14 @@ import type { TowerId } from '../contracts/balance';
 import type { MapConfig } from '../contracts/maps';
 import {
   bankManifestSchema,
+  difficultyGateSchema,
   readingLoad,
   retractionListSchema,
   type BankFile,
   type BankManifest,
   type RetractionList,
 } from '../contracts/questions';
-import type { RuntimeQuestion } from '../domain/context';
+import type { DifficultyGate, RuntimeQuestion } from '../domain/context';
 import { createGradeLoader, type BankLoader } from './gradeLoader';
 import { getMaps } from './maps';
 import manifestJson from './questions/manifest.json';
@@ -17,6 +18,14 @@ import retractionsJson from './retractions.json';
 
 export const DEFAULTS = defaultsJson;
 export const PILOT_TOWERS = defaultsJson.pilot.towers as TowerId[];
+
+let cachedDifficultyGate: DifficultyGate | undefined;
+export function getDifficultyGate(): DifficultyGate {
+  return (cachedDifficultyGate ??= import.meta.env.PROD
+    ? (defaultsJson.questionSelection.difficultyGate as DifficultyGate)
+    : difficultyGateSchema.parse(defaultsJson.questionSelection.difficultyGate));
+}
+export const DIFFICULTY_GATE: DifficultyGate = /* @__PURE__ */ getDifficultyGate();
 
 let cachedRetractions: RetractionList | undefined;
 export function getRetractions(): RetractionList {

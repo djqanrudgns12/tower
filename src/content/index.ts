@@ -5,6 +5,8 @@ export {
   ContentNotLoadedError,
   ContentUnavailableError,
   DEFAULTS,
+  DIFFICULTY_GATE,
+  getDifficultyGate,
   getRetractions,
   gradeContent,
   gradeLoadState,
@@ -21,8 +23,6 @@ export {
 } from './banks';
 export {
   contextFor,
-  DIFFICULTY_GATE,
-  getDifficultyGate,
   getPracticeBank,
   PRACTICE,
   PRACTICE_BANK,
