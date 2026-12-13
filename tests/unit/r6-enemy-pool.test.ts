@@ -17,6 +17,7 @@ import { EnemyLayer } from '../../src/game/layers/EnemyLayer';
 import type { LayerContext } from '../../src/game/layers/shared';
 import { R6BattleAssets } from '../../src/game/r6/BattleAssets';
 import { r6ManifestSchema } from '../../src/game/r6/manifest';
+import { threatGlowPasses } from '../../src/game/r6/glowCues';
 
 await loadGradeContent(3);
 
@@ -296,13 +297,15 @@ describe('R6 SpineRigPool·통합 낙하 루프·뷰포트 컬링·아틀라스 
       }),
     } as unknown as R6BattleAssets;
     void assetsStone;
-    // 풀링된 stone-special-t1 아이디로 재취득 시 Render 호출이 1회(아웃라인 off)여야 한다
+    // 풀링된 stone-special-t1 아이디로 재취득 시 아웃라인(4방위 4회)은 off여야 한다.
+    // 모든 적에 붙는 진격 테두리 빛(품질 0 겹 수)은 따로 더해진다: 본체 1회 + 빛 겹.
+    // 아웃라인이 잘못 켜지면 여기에 4회가 더해져 실패한다.
     h.state.enemies = [{ ...h.baseEnemy, id: 3, faction: 'machine', entityId: 'stone-special-t1' }];
     layer.advance(h.state);
     layer.sync(h.state, 2200, 1, 16);
     h.createdSpines[0]!.backend.renderMeshCalls.length = 0;
     (sp.renderWebGL as (...args: unknown[]) => void).call(sp, { renderNodes: { finishBatch: vi.fn() } }, sp, { camera: { zoom: 1 }, beginDraw: vi.fn() }, undefined, undefined, undefined, 0);
-    expect(h.createdSpines[0]!.backend.renderMeshCalls).toHaveLength(1);
+    expect(h.createdSpines[0]!.backend.renderMeshCalls).toHaveLength(1 + threatGlowPasses(0).length);
   });
 
   it('evictSpecies가 풀·낙하 스파인 중 해당 종족만 파기하고 다른 종족은 보존한다', () => {

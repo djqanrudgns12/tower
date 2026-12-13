@@ -147,7 +147,8 @@ export class InputLayer {
     }
     // 이전 전장은 타워를 고르거나 끄는 동안 빈 자리를 모두 표시한다.
     if (this.c.projected && isPlacing(s.phase, sel, Boolean(drag))) {
-      for (const slot of map.slots) if (!s.towers.some(t => t.slotId === slot.id)) this.strokePad(slot, palette.teal, 1.6);
+      // 금빛 받침 빛(PadBeacons)과 같은 색의 가는 선: 빛이 숨을 내쉬는 순간에도 자리가 보이게 한다.
+      for (const slot of map.slots) if (!s.towers.some(t => t.slotId === slot.id)) this.strokePad(slot, palette.gold, 1.2);
     }
     if (!this.r6 && isPlacing(s.phase, sel, Boolean(drag))) {
       for (const slot of map.slots) if (!s.towers.some(t => t.slotId === slot.id)) g.lineStyle(3, 0xf5ebd4, 0.9).strokeRoundedRect(slot.x * CELL_PX + 5, slot.y * CELL_PX + 5, CELL_PX - 10, CELL_PX - 10, 8);

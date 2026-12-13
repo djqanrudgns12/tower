@@ -3,6 +3,7 @@ import type { SpineGameObject } from '@esotericsoftware/spine-phaser-v4';
 import type { Enemy } from '../../domain/types';
 import { R6_COLORS } from './manifest';
 import type { MapBiome } from './mapPhase';
+import { threatGlowPasses, type ThreatGlow } from './glowCues';
 
 const TINT_MODE_MULTIPLY = 0 as Phaser.TintModes;
 const TINT_MODE_FILL = 1 as Phaser.TintModes;
@@ -325,6 +326,8 @@ export interface SilhouetteOutlineOptions {
   getBodyTint?: (() => number | null) | undefined;
   isFalling?: (() => boolean) | undefined;
   isLightGround?: (() => boolean) | undefined;
+  /** 진격 테두리 빛(밝기·색). 밝기 0이면 겹을 그리지 않는다. */
+  getThreatGlow?: (() => ThreatGlow | null) | undefined;
 }
 
 /**
@@ -367,12 +370,14 @@ export function attachR6SilhouetteOutline(
       ? { enabled: false, color: R6_OUTLINE_COLOR, alpha: 0 }
       : r6OutlineStyle(entityId, quality, Boolean(options?.isLightGround?.()));
 
+    const glow = falling ? null : options?.getThreatGlow?.() ?? null;
+    const glowOn = Boolean(glow && glow.alpha > 0.004);
     if (
       capturingOutline
       || src.alpha <= 0.01
       || !backend
       || backend.type !== 'phaser'
-      || (!style.enabled && hitFlash <= 0 && bodyTint === null)
+      || (!style.enabled && hitFlash <= 0 && bodyTint === null && !glowOn)
     ) {
       baseRender.call(this, renderer, src, drawingContext, parentMatrix, renderStep, displayList, displayListIndex);
       return;
@@ -407,6 +412,28 @@ export function attachR6SilhouetteOutline(
     const step = r6OutlineStepPx(camera.zoom, scene.scale.zoom);
     let currentContext = drawingContext;
     try {
+      // 0) 진격 테두리 빛(가장 뒤): 같은 메시를 같은 프레임에 옮겨 그리므로 몸과 어긋날 수 없다.
+      if (glowOn && glow) {
+        const passes = threatGlowPasses(quality);
+        for (let o = 0; o < passes.length; o++) {
+          const pass = passes[o]!;
+          const dx = pass.dx * step;
+          const dy = pass.dy * step;
+          const a = glow.alpha * pass.k;
+          for (let i = prevLength; i < capturedMeshes.length; i++) {
+            const item = capturedMeshes[i]!;
+            const { mesh } = item;
+            mesh.x = item.x + dx;
+            mesh.y = item.y + dy;
+            mesh.setTint(glow.color);
+            mesh.setTint2(0x000000);
+            mesh.setTintMode(TINT_MODE_FILL);
+            mesh.alpha = item.alpha * a;
+            currentContext = origRenderMesh.call(backend, renderer, mesh, drawingContext, currentContext, parentMatrix);
+          }
+        }
+      }
+
       // 1) 실루엣 바깥 1px 4방위 패스(뒤쪽) — 저·중대비 개체 위주
       if (style.enabled) {
         for (let o = 0; o < R6_OUTLINE_OFFSETS_4.length; o++) {
@@ -464,5 +491,83 @@ export function attachR6SilhouetteOutline(
   if (Array.isArray(steps)) {
     const idx = steps.indexOf(baseRender);
     if (idx >= 0) steps[idx] = renderWithOuterOutline;
+  }
+}
+
+/** 3D 프레임 적의 진격 테두리 빛 상태. 층이 매 프레임 채우고, 그리기 단계가 읽는다. */
+export interface ImageGlowState {
+  alpha: number;
+  color: number;
+}
+
+type GlowImage = Phaser.GameObjects.Image & {
+  _alphaTL: number; _alphaTR: number; _alphaBL: number; _alphaBR: number;
+  _renderSteps?: unknown[];
+  renderWebGL: unknown;
+};
+
+interface RenderNodeHost {
+  run: (...args: unknown[]) => void;
+}
+
+/**
+ * Image(3D 프레임 적)의 그리기 단계 앞에 붉은 테두리 빛 겹을 끼운다.
+ * 빛은 몸과 같은 객체·같은 프레임·같은 변환으로, 오프셋만 더해 같은 텍스처 묶음(batch)에 실려 그려진다.
+ * 그래서 걸음·피격 찌그러짐·방향 전환·밀림이 몇 프레임이든 빛이 몸을 정확히 따라가고, 추가 게임 객체·필터 버퍼가 없다.
+ */
+export function attachImageThreatGlow(
+  image: Phaser.GameObjects.Image,
+  scene: Phaser.Scene,
+  getQuality: () => number,
+  state: ImageGlowState,
+): void {
+  const img = image as GlowImage;
+  type AnyRender = (this: unknown, ...args: unknown[]) => void;
+  const baseRender = img.renderWebGL as unknown as AnyRender;
+  const renderWithGlow: AnyRender = function renderWithGlow(this: unknown, ...args: unknown[]) {
+    const s = args[1] as GlowImage;
+    const drawingContext = args[2];
+    const parentMatrix = args[3];
+    if (state.alpha > 0.004 && s.alpha > 0.01 && s.visible) {
+      const nodes = s as unknown as {
+        customRenderNodes: Record<string, RenderNodeHost | undefined>;
+        defaultRenderNodes: Record<string, RenderNodeHost>;
+      };
+      const submitter = nodes.customRenderNodes.Submitter ?? nodes.defaultRenderNodes.Submitter;
+      const texturer = nodes.customRenderNodes.Texturer ?? nodes.defaultRenderNodes.Texturer;
+      const transformer = nodes.customRenderNodes.Transformer ?? nodes.defaultRenderNodes.Transformer;
+      if (submitter && texturer && transformer) {
+        const camera = (drawingContext as { camera?: Phaser.Cameras.Scene2D.Camera }).camera ?? scene.cameras.main;
+        const step = r6OutlineStepPx(camera.zoom, scene.scale.zoom);
+        const passes = threatGlowPasses(getQuality());
+        const x = s.x, y = s.y;
+        const tl = s.tintTopLeft, tr = s.tintTopRight, bl = s.tintBottomLeft, br = s.tintBottomRight, mode = s.tintMode;
+        const aTL = s._alphaTL, aTR = s._alphaTR, aBL = s._alphaBL, aBR = s._alphaBR;
+        try {
+          s.tintTopLeft = s.tintTopRight = s.tintBottomLeft = s.tintBottomRight = state.color;
+          s.tintMode = TINT_MODE_FILL;
+          for (let i = 0; i < passes.length; i++) {
+            const pass = passes[i]!;
+            const k = state.alpha * pass.k;
+            s.x = x + pass.dx * step;
+            s.y = y + pass.dy * step;
+            s._alphaTL = aTL * k; s._alphaTR = aTR * k; s._alphaBL = aBL * k; s._alphaBR = aBR * k;
+            submitter.run(drawingContext, s, parentMatrix, 0, texturer, transformer);
+          }
+        } finally {
+          s.x = x; s.y = y;
+          s.tintTopLeft = tl; s.tintTopRight = tr; s.tintBottomLeft = bl; s.tintBottomRight = br;
+          s.tintMode = mode;
+          s._alphaTL = aTL; s._alphaTR = aTR; s._alphaBL = aBL; s._alphaBR = aBR;
+        }
+      }
+    }
+    baseRender.apply(this, args);
+  };
+  img.renderWebGL = renderWithGlow;
+  const steps = img._renderSteps as unknown[] | undefined;
+  if (Array.isArray(steps)) {
+    const idx = steps.indexOf(baseRender);
+    if (idx >= 0) steps[idx] = renderWithGlow;
   }
 }

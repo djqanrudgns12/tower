@@ -22,6 +22,7 @@ import {
 import { biomeForGrade, mapPhase, resolveRunGrade, type MapBiome } from '../r6/mapPhase';
 import { projectField, R6_MAP_SQUASH, r6Overview, r6Pad } from '../r6/mapProjection';
 import { isColorblind } from '../bridge';
+import { PadBeacons } from '../r6/PadBeacons';
 import { R6_COLORS, r6BattlePalette } from '../r6/manifest';
 import {
   padBoundsOf,
@@ -93,6 +94,8 @@ export class GroundLayer {
   private padList: PadSprite[] = [];
   private activePad: string | null = null;
   private padOutlines: Phaser.GameObjects.Graphics | null = null;
+  /** 빈 설치 칸 금빛 테두리(숨 쉬는 빛·반짝이). 텍스처를 못 만들면 null. */
+  private padBeacons: PadBeacons | null = null;
   private r6Slots: Array<{ id: string; x: number; y: number; samples: readonly PadSamplePoint[]; bounds: PadBounds }> = [];
   private r6OutlinesActive = false;
   private readonly occupiedSlots = new Set<string>();
@@ -192,6 +195,12 @@ export class GroundLayer {
             bounds: padBoundsOf(samples),
           });
         }
+        const towerCosts = Object.values(bridge.controller.ctx.balance.towers).map(t => t.cost);
+        this.padBeacons = PadBeacons.create(scene, this.r6Slots, {
+          squash: R6_MAP_SQUASH,
+          padRadius: r6Pad.radius,
+          cheapestCost: towerCosts.length ? Math.min(...towerCosts) : 0,
+        });
       }
       if (this.c.projected && meta) {
         const gMeta = gateLayerMeta(meta, bridge.lightTheme, this.assets?.loadedGateTier ?? 3);
@@ -318,6 +327,14 @@ export class GroundLayer {
         if (id) this.pads.get(id)?.setFrame(1);
         this.activePad = id;
       }
+      this.padBeacons?.sync(s, this.c.scene.time.now, {
+        placing: isPlacing(s.phase, bridge.selection, Boolean(bridge.drag)),
+        reducedMotion: bridge.reducedMotion,
+        highContrast: Boolean((bridge as { highContrastMap?: boolean }).highContrastMap),
+        colorblind: isColorblind(bridge),
+        quality: bridge.controller.renderQuality.current,
+        biome: this.r6Biome,
+      });
       this.syncR6PadOutlines(s, enemies, deltaMs);
       return;
     }
