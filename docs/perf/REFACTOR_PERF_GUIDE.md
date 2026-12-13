@@ -86,8 +86,9 @@ FPS는 이미 60fps 상한에 붙어 있으므로 **전투 개선은 FPS가 아�
 
 ### WP-C 자산·정리·데드 코드·마무리 (WP-A·B가 끝난 뒤)
 
-**고칠 수 있는 파일**: `public/**`, `tools/**`(위키 도구 제외), `tests/**`, `src/**` 중 데드 코드 삭제, `.gitignore`, `README.md`·`llms.txt`·`wiki/**`(자동 생성만), `docs/perf/**`.
+**고칠 수 있는 파일**: `public/**`, `tools/**`(위키 도구 제외), `tests/**`, `src/**` 중 데드 코드 삭제, C0에 적은 파일, `.gitignore`, `README.md`·`llms.txt`·`wiki/**`(자동 생성만), `docs/perf/**`.
 
+0. **C0 WP-A 후속: 홈 첫 진입 JS 추가 분리**(WP-A 보고 2026-12-14): 홈 첫 화면에서 `src/ui/screens/home/LaunchDeck.tsx`(5·11행)와 `src/ui/screens/guide/difficultyReadout.ts`(1·4행)가 `getR6Battle()`·`BALANCE`·`correctGoldAt`(`src/domain/run.ts`)을 정적 import해 `balanceSession-*.js`(79.2 KB)·`content-*.js`(95.4 KB, v1 `balance.candidate` 포함)가 홈 즉시 적재에 묶여 있다. `correctGoldAt`을 `src/domain/` 안의 독립 순수 모듈로 옮기고(`run.ts`는 그 모듈을 다시 내보내 기존 호출처 유지, 규칙 불변), 두 파일이 홈에 필요한 난이도 값만 가벼운 경로(예: `balance.v2.json`의 난이도 행)로 읽게 바꾼다. 표시 값이 같은지 시험으로 확인하고, 홈 즉시 적재 JS(`script`+`modulepreload` 합계, 현재 784.6 KB)를 전후 비교한다. 목표 약 620 KB(기준선 대비 -32%).
 1. **C1 미사용 운영 자산**: `public/assets/**`의 모든 파일에 대해 코드·manifest·CSS·HTML의 참조를 모은다(밀도 `@2/@3/@4`, `-1x/-2x/-3x`, `-dark`, 바이옴 이름처럼 **문자열 조립으로 만드는 경로를 반드시 펼쳐서** 대조). 어떤 경로로도 만들어지지 않는 파일만 지우고 목록을 결과에 남긴다. 확신이 없으면 지우지 않는다. v1 manifest(`public/assets/manifest.json`)가 가리키는 파일은 v1 보존 대상이라 남긴다.
 2. **C2 PNG → WebP**: 운영에 싣는 그림은 이미 WebP다. 남은 `public/` PNG 7장(파비콘 16·32, `apple-touch-icon`, PWA 아이콘 192·512·maskable, `og-image`)은 브라우저·iOS·메신저 미리보기 호환 때문에 **PNG를 유지**하고, 화소가 그대로인 무손실 압축만 한다(`npx --yes oxipng` 등, 화소 비교로 동일 확인). `asset-source/**` PNG는 생성 원본이라 그대로 둔다(AGENTS.md). 코드·CSS·HTML에서 `.png`를 참조하는 곳이 위 7장 말고 있는지 확인하고, 있으면 WebP로 바꾸고 화면을 비교한다.
 3. **C3 큰 WebP 점검(보고만)**: 1 MB 넘는 WebP(주로 `monsters3d`, `towers`)의 인코딩 설정과 실제 적재 여부를 표로 남긴다. 다시 인코딩은 하지 않는다(manifest 해시·화질 검수 기준이 걸려 있음). 절감 여지가 크면 "다음 작업 제안"으로만 적는다.
