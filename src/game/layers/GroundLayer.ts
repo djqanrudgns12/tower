@@ -115,6 +115,8 @@ export class GroundLayer {
   private gateFront: Phaser.GameObjects.Image | null = null;
   private pathPreviewGfx: Phaser.GameObjects.Graphics | null = null;
   private lastPathPreview = false;
+  private pathPreviewStaticSig = -1;
+  private v7StaticSig = -1;
   private mapPathCells: ReadonlyArray<readonly [number, number]> = [];
   private auraPool: Array<{
     sprite: Phaser.GameObjects.Image;
@@ -516,32 +518,38 @@ export class GroundLayer {
     const preview = Boolean(bridge.pathPreview);
     if (this.pathPreviewGfx && this.mapPathCells.length > 1) {
       if (preview) {
-        this.lastPathPreview = true;
-        this.pathPreviewGfx.clear();
-        const palette = r6BattlePalette(isColorblind(bridge));
-        const tSecPreview = timeMs / 1000;
-        const n = this.mapPathCells.length;
-        // 전체 도로를 궤적으로 연결하고, 움직임 허용 시 순환 하이라이트 파동을 비춘다.
-        this.pathPreviewGfx.lineStyle(4, palette.teal, 0.36).beginPath();
-        for (let i = 0; i < n; i++) {
-          const [cx, cy] = this.mapPathCells[i]!;
-          const p = projectFieldInto((cx + 0.5) * CELL_PX, (cy + 0.5) * CELL_PX, this.tmpProj);
-          if (i === 0) this.pathPreviewGfx.moveTo(p.x, p.y);
-          else this.pathPreviewGfx.lineTo(p.x, p.y);
-        }
-        this.pathPreviewGfx.strokePath();
-        const head = reduced ? -1 : ((tSecPreview * 10) % n);
-        for (let i = 0; i < n; i += 2) {
-          const [cx, cy] = this.mapPathCells[i]!;
-          const p = projectFieldInto((cx + 0.5) * CELL_PX, (cy + 0.5) * CELL_PX, this.tmpProj);
-          const dist = head < 0 ? 99 : Math.min(Math.abs(i - head), n - Math.abs(i - head));
-          const highlight = dist < 4 ? 1 - dist / 4 : 0;
-          const color = highlight > 0.35 ? palette.amber : palette.teal;
-          const alpha = 0.45 + highlight * 0.5;
-          this.pathPreviewGfx.fillStyle(color, alpha).fillEllipse(p.x, p.y, 10 + highlight * 4, 6 + highlight * 2);
+        const cb = isColorblind(bridge);
+        const staticSig = reduced ? (cb ? 2 : 1) : -1;
+        if (!this.lastPathPreview || !reduced || this.pathPreviewStaticSig !== staticSig) {
+          this.lastPathPreview = true;
+          this.pathPreviewStaticSig = staticSig;
+          this.pathPreviewGfx.clear();
+          const palette = r6BattlePalette(cb);
+          const tSecPreview = timeMs / 1000;
+          const n = this.mapPathCells.length;
+          // 전체 도로를 궤적으로 연결하고, 움직임 허용 시 순환 하이라이트 파동을 비춘다.
+          this.pathPreviewGfx.lineStyle(4, palette.teal, 0.36).beginPath();
+          for (let i = 0; i < n; i++) {
+            const [cx, cy] = this.mapPathCells[i]!;
+            const p = projectFieldInto((cx + 0.5) * CELL_PX, (cy + 0.5) * CELL_PX, this.tmpProj);
+            if (i === 0) this.pathPreviewGfx.moveTo(p.x, p.y);
+            else this.pathPreviewGfx.lineTo(p.x, p.y);
+          }
+          this.pathPreviewGfx.strokePath();
+          const head = reduced ? -1 : ((tSecPreview * 10) % n);
+          for (let i = 0; i < n; i += 2) {
+            const [cx, cy] = this.mapPathCells[i]!;
+            const p = projectFieldInto((cx + 0.5) * CELL_PX, (cy + 0.5) * CELL_PX, this.tmpProj);
+            const dist = head < 0 ? 99 : Math.min(Math.abs(i - head), n - Math.abs(i - head));
+            const highlight = dist < 4 ? 1 - dist / 4 : 0;
+            const color = highlight > 0.35 ? palette.amber : palette.teal;
+            const alpha = 0.45 + highlight * 0.5;
+            this.pathPreviewGfx.fillStyle(color, alpha).fillEllipse(p.x, p.y, 10 + highlight * 4, 6 + highlight * 2);
+          }
         }
       } else if (this.lastPathPreview) {
         this.lastPathPreview = false;
+        this.pathPreviewStaticSig = -1;
         this.pathPreviewGfx.clear();
       }
     }
@@ -648,6 +656,14 @@ export class GroundLayer {
   private syncV7MapFx(timeMs: number, tSec: number, phase: string, quality: number, reduced: boolean, lightTheme: boolean) {
     if (!this.v7FxBuilt) return;
 
+    const leakLeftMs = this.leakPulseUntilMs - timeMs;
+    const leaking = !reduced && leakLeftMs > 0;
+    const bossReady = this.targetBossAlert && phase === 'PREP_QUIZ' && !reduced;
+    const staticMode = (quality >= 2 || reduced) && !leaking && !bossReady;
+    const staticSig = staticMode ? (quality * 4 + (reduced ? 2 : 0) + (lightTheme ? 1 : 0)) : -1;
+    if (staticMode && this.v7StaticSig === staticSig) return;
+    this.v7StaticSig = staticSig;
+
     // 1. 등불 빛무리 (Q0~Q1 호흡, Q2+/reduced 야간 정적·주간 숨김, Q3 전체 숨김)
     for (let i = 0; i < this.lanternPool.length; i++) {
       const item = this.lanternPool[i]!;
@@ -692,9 +708,6 @@ export class GroundLayer {
     }
 
     // 3. 성문 중앙 에너지 장막 (보스 예고 · 침투 파문 · 평시 호흡 — 돌 아치는 틴트 없음)
-    const leakLeftMs = this.leakPulseUntilMs - timeMs;
-    const leaking = !reduced && leakLeftMs > 0;
-    const bossReady = this.targetBossAlert && phase === 'PREP_QUIZ' && !reduced;
     for (let i = 0; i < this.portalVeils.length; i++) {
       const v = this.portalVeils[i]!;
       if (quality >= 3) {

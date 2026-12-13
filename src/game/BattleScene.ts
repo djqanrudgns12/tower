@@ -52,6 +52,11 @@ export class BattleScene extends Phaser.Scene {
   private lastCamY10 = 0;
   private lastCamW10 = 0;
   private lastCamH10 = 0;
+  private miniFrameValid = false;
+  private lastMiniX = 0;
+  private lastMiniY = 0;
+  private lastMiniW = 0;
+  private lastMiniH = 0;
   private layoutValid = false;
   private lastLayoutW = 0;
   private lastLayoutH = 0;
@@ -247,7 +252,13 @@ export class BattleScene extends Phaser.Scene {
     this.miniCam.setVisible(true);
   }
 
-  private hideMini() { this.miniCam?.setVisible(false); this.miniFrame.clear(); }
+  private hideMini() {
+    this.miniCam?.setVisible(false);
+    if (this.miniFrameValid) {
+      this.miniFrame.clear();
+      this.miniFrameValid = false;
+    }
+  }
 
   private onEvents = (events: DomainEvent[]) => {
     if (!this.sys.isActive()) return;
@@ -372,7 +383,22 @@ export class BattleScene extends Phaser.Scene {
     if (perfOn) { const t1 = performance.now(); recordBattleSection('inputDraw', t1 - t0); t0 = t1; }
 
     const v = this.cameras.main.worldView;
-    if (this.miniCam?.visible) this.miniFrame.clear().lineStyle(6, 0xf5ebd4, 1).strokeRect(v.x, v.y, v.width, v.height);
+    if (this.miniCam?.visible) {
+      if (
+        !this.miniFrameValid
+        || v.x !== this.lastMiniX
+        || v.y !== this.lastMiniY
+        || v.width !== this.lastMiniW
+        || v.height !== this.lastMiniH
+      ) {
+        this.miniFrameValid = true;
+        this.lastMiniX = v.x;
+        this.lastMiniY = v.y;
+        this.lastMiniW = v.width;
+        this.lastMiniH = v.height;
+        this.miniFrame.clear().lineStyle(6, 0xf5ebd4, 1).strokeRect(v.x, v.y, v.width, v.height);
+      }
+    }
     // 보이는 영역이 바뀌면 DOM 겹층(타워 옆 도구 묶음 등)이 칸 위치를 다시 맞춘다.
     if (v.width > 0) {
       const cx10 = Math.round(v.x * 10);

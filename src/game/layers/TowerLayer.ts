@@ -40,6 +40,7 @@ interface DroneFlight {
   lastBurst: number;
   lastTrailAt: number;
   lastFrame: number;
+  shotsHasInk: boolean;
 }
 
 /** 알파 경계 상자를 잴 때 이보다 옅은 픽셀(가장자리 잔여 알파)은 무시한다. */
@@ -150,7 +151,7 @@ export class TowerLayer {
     this.flights.set(e.towerId, {
       image, shadow, shots, start: scene.time.now, fps: form.attack.fps,
       weapon, targetId: first.enemyId, target: { ...target }, goal: target, facing: 0,
-      lastBurst: -1, lastTrailAt: -Infinity, lastFrame: weapon * 8,
+      lastBurst: -1, lastTrailAt: -Infinity, lastFrame: weapon * 8, shotsHasInk: false,
     });
     return false;
   }
@@ -303,7 +304,10 @@ export class TowerLayer {
           .setVisible(bridge.controller.renderQuality.current <= 2);
       }
 
-      shots.clear();
+      if (flight.shotsHasInk) {
+        shots.clear();
+        flight.shotsHasInk = false;
+      }
       if (progress >= 0.44 && progress < 0.76) {
         const volley = (progress - 0.44) / 0.32 * 3;
         const burstIdx = Math.floor(volley);
@@ -313,6 +317,7 @@ export class TowerLayer {
         }
         if (volley >= 0 && volley < 3 && volley % 1 < 0.48) {
           this.droneBurst(shots, x, y, targetX, targetY);
+          flight.shotsHasInk = true;
         }
       }
     }

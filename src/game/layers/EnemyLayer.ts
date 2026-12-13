@@ -384,6 +384,8 @@ export class EnemyLayer {
   readonly hpBars: Phaser.GameObjects.Graphics;
   /** 땅에 붙은 표시: 비행 그림자, 방패 고리, 먼지 줄, 북소리 원. 적 그림보다 아래다. */
   private readonly ground: Phaser.GameObjects.Graphics;
+  private hpBarsHasInk = false;
+  private groundHasInk = false;
 
   constructor(c: LayerContext, private readonly assets: R6BattleAssets | null = null) {
     this.c = c;
@@ -627,8 +629,8 @@ export class EnemyLayer {
     const seen = this.seenIds;
     seen.clear();
     this.footprints.length = 0;
-    this.hpBars.clear();
-    this.ground.clear();
+    if (this.hpBarsHasInk) { this.hpBars.clear(); this.hpBarsHasInk = false; }
+    if (this.groundHasInk) { this.ground.clear(); this.groundHasInk = false; }
     const camWorld = scene.cameras?.main?.worldView;
     const hasView = Boolean(camWorld && camWorld.width > 0 && camWorld.height > 0);
     const cullMargin = 96;
@@ -780,6 +782,7 @@ export class EnemyLayer {
       v.trait?.setVisible(true);
       if (e.trait === 'burrow' && under !== v.wasUnder && !reduced && quality < 2) {
         this.ground.lineStyle(1.5, palette.carbon, 0.45).strokeEllipse(x, y + foot, CELL_PX * 0.56, CELL_PX * 0.24);
+        this.groundHasInk = true;
       }
       v.wasUnder = under;
       const { art } = v;
@@ -809,6 +812,7 @@ export class EnemyLayer {
         if (!v.shadow) this.flyerShadow(x, y + foot, art.displayCells * scaleK, v.lift, palette);
         if (!under && v.lift > 6) {
           this.ground.lineStyle(1, palette.silver, 0.32 * alphaK).lineBetween(x, y + foot, x, y + foot - v.lift + 2);
+          this.groundHasInk = true;
         }
       } else if (!v.shadow && this.assets && this.c.projected && (quality === 0 || e.kind === 'boss')) {
         this.groundShadow(x, y + foot, art.displayCells * scaleK, e.kind === 'boss');
@@ -1022,6 +1026,7 @@ export class EnemyLayer {
   private drawHpAndBadges(item: HpQueueItem, palette: R6BattlePalette) {
     const e = item.enemy!;
     const { x, y, foot, bx, by, metrics, trailRatio, portalFade, barAlpha, showBar, r6Boss, badges } = item;
+    this.hpBarsHasInk = true;
     const g = this.hpBars;
     const boss = e.kind === 'boss';
     if (showBar) {
@@ -1231,6 +1236,7 @@ export class EnemyLayer {
 
   /** 비행 적의 땅 그림자: 몸이 높을수록 조금 작고 옅다. R6에서는 1px 이중 테두리를 절제해 본체에 붙여 보인다. */
   private flyerShadow(x: number, footY: number, cells: number, lift: number, palette: R6BattlePalette = r6BattlePalette(false)) {
+    this.groundHasInk = true;
     if (this.assets && this.c.projected) {
       const spec = r6FlyerShadowSpec(cells, lift, CELL_PX);
       const sy = footY + spec.offsetY;
@@ -1249,6 +1255,7 @@ export class EnemyLayer {
 
   /** 지상 R6 적의 발밑 접지 그림자: 발 크기에 맞춰 작고 옅게 깔아 번잡함을 덜어 낸다. */
   private groundShadow(x: number, footY: number, cells: number, boss: boolean) {
+    this.groundHasInk = true;
     const w = CELL_PX * Math.min(boss ? 0.74 : 0.44, cells * 0.36);
     const h = CELL_PX * (boss ? 0.14 : 0.09);
     this.ground.fillStyle(R6_COLORS.carbon, 0.24).fillEllipse(x, footY, w, h);
@@ -1261,8 +1268,10 @@ export class EnemyLayer {
     if (st.rallyMilli > 0) {
       const r = toWorld(st.rallyMilli);
       g.fillStyle(palette.amber, 0.14).fillCircle(x, y, r).lineStyle(2.5, palette.amber, 0.78).strokeCircle(x, y, r);
+      this.groundHasInk = true;
     }
     if (st.dash && moving) {
+      this.groundHasInk = true;
       // 지나온 길 위, 대장 그림 뒤끝부터 먼지 세 덩이. 앞쪽이 진하고 뒤로 갈수록 옅다. 움직임 줄이기면 제자리에 둔다.
       const drift = this.c.bridge.reducedMotion ? 0 : (time % 240) / 240;
       for (let i = 0; i < 3; i++) {
@@ -1275,10 +1284,12 @@ export class EnemyLayer {
       }
     }
     if (st.stance) {
+      this.groundHasInk = true;
       g.lineStyle(7, palette.carbon, 0.85).strokeEllipse(x, y + FOOT, CELL_PX * 1.25, CELL_PX * 0.44);
       g.lineStyle(3.5, palette.slate, 1).strokeEllipse(x, y + FOOT, CELL_PX * 1.25, CELL_PX * 0.44);
     }
     if (st.wardDots > 0) {
+      this.hpBarsHasInk = true;
       const cy = y - CELL_PX * 0.92;
       for (const dx of wardDotOffsets(st.wardDots)) this.shieldDot(x + dx, cy, palette);
     }

@@ -348,6 +348,9 @@ export class R6CombatVfx {
   private readonly ground: Graphics;
   private readonly air: Graphics;
   private readonly flight: Graphics;
+  private groundHasInk = false;
+  private airHasInk = false;
+  private flightHasInk = false;
   private readonly cues: CueSlot[];
   private readonly cueIndexPool = new IndexPool(MAX_CUES);
   private readonly ptsX = new Float32Array(MAX_CUES * PTS_PER_CUE);
@@ -1009,9 +1012,9 @@ export class R6CombatVfx {
     const quality = bridge.controller.renderQuality.current;
     const pal = this.palette();
     if (muzzleOf) this.muzzleOf = muzzleOf;
-    this.ground.clear();
-    this.air.clear();
-    this.flight.clear();
+    if (this.groundHasInk) { this.ground.clear(); this.groundHasInk = false; }
+    if (this.airHasInk) { this.air.clear(); this.airHasInk = false; }
+    if (this.flightHasInk) { this.flight.clear(); this.flightHasInk = false; }
     this.flushMuzzles(liftOf);
 
     // 1. 클로저 제로 CueSlot 재생 (스왑-팝 O(1) 정리)
@@ -1077,11 +1080,13 @@ export class R6CombatVfx {
 
         this.flight.lineStyle(2.2, pal.amber, 0.72).lineBetween(tailX, tailY, headX, headY)
           .fillStyle(pal.gold, 0.95).fillCircle(headX, headY, 3.0);
+        this.flightHasInk = true;
 
         // 착탄 예고 링
         if (shapeBudget > 2) {
           const targetR = toWorld(p.splashRadius);
           this.ellipseCoords(this.ground, to.x, to.y, targetR, pal.amber, 0.34, 1.2);
+          this.groundHasInk = true;
         }
 
         if (this.atlasReady) {
@@ -1401,12 +1406,14 @@ export class R6CombatVfx {
           this.air.lineBetween(fx + nx * n, fy + ny * n, ex + nx * n, ey + ny * n);
         }
         this.air.fillStyle(cue.c, alpha).fillCircle(ex, ey, 3.0);
+        this.airHasInk = true;
         break;
       }
       case 'mortarImpact': {
         const shell = cue.b > 0;
         if (shell) {
           this.ellipseCoords(this.ground, cue.x, cue.y, cue.a * 0.34, pal.carbon, 0.76 * (1 - age / MORTAR_SCORCH_MS), 0);
+          this.groundHasInk = true;
         }
         if (age < 240) {
           const f = age / 240;
@@ -1414,6 +1421,7 @@ export class R6CombatVfx {
           // 실제 피해 반경 표시(얇은 선). 불덩이 플립북이 주인공이라 옅게 둔다.
           this.ellipseCoords(this.ground, cue.x, cue.y, cue.a * reach, pal.amber, (shell ? 0.5 : 0.92) * (1 - f), shell ? 1.4 : 2);
           if (shell) this.ellipseCoords(this.ground, cue.x, cue.y, cue.a * reach * 0.67, pal.silver, 0.4 * (1 - f), 1);
+          this.groundHasInk = true;
         }
         break;
       }
@@ -1424,6 +1432,7 @@ export class R6CombatVfx {
         if (quality === 0) {
           this.ellipseCoords(this.ground, cue.x, cue.y, reach * 0.68, pal.silver, 0.55 * (1 - f), 1.1);
         }
+        this.groundHasInk = true;
         break;
       }
       case 'prism': {
@@ -1438,6 +1447,7 @@ export class R6CombatVfx {
           if (quality === 0) {
             this.air.lineStyle(1, cue.c, Math.min(1, (segDur - elapsed) / 56)).lineBetween(x0, y0, x1, y1);
           }
+          this.airHasInk = true;
         }
         break;
       }
@@ -1478,6 +1488,7 @@ export class R6CombatVfx {
         for (let i = 0; i < cue.pointCount; i++) {
           this.ground.lineBetween(fx, fy, this.ptsX[base + i]!, this.ptsY[base + i]!);
         }
+        this.groundHasInk = true;
         break;
       }
       case 'fragments': {
@@ -1492,6 +1503,7 @@ export class R6CombatVfx {
           this.air.fillStyle(i % 2 ? pal.silver : rail ? pal.amber : cue.c, 0.9 * (1 - f))
             .fillTriangle(px - 1.7, py + 1, px + 2, py, px, py - 2.6);
         }
+        if (n > 0) this.airHasInk = true;
         break;
       }
     }
