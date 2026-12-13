@@ -1,25 +1,47 @@
 import { resolveAudioBaseUrl, resolveSfxSpriteBaseUrl } from '../../application/audioEnv';
-import type { DomainEvent, EngineTowerId } from '../../domain/engineTypes';
+import type { DomainEvent } from '../../domain/engineTypes';
+import {
+  applyDuckingToGraph,
+  applySidechainToGraph,
+  buildAudioBusGraph,
+  type AudioBusGraph,
+} from './audioBusGraph';
 import { BgmEngine, type BgmSceneContext } from './bgmEngine';
-import { resolveBgmTrackId, type AmbientId, type BgmTrackId } from './bgmManifest';
-import { BgmStreamer, type BgmEngineMode } from './bgmStreamer';
+import { resolveBgmTrackId } from './bgmManifest';
+import { BgmStreamer } from './bgmStreamer';
 import {
   DuckingEnvelopeController,
-  rampParam,
   SidechainMerger,
-  TAU_IN_EQ_SEC,
-  TAU_IN_GAIN_SEC,
-  TAU_OUT_EQ_SEC,
-  TAU_OUT_GAIN_SEC,
   type ReadingFocusProfile,
   type ReadingFocusState,
   type SidechainEventKind,
 } from './ducking';
 import { unlockIosAudio, type IosUnlockHandle } from './iosUnlock';
 import { AudioPrng, DeterministicVariationPicker } from './prng';
-import { RESULT_FANFARE, type ResultFanfareKind } from './scales';
+import type { ResultFanfareKind } from './scales';
 import { resolveSpriteClip, SfxSpritePlayer } from './sfxSprite';
+import {
+  createNoiseBuffer,
+  lengthOf,
+  NOISE_SCORE,
+  scheduleNoise,
+  scheduleTone,
+  SCORE,
+  STREAK_PITCH_RATIOS,
+  type NoiseLayer,
+  type Note,
+} from './sfxSynth';
 import { RESULT_AFTERGLOW_DELAY_MS } from './smartAudioConfig';
+import {
+  admit,
+  sfxFor,
+  sidechainFor,
+  type AudioConfig,
+  type AudioDiagSnapshot,
+  type Sfx,
+  type UiSfx,
+  type Voice,
+} from './soundPolicy';
 import {
   panFromWorldX,
   SmartVoiceGovernor,
@@ -27,384 +49,17 @@ import {
   type FireLikeEvent,
 } from './voiceGovernor';
 
+export { admit, sfxFor, type AudioConfig, type AudioDiagSnapshot, type Sfx, type UiSfx, type Voice };
+
 // R6 V4 스마트 오디오 총괄 디렉터:
 // 1) Cloudflare R2/로컬 스트리밍 2슬롯 크로스페이드 BGM + CC0 환경음 + 8초 Watchdog 0KB 비상 폴백
 // 2) 111클립 SFX 오디오 스프라이트 + 결정론 라운드로빈 + 타워 X좌표 패닝 + 미로드 시 WebAudio 폴백
 // 3) Reading-First 5단계 스펙트럼 카빙·사이드체인 + SmartVoiceGovernor 동적 밀도 감쇠·병합
 // 4) 기존 PRD §11.5 계약(fire 4ch / total 8ch / sameFireMinGapMs 80ms / admit / sfxFor) 100% 보존
 
-export interface AudioConfig {
-  bgmVolume: number;
-  sfxVolume: number;
-  /** 발사음 동시 채널. */
-  fireChannels: number;
-  /** 전체 효과음 동시 채널. */
-  sfxChannels: number;
-  /** 같은 발사 종류의 최소 간격. */
-  sameFireMinGapMs: number;
-}
-
-export type UiSfx =
-  | 'ui.tap'
-  | 'ui.toggle.on'
-  | 'ui.toggle.off'
-  | 'ui.sheet.open'
-  | 'ui.sheet.close'
-  | 'ui.page'
-  | 'ui.card.known'
-  | 'ui.blocked';
-
-export type Sfx =
-  | `fire.${EngineTowerId}`
-  | 'impact.shell'
-  | 'impact.aftershock'
-  | 'impact.zone'
-  | 'kill'
-  | 'kill.elite'
-  | 'kill.boss'
-  | 'leak'
-  | 'correct'
-  | 'wrong'
-  | 'skipped'
-  | 'wave'
-  | 'milestone'
-  | 'burning'
-  | 'towerStage'
-  | 'towerUnlocked'
-  | 'tower.build'
-  | 'tower.upgrade'
-  | 'tower.sell'
-  | 'tower.undo'
-  | 'relic.pick'
-  | 'boss.skill.stance'
-  | 'boss.skill.ward'
-  | 'boss.skill.mend'
-  | 'boss.skill.escort'
-  | UiSfx
-  | `result.${ResultFanfareKind}`;
-
-const PRIORITY: Record<string, number> = {
-  correct: 3,
-  wrong: 3,
-  leak: 3,
-  burning: 3,
-  'result.clear': 3,
-  'result.newBest': 3,
-  'result.defeat': 3,
-  skipped: 2,
-  wave: 2,
-  milestone: 2,
-  towerUnlocked: 2,
-  towerStage: 2,
-  'kill.boss': 2,
-  'relic.pick': 2,
-  'tower.build': 2,
-  'tower.upgrade': 2,
-  'tower.sell': 2,
-  'tower.undo': 2,
-  'kill.elite': 2,
-  'impact.shell': 2,
-  'boss.skill.stance': 2,
-  'boss.skill.ward': 2,
-  'boss.skill.mend': 2,
-  'boss.skill.escort': 2,
-  kill: 1,
-  'impact.aftershock': 1,
-  'impact.zone': 1,
-  'ui.tap': 1,
-  'ui.toggle.on': 1,
-  'ui.toggle.off': 1,
-  'ui.sheet.open': 1,
-  'ui.sheet.close': 1,
-  'ui.page': 1,
-  'ui.card.known': 1,
-  'ui.blocked': 1,
-};
-const priorityOf = (s: Sfx) => PRIORITY[s] ?? 0;
-
-export interface Voice {
-  sfx: Sfx;
-  startMs: number;
-  endMs: number;
-  stop(): void;
-}
-
-/**
- * 채널 배정(순수 함수). 새 소리를 낼 수 있으면 비울 소리(없으면 null)를 돌려주고, 못 내면 false다.
- * 끝난 소리는 호출자가 미리 빼 둔다.
- */
-export function admit(
-  active: readonly Voice[],
-  sfx: Sfx,
-  nowMs: number,
-  lastFire: ReadonlyMap<Sfx, number>,
-  cfg: AudioConfig,
-): Voice | null | false {
-  const fire = sfx.startsWith('fire.');
-  if (fire) {
-    const last = lastFire.get(sfx);
-    if (last !== undefined && nowMs - last < cfg.sameFireMinGapMs) return false;
-    if (active.filter(v => v.sfx.startsWith('fire.')).length >= cfg.fireChannels) return false;
-  }
-  if (active.length < cfg.sfxChannels) return null;
-  const victim = [...active]
-    .filter(v => priorityOf(v.sfx) < priorityOf(sfx))
-    .sort((a, b) => priorityOf(a.sfx) - priorityOf(b.sfx) || a.startMs - b.startMs)[0];
-  return victim ?? false;
-}
-
-/** 사건 → 효과음. 화면에 보이는 결과를 따라갈 뿐 새 사건을 만들지 않는다. */
-export function sfxFor(e: DomainEvent, bossEveryWaves: number): Sfx | null {
-  switch (e.type) {
-    case 'fire':
-    case 'strike':
-      return `fire.${e.towerType}`;
-    case 'areaImpact':
-      return `impact.${e.part}`;
-    case 'kill':
-      return e.kind === 'boss' ? 'kill.boss' : e.elite ? 'kill.elite' : 'kill';
-    case 'leak':
-      return 'leak';
-    case 'answered':
-      return e.result === 'correct' ? 'correct' : e.result === 'wrong' ? 'wrong' : 'skipped';
-    case 'burning':
-      return 'burning';
-    case 'towerUnlocked':
-      return 'towerUnlocked';
-    case 'towerStage':
-      return e.stage > 0 ? 'towerStage' : null;
-    case 'towerBuilt':
-      return 'tower.build';
-    case 'towerUpgraded':
-      return 'tower.upgrade';
-    case 'towerSold':
-      return 'tower.sell';
-    case 'bossSkill':
-      if (e.skill === 'iron_stance') return 'boss.skill.stance';
-      if (e.skill === 'ward_layers') return 'boss.skill.ward';
-      if (e.skill === 'snack_mend') return 'boss.skill.mend';
-      if (e.skill === 'call_escort') return 'boss.skill.escort';
-      return null;
-    case 'relicPicked':
-      return 'relic.pick';
-    case 'draftPicked':
-      return 'towerUnlocked';
-    case 'auraGold':
-      return 'ui.tap';
-    case 'waveComplete':
-      return 'wave';
-    case 'phase':
-      return e.phase === 'BATTLE' && e.wave % bossEveryWaves === 0 ? 'milestone' : null;
-    default:
-      return null;
-  }
-}
-
-type Note = { f: number; t: number; d: number; type: OscillatorType; gain: number; to?: number };
-type NoiseLayer = { t: number; d: number; gain: number; filter: BiquadFilterType; freq: number; Q?: number };
-
-const C5 = 523.25;
-const E5 = 659.25;
-const G5 = 783.99;
-const C6 = 1046.5;
-const E6 = 1318.5;
-const G6 = 1567.98;
-const STREAK_PITCH_RATIOS = [1, 1.0595, 1.1225, 1.1892, 1.2599, 1.3348] as const;
-
-/** 0KB/미로드 폴백용 효과음 악보(초 단위). */
-const SCORE: Record<Sfx, readonly Note[]> = {
-  'fire.archer': [{ f: 740, to: 520, t: 0, d: 0.06, type: 'triangle', gain: 0.35 }],
-  'fire.cannon': [{ f: 150, to: 70, t: 0, d: 0.14, type: 'sine', gain: 0.7 }],
-  'fire.frost': [
-    { f: 1480, t: 0, d: 0.12, type: 'sine', gain: 0.25 },
-    { f: 1975, t: 0.03, d: 0.1, type: 'sine', gain: 0.15 },
-  ],
-  'fire.crossbow': [{ f: 820, to: 560, t: 0, d: 0.06, type: 'triangle', gain: 0.35 }],
-  'fire.mage': [{ f: 1200, to: 1600, t: 0, d: 0.1, type: 'sine', gain: 0.2 }],
-  'fire.lightning': [{ f: 900, to: 300, t: 0, d: 0.08, type: 'sawtooth', gain: 0.2 }],
-  'fire.flame': [{ f: 300, to: 260, t: 0, d: 0.1, type: 'triangle', gain: 0.25 }],
-  'fire.spear': [{ f: 220, to: 160, t: 0, d: 0.08, type: 'square', gain: 0.2 }],
-  'fire.guardian': [{ f: 180, to: 140, t: 0, d: 0.1, type: 'square', gain: 0.2 }],
-  'fire.banner': [{ f: 600, t: 0, d: 0.08, type: 'triangle', gain: 0.2 }],
-  'fire.sling': [{ f: 520, to: 380, t: 0, d: 0.06, type: 'triangle', gain: 0.3 }],
-  'fire.ballista': [{ f: 640, to: 300, t: 0, d: 0.1, type: 'triangle', gain: 0.35 }],
-  'fire.falcon': [{ f: 1600, to: 1100, t: 0, d: 0.08, type: 'sine', gain: 0.2 }],
-  'fire.mortar': [
-    { f: 135, to: 58, t: 0, d: 0.16, type: 'sine', gain: 0.68 },
-    { f: 92, to: 48, t: 0, d: 0.12, type: 'triangle', gain: 0.32 },
-  ],
-  'fire.hwacha': [{ f: 700, to: 500, t: 0, d: 0.05, type: 'triangle', gain: 0.25 }],
-  'fire.roller': [{ f: 110, to: 90, t: 0, d: 0.18, type: 'triangle', gain: 0.4 }],
-  'fire.alchemist': [{ f: 500, to: 800, t: 0, d: 0.1, type: 'sine', gain: 0.2 }],
-  'fire.wind': [{ f: 400, to: 250, t: 0, d: 0.12, type: 'sine', gain: 0.2 }],
-  'fire.trap': [{ f: 260, to: 200, t: 0, d: 0.08, type: 'square', gain: 0.18 }],
-  'fire.bell': [{ f: 523, t: 0, d: 0.25, type: 'sine', gain: 0.3 }],
-  'fire.rail': [{ f: 1240, to: 420, t: 0, d: 0.06, type: 'triangle', gain: 0.28 }],
-  'fire.cryo': [
-    { f: 980, to: 740, t: 0, d: 0.15, type: 'sine', gain: 0.26 },
-    { f: 1960, to: 1480, t: 0.015, d: 0.09, type: 'sine', gain: 0.12 },
-  ],
-  'fire.prism': [
-    { f: 760, to: 1520, t: 0, d: 0.11, type: 'sine', gain: 0.22 },
-    { f: 1140, to: 2280, t: 0.01, d: 0.09, type: 'sine', gain: 0.11 },
-  ],
-  'fire.hangar': [
-    { f: 540, t: 0, d: 0.045, type: 'triangle', gain: 0.22 },
-    { f: 645, t: 0.04, d: 0.045, type: 'triangle', gain: 0.18 },
-  ],
-  'fire.bastion': [{ f: 230, to: 110, t: 0, d: 0.13, type: 'triangle', gain: 0.4 }],
-  'impact.shell': [{ f: 112, to: 42, t: 0, d: 0.19, type: 'sine', gain: 0.55 }],
-  'impact.aftershock': [{ f: 86, to: 46, t: 0, d: 0.17, type: 'sine', gain: 0.35 }],
-  'impact.zone': [{ f: 122, to: 78, t: 0, d: 0.11, type: 'triangle', gain: 0.22 }],
-  kill: [{ f: 880, to: 1320, t: 0, d: 0.06, type: 'triangle', gain: 0.16 }],
-  'kill.elite': [
-    { f: 740, to: 1110, t: 0, d: 0.07, type: 'triangle', gain: 0.25 },
-    { f: 1480, t: 0.05, d: 0.09, type: 'sine', gain: 0.22 },
-  ],
-  'kill.boss': [
-    { f: 220, to: 110, t: 0, d: 0.18, type: 'triangle', gain: 0.45 },
-    { f: 880, to: 1320, t: 0.04, d: 0.14, type: 'triangle', gain: 0.22 },
-  ],
-  leak: [{ f: 196, to: 164, t: 0, d: 0.24, type: 'sine', gain: 0.48 }],
-  correct: [
-    { f: C6, t: 0, d: 0.09, type: 'triangle', gain: 0.5 },
-    { f: E6, t: 0.09, d: 0.14, type: 'triangle', gain: 0.5 },
-  ],
-  wrong: [
-    { f: 330, t: 0, d: 0.12, type: 'sine', gain: 0.45 },
-    { f: 262, t: 0.12, d: 0.18, type: 'sine', gain: 0.45 },
-  ],
-  skipped: [{ f: C5, t: 0, d: 0.08, type: 'sine', gain: 0.3 }],
-  wave: [
-    { f: C5, t: 0, d: 0.1, type: 'triangle', gain: 0.4 },
-    { f: E5, t: 0.1, d: 0.1, type: 'triangle', gain: 0.4 },
-    { f: G5, t: 0.2, d: 0.2, type: 'triangle', gain: 0.4 },
-  ],
-  milestone: [
-    { f: 196, t: 0, d: 0.18, type: 'triangle', gain: 0.5 },
-    { f: 196, t: 0.3, d: 0.3, type: 'triangle', gain: 0.5 },
-  ],
-  burning: [
-    { f: E5, to: G5, t: 0, d: 0.11, type: 'triangle', gain: 0.38 },
-    { f: C6, to: E6, t: 0.08, d: 0.18, type: 'sine', gain: 0.36 },
-  ],
-  towerStage: [
-    { f: G5, t: 0, d: 0.07, type: 'triangle', gain: 0.35 },
-    { f: C6, t: 0.06, d: 0.13, type: 'triangle', gain: 0.38 },
-  ],
-  towerUnlocked: [
-    { f: C5, t: 0, d: 0.08, type: 'triangle', gain: 0.38 },
-    { f: E5, t: 0.07, d: 0.08, type: 'triangle', gain: 0.38 },
-    { f: G5, t: 0.14, d: 0.1, type: 'triangle', gain: 0.4 },
-    { f: C6, t: 0.22, d: 0.22, type: 'triangle', gain: 0.42 },
-    { f: G6, t: 0.24, d: 0.18, type: 'sine', gain: 0.22 },
-  ],
-  'tower.build': [
-    { f: 196, to: 147, t: 0, d: 0.08, type: 'sine', gain: 0.36 },
-    { f: 587, t: 0.03, d: 0.07, type: 'triangle', gain: 0.26 },
-  ],
-  'tower.upgrade': [
-    { f: 880, t: 0, d: 0.06, type: 'triangle', gain: 0.28 },
-    { f: 1175, t: 0.05, d: 0.12, type: 'triangle', gain: 0.32 },
-  ],
-  'tower.sell': [
-    { f: 1175, t: 0, d: 0.06, type: 'sine', gain: 0.26 },
-    { f: 880, t: 0.06, d: 0.11, type: 'sine', gain: 0.26 },
-  ],
-  'tower.undo': [
-    { f: 740, t: 0, d: 0.06, type: 'sine', gain: 0.25 },
-    { f: 587, t: 0.06, d: 0.1, type: 'sine', gain: 0.25 },
-  ],
-  'relic.pick': [
-    { f: 587, t: 0, d: 0.08, type: 'triangle', gain: 0.32 },
-    { f: 880, t: 0.07, d: 0.09, type: 'triangle', gain: 0.34 },
-    { f: 1175, t: 0.14, d: 0.22, type: 'sine', gain: 0.36 },
-  ],
-  'boss.skill.stance': [{ f: 320, to: 220, t: 0, d: 0.18, type: 'triangle', gain: 0.32 }],
-  'boss.skill.ward': [{ f: 1760, to: 880, t: 0, d: 0.11, type: 'triangle', gain: 0.24 }],
-  'boss.skill.mend': [
-    { f: 523, t: 0, d: 0.1, type: 'sine', gain: 0.24 },
-    { f: 659, t: 0.08, d: 0.14, type: 'sine', gain: 0.24 },
-  ],
-  'boss.skill.escort': [{ f: 392, to: 523, t: 0, d: 0.16, type: 'triangle', gain: 0.28 }],
-  'ui.tap': [{ f: 1175, t: 0, d: 0.035, type: 'triangle', gain: 0.22 }],
-  'ui.toggle.on': [
-    { f: 880, t: 0, d: 0.06, type: 'triangle', gain: 0.22 },
-    { f: 1175, t: 0.05, d: 0.08, type: 'triangle', gain: 0.22 },
-  ],
-  'ui.toggle.off': [
-    { f: 1175, t: 0, d: 0.06, type: 'triangle', gain: 0.22 },
-    { f: 880, t: 0.05, d: 0.08, type: 'triangle', gain: 0.22 },
-  ],
-  'ui.sheet.open': [{ f: 520, to: 980, t: 0, d: 0.09, type: 'sine', gain: 0.16 }],
-  'ui.sheet.close': [{ f: 980, to: 520, t: 0, d: 0.09, type: 'sine', gain: 0.16 }],
-  'ui.page': [{ f: 1320, to: 880, t: 0, d: 0.045, type: 'sine', gain: 0.15 }],
-  'ui.card.known': [
-    { f: 740, t: 0, d: 0.06, type: 'triangle', gain: 0.26 },
-    { f: 1175, t: 0.05, d: 0.11, type: 'sine', gain: 0.28 },
-  ],
-  'ui.blocked': [
-    { f: 240, t: 0, d: 0.04, type: 'sine', gain: 0.26 },
-    { f: 210, t: 0.06, d: 0.05, type: 'sine', gain: 0.22 },
-  ],
-  'result.clear': RESULT_FANFARE.clear,
-  'result.newBest': RESULT_FANFARE.newBest,
-  'result.defeat': RESULT_FANFARE.defeat,
-};
-
-const NOISE_SCORE: Partial<Record<Sfx, NoiseLayer>> = {
-  'fire.rail': { t: 0, d: 0.04, gain: 0.12, filter: 'highpass', freq: 2400 },
-  'fire.mortar': { t: 0, d: 0.14, gain: 0.26, filter: 'lowpass', freq: 460, Q: 1.2 },
-  'fire.cryo': { t: 0.01, d: 0.1, gain: 0.14, filter: 'bandpass', freq: 3800, Q: 3.0 },
-  'fire.hangar': { t: 0, d: 0.055, gain: 0.1, filter: 'bandpass', freq: 1400, Q: 2.0 },
-  'fire.bastion': { t: 0, d: 0.1, gain: 0.16, filter: 'lowpass', freq: 360, Q: 1.4 },
-  'impact.shell': { t: 0, d: 0.18, gain: 0.24, filter: 'lowpass', freq: 620, Q: 1.1 },
-  'impact.aftershock': { t: 0, d: 0.14, gain: 0.14, filter: 'lowpass', freq: 320, Q: 1.0 },
-  'kill.boss': { t: 0, d: 0.22, gain: 0.25, filter: 'lowpass', freq: 620, Q: 1.0 },
-  burning: { t: 0, d: 0.2, gain: 0.15, filter: 'bandpass', freq: 1700, Q: 1.4 },
-};
-
-const lengthOf = (notes: readonly Note[]) => Math.max(...notes.map(n => n.t + n.d));
-
-function sidechainFor(sfx: Sfx): SidechainEventKind | null {
-  if (sfx === 'correct') return 'correct';
-  if (sfx === 'wrong') return 'wrong';
-  if (sfx === 'leak') return 'leak';
-  if (sfx === 'milestone') return 'milestone';
-  if (sfx === 'burning') return 'burning';
-  if (sfx === 'towerUnlocked') return 'towerUnlocked';
-  if (sfx === 'kill.boss') return 'kill.boss';
-  if (sfx.startsWith('result.')) return 'result';
-  return null;
-}
-
-export interface AudioDiagSnapshot {
-  readonly engineMode: BgmEngineMode;
-  readonly activeTrackId: BgmTrackId | null;
-  readonly ambientId: AmbientId | null;
-  readonly spriteLoaded: boolean;
-  readonly spriteClipCount: number;
-  readonly readingFocus: ReadingFocusState;
-  readonly bgmRunning: boolean;
-  readonly activeVoiceCount: number;
-  readonly watchdogCount: number;
-  readonly errors: readonly string[];
-}
-
 export class SoundDirector {
   private ctx: AudioContext | null = null;
-  private sfxBus: GainNode | null = null;
-  private sfxFireBus: GainNode | null = null;
-  private sfxFireLpf: BiquadFilterNode | null = null;
-  private sfxFireDuckGain: GainNode | null = null;
-  private sfxFireSidechainGain: GainNode | null = null;
-  private bgmBus: GainNode | null = null;
-  private bgmInput: GainNode | null = null;
-  private bgmLpf: BiquadFilterNode | null = null;
-  private bgmPresenceDip: BiquadFilterNode | null = null;
-  private bgmDuckGain: GainNode | null = null;
-  private bgmSidechainGain: GainNode | null = null;
-  private compressor: DynamicsCompressorNode | null = null;
+  private graph: AudioBusGraph | null = null;
   private noiseBuffer: AudioBuffer | null = null;
 
   private voices: Voice[] = [];
@@ -473,7 +128,7 @@ export class SoundDirector {
     return this.correctStreakCount;
   }
   get hasCompressor(): boolean {
-    return this.compressor !== null;
+    return this.graph?.compressor !== null && this.graph !== null;
   }
   get sceneContext(): Readonly<BgmSceneContext> {
     return this.bgmEngine.currentContext;
@@ -501,113 +156,13 @@ export class SoundDirector {
   }
 
   private ensureContext(): boolean {
-    if (this.ctx) return true;
+    if (this.ctx && this.graph) return true;
     try {
       const ctx = this.create();
       this.ctx = ctx;
-
-      const sfxBus = ctx.createGain();
-      const bgmBus = ctx.createGain();
-      sfxBus.gain.value = this.sfxVolume;
-      bgmBus.gain.value = this.bgmVolume;
-      this.sfxBus = sfxBus;
-      this.bgmBus = bgmBus;
-
-      const bgmInput = ctx.createGain();
-      const bgmDuckGain = ctx.createGain();
-      const bgmSidechainGain = ctx.createGain();
-      const ambientBus = ctx.createGain();
-      const sfxFireBus = ctx.createGain();
-      const sfxFireDuckGain = ctx.createGain();
-      const sfxFireSidechainGain = ctx.createGain();
-
-      bgmInput.gain.value = 1;
-      bgmDuckGain.gain.value = 1;
-      bgmSidechainGain.gain.value = 1;
-      ambientBus.gain.value = 1;
-      sfxFireBus.gain.value = 1;
-      sfxFireDuckGain.gain.value = 1;
-      sfxFireSidechainGain.gain.value = 1;
-
-      this.bgmInput = bgmInput;
-      this.bgmDuckGain = bgmDuckGain;
-      this.bgmSidechainGain = bgmSidechainGain;
-      this.sfxFireBus = sfxFireBus;
-      this.sfxFireDuckGain = sfxFireDuckGain;
-      this.sfxFireSidechainGain = sfxFireSidechainGain;
-
-      // 마스터 출력부 구성 (De-Harsh + DynamicsCompressor + Safety Trim)
-      let masterSink: AudioNode = ctx.destination;
-      if (typeof ctx.createDynamicsCompressor === 'function') {
-        const trim = ctx.createGain();
-        trim.gain.value = 0.92;
-        trim.connect(ctx.destination);
-
-        const comp = ctx.createDynamicsCompressor();
-        comp.threshold.value = -14;
-        comp.knee.value = 12;
-        comp.ratio.value = 6;
-        comp.attack.value = 0.005;
-        comp.release.value = 0.18;
-        comp.connect(trim);
-        this.compressor = comp;
-        masterSink = comp;
-      } else {
-        this.compressor = null;
-      }
-
-      if (typeof ctx.createBiquadFilter === 'function') {
-        const deHarsh = ctx.createBiquadFilter();
-        deHarsh.type = 'highshelf';
-        deHarsh.frequency.value = 6500;
-        if (deHarsh.gain) deHarsh.gain.value = -2.5;
-        deHarsh.connect(masterSink);
-        masterSink = deHarsh;
-
-        const bgmLpf = ctx.createBiquadFilter();
-        bgmLpf.type = 'lowpass';
-        bgmLpf.frequency.value = 18000;
-        if (bgmLpf.Q) bgmLpf.Q.value = 0.707;
-
-        const bgmDip = ctx.createBiquadFilter();
-        bgmDip.type = 'peaking';
-        bgmDip.frequency.value = 2600;
-        if (bgmDip.Q) bgmDip.Q.value = 1.1;
-        if (bgmDip.gain) bgmDip.gain.value = 0;
-
-        bgmInput.connect(bgmLpf);
-        bgmLpf.connect(bgmDip);
-        bgmDip.connect(bgmDuckGain);
-        this.bgmLpf = bgmLpf;
-        this.bgmPresenceDip = bgmDip;
-
-        const fireLpf = ctx.createBiquadFilter();
-        fireLpf.type = 'lowpass';
-        fireLpf.frequency.value = 18000;
-        if (fireLpf.Q) fireLpf.Q.value = 0.707;
-
-        sfxFireBus.connect(fireLpf);
-        fireLpf.connect(sfxFireDuckGain);
-        this.sfxFireLpf = fireLpf;
-      } else {
-        bgmInput.connect(bgmDuckGain);
-        sfxFireBus.connect(sfxFireDuckGain);
-        this.bgmLpf = null;
-        this.bgmPresenceDip = null;
-        this.sfxFireLpf = null;
-      }
-
-      bgmDuckGain.connect(bgmSidechainGain);
-      bgmSidechainGain.connect(bgmBus);
-      bgmBus.connect(masterSink);
-
-      ambientBus.connect(bgmDuckGain);
-
-      sfxFireDuckGain.connect(sfxFireSidechainGain);
-      sfxFireSidechainGain.connect(sfxBus);
-      sfxBus.connect(masterSink);
-
-      this.streamer.init(ctx, bgmInput, ambientBus);
+      const graph = buildAudioBusGraph(ctx, this.bgmVolume, this.sfxVolume);
+      this.graph = graph;
+      this.streamer.init(ctx, graph.bgmInput, graph.ambientBus);
       void this.sprite.ensureLoaded(resolveSfxSpriteBaseUrl(), ctx);
       this.attachVisibility();
       if (this.ducking.state.applied !== 'none') {
@@ -617,11 +172,7 @@ export class SoundDirector {
     } catch (err) {
       this.errors.push(err instanceof Error ? err.message : 'AUDIO_CONTEXT_INIT_FAILED');
       this.ctx = null;
-      this.sfxBus = null;
-      this.sfxFireBus = null;
-      this.bgmBus = null;
-      this.bgmInput = null;
-      this.compressor = null;
+      this.graph = null;
       return false;
     }
   }
@@ -754,14 +305,16 @@ export class SoundDirector {
   setVolumes(bgmVolume: number, sfxVolume: number): void {
     this.bgmVolume = Math.max(0, Math.min(1, bgmVolume));
     this.sfxVolume = Math.max(0, Math.min(1, sfxVolume));
-    if (this.bgmBus) this.bgmBus.gain.value = this.bgmVolume;
-    if (this.sfxBus) this.sfxBus.gain.value = this.sfxVolume;
+    if (this.graph) {
+      this.graph.bgmBus.gain.value = this.bgmVolume;
+      this.graph.sfxBus.gain.value = this.sfxVolume;
+    }
   }
 
   /** 설정 모달의 효과음 미리 듣기. */
   preview(sfx: Sfx): void {
     if (!this.enabled) return;
-    if (!this.ensureContext() || !this.ctx || !this.sfxBus) return;
+    if (!this.ensureContext() || !this.ctx || !this.graph) return;
     void this.ctx.resume?.().catch(() => undefined);
     this.play(sfx);
   }
@@ -769,7 +322,7 @@ export class SoundDirector {
   /** 전역 UI 상호작용음 재생(버튼·토글·모달·페이지 넘김 등). */
   playUi(sfx: UiSfx): void {
     if (!this.enabled || this.hidden) return;
-    if (!this.ensureContext() || !this.ctx || !this.sfxBus) return;
+    if (!this.ensureContext() || !this.ctx || !this.graph) return;
     void this.ctx.resume?.().catch(() => undefined);
     this.play(sfx);
   }
@@ -777,18 +330,18 @@ export class SoundDirector {
   /** 전액 환불 되돌리기 전용 효과음. */
   playUndo(): void {
     if (!this.enabled || this.paused || this.hidden) return;
-    if (!this.ensureContext() || !this.ctx || !this.sfxBus) return;
+    if (!this.ensureContext() || !this.ctx || !this.graph) return;
     this.play('tower.undo');
   }
 
   /** 설정 모달에서 현재 바이옴 배경 선율을 짧게 미리 듣는다(기존 bgmEngine 상태를 덮어쓰지 않음). */
   previewBgm(durationMs = 1600): void {
     if (!this.enabled) return;
-    if (!this.ensureContext() || !this.ctx || !this.bgmBus) return;
+    if (!this.ensureContext() || !this.ctx || !this.graph) return;
     void this.ctx.resume?.().catch(() => undefined);
     this.stopPreview();
 
-    if (this.streamer.canStream && this.bgmInput) {
+    if (this.streamer.canStream) {
       const trackId = resolveBgmTrackId({
         biome: this.bgmEngine.currentContext.biome,
         phase: 'BATTLE',
@@ -798,7 +351,7 @@ export class SoundDirector {
         wave: 1,
         chapterIndex: 0,
       });
-      if (trackId && this.streamer.previewTrack(this.ctx, trackId, this.bgmInput, Math.max(durationMs, 2600))) {
+      if (trackId && this.streamer.previewTrack(this.ctx, trackId, this.graph.bgmInput, Math.max(durationMs, 2600))) {
         return;
       }
     }
@@ -812,7 +365,7 @@ export class SoundDirector {
     });
     const t0 = this.ctx.currentTime;
     const step = previewEngine.stepDurationSec();
-    const targetBus = this.bgmInput ?? this.bgmBus;
+    const targetBus = this.graph.bgmInput;
     for (let i = 0; i < 3; i++) {
       previewEngine.scheduleStep(
         t0 + i * step,
@@ -837,7 +390,7 @@ export class SoundDirector {
     this.setSceneContext({ phase: 'RESULT', resultKind: kind });
     this.stopPreview();
     if (!this.enabled || this.hidden) return;
-    if (!this.ensureContext() || !this.ctx || !this.sfxBus) return;
+    if (!this.ensureContext() || !this.ctx || !this.graph) return;
     void this.ctx.resume?.().catch(() => undefined);
     this.play(`result.${kind}`);
 
@@ -1067,18 +620,7 @@ export class SoundDirector {
     for (const v of this.voices) v.stop();
     this.voices = [];
     this.noiseBuffer = null;
-    this.compressor = null;
-    this.sfxBus = null;
-    this.sfxFireBus = null;
-    this.sfxFireLpf = null;
-    this.sfxFireDuckGain = null;
-    this.sfxFireSidechainGain = null;
-    this.bgmBus = null;
-    this.bgmInput = null;
-    this.bgmLpf = null;
-    this.bgmPresenceDip = null;
-    this.bgmDuckGain = null;
-    this.bgmSidechainGain = null;
+    this.graph = null;
     this.towerWeapons.clear();
     this.towerXCell.clear();
     this.bossEnemyIds.clear();
@@ -1095,30 +637,14 @@ export class SoundDirector {
     direction: 'in' | 'out',
     immediate = false,
   ): void {
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    const tauGain = immediate ? 0.001 : direction === 'in' ? TAU_IN_GAIN_SEC : TAU_OUT_GAIN_SEC;
-    const tauEq = immediate ? 0.001 : direction === 'in' ? TAU_IN_EQ_SEC : TAU_OUT_EQ_SEC;
-    rampParam(this.bgmDuckGain?.gain, profile.bgmGain, now, tauGain);
-    rampParam(this.bgmLpf?.frequency, profile.bgmLpfHz, now, tauEq);
-    rampParam(this.bgmPresenceDip?.gain, profile.presenceDipDb, now, tauEq);
-    rampParam(this.sfxFireDuckGain?.gain, profile.fireSfxGain, now, tauGain);
-    rampParam(this.sfxFireLpf?.frequency, profile.fireSfxLpfHz, now, tauEq);
+    if (!this.ctx || !this.graph) return;
+    applyDuckingToGraph(this.ctx, this.graph, profile, direction, immediate);
   }
 
   private triggerSidechain(kind: SidechainEventKind): void {
-    if (!this.ctx) return;
-    const nowSec = this.ctx.currentTime;
-    const nowMs = nowSec * 1000;
-    const merged = this.sidechain.trigger(kind, nowMs);
-    const atkTau = Math.max(0.005, merged.attackMs / 3000);
-    rampParam(this.bgmSidechainGain?.gain, merged.bgmDuckGain, nowSec, atkTau);
-    rampParam(this.sfxFireSidechainGain?.gain, merged.fireDuckGain, nowSec, atkTau);
-    if (kind !== 'result') {
-      const releaseAtSec = merged.holdUntilMs / 1000;
-      this.bgmSidechainGain?.gain.setTargetAtTime?.(1.0, releaseAtSec, merged.releaseTauSec);
-      this.sfxFireSidechainGain?.gain.setTargetAtTime?.(1.0, releaseAtSec, merged.releaseTauSec);
-    }
+    if (!this.ctx || !this.graph) return;
+    const merged = this.sidechain.trigger(kind, this.ctx.currentTime * 1000);
+    applySidechainToGraph(this.ctx, this.graph, kind, merged);
   }
 
   private playSpriteOnly(
@@ -1131,12 +657,12 @@ export class SoundDirector {
       readonly weaponIdx?: number;
     },
   ): void {
-    if (!this.ctx || !this.sfxFireBus) return;
+    if (!this.ctx || !this.graph) return;
     const resolved = resolveSpriteClip(sfx, this.picker, {
       weaponIdx: opts.weaponIdx ?? 0,
       correctStreak: this.correctStreakCount,
     });
-    const played = this.sprite.play(this.ctx, resolved.clipId, this.sfxFireBus, {
+    const played = this.sprite.play(this.ctx, resolved.clipId, this.graph.sfxFireBus, {
       whenSec: this.ctx.currentTime + opts.whenOffsetSec,
       gain: opts.gainScale * resolved.gainMul,
       pitchRate: resolved.pitchRate,
@@ -1163,6 +689,7 @@ export class SoundDirector {
     } = {},
   ): boolean {
     const ctx = this.ctx!;
+    const graph = this.graph!;
     const nowMs = ctx.currentTime * 1000;
     this.voices = this.voices.filter(v => v.endMs > nowMs);
 
@@ -1183,7 +710,7 @@ export class SoundDirector {
     if (sc) this.triggerSidechain(sc);
 
     const isFireBus = sfx.startsWith('fire.') || sfx.startsWith('impact.');
-    const targetBus = (isFireBus ? this.sfxFireBus : this.sfxBus) ?? this.sfxBus!;
+    const targetBus = isFireBus ? graph.sfxFireBus : graph.sfxBus;
     const whenSec = ctx.currentTime + (opts.delayOffsetSec ?? 0);
     const gainScale = opts.gainScale ?? 1.0;
 
@@ -1247,69 +774,15 @@ export class SoundDirector {
     return true;
   }
 
-  private ensureNoiseBuffer(ctx: AudioContext): AudioBuffer | null {
-    if (this.noiseBuffer) return this.noiseBuffer;
-    if (typeof ctx.createBuffer !== 'function') return null;
-    const rate = ctx.sampleRate || 44100;
-    const length = Math.max(1, Math.floor(rate * 0.35));
-    const buf = ctx.createBuffer(1, length, rate);
-    const ch = buf.getChannelData(0);
-    for (let i = 0; i < length; i++) ch[i] = this.prng.nextFloat() * 2 - 1;
-    this.noiseBuffer = buf;
-    return buf;
-  }
-
   private noise(n: NoiseLayer, pitchScale: number, at: number, bus: GainNode): (() => void) | null {
     const ctx = this.ctx!;
-    if (typeof ctx.createBufferSource !== 'function' || typeof ctx.createBiquadFilter !== 'function') return null;
-    const buf = this.ensureNoiseBuffer(ctx);
+    const buf = (this.noiseBuffer ??= createNoiseBuffer(ctx, this.prng));
     if (!buf) return null;
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const filter = ctx.createBiquadFilter();
-    filter.type = n.filter;
-    filter.frequency.setValueAtTime(n.freq * pitchScale, at + n.t);
-    if (n.Q !== undefined) filter.Q.setValueAtTime(n.Q, at + n.t);
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0.0001, at + n.t);
-    env.gain.linearRampToValueAtTime(Math.max(0.0002, n.gain), at + n.t + 0.008);
-    env.gain.exponentialRampToValueAtTime(0.0001, at + n.t + n.d);
-    src.connect(filter);
-    filter.connect(env);
-    env.connect(bus);
-    src.start(at + n.t);
-    src.stop(at + n.t + n.d + 0.02);
-    return () => {
-      try {
-        src.stop();
-      } catch {
-        // 이미 끝남
-      }
-    };
+    return scheduleNoise(ctx, buf, n, pitchScale, at, bus);
   }
 
-  /** 짧은 음 하나: 빠르게 올라갔다 지수로 사라진다. 돌려준 함수로 즉시 멈춘다. */
   private tone(n: Note, at: number, bus: GainNode): () => void {
-    const ctx = this.ctx!;
-    const osc = ctx.createOscillator();
-    const env = ctx.createGain();
-    osc.type = n.type;
-    osc.frequency.setValueAtTime(n.f, at + n.t);
-    if (n.to) osc.frequency.exponentialRampToValueAtTime(n.to, at + n.t + n.d);
-    env.gain.setValueAtTime(0.0001, at + n.t);
-    env.gain.linearRampToValueAtTime(Math.max(0.0002, n.gain), at + n.t + 0.01);
-    env.gain.exponentialRampToValueAtTime(0.0001, at + n.t + n.d);
-    osc.connect(env);
-    env.connect(bus);
-    osc.start(at + n.t);
-    osc.stop(at + n.t + n.d + 0.02);
-    return () => {
-      try {
-        osc.stop();
-      } catch {
-        // 이미 끝남
-      }
-    };
+    return scheduleTone(this.ctx!, n, at, bus);
   }
 
   /** 켜짐·정지·숨김 상태를 맞춘다. 배경 선율 타이머는 하나만 둔다. */
@@ -1336,13 +809,13 @@ export class SoundDirector {
   }
 
   private startBgm(): void {
-    if (this.bgmTimer || !this.ctx || !this.bgmBus) return;
+    if (this.bgmTimer || !this.ctx || !this.graph) return;
     if (this.bgmEngine.currentContext.phase === 'RESULT') return;
-    const targetBus = this.bgmInput ?? this.bgmBus;
+    const targetBus = this.graph.bgmInput;
     this.bgmNext = this.ctx.currentTime + 0.1;
     const schedule = () => {
       const ctx = this.ctx;
-      if (!ctx || !targetBus) return;
+      if (!ctx) return;
       if (this.bgmNext < ctx.currentTime - 0.1) {
         this.bgmNext = ctx.currentTime + 0.05;
       }
