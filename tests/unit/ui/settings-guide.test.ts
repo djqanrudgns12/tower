@@ -37,7 +37,9 @@ describe('R6 도감과 설정 고도화(WP-C2-04)', () => {
     }));
     expect(speciesHtml).toContain('assets/ui/study/r6.portrait.elf.01.webp');
     expect(speciesHtml).toContain('추천 대응 타워');
-    expect(speciesHtml).toContain('특수 받침');
+    expect(speciesHtml).toContain('전장 해금과 보물 12종');
+    expect(speciesHtml).toContain('보물 예시');
+    expect(speciesHtml).not.toContain('언덕 받침');
   });
 
   it('설정 저장본이 colorblindPalette를 정규화하고 SettingsModal은 스냅샷 안내·색약·배경음 듣기를 그린다', () => {

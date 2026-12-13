@@ -323,35 +323,116 @@ test.describe('사용 설명서', () => {
   });
 });
 
-test('기본 설명서에서 R6 지도, 타워 6종과 무기 단계, 적 5종족을 확인한다', async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 650 });
+test('기본 설명서(R6) 대형 풀인터랙티브 5장 — 실전 4대 바이옴·라이브 퀴즈·타워 샌드박스·단축키·3D 적 쇼케이스 및 반응형·axe·스타일 전수', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const dialog = await openGuide(page);
-  await expect(dialog.getByRole('img', { name: '초원 고원 지도' })).toBeVisible();
+
+  // 대형 모달 크기 확인 (기존 860×580 대비 대폭 확장)
+  const boxDesktop = (await dialog.boundingBox())!;
+  expect(boxDesktop.width).toBeGreaterThanOrEqual(1000);
+  expect(boxDesktop.height).toBeGreaterThanOrEqual(640);
+
+  // 1장: 실전 15×9 전장 캔버스 + 4대 학년 지형 전환기 + 4박 시연
+  const flowCanvas = dialog.locator('[data-chapter="1"] canvas');
+  await expect(flowCanvas).toBeVisible();
+  await expect(flowCanvas).toHaveAttribute('data-ready', 'true', { timeout: 10_000 });
+  await dialog.getByRole('radiogroup', { name: '학년별 전장 지형 선택' }).getByRole('radio', { name: '5학년' }).click();
+  await expect(dialog).toContainText('황토 단층 분지');
   await dialog.getByRole('radio', { name: '2. 설치' }).click();
   await expect(dialog).toContainText(/빈 받침에 타워를 놓아요.*레일 포탑/);
+  expect(await axe(page), 'R6 1장 axe').toEqual([]);
+  expect(await styleIssues(dialog), 'R6 1장 스타일').toEqual([]);
+  await page.screenshot({ path: 'test-results/shots/r6-guide-ch1-desktop.png' });
 
+  // 2장: 라이브 어휘 퀴즈 체험 + 연속 정답 게이지
+  await dialog.getByRole('tab', { name: '2. 문제와 골드' }).click();
+  await expect(dialog).toContainText('직접 풀어 보기');
+  const quizGroup = dialog.getByRole('group', { name: '어휘 문제 체험 보기' });
+  await quizGroup.getByRole('button').first().click();
+  await expect(dialog).toContainText('정답 ·');
+  await dialog.getByRole('button', { name: '모르겠어요 (감점 0점)' }).click();
+  await expect(dialog).toContainText('오답 노트 자동 기록');
+  expect(await axe(page), 'R6 2장 axe').toEqual([]);
+  expect(await styleIssues(dialog), 'R6 2장 스타일').toEqual([]);
+  await page.screenshot({ path: 'test-results/shots/r6-guide-ch2-desktop.png' });
+
+  // 3장: 타워 6종 실전 맵 샌드박스 + 20단계 진화 + 판매 체험
   await dialog.getByRole('tab', { name: '3. 타워 놓기와 진화' }).click();
   const towers = dialog.getByRole('radiogroup', { name: '타워 종류' });
   await expect(towers.getByRole('radio')).toHaveText(['레일 포탑', '곡사 포대', '냉각 중계탑', '프리즘 탑', '드론 격납고', '방벽 기지']);
   await expect(dialog).toContainText('최대 20단계');
+  const sandboxCanvas = dialog.locator('[data-chapter="3"] canvas');
+  await expect(sandboxCanvas).toHaveAttribute('data-ready', 'true', { timeout: 10_000 });
   const weapons = dialog.getByRole('list', { name: '무기 단계' });
-  await expect(weapons).toBeInViewport({ ratio: 1 });
   await expect(weapons.getByRole('listitem')).toHaveText([
     /1단계 · 무기 1.*단포신/, /6단계 · 무기 2.*쌍포신/, /12단계 · 무기 3.*삼연장/, /18단계 · 무기 4.*가속 고리/,
   ]);
-  await page.screenshot({ path: 'test-results/shots/r6-10-guide-desktop.png' });
+  await dialog.getByRole('radiogroup', { name: '타워 강화 단계 체험' }).getByRole('radio', { name: '18단계' }).click();
+  await expect(dialog).toContainText('금테 완성');
+  await dialog.getByRole('button', { name: /판매 \+/ }).click();
+  await expect(dialog).toContainText('환급');
   await towers.getByRole('radio', { name: '곡사 포대' }).click();
-  await expect(dialog.getByRole('list', { name: '무기 단계' })).toContainText('최대');
+  await expect(weapons).toContainText('최대');
+  expect(await axe(page), 'R6 3장 axe').toEqual([]);
+  expect(await styleIssues(dialog), 'R6 3장 스타일').toEqual([]);
+  await page.screenshot({ path: 'test-results/shots/r6-guide-ch3-desktop.png' });
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect((await fitAudit(dialog)).hOverflow).toBe(0);
-  await page.screenshot({ path: 'test-results/shots/r6-10-guide-mobile.png' });
+  // 4장: 4대 지형 프리뷰 + 난이도 비교 + 실전 단축키 체험
+  await dialog.getByRole('tab', { name: '4. 시작과 끝내기' }).click();
+  await dialog.getByRole('radiogroup', { name: '난이도별 성문·골드·낱말 범위' }).getByRole('radio', { name: '어려움', exact: true }).click();
+  await expect(dialog.locator('[data-readout]')).toContainText('속담·관용구·방언');
+  await dialog.getByRole('group', { name: '전장 조작 단축키' }).getByRole('button', { name: /M키/ }).click();
+  await expect(dialog).toContainText('소리를 켜거나 끌 수 있어요');
+  expect(await axe(page), 'R6 4장 axe').toEqual([]);
+  expect(await styleIssues(dialog), 'R6 4장 스타일').toEqual([]);
+  await page.screenshot({ path: 'test-results/shots/r6-guide-ch4-desktop.png' });
+
+  // 5장: 적 5계열 3D 보행 쇼케이스 + 대응 타워 + 해금/보물 타임라인
   await dialog.getByRole('tab', { name: '5. 적 종류와 보상' }).click();
   const species = dialog.getByRole('radiogroup', { name: '적 종류' });
   await expect(species.getByRole('radio')).toHaveText(['숲 엘프', '철갑 인간', '기계 군단', '군체 벌레', '바위 거인']);
   await species.getByRole('radio', { name: '바위 거인' }).click();
   await expect(dialog).toContainText('바위 거인 · 20개체');
   await expect(dialog).toContainText('체력을 회복해요');
+  await dialog.getByRole('button', { name: /다른 보물 보기/ }).click();
+  await expect(dialog).toContainText('2/12');
+  expect(await axe(page), 'R6 5장 axe').toEqual([]);
+  expect(await styleIssues(dialog), 'R6 5장 스타일').toEqual([]);
+  await page.screenshot({ path: 'test-results/shots/r6-guide-ch5-desktop.png' });
+
+  // 야간 테마 실제 전환(홈 테마 버튼 클릭) 후 1장 캡처 및 야간 지형/스타일 확인
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.locator('#themeToggleBtn').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  const darkDialog = await openGuide(page);
+  await expect(darkDialog.locator('[data-chapter="1"] canvas')).toHaveAttribute('data-ready', 'true', { timeout: 10_000 });
+  expect(await axe(page), 'R6 야간 axe').toEqual([]);
+  await page.screenshot({ path: 'test-results/shots/r6-guide-ch1-dark.png' });
+  await page.keyboard.press('Escape');
+  await page.locator('#themeToggleBtn').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  const lightDialog = await openGuide(page);
+
+  // 크롬북 1366×650: 1~5장 가로 넘침·13px·44px 하한 확인
+  await page.setViewportSize({ width: 1366, height: 650 });
+  for (const name of ['1. 한 판 흐름', '2. 문제와 골드', '3. 타워 놓기와 진화', '4. 시작과 끝내기', '5. 적 종류와 보상']) {
+    await lightDialog.getByRole('tab', { name }).click();
+    const fit = await fitAudit(lightDialog);
+    expect(fit.hOverflow, `크롬북 ${name} 가로 넘침`).toBe(0);
+    expect(fit.small, `크롬북 ${name} 13px 미만`).toEqual([]);
+    expect(fit.tiny, `크롬북 ${name} 44px 미만`).toEqual([]);
+  }
+  await page.screenshot({ path: 'test-results/shots/r6-guide-chromebook.png' });
+
+  // 모바일 390×844: 가로 넘침 0 확인
+  await page.setViewportSize({ width: 390, height: 844 });
+  await lightDialog.getByRole('tab', { name: '3. 타워 놓기와 진화' }).click();
+  expect((await fitAudit(lightDialog)).hOverflow, '모바일 3장 가로 넘침').toBe(0);
+  await page.screenshot({ path: 'test-results/shots/r6-guide-mobile.png' });
+  expect(errors).toEqual([]);
 });

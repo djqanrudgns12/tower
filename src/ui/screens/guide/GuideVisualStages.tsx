@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type FocusEvent } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type FocusEvent, type RefObject } from 'react';
 import { DIFFICULTY_IDS, type Balance, type DifficultyId, type FoeTag, type TowerId } from '../../../contracts/balance';
-import { battleTowerName } from '../../game/r6Display';
 import { LineIcon } from '../../icons/LineIcon';
-import { correctGoldAt } from '../../../domain/run';
 import { BALANCE } from '../../../content';
 import { DIFFICULTY_COPY } from '../../copy';
 import { BackIcon, CheckIcon, NoteIcon, PauseIcon, PlayIcon } from '../../icons/ControlIcons';
@@ -24,8 +22,8 @@ import {
   type QuizOutcomeId,
 } from './guideModel';
 import { GuideStageCanvas } from './GuideStageCanvas';
-import { R6_MAP_DIAGRAM, R6_MAP_NAME } from '../r6Map';
-import { R6SpeciesStage, R6TowerStage } from './R6GuideStages';
+import { R6CommandStage, R6FlowStage, R6QuizStage, R6SpeciesStage, R6TowerStage } from './R6GuideStages';
+import type { DioramaGrade } from './GuideDioramaEngine';
 
 // 장 시연(R5 G2~G7, 2db26f4 GuideVisualStages를 kit 위로 옮김). 고르기는 kit Segmented, 판독 판은 kit Card(머리판)로 그린다.
 
@@ -92,8 +90,8 @@ function useHoldWhileInside() {
   return [focus || hover, handlers] as const;
 }
 
-/** 1장(G2): 준비·설치·전투·회복 4박 수비 캔버스. 칸을 누르면 그 박에 고정되고, 다시 누르면 순환으로 돌아간다. 칸 안에 포커스·마우스가 있으면 멈춘다. */
-function Chapter1Stage({ animate, highContrastMap, balance }: { animate: boolean; highContrastMap: boolean; balance: Balance }) {
+/** 1장(G2): 준비·설치·전투·회복 4박 수비 캔버스(v1 보존 판). 칸을 누르면 그 박에 고정되고, 다시 누르면 순환으로 돌아간다. */
+function Chapter1Stage({ animate, highContrastMap }: { animate: boolean; highContrastMap: boolean }) {
   const [pinned, setPinned] = useState<GuideWaveBeatId | null>(null);
   const [autoBeat, setAutoBeat] = useState<GuideWaveBeatId>(2);
   const [hold, holdHandlers] = useHoldWhileInside();
@@ -108,37 +106,15 @@ function Chapter1Stage({ animate, highContrastMap, balance }: { animate: boolean
 
   const beat: GuideWaveBeatId = pinned ?? (animate ? autoBeat : 2);
   const readout = sampleGuideWaveLoop(320, 100, 1250, false, beat);
-  // 멈춘 동안은 캔버스도 지금 박에 묶어 고르기 줄과 어긋나지 않게 한다(그 박 안의 움직임은 계속).
   const canvasBeat = pinned ?? (hold && animate ? autoBeat : null);
-  const r6 = balance.r6;
-  const rail = r6?.base.rail;
-  const normal = balance.difficulties.Normal;
-  const steps = [
-    [`준비 문제 · 첫 웨이브 ${balance.run.prepAttempts.firstWave}문제`, `정답 +${correctGoldAt(normal, 1)}골드`],
-    ['빈 받침에 타워를 놓아요', rail ? `${battleTowerName(balance, 'rail')} ${rail.cost}골드` : ''],
-    ['타워가 적을 막아요', '전투 중에도 문제를 풀어요'],
-    [`성문 ${normal.gateHp}/${normal.gateHp} 회복`, `보스 웨이브 +${normal.milestoneSurvivalGold}골드`],
-  ];
 
   return (
     <div className={css.pane} {...holdHandlers}>
-      {r6 ? (
-        <>
-          <div className={css.tacticalMap} data-contrast={highContrastMap || undefined} data-animate={animate || undefined}>
-            <img src={R6_MAP_DIAGRAM} width={960} height={576} alt={`${R6_MAP_NAME} 지도`} />
-            {beat === 1 || beat === 2 ? <LineIcon name="hud/stat-range" className={css.installMarker} /> : null}
-            {beat === 2 ? <LineIcon name="hud/enemies" className={css.enemyMarker} /> : null}
-            {beat === 3 ? <LineIcon name="hud/gate" className={css.gateMarker} /> : null}
-          </div>
-          <p className={css.stageReadout}>{steps[beat]!.join(' · ')}</p>
-        </>
-      ) : (
-        <div className={css.canvasBox}>
-          <GuideStageCanvas mode="wave_loop" animate={animate} highContrastMap={highContrastMap} pinnedBeat={canvasBeat} className={css.stageCanvas} />
-          <span className={css.tagLeft}>{readout.statusTag}</span>
-          <span className={css.tagRight}>{readout.goldTag}</span>
-        </div>
-      )}
+      <div className={css.canvasBox}>
+        <GuideStageCanvas mode="wave_loop" animate={animate} highContrastMap={highContrastMap} pinnedBeat={canvasBeat} className={css.stageCanvas} />
+        <span className={css.tagLeft}>{readout.statusTag}</span>
+        <span className={css.tagRight}>{readout.goldTag}</span>
+      </div>
       <Segmented<`${GuideWaveBeatId}`>
         label={U.beatGroup}
         className={`${css.wrapTiny} ${css.autoSeg}`}
@@ -291,17 +267,38 @@ function Chapter5Stage() {
   );
 }
 
-/** 장 시연 칸: 왼쪽 그림 + 오른쪽 시연. */
-export function GuideVisualStage({ chapter, balance = BALANCE, animate, highContrastMap }: { chapter: GuideChapterSpec; balance?: Balance | undefined; animate: boolean; highContrastMap: boolean }) {
+/** 장 시연 칸: R6는 실전 4대 바이옴 풀인터랙티브 무대, v1은 기존 삽화 + 시연 유지. */
+export function GuideVisualStage({
+  chapter,
+  balance = BALANCE,
+  animate,
+  highContrastMap,
+  grade = 3,
+  lightTheme = true,
+  onGradeChange,
+  rowActionRef,
+  onActiveRowChange,
+}: {
+  chapter: GuideChapterSpec;
+  balance?: Balance | undefined;
+  animate: boolean;
+  highContrastMap: boolean;
+  grade?: DioramaGrade | undefined;
+  lightTheme?: boolean | undefined;
+  onGradeChange?: ((grade: DioramaGrade) => void) | undefined;
+  rowActionRef?: RefObject<((rowIndex: number) => void) | null> | undefined;
+  onActiveRowChange?: ((rowIndex: number) => void) | undefined;
+}) {
   const r6 = balance.r6;
+  const common = { grade, lightTheme, animate, highContrastMap, rowActionRef, onActiveRowChange };
   return (
     <div className={css.stage} data-chapter={chapter.id}>
       {!r6 && <GuideArt chapter={chapter} className={css.stageArt} />}
-      {chapter.id === 1 && <Chapter1Stage animate={animate} highContrastMap={highContrastMap} balance={balance} />}
-      {chapter.id === 2 && <Chapter2Stage animate={animate} balance={balance} />}
-      {chapter.id === 3 && (r6 ? <R6TowerStage runtime={r6} balance={balance} highContrastMap={highContrastMap} /> : <Chapter3Stage highContrastMap={highContrastMap} />)}
-      {chapter.id === 4 && <Chapter4Stage balance={balance} />}
-      {chapter.id === 5 && (r6 ? <R6SpeciesStage runtime={r6} /> : <Chapter5Stage />)}
+      {chapter.id === 1 && (r6 ? <R6FlowStage balance={balance} {...common} /> : <Chapter1Stage animate={animate} highContrastMap={highContrastMap} />)}
+      {chapter.id === 2 && (r6 ? <R6QuizStage balance={balance} {...common} /> : <Chapter2Stage animate={animate} balance={balance} />)}
+      {chapter.id === 3 && (r6 ? <R6TowerStage runtime={r6} balance={balance} {...common} /> : <Chapter3Stage highContrastMap={highContrastMap} />)}
+      {chapter.id === 4 && (r6 ? <R6CommandStage balance={balance} onGradeChange={onGradeChange} {...common} /> : <Chapter4Stage balance={balance} />)}
+      {chapter.id === 5 && (r6 ? <R6SpeciesStage runtime={r6} {...common} /> : <Chapter5Stage />)}
     </div>
   );
 }

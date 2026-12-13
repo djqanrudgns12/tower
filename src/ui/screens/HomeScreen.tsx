@@ -397,6 +397,8 @@ export function HomeScreen({
         <Suspense fallback={null}>
           <GuideScreen
             balanceVersion={balanceVersion}
+            initialGrade={selectedGrade}
+            lightTheme={isLight}
             motionMode={settings.motionMode}
             highContrastMap={settings.highContrastMap}
             onBack={() => {

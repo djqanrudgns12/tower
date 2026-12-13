@@ -1,13 +1,21 @@
-// 사용 설명서 화면 조작 글(R5 트랙 B → 5장 직행 탭 개편). copy.ts(메인 소유)의 GUIDE_COPY는 창 제목·'자세히'만 있다.
+// 사용 설명서 화면 조작 글(R5·R6 공용). copy.ts(메인 소유)의 GUIDE_COPY는 창 제목·'자세히'만 있다.
 export const GUIDE_UI = {
   tabLabel: '설명서 장 선택',
+  biomeGroup: '학년별 전장 지형 선택',
   beatGroup: '한 판 단계 시연',
   outcomeGroup: '문제 결과별 변화',
+  quizGroup: '어휘 문제 체험 보기',
   towerGroup: '시작 타워 사거리와 진화',
+  r6TowerGroup: '타워 종류',
+  levelGroup: '타워 강화 단계 체험',
   difficultyGroup: '난이도별 성문·골드·낱말 범위',
   keyGroup: '보기 단축키',
+  battleKeyGroup: '전장 조작 단축키',
   keyHint: (key: string) => `보기 ${key}번 고르기`,
   traitGroup: '적 특성',
   traitHead: '적 특성과 잘 잡는 타워',
   counterLead: '잘 잡는 타워',
+  speciesGroup: '적 종류',
+  milestoneGroup: '웨이브 해금과 보물',
+  relicGroup: '보물 효과 미리보기',
 } as const;
