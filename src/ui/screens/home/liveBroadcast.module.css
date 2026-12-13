@@ -1,55 +1,25 @@
 /*
- * 랭킹 하단 중계 기록판 — 방송 스코어 그래픽처럼 어두운 판 위에 숫자만 또렷하게.
- * 테마와 무관하게 같은 판을 쓰고(방송 그래픽은 배경과 분리돼 보여야 한다), 판 테두리만 테마에 맞춘다.
- * 숫자: GmarketSans(굵고 각진 방송 숫자) · 머리말: SUIT Variable · LIVE 표식: GmarketSans 자간 넓힘.
+ * 랭킹 도크 하단 웜 세라믹 실시간 현황판.
+ * 홈 불변 제약 준수: CSS 그라디언트 0건 · 블러 필터 0건 · Left Accent 막대 0건 · 최소 글자 13px · WCAG AA ≥ 4.5:1.
+ * 주간(Warm Ceramic & Cream Linen)과 야간(Cozy Espresso Cocoa) 토큰을 그대로 따라 랭킹 도크와 한 몸처럼 어우러진다.
  */
 .panel {
-  --bc-ink: #F3ECE0;
-  --bc-muted: #A69C8E;
-  --bc-faint: rgba(243, 236, 224, 0.09);
-  --bc-today: #F2B24C;
-  --bc-live: #E0372C;
-  --bc-bg: #1D1915;
-
   container-type: inline-size;
   position: relative;
-  margin-top: 4px;
-  border-radius: 12px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 38%),
-    var(--bc-bg);
-  border: 1px solid #0E0C0A;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 1px 0 rgba(255, 255, 255, 0.35),
-    0 6px 14px -8px rgba(20, 14, 8, 0.55);
-  color: var(--bc-ink);
+  margin-top: 2px;
+  border-radius: 13px;
+  background: var(--home-card-bg);
+  border: 1px solid var(--teal-border);
+  box-shadow: var(--elev-1);
+  color: var(--text-strong);
   overflow: hidden;
-}
-
-/* 판 왼쪽 가장자리의 얇은 방송 색띠 */
-.panel::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: var(--bc-live);
-}
-
-.panel[data-state='loading']::before {
-  background: #5C544A;
-}
-
-:root:not([data-theme='light']) .panel {
-  border-color: rgba(243, 236, 224, 0.1);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 16px -8px rgba(0, 0, 0, 0.7);
 }
 
 .board {
   width: 100%;
   border-collapse: collapse;
   table-layout: auto;
-  line-height: 1.15;
+  line-height: 1.2;
 }
 
 .srOnly {
@@ -64,167 +34,302 @@
   border: 0;
 }
 
-/* ── 머리 줄: LIVE · 지금 N명 | 오늘 | 누적 ── */
+/* ── 상단 리넨 띠: LIVE 필 · 지금 N명 | • 오늘 | 누적 ── */
+.headRow {
+  background: var(--home-elevated-bg);
+  box-shadow: inset 0 1px 0 var(--key-hi);
+}
+
 .cornerCell {
-  padding: 6px 10px 5px 14px;
+  padding: 5px 8px 5px 10px;
   text-align: left;
   white-space: nowrap;
   vertical-align: middle;
 }
 
-.liveTag {
+.livePill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 18px;
-  padding: 0 6px 0 5px;
-  border-radius: 3px;
-  background: var(--bc-live);
-  color: #FFF;
-  font-family: 'GmarketSans', var(--font-display);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  line-height: 1;
+  height: 22px;
+  padding: 0 8px 0 7px;
+  border-radius: 999px;
+  background: var(--accent-teal-soft);
+  border: 1px solid var(--teal-border);
+  color: var(--home-tab-active-ink);
   vertical-align: middle;
 }
 
-.panel[data-state='loading'] .liveTag {
-  background: #4A433B;
-  color: #CFC6B8;
+.panel[data-state='loading'] .livePill {
+  background: var(--home-track-bg);
+  border-color: var(--home-control-border);
+  color: var(--home-text-muted);
 }
 
 .liveDot {
-  width: 5px;
-  height: 5px;
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
-  background: currentColor;
-  animation: bcPulse 1.6s ease-in-out infinite;
+  background: var(--tone-emerald);
+  box-shadow: 0 0 0 2px var(--ring-teal-soft);
+  flex-shrink: 0;
+  animation: livePulse 2s ease-in-out infinite;
+}
+
+.panel[data-state='loading'] .liveDot {
+  background: var(--home-text-muted);
+  box-shadow: none;
+  animation: none;
+}
+
+.liveWord {
+  font-family: var(--font-num);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1;
 }
 
 .nowLine {
   display: inline-flex;
   align-items: baseline;
-  gap: 3px;
+  gap: 2px;
   margin-left: 8px;
   vertical-align: middle;
 }
 
 .nowLabel {
   font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--bc-muted);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--home-text-muted);
   margin-right: 2px;
 }
 
 .nowNum {
-  font-family: 'GmarketSans', var(--font-num);
-  font-size: 17px;
-  font-weight: 700;
+  font-family: var(--font-num);
+  font-size: 16px;
+  font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: var(--bc-ink);
-  animation: bcTick 700ms var(--ease-out, ease-out);
+  color: var(--home-tab-active-ink);
+  animation: liveTick 420ms var(--ease-out);
+}
+
+.panel[data-state='loading'] .nowNum {
+  color: var(--home-text-muted);
+  animation: none;
 }
 
 .nowUnit {
   font-family: var(--font-body);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  color: var(--bc-muted);
+  color: var(--text-body);
 }
 
 .colHead {
-  padding: 6px 12px 5px 8px;
+  padding: 5px 12px 5px 8px;
   text-align: right;
   font-family: var(--font-body);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  color: var(--bc-muted);
+  letter-spacing: -0.01em;
+  color: var(--home-text-muted);
   white-space: nowrap;
   vertical-align: middle;
 }
 
-/* ── 본문 줄 ── */
+.colHead.colToday {
+  width: 24%;
+  color: var(--accent-amber);
+  border-left: 1px solid var(--home-divider-subtle);
+}
+
+.colHead.colTotal {
+  width: 24%;
+  border-left: 1px solid var(--home-divider-subtle);
+}
+
+.colHeadInner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.todayDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--tone-amber);
+  flex-shrink: 0;
+}
+
+/* ── 본문 2행: 방문자 · 플레이 ── */
+.bodyRow {
+  background: var(--home-card-bg);
+}
+
 .rowHead {
-  padding: 5px 10px 5px 14px;
+  padding: 5px 8px 5px 10px;
   text-align: left;
   font-family: var(--font-body);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  color: #D6CDBF;
+  color: var(--text-body);
   white-space: nowrap;
-  border-top: 1px solid var(--bc-faint);
+  vertical-align: middle;
+  border-top: 1px solid var(--home-divider-subtle);
+}
+
+.rowLabelWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.rowIcon {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rowIcon[data-kind='visitors'] {
+  background: var(--accent-teal-soft);
+  border: 1px solid var(--teal-border);
+  color: var(--home-tab-active-ink);
+}
+
+.rowIcon[data-kind='plays'] {
+  background: var(--accent-amber-dim);
+  border: 1px solid var(--amber-border);
+  color: var(--accent-amber);
 }
 
 .cell {
   padding: 5px 12px 5px 8px;
   text-align: right;
   white-space: nowrap;
-  border-top: 1px solid var(--bc-faint);
+  vertical-align: middle;
+  border-top: 1px solid var(--home-divider-subtle);
 }
 
-/* 오늘 | 누적 사이 세로 구분선 */
-.cell + .cell {
-  border-left: 1px solid var(--bc-faint);
+.cell.colToday {
+  background: var(--home-row-alt);
+  border-left: 1px solid var(--home-divider-subtle);
 }
 
-.colHead + .colHead {
-  border-left: 1px solid var(--bc-faint);
+.cell.colTotal {
+  border-left: 1px solid var(--home-divider-subtle);
 }
 
 .figure {
   display: inline-flex;
   align-items: baseline;
   justify-content: flex-end;
-  font-family: 'GmarketSans', var(--font-num);
-  font-size: 16px;
-  font-weight: 700;
+  gap: 2px;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
-  color: var(--bc-ink);
-  animation: bcTick 700ms var(--ease-out, ease-out);
+  animation: liveTick 420ms var(--ease-out);
 }
 
-.figure[data-tone='today'] {
-  color: var(--bc-today);
+.numVal {
+  font-family: var(--font-num);
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  color: var(--text-strong);
+}
+
+.figure[data-tone='today'] .numVal {
+  color: var(--accent-amber);
 }
 
 .figure[data-empty='true'] {
-  color: #6E655A;
+  font-family: var(--font-num);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--home-text-muted);
   animation: none;
 }
 
 .unit {
-  margin-left: 2px;
   font-family: var(--font-body);
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--bc-muted);
-  letter-spacing: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--home-text-muted);
 }
 
-/* 좁은 판(작은 휴대폰·태블릿 세로 사이드)에서는 숫자와 여백을 줄여 잘리지 않게 한다. */
-@container (max-width: 300px) {
-  .cornerCell { padding-left: 12px; padding-right: 6px; }
-  .nowLine { margin-left: 6px; }
-  .nowLabel { display: none; }
-  .nowNum { font-size: 15px; }
-  .rowHead { padding-left: 12px; padding-right: 6px; font-size: 11.5px; }
-  .cell, .colHead { padding-right: 8px; padding-left: 6px; }
-  .figure { font-size: 14px; }
+/* 크롬북 저높이 뷰포트에서는 상하 패딩을 미세 축소해 4위 이하 순위 여백을 지킨다. */
+@media (max-height: 750px) and (min-width: 960px) {
+  .cornerCell,
+  .colHead {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .rowHead,
+  .cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+  .rowIcon {
+    width: 20px;
+    height: 20px;
+  }
 }
 
-@keyframes bcPulse {
+/* 좁은 폭(소형 휴대폰 320px 등)에서는 아이콘과 좌우 여백을 줄여 가로 넘침 0px을 유지한다. */
+@container (max-width: 310px) {
+  .cornerCell {
+    padding: 4px 6px 4px 8px;
+  }
+  .livePill {
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .nowLine {
+    margin-left: 5px;
+  }
+  .nowLabel {
+    display: none;
+  }
+  .nowNum {
+    font-size: 15px;
+  }
+  .rowHead {
+    padding: 4px 6px 4px 8px;
+  }
+  .rowIcon {
+    display: none;
+  }
+  .colHead.colToday,
+  .colHead.colTotal {
+    width: auto;
+  }
+  .colHead,
+  .cell {
+    padding: 4px 8px 4px 6px;
+  }
+  .todayDot {
+    display: none;
+  }
+  .numVal {
+    font-size: 14px;
+  }
+}
+
+@keyframes livePulse {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.25; }
+  50% { opacity: 0.4; }
 }
 
-@keyframes bcTick {
-  0% { opacity: 0.2; transform: translateY(3px); }
+@keyframes liveTick {
+  0% { opacity: 0.35; transform: translateY(2px); }
   100% { opacity: 1; transform: none; }
 }
 
@@ -234,4 +339,10 @@
   .figure {
     animation: none;
   }
+}
+
+:global(:root[data-motion='minimal']) .liveDot,
+:global(:root[data-motion='minimal']) .nowNum,
+:global(:root[data-motion='minimal']) .figure {
+  animation: none;
 }

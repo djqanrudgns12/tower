@@ -87,6 +87,7 @@ describe('UI CSS 모듈·토큰·패딩 무결성 (Zero-Clip 정적 가드)', ()
       'kit/ui.module.css',
       'screens/ResultScreen.module.css',
       'screens/home/home.module.css',
+      'screens/home/liveBroadcast.module.css',
       'screens/home/lobby.module.css',
       'screens/SettingsModal.module.css',
       'screens/GuideScreen.module.css',
