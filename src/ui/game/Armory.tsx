@@ -6,6 +6,7 @@ import { fmtNumber } from '../copy';
 import { ArtIcon } from '../kit';
 import { BattleIcon } from './BattleIcon';
 import { BattleTowerPortrait } from './BattleTowerPortrait';
+import { useGameTooltipHandlers, type TooltipData } from './GameTooltip';
 import css from './Armory.module.css';
 import { counterText } from './counters';
 import { battleTowerName, battleTowerRole } from './r6Display';
@@ -21,7 +22,7 @@ interface Props {
   icons: Record<string, string>;
   /** rail: 우측 카드 목록, strip: 휴대폰 전장 아래 한 줄. */
   variant: 'rail' | 'strip';
-  /** V9.2 R6 보석 링 무기고 배치 모드. */
+  /** V9.3 R6 보석 링 무기고 배치 모드. */
   r6Layout?: ArmoryR6Layout | undefined;
   /** 낮은 화면(압축 레일): 여백을 줄인다. */
   compact?: boolean;
@@ -50,11 +51,242 @@ function unlockWaveMap(balance: Balance): Partial<Record<R6TowerId, number>> {
 
 const asTower = (t: R6TowerId): TowerId => t as unknown as TowerId;
 
+const ROW_ROLE_SHORT: Record<R6TowerId, string> = {
+  rail: '고속 단일 공격',
+  mortar: '광역 포탄 공격',
+  cryo: '이동 속도 감속',
+  prism: '다중 연쇄 광선',
+  hangar: '드론 공중 추적',
+  bastion: '방벽 지원 · 밀침',
+};
+
+interface OwnedCardProps {
+  type: R6TowerId;
+  layoutMode: ArmoryR6Layout;
+  deckMode?: 'rows' | 'grid' | undefined;
+  denseLabel: boolean;
+  compact: boolean;
+  ownedIdx: number;
+  selected: boolean;
+  short: boolean;
+  fresh: boolean;
+  gold: number;
+  price: number;
+  label: string;
+  roleText: string;
+  counters: string | null;
+  hotkeyActive: boolean;
+  icons: Record<string, string>;
+  onArm(): void;
+  onArmKeyboard(): void;
+  onPress(e: ReactPointerEvent<HTMLElement>): void;
+  takeClick(): boolean;
+}
+
+function OwnedTowerCard({
+  type,
+  layoutMode,
+  deckMode,
+  denseLabel,
+  compact,
+  ownedIdx,
+  selected,
+  short,
+  fresh,
+  gold,
+  price,
+  label,
+  roleText,
+  counters,
+  hotkeyActive,
+  icons,
+  onArm,
+  onArmKeyboard,
+  onPress,
+  takeClick,
+}: OwnedCardProps) {
+  const priceText = fmtNumber(price);
+  const tip: TooltipData = {
+    id: `armory-owned-${type}`,
+    title: label,
+    badge: `${priceText} G`,
+    subtitle: roleText,
+    accent: selected ? 'jade' : short ? 'danger' : 'brass',
+    body: counters ?? undefined,
+    stats: [
+      { label: '설치 비용', value: `${priceText} G`, tone: short ? 'danger' : 'brass' },
+      ...(short ? [{ label: '부족 금액', value: `${fmtNumber(price - gold)} G 부족`, tone: 'danger' as const }] : []),
+    ],
+    footer: layoutMode === 'grid-2x3' ? `단축키 ${ownedIdx + 1} · 누르거나 전장으로 끌어 설치` : '눌러서 빈 자리에 설치',
+  };
+  const { props: tipProps } = useGameTooltipHandlers(tip, { allowTap: false });
+  const accessibleRole = ` 골드 · ${roleText}${short ? `, ${fmtNumber(price - gold)} 부족` : ''}`;
+  const isRowDeck = layoutMode === 'grid-2x3' && deckMode === 'rows';
+
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={selected}
+      className={css.jewelCard}
+      data-layout={layoutMode}
+      data-deck={deckMode}
+      data-compact={compact || undefined}
+      data-short={short || undefined}
+      data-fresh={fresh || undefined}
+      data-role={type}
+      onPointerDown={onPress}
+      onClick={e => {
+        if (takeClick()) {
+          if (e.detail === 0) onArmKeyboard();
+          else onArm();
+        }
+      }}
+      onPointerEnter={tipProps.onPointerEnter}
+      onPointerLeave={tipProps.onPointerLeave}
+      onFocus={tipProps.onFocus}
+      onBlur={tipProps.onBlur}
+    >
+      {isRowDeck ? (
+        <>
+          {ownedIdx >= 0 && (
+            <kbd className={css.rowHotkey} data-key={ownedIdx + 1} data-active={hotkeyActive || undefined} aria-hidden="true" />
+          )}
+          <span className={css.jewelSocket} data-tower={type} aria-hidden="true">
+            <span className={css.jewelInner}>
+              <BattleTowerPortrait type={type} icons={icons} size="fill" />
+            </span>
+            <span className={css.jewelPicked} aria-hidden="true">
+              <BattleIcon name="check" size={10} />
+            </span>
+          </span>
+          <span className={css.rowMeta}>
+            <span className={css.jewelName}>{label}</span>
+            {!compact && <span className={css.jewelRole}>{ROW_ROLE_SHORT[type]}</span>}
+          </span>
+          <span className={css.priceBar}>
+            <span aria-hidden="true"><BattleIcon name="gold" size={14} /></span>
+            <span>{priceText}</span>
+          </span>
+          <span className="sr-only">{accessibleRole}</span>
+        </>
+      ) : (
+        <>
+          <span className={css.jewelSocket} data-tower={type} aria-hidden="true">
+            <span className={css.jewelInner}>
+              <BattleTowerPortrait type={type} icons={icons} size="fill" />
+            </span>
+            {!denseLabel && ownedIdx >= 0 && (
+              <kbd className={css.jewelHotkey} data-key={ownedIdx + 1} data-active={hotkeyActive || undefined} aria-hidden="true" />
+            )}
+            <span className={css.jewelPicked} aria-hidden="true">
+              <BattleIcon name="check" size={10} />
+            </span>
+          </span>
+          {layoutMode !== 'dock' ? (
+            <span className={css.jewelName}>{label}</span>
+          ) : (
+            <span className="sr-only">{`${label} `}</span>
+          )}{' '}
+          <span className={`${css.jewelPrice} ${layoutMode !== 'dock' && layoutMode !== 'grid-3x2' ? css.priceBar : ''}`}>
+            <span aria-hidden="true"><BattleIcon name="gold" size={layoutMode === 'dock' ? 12 : 13} /></span>
+            <span>{priceText}</span>
+          </span>
+          <span className="sr-only">{accessibleRole}</span>
+        </>
+      )}
+    </button>
+  );
+}
+
+function LockedShelfChip({
+  type,
+  name,
+  roleText,
+  counters,
+  unlockWave,
+  icons,
+}: {
+  type: R6TowerId;
+  name: string;
+  roleText: string;
+  counters: string | null;
+  unlockWave: number | undefined;
+  icons: Record<string, string>;
+}) {
+  const tip: TooltipData = {
+    id: `armory-locked-${type}`,
+    title: name,
+    badge: unlockWave !== undefined ? `${unlockWave}웨이브 해금` : '잠김',
+    subtitle: roleText,
+    icon: 'lock',
+    accent: 'brass',
+    body: counters ?? undefined,
+    footer: unlockWave !== undefined ? `${unlockWave}웨이브를 마친 뒤 자동으로 해금돼요.` : undefined,
+  };
+  const { props: tipProps } = useGameTooltipHandlers(tip, { allowTap: true });
+
+  return (
+    <div className={css.unlockChip} aria-hidden="true" {...tipProps}>
+      <span className={css.unlockTopRow}>
+        <span className={css.unlockSocket}>
+          <span className={css.silhouetteWrap}>
+            <BattleTowerPortrait type={type} icons={icons} size="fill" />
+          </span>
+          <span className={css.lockOverlay}>
+            <BattleIcon name="lock" size={12} />
+          </span>
+        </span>
+        {unlockWave !== undefined && (
+          <span className={css.unlockWaveBadge}>{unlockWave}W</span>
+        )}
+      </span>
+      <span className={css.unlockName}>{name}</span>
+    </div>
+  );
+}
+
+function DockLockedChip({
+  locked,
+  lockedWave,
+  lockedType,
+  balance,
+}: {
+  locked: string;
+  lockedWave: number | null;
+  lockedType?: R6TowerId | null | undefined;
+  balance: Balance;
+}) {
+  const name = lockedType ? battleTowerName(balance, lockedType) : '새 타워';
+  const tip: TooltipData = {
+    id: 'armory-dock-locked',
+    title: `${name} 해금 예정`,
+    badge: lockedWave !== null ? `${lockedWave}W` : undefined,
+    icon: 'lock',
+    accent: 'brass',
+    body: lockedType ? battleTowerRole(balance, lockedType) : locked,
+    footer: locked,
+  };
+  const { props: tipProps } = useGameTooltipHandlers(tip, { allowTap: true });
+
+  return (
+    <span className={css.lockedDock} aria-hidden="true" {...tipProps}>
+      <span className={css.lockOverlayDock}>
+        <BattleIcon name="lock" size={14} />
+      </span>
+      {lockedWave !== null && (
+        <span className={css.lockedDockWave}>{lockedWave}W</span>
+      )}
+    </span>
+  );
+}
+
 /**
- * 타워 설치 공방 독:
+ * 타워 설치 공방 독 / V9.3 독립 무기고 캐비닛:
  * - r6=false: 기존 v1(r5-battle-hud) 구조 100% 보존.
- * - r6=true (V9.2): 스모크드 월넛 원형 보석 소켓 무기고.
- *   grid-2x3(데스크톱 필러), grid-3x2(모바일 세로), strip-6(태블릿 세로), dock(크롬북·모바일 가로·소형 세로).
+ * - r6=true (V9.3):
+ *   - grid-2x3(데스크톱 필러): 독립 월넛 캐비닛(#1C1713). 보유 타워 2단 위계(초반 1열 럭셔리 행 카드 / 5종+ 2열 카드) + 하단 슬림 잠금 도크 분리.
+ *   - grid-3x2(모바일 세로) · strip-6(태블릿 세로) · dock(크롬북·모바일 가로·소형 세로).
  */
 export function Armory({
   balance,
@@ -68,6 +300,7 @@ export function Armory({
   fresh,
   locked = null,
   lockedWave = null,
+  lockedType = null,
   hotkeyActive = false,
   onArm,
   onPress,
@@ -78,12 +311,15 @@ export function Armory({
 
   if (isR6) {
     const layoutMode: ArmoryR6Layout = r6Layout ?? (variant === 'rail' ? 'grid-2x3' : 'dock');
+    const isPillarCabinet = layoutMode === 'grid-2x3';
     const isDock = layoutMode === 'dock';
-    const isFullGrid = !isDock;
     const unlockMap = unlockWaveMap(balance);
-    const itemsToShow: readonly R6TowerId[] = isFullGrid
-      ? R6_TOWERS
-      : R6_TOWERS.filter(t => towers.includes(asTower(t)));
+    const ownedR6 = R6_TOWERS.filter(t => towers.includes(asTower(t)));
+    const lockedR6 = R6_TOWERS.filter(t => !towers.includes(asTower(t)));
+    const itemsToShow: readonly R6TowerId[] = isPillarCabinet || isDock ? ownedR6 : R6_TOWERS;
+    const deckMode: 'rows' | 'grid' | undefined = isPillarCabinet
+      ? (ownedR6.length <= 4 ? 'rows' : 'grid')
+      : undefined;
     const showHeader = layoutMode === 'grid-2x3' || layoutMode === 'grid-3x2' || layoutMode === 'strip-6';
     const denseLabel = layoutMode === 'grid-3x2' || layoutMode === 'strip-6' || layoutMode === 'dock';
 
@@ -94,16 +330,20 @@ export function Armory({
         aria-labelledby={`armory-title-${variant}`}
       >
         <div className={showHeader ? css.v9Head : 'sr-only'}>
-          <h2 className={css.v9Title} id={`armory-title-${variant}`}>타워 설치</h2>
+          <h2 className={css.v9Title} id={`armory-title-${variant}`}>
+            <span className={css.titlePip} aria-hidden="true" />
+            <span>타워 설치</span>
+          </h2>
           <span className={css.v9Count} aria-hidden="true">{towers.length} / {R6_TOWERS.length}</span>
         </div>
 
         <div
           className={css.v9Grid}
           data-layout={layoutMode}
+          data-deck={deckMode}
           role="listbox"
           aria-label="타워 칸"
-          aria-orientation={layoutMode === 'grid-2x3' ? 'vertical' : 'horizontal'}
+          aria-orientation={isPillarCabinet ? 'vertical' : 'horizontal'}
           aria-describedby={locked ? lockId : undefined}
           onKeyDown={e => {
             const direction = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
@@ -126,7 +366,6 @@ export function Armory({
                   key={type}
                   className={css.lockedCard}
                   data-layout={layoutMode}
-                  title={unlockWave ? `${name} · ${unlockWave}웨이브 완료 시 해금` : name}
                   aria-hidden="true"
                 >
                   <span className={css.jewelSocket} data-locked="true">
@@ -139,7 +378,7 @@ export function Armory({
                   </span>
                   <span className={css.lockedName}>{name}</span>
                   {unlockWave !== undefined && (
-                    <span className={css.lockedWaveBadge}>{unlockWave}웨이브</span>
+                    <span className={css.lockedWaveBadge}>{unlockWave}W</span>
                   )}
                 </span>
               );
@@ -147,64 +386,69 @@ export function Armory({
 
             const ownedIdx = towers.indexOf(towerId);
             const price = buildCost(balance, type);
-            const priceText = fmtNumber(price);
-            const short = gold < price;
-            const label = battleTowerName(balance, type);
-            const roleText = battleTowerRole(balance, type);
-            const counters = counterText(balance, towerId, 'base');
-            const accessibleRole = ` 골드 · ${roleText}${short ? `, ${fmtNumber(price - gold)} 부족` : ''}`;
-
             return (
-              <button
+              <OwnedTowerCard
                 key={type}
-                type="button"
-                role="option"
-                aria-selected={armed === towerId}
-                title={counters ? `${label} · ${counters}` : label}
-                className={css.jewelCard}
-                data-layout={layoutMode}
-                data-short={short || undefined}
-                data-fresh={fresh?.has(towerId) || undefined}
-                data-role={type}
-                onPointerDown={e => onPress(towerId, e)}
-                onClick={e => { if (takeClick()) onArm(towerId, e.detail === 0); }}
-              >
-                <span className={css.jewelSocket} data-tower={type} aria-hidden="true">
-                  <span className={css.jewelInner}>
-                    <BattleTowerPortrait type={type} icons={icons} size="fill" />
-                  </span>
-                  {!denseLabel && ownedIdx >= 0 && (
-                    <kbd className={css.jewelHotkey} data-key={ownedIdx + 1} data-active={hotkeyActive || undefined} aria-hidden="true" />
-                  )}
-                  <span className={css.jewelPicked} aria-hidden="true">
-                    <BattleIcon name="check" size={10} />
-                  </span>
-                </span>
-                {layoutMode !== 'dock' ? (
-                  <span className={css.jewelName}>{label}</span>
-                ) : (
-                  <span className="sr-only">{`${label} `}</span>
-                )}{' '}
-                <span className={css.jewelPrice}>
-                  <span aria-hidden="true"><BattleIcon name="gold" size={layoutMode === 'dock' ? 11 : 12} /></span>
-                  <span>{priceText}</span>
-                </span>
-                <span className="sr-only">{accessibleRole}</span>
-              </button>
+                type={type}
+                layoutMode={layoutMode}
+                deckMode={deckMode}
+                denseLabel={denseLabel}
+                compact={compact}
+                ownedIdx={ownedIdx}
+                selected={armed === towerId}
+                short={gold < price}
+                fresh={Boolean(fresh?.has(towerId))}
+                gold={gold}
+                price={price}
+                label={battleTowerName(balance, type)}
+                roleText={battleTowerRole(balance, type)}
+                counters={counterText(balance, towerId, 'base')}
+                hotkeyActive={hotkeyActive}
+                icons={icons}
+                onArm={() => onArm(towerId, false)}
+                onArmKeyboard={() => onArm(towerId, true)}
+                onPress={e => onPress(towerId, e)}
+                takeClick={takeClick}
+              />
             );
           })}
 
           {isDock && locked && (
-            <span className={css.lockedDock} title={locked} aria-hidden="true">
-              <span className={css.lockOverlayDock}>
-                <BattleIcon name="lock" size={14} />
-              </span>
-              {lockedWave !== null && (
-                <span className={css.lockedDockWave}>{lockedWave}W</span>
-              )}
-            </span>
+            <DockLockedChip
+              locked={locked}
+              lockedWave={lockedWave}
+              lockedType={lockedType}
+              balance={balance}
+            />
           )}
         </div>
+
+        {isPillarCabinet && lockedR6.length > 0 && (
+          <div className={css.unlockShelf}>
+            <div className={css.unlockHead}>
+              <span className={css.unlockLine} aria-hidden="true" />
+              <span className={css.unlockTitle}>해금 예정</span>
+              <span className={css.unlockLine} aria-hidden="true" />
+            </div>
+            <div className={css.unlockGrid}>
+              {lockedR6.map(type => {
+                const towerId = asTower(type);
+                return (
+                  <LockedShelfChip
+                    key={type}
+                    type={type}
+                    name={battleTowerName(balance, type)}
+                    roleText={battleTowerRole(balance, type)}
+                    counters={counterText(balance, towerId, 'base')}
+                    unlockWave={unlockMap[type]}
+                    icons={icons}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {locked && <span id={lockId} className="sr-only">잠긴 칸: {locked}</span>}
       </section>
     );

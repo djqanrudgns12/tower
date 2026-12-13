@@ -27,6 +27,7 @@ import { BattlePortraits, BattleTowerPortrait, useBattlePortraits } from './Batt
 import { CoinFlight, coinsFor, type Flight } from './CoinFlight';
 import { R6WaveForecast, Remaining, WaveForecast, type ForecastVariant } from './ContextCard';
 import { EvolveCard } from './EvolveCard';
+import { GameTooltipProvider, useGameTooltipHandlers, type TooltipData } from './GameTooltip';
 import { evolutionChoices, previewForm, previewMarker, towerForm, undoBuildCommand, upgradeCommand, upgradeCost, type FormId } from './evolution';
 import { FULL_VIEW, toScreenPoint, WORLD_CELL } from './fieldGeometry';
 import { FieldOverlay, TowerTools, type FieldFlash } from './FieldOverlay';
@@ -37,7 +38,7 @@ import { Hud, type HudLayoutVariant } from './Hud';
 import { PauseOverlay } from './PauseOverlay';
 import { practiceCoach } from './practiceCoach';
 import { QuestionPanel, type PhaseTag } from './QuestionPanel';
-import { nextTowerUnlock } from './r6Display';
+import { nextTowerUnlock, battleTowerName, battleTowerRole } from './r6Display';
 import { r6Forecast } from './r6Forecast';
 import { recruitCardInfo, recruitCommand, recruitOffer, relicCommand, showRecruit, showRelic } from './recruit';
 import { RecruitCard } from './RecruitCard';
@@ -793,6 +794,7 @@ export function GameScreen({
         correctGold={view.stakes.correctGold}
         variant={qVariant}
         stackedHeader={qStackedHeader}
+        keepTwoColumns={isV9 && battleFit.mobileLandscape}
         forceCols={qForceCols}
         r6={r6}
         streak={view.battleStreak}
@@ -920,13 +922,15 @@ export function GameScreen({
 
   const mainStyle: CSSProperties = isV9
     ? ({
-        padding: safePad(battleFit.pad),
+        padding: `${battleFit.padTop}px ${battleFit.padRight}px ${battleFit.padBottom}px ${battleFit.padLeft}px`,
         '--frame-max': `${BATTLE_FRAME_MAX_PX}px`,
         '--map-w': `${battleFit.fitW}px`,
         '--map-h': `${battleFit.fitH}px`,
         '--frame-px': `${battleFit.framePx}px`,
         '--col-w': `${battleFit.colW}px`,
         '--rail-w': `${battleFit.railW}px`,
+        '--outer-w': `${battleFit.outerW}px`,
+        '--outer-h': `${battleFit.outerH}px`,
         '--hud-h': `${battleFit.hudH}px`,
         '--q-h': `${battleFit.qH}px`,
         '--armory-h': `${battleFit.armoryH}px`,
@@ -944,6 +948,35 @@ export function GameScreen({
       : { padding: safePad(layout.pad) };
 
   const themeLabel = r6 ? mapThemeLabel(Math.max(1, view.wave), runGrade) : null;
+  const runBiome = r6 ? biomeForGrade(runGrade) : undefined;
+  const affordableTowers = useMemo(() => (
+    r6
+      ? towers
+          .map(t => ({ name: battleTowerName(b, t), cost: buildCost(b, t) }))
+          .filter(x => view.gold >= x.cost)
+      : []
+  ), [r6, towers, b, view.gold]);
+
+  const nextBossWave = Math.ceil(Math.max(1, view.wave) / 5) * 5;
+  const milestoneTipData: TooltipData | null = r6
+    ? {
+        id: 'pillar-milestone',
+        title: nextUnlock
+          ? `다음 해금 · ${nextUnlock.wave}웨이브`
+          : '모든 타워 해금 완료',
+        badge: view.milestoneWave ? '보스 웨이브' : `${nextBossWave}W 보스`,
+        icon: view.milestoneWave ? 'boss' : nextUnlock ? 'lock' : 'check',
+        accent: view.milestoneWave ? 'danger' : 'brass',
+        body: nextUnlock
+          ? `${nextUnlock.wave}웨이브를 막아내면 '${battleTowerName(b, nextUnlock.type)}' (${battleTowerRole(b, nextUnlock.type)})가 열려요.`
+          : '여섯 종류의 모든 타워를 사용할 수 있어요.',
+        footer: view.milestoneWave
+          ? '이번 웨이브 보스를 막아내면 큰 보상을 받아요!'
+          : `${nextBossWave}웨이브마다 강력한 보스가 등장합니다.`,
+      }
+    : null;
+  const { props: milestoneTipProps } = useGameTooltipHandlers(milestoneTipData, { allowTap: true });
+
   const renderHud = (layoutVariant?: HudLayoutVariant) => (
     <Hud
       view={view}
@@ -958,9 +991,14 @@ export function GameScreen({
       bestWave={bestWave}
       r6={r6}
       remaining={remaining}
+      biome={runBiome}
       biomeLabel={themeLabel?.biomeShort}
       biomeTitle={themeLabel?.biomeName}
       phaseBadge={themeLabel?.chapterBadge}
+      phaseId={themeLabel?.phaseId}
+      phaseIndex={themeLabel?.phaseIndex}
+      affordableTowers={affordableTowers}
+      nextCorrectGold={view.stakes.correctGold}
       lightTheme={lightTheme}
       soundOn={soundOn}
       fullscreenSupported={fullscreen.supported}
@@ -983,7 +1021,8 @@ export function GameScreen({
 
   return (
     <BattlePortraits.Provider value={portraits}>
-      <main
+      <GameTooltipProvider>
+        <main
         className={`r04-panel-colors ${css.screen} ${isV9 ? css.v9Root : (sideDock ? css.modeR : css.modeS)}`}
         style={mainStyle}
         data-r6={r6 || undefined}
@@ -1016,6 +1055,21 @@ export function GameScreen({
                   {skip}
                   {!practiceDone && (detail ? <>{detail}{tools}</> : r6ForecastNode('pillar', battleFit.compactRail))}
                 </div>
+                {!practiceDone && (
+                  <div className={css.v9MilestoneBar} data-boss={view.milestoneWave || undefined} {...milestoneTipProps}>
+                    <span className={css.milestoneLeft}>
+                      <span className={css.milestoneDot} data-done={!nextUnlock || undefined} aria-hidden="true" />
+                      <span className={css.milestoneText}>
+                        {nextUnlock
+                          ? `다음 해금 · ${nextUnlock.wave}W ${battleTowerName(b, nextUnlock.type)}`
+                          : `타워 ${towers.length}/6 해금 완료`}
+                      </span>
+                    </span>
+                    <span className={css.milestoneBoss} data-now={view.milestoneWave || undefined}>
+                      {view.milestoneWave ? '보스 웨이브!' : `보스 ${nextBossWave}W`}
+                    </span>
+                  </div>
+                )}
               </aside>
             </div>
           ) : battleFit.arrangement === '3' ? (
@@ -1058,7 +1112,7 @@ export function GameScreen({
                 )}
               </div>
               <aside aria-label="타워 관리" className={css.v9MlRight}>
-                {renderHud('compact-col')}
+                {renderHud('ml-compact')}
                 <div className={css.v9SplitQuiz}>{bottom}</div>
                 {skip && <div className={css.phoneExtras}>{skip}</div>}
               </aside>
@@ -1193,6 +1247,7 @@ export function GameScreen({
           restoreFocus={() => document.querySelector<HTMLElement>('main button[aria-label="일시정지"]')?.focus()}
         />
       )}
+      </GameTooltipProvider>
     </BattlePortraits.Provider>
   );
 }

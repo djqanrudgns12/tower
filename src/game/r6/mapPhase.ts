@@ -102,6 +102,8 @@ export interface MapThemeLabel {
   readonly biomeShort: string;
   readonly chapterTitle: string;
   readonly chapterBadge: string;
+  readonly phaseId: string;
+  readonly phaseIndex: number;
 }
 
 /** 4대 학년 바이옴·10개 5웨이브 챕터 한국어 라벨(금지어 규칙과 분리된 JSON 원천 조회). */
@@ -115,6 +117,8 @@ export function mapThemeLabel(wave: number, grade = 3): MapThemeLabel {
     biomeShort: biomeEntry.short,
     chapterTitle: chapterEntry.title,
     chapterBadge: chapterEntry.badge,
+    phaseId: phase.id,
+    phaseIndex: phase.index,
   };
 }
 

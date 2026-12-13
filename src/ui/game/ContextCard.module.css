@@ -72,14 +72,23 @@
 
 .v9SpeciesRow {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  padding: 5px 8px;
+  padding: 6px 8px;
   border-radius: 9px;
   background: var(--v9-socket-face);
-  border: 1px solid rgb(217 183 116 / 18%);
+  border: 1px solid rgb(217 183 116 / 22%);
   box-shadow: inset 0 1px 3px rgb(0 0 0 / 50%);
+  cursor: help;
+  transition: border-color 140ms ease-out, background-color 140ms ease-out;
+}
+
+@media (hover: hover) {
+  .v9SpeciesRow:hover:not([data-boss]) {
+    border-color: rgb(217 183 116 / 48%);
+    background: #14110E;
+  }
 }
 
 .v9SpeciesRow[data-boss] {
@@ -91,6 +100,10 @@
   grid-template-columns: 28px minmax(0, 1fr) auto;
   padding: 4px 7px;
   gap: 6px;
+}
+
+@media (min-height: 920px) {
+  .v9SpeciesRow { padding: 8px 10px; }
 }
 
 .v9SpeciesArtWrap {
@@ -362,6 +375,11 @@
   color: var(--v9-ink-hi);
   cursor: pointer;
   white-space: nowrap;
+}
+
+:global([data-short-landscape]) .v9MicroBtn {
+  min-width: 70px;
+  padding: 2px 5px;
 }
 
 .v9Micro[data-boss] .v9MicroBtn {

@@ -31,7 +31,17 @@ export type BattleIconName =
   | 'undo'
   | 'check'
   | 'cross'
-  | 'exit';
+  | 'exit'
+  | 'chapter.morning_sun'
+  | 'chapter.high_noon'
+  | 'chapter.golden_dusk'
+  | 'chapter.blue_moon'
+  | 'chapter.mist_dawn'
+  | 'chapter.jade_storm'
+  | 'chapter.amber_twilight'
+  | 'chapter.amethyst_star'
+  | 'chapter.aurora_ridge'
+  | 'chapter.solar_crown';
 
 type EmblemFile =
   | 'emblem-gate'
@@ -279,6 +289,80 @@ function renderVectorGlyph(name: BattleIconName) {
         <>
           <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
           <path d="M15 7.5 20 12l-5 4.5M9 12h10" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      );
+
+    // ── D계층: 10챕터 시간대 듀오톤 글리프 ──
+    case 'chapter.morning_sun':
+      return (
+        <>
+          <path d="M6.5 16a5.5 5.5 0 0 1 11 0H6.5Z" fill="currentColor" fillOpacity="0.35" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M3 16.5h18M5.5 20h13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M12 4.5v2.4M6.7 6.8l1.6 1.6M17.3 6.8l-1.6 1.6M4 12h2M18 12h2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      );
+    case 'chapter.high_noon':
+      return (
+        <>
+          <circle cx="12" cy="12" r="4.6" fill="currentColor" fillOpacity="0.35" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M12 2.8v2.2M12 19v2.2M2.8 12H5M19 12h2.2M5.5 5.5l1.6 1.6M16.9 16.9l1.6 1.6M18.5 5.5l-1.6 1.6M7.1 16.9l-1.6 1.6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      );
+    case 'chapter.golden_dusk':
+      return (
+        <>
+          <path d="M7.2 14.5a4.8 4.8 0 0 1 9.6 0H7.2Z" fill="currentColor" fillOpacity="0.4" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M2.5 15.2c3-1.6 6-1.6 9.5 0s6.5 1.6 9.5 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M5 19.2h14M12 5.2v2M7.3 7.5l1.3 1.3M16.7 7.5l-1.3 1.3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+        </>
+      );
+    case 'chapter.blue_moon':
+      return (
+        <>
+          <path d="M17.8 14.2a6.6 6.6 0 0 1-8-8 6.8 6.8 0 1 0 8 8Z" fill="currentColor" fillOpacity="0.35" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M17 4.2v3M15.5 5.7h3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+        </>
+      );
+    case 'chapter.mist_dawn':
+      return (
+        <>
+          <path d="M7.5 12.5a4.5 4.5 0 0 1 9 0" fill="currentColor" fillOpacity="0.28" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M3.5 15h17M5.5 18.8h13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      );
+    case 'chapter.jade_storm':
+      return (
+        <>
+          <path d="M6.5 13.5h10.8a3.2 3.2 0 0 0 .4-6.4 4.6 4.6 0 0 0-8.9-1A3.6 3.6 0 0 0 6.5 13.5Z" fill="currentColor" fillOpacity="0.26" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+          <path d="m12.8 13.5-2.3 3.6h2.7l-1.5 3.7" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      );
+    case 'chapter.amber_twilight':
+      return (
+        <>
+          <path d="M16.6 15.2a6.2 6.2 0 0 1-7.4-7.4 6.4 6.4 0 1 0 7.4 7.4Z" fill="currentColor" fillOpacity="0.34" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M4 19.5h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      );
+    case 'chapter.amethyst_star':
+      return (
+        <>
+          <path d="m12 3.5 1.8 5.2 5.2 1.8-5.2 1.8L12 17.5l-1.8-5.2-5.2-1.8 5.2-1.8L12 3.5Z" fill="currentColor" fillOpacity="0.35" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+          <circle cx="18.2" cy="17.8" r="1.3" fill="currentColor" />
+        </>
+      );
+    case 'chapter.aurora_ridge':
+      return (
+        <>
+          <path d="M3.5 10.5c2.8-3 5.4-3 8.2 0s5.4 3 8.8 0" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+          <path d="M3 19.2 9 13.5l4.2 3.6 3.5-2.8 4.3 4.9H3Z" fill="currentColor" fillOpacity="0.32" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+        </>
+      );
+    case 'chapter.solar_crown':
+      return (
+        <>
+          <path d="m4.2 17.5 1.6-8.8 4.2 3.8 2-6 2 6 4.2-3.8 1.6 8.8H4.2Z" fill="currentColor" fillOpacity="0.36" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M4.2 20h15.6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
         </>
       );
     default:

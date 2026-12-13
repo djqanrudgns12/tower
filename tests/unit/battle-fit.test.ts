@@ -115,4 +115,24 @@ describe('R6 V9.2 5모드 유니버설 레이아웃 (computeBattleFit)', () => {
       }
     }
   });
+
+  it('iOS Dynamic Island · Android 노치 · 태블릿 Safe-Area를 차감해도 전 기기 넘침 0px이다', () => {
+    const cases = [
+      { name: 'iPhone 15 Pro 가로(주소창+우측툴바)', W: 740, H: 326, ins: { top: 0, right: 6, bottom: 21, left: 59 }, exp: 'M-L' as BattleArrangement },
+      { name: 'iPhone 15 Pro 가로(풀화면)', W: 852, H: 393, ins: { top: 0, right: 59, bottom: 21, left: 59 }, exp: 'M-L' as BattleArrangement },
+      { name: 'iPhone 15 Pro 세로', W: 393, H: 852, ins: { top: 59, right: 0, bottom: 34, left: 0 }, exp: 'M-P-compact' as BattleArrangement },
+      { name: 'Galaxy S24 가로', W: 780, H: 315, ins: { top: 0, right: 0, bottom: 16, left: 32 }, exp: 'M-L' as BattleArrangement },
+      { name: 'iPad Mini 가로(주소창)', W: 1024, H: 640, ins: { top: 0, right: 0, bottom: 20, left: 0 }, exp: '1A' as BattleArrangement },
+      { name: '소형 태블릿 가로(820×520)', W: 820, H: 520, ins: { top: 0, right: 0, bottom: 16, left: 0 }, exp: 'M-L' as BattleArrangement },
+    ];
+    for (const c of cases) {
+      const f = computeBattleFit(c.W, c.H, 'base', BATTLE_BOARD_ASPECT, undefined, c.ins);
+      expect(f.arrangement, c.name).toBe(c.exp);
+      expect(f.padLeft, `${c.name} padLeft`).toBeGreaterThanOrEqual(c.ins.left);
+      expect(f.padRight, `${c.name} padRight`).toBeGreaterThanOrEqual(c.ins.right);
+      expect(f.padBottom, `${c.name} padBottom`).toBeGreaterThanOrEqual(c.ins.bottom);
+      expect(f.padLeft + f.outerW + f.padRight, `${c.name} totalW <= W`).toBeLessThanOrEqual(c.W);
+      expect(f.padTop + f.outerH + f.padBottom, `${c.name} totalH <= H`).toBeLessThanOrEqual(c.H);
+    }
+  });
 });

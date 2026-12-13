@@ -1,12 +1,12 @@
 /* ==========================================================================
-   V9.2 통합 텔레메트리 명판 (Smoked Walnut & Champagne Brass) + 레거시 v1 호환
-   0-그라데이션 · 0-블러 · 돌출 0px 플러시 소켓
+   V9.3 통합 지휘 명판 & 전장·챕터 크레스트 (Smoked Walnut & Champagne Brass)
+   + 레거시 v1 호환 | 0-그라데이션 · 0-블러 · 돌출 0px 플러시 소켓
    ========================================================================== */
 
-/* ── 1. V9.2 R6 통합 텔레메트리 명판 ── */
+/* ── 1. V9.3 R6 통합 지휘 명판 ── */
 .plaque {
-  --v9-plaque-face: var(--v9-plaque-bg, #141210);
-  --v9-socket-face: var(--v9-socket-bg, #0D0C0A);
+  --v9-plaque-face: var(--v9-plaque-bg, #13100E);
+  --v9-socket-face: var(--v9-socket-bg, #0B0908);
   --v9-brass-line: var(--v9-brass-dim, #8A6F3F);
   --v9-brass-bright: var(--v9-brass, #D9B774);
   --v9-jade-on: var(--v9-jade, #35B8A3);
@@ -20,8 +20,10 @@
   padding: 6px;
   border-radius: 12px;
   background: var(--v9-plaque-face);
-  border: 1px solid var(--v9-brass-line);
-  box-shadow: inset 0 1px 0 rgb(255 245 220 / 7%), 0 2px 8px rgb(0 0 0 / 32%);
+  border: 1px solid rgb(217 183 116 / 38%);
+  box-shadow:
+    inset 0 2px 0 rgb(217 183 116 / 58%),
+    0 6px 16px rgb(0 0 0 / 36%);
   color: var(--v9-ink-hi);
   font-family: var(--font-num, 'GmarketSans', sans-serif);
 }
@@ -40,6 +42,71 @@
   gap: 4px;
 }
 
+.plaque[data-variant='ml-compact'] {
+  padding: 4px 5px;
+  gap: 0;
+  height: 56px;
+  box-sizing: border-box;
+  border-radius: 10px;
+}
+
+.plaqueMlRow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 46px;
+}
+
+.mlStatsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 22px);
+  gap: 2px 4px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.mlBtns {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+
+.plaque[data-variant='ml-compact'] .ctrlBtn {
+  min-width: 44px;
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.plaque[data-variant='ml-compact'] .socket {
+  min-height: 22px;
+  height: 22px;
+  padding: 1px 5px;
+  gap: 4px;
+  border-radius: 6px;
+}
+
+.plaque[data-variant='ml-compact'] .gateReadout,
+.plaque[data-variant='ml-compact'] .waveReadout {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.plaque[data-variant='ml-compact'] :is(.gateVal, .waveVal, .goldVal, .scoreVal, .valMuted) {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.plaque[data-variant='ml-compact'] .segTrack {
+  display: none;
+}
+
 .plaque[data-variant='mobile-2tier'] {
   padding: 5px 7px;
   gap: 4px;
@@ -47,45 +114,112 @@
 }
 
 .plaque[data-variant='bar'] {
-  padding: 6px 10px;
+  padding: 5px 9px;
   gap: 6px;
 }
 
-.plaqueTopBar {
+/* ── 전장·챕터 크레스트 (우측 상단 30px 왕관 명판) ── */
+.stageCrest {
+  --crest-accent: #35B8A3;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
   min-width: 0;
-}
-
-.stageRibbon {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  min-width: 0;
-  min-height: 22px;
-  padding: 2px 7px;
-  border-radius: 7px;
-  background: var(--v9-socket-face);
-  border: 1px solid rgb(217 183 116 / 18%);
+  height: 30px;
+  box-sizing: border-box;
+  padding: 2px 6px 4px 8px;
+  border-radius: 8px;
+  background: #1B1713;
+  border: 1px solid rgb(217 183 116 / 34%);
+  box-shadow: inset 0 1px 0 rgb(255 244 218 / 12%);
   color: var(--v9-ink-hi);
-  font: 700 13px/1.2 var(--font-display, 'GyeonggiTitle', sans-serif);
+  font: 700 13px/1.15 var(--font-display, 'GyeonggiTitle', sans-serif);
   white-space: nowrap;
   overflow: hidden;
+  cursor: help;
 }
 
-.biomeGroup {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
+.stageCrest[data-biome='meadow'] { --crest-accent: #35B8A3; }
+.stageCrest[data-biome='river'] { --crest-accent: #52B8DE; }
+.stageCrest[data-biome='ochre'] { --crest-accent: #E49D52; }
+.stageCrest[data-biome='snow'] { --crest-accent: #95C8F2; }
+
+:global(:root[data-colorblind='true']) .stageCrest[data-biome='meadow'] { --crest-accent: #009E73; }
+:global(:root[data-colorblind='true']) .stageCrest[data-biome='river'] { --crest-accent: #56B4E9; }
+:global(:root[data-colorblind='true']) .stageCrest[data-biome='ochre'] { --crest-accent: #E69F00; }
+:global(:root[data-colorblind='true']) .stageCrest[data-biome='snow'] { --crest-accent: #CC79A7; }
+
+.biomeBar {
+  position: absolute;
+  left: 2px;
+  top: 4px;
+  bottom: 6px;
+  width: 2.5px;
+  border-radius: 2px;
+  background: var(--crest-accent);
+}
+
+.thumbFrame {
+  display: block;
+  width: 26px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid rgb(217 183 116 / 52%);
+  background: #0B0908;
+  overflow: hidden;
+  flex: none;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 45%);
+}
+
+.thumbFrame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .biomeText {
-  color: var(--v9-ink-hi);
+  color: #FAF4EA;
   white-space: nowrap;
+  flex: none;
+}
+
+.crestPin {
+  width: 1px;
+  height: 13px;
+  background: rgb(217 183 116 / 32%);
+  flex: none;
+}
+
+.phaseCapsule {
+  --phase-tint: #F2CA6B;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-left: auto;
+  padding: 2px 7px 2px 5px;
+  border-radius: 6px;
+  background: #110E0C;
+  border: 1px solid rgb(217 183 116 / 24%);
+  color: var(--phase-tint);
+  overflow: hidden;
+}
+
+.phaseCapsule[data-phase='high_noon'] { --phase-tint: #F7DC7E; }
+.phaseCapsule[data-phase='golden_dusk'] { --phase-tint: #EC9B5A; }
+.phaseCapsule[data-phase='blue_moon'] { --phase-tint: #8CC9F6; }
+.phaseCapsule[data-phase='mist_dawn'] { --phase-tint: #A6D7E8; }
+.phaseCapsule[data-phase='jade_storm'] { --phase-tint: #4AD3B8; }
+.phaseCapsule[data-phase='amber_twilight'] { --phase-tint: #F2A866; }
+.phaseCapsule[data-phase='amethyst_star'] { --phase-tint: #C9A9F6; }
+.phaseCapsule[data-phase='aurora_ridge'] { --phase-tint: #6EDCD8; }
+.phaseCapsule[data-phase='solar_crown'] { --phase-tint: #F6CF58; }
+
+.phaseGlyph {
+  flex: none;
 }
 
 .phaseText {
@@ -98,44 +232,94 @@
 }
 
 .phaseText strong {
-  color: var(--v9-brass-bright);
+  color: var(--phase-tint);
   font-weight: 700;
 }
 
 .phaseRange {
-  color: var(--v9-ink-lo);
+  font-family: var(--font-num, 'GmarketSans', sans-serif);
+  color: #B9B0A2;
 }
 
-.plaque[data-variant='pillar'] .ctrlCluster {
+.cycleRail {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 0;
+  height: 2px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
-  width: 100%;
-  gap: 4px;
-  margin-left: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
 }
 
-.stageBadge,
+.cycleSeg {
+  height: 2px;
+  border-radius: 1px;
+  background: #2C251F;
+}
+
+.cycleSeg[data-state='done'] {
+  background: var(--v9-jade-on);
+}
+
+.cycleSeg[data-state='active'] {
+  background: var(--v9-brass-bright);
+}
+
+@media (max-width: 1180px) {
+  .stageCrest {
+    gap: 4px;
+    padding: 2px 4px 4px 6px;
+  }
+  .thumbFrame {
+    width: 21px;
+    height: 15px;
+  }
+  .phaseCapsule {
+    padding: 2px 5px 2px 4px;
+    gap: 3px;
+  }
+}
+
 .stageMini {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   min-width: 0;
-  padding: 3px 7px;
+  padding: 2px 7px;
   border-radius: 7px;
-  background: var(--v9-socket-face);
-  border: 1px solid rgb(217 183 116 / 18%);
+  background: #1B1713;
+  border: 1px solid rgb(217 183 116 / 26%);
   color: var(--v9-ink-hi);
   font: 700 13px/1.2 var(--font-display, 'GyeonggiTitle', sans-serif);
   white-space: nowrap;
+  flex: none;
 }
 
-.stageMini {
+.plaque[data-variant='mobile-2tier'] .stageMini {
   margin-left: auto;
   padding: 2px 6px;
 }
 
+.thumbFrameMini {
+  display: block;
+  width: 20px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid rgb(217 183 116 / 46%);
+  overflow: hidden;
+  flex: none;
+}
+
+.thumbFrameMini img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 @media (max-width: 400px) {
-  .stageMini { display: none; }
+  .plaque[data-variant='mobile-2tier'] .stageMini { display: none; }
 }
 
 .biomeDot {
@@ -144,6 +328,53 @@
   border-radius: 50%;
   background: var(--biome-dot-color, var(--v9-jade-on));
   flex: none;
+}
+
+/* ── 통합 세그먼트 컨트롤 레일 (pillar) & 컨트롤 클러스터 ── */
+.ctrlRail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: var(--v9-socket-face);
+  box-shadow:
+    inset 0 0 0 1px rgb(217 183 116 / 28%),
+    inset 0 2px 4px rgb(0 0 0 / 50%);
+  overflow: hidden;
+}
+
+.ctrlRail .ctrlBtn {
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-right: 1px solid rgb(217 183 116 / 16%);
+  border-radius: 0;
+  background: transparent;
+}
+
+.ctrlRail .ctrlBtn:last-child {
+  border-right: 0;
+}
+
+.ctrlRail .ctrlBtn[data-active='true']::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 10px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--v9-jade-on);
+}
+
+.ctrlRail .pauseBtn {
+  background: #1A1511;
+  color: #FAF3E6;
 }
 
 .ctrlCluster {
@@ -188,7 +419,7 @@
   .ctrlBtn:hover {
     color: var(--v9-ink-hi);
     border-color: var(--v9-brass-bright);
-    background: #1C1814;
+    background: #1E1915;
   }
 }
 
@@ -198,7 +429,7 @@
 
 .ctrlBtn:focus-visible {
   outline: 2px solid var(--v9-jade-on);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 
 .pauseBtn {
@@ -242,8 +473,33 @@
 }
 
 .plaque[data-variant='pillar'] .socket {
+  height: 34px;
   min-height: 34px;
-  padding: 3px 7px;
+  box-sizing: border-box;
+  padding: 2px 7px;
+}
+
+.socket {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--v9-socket-face);
+  border: 1px solid rgb(255 244 218 / 9%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 55%);
+  cursor: help;
+  transition: border-color 140ms ease-out, background-color 140ms ease-out;
+}
+
+@media (hover: hover) {
+  .socket:hover:not([data-low], [data-boss]),
+  .stageCrest:hover {
+    border-color: rgb(217 183 116 / 48%);
+  }
 }
 
 .plaqueBarRow {
@@ -284,21 +540,6 @@
 .plaqueCompactSub .waveSocket,
 .plaqueMobileTop .waveSocket {
   flex: 1 1 0;
-}
-
-/* ── 플러시 오목 소켓 (돌출 0px) ── */
-.socket {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  min-height: 36px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: var(--v9-socket-face);
-  border: 1px solid rgb(255 244 218 / 8%);
-  box-shadow: inset 0 2px 4px rgb(0 0 0 / 55%);
 }
 
 .plaque[data-variant='mobile-2tier'] .socket {

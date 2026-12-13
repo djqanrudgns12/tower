@@ -58,6 +58,7 @@
   background-image: url('/assets/r6/ui/smoked-walnut.webp');
   background-repeat: repeat;
   background-size: 384px 384px;
+  box-shadow: inset 0 0 36px rgb(0 0 0 / 34%);
   color: var(--v9-ink);
 }
 
@@ -158,11 +159,11 @@
   min-width: 0;
   min-height: 0;
   height: calc(var(--map-h) + var(--frame-px) * 2 + 8px + var(--q-h));
-  padding: 6px;
-  border-radius: 14px;
-  background: var(--v9-panel-bg);
-  border: 1px solid var(--v9-brass-dim);
-  box-shadow: inset 0 1px 0 rgb(255 245 220 / 6%), 0 8px 24px rgb(0 0 0 / 38%);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -172,9 +173,9 @@
 }
 
 .v9PillarContext {
-  --bg-panel: #141210;
-  --bg-card: #1F1B17;
-  --bg-elevated: #28231D;
+  --bg-panel: #161310;
+  --bg-card: #211C18;
+  --bg-elevated: #2A241E;
   --bg-pressed: #0F0D0B;
   --border-hairline: #493D31;
   --border-strong: #8A6F3F;
@@ -194,22 +195,101 @@
   --accent-amber-dim: #2E2314;
   --amber-border: #8A6F3F;
   --seg-off: #26211B;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
   display: grid;
   align-content: start;
   gap: 8px;
-  padding: 8px;
-  border-radius: 10px;
-  background: var(--v9-plaque-bg);
-  border: 1px solid rgb(217 183 116 / 20%);
+  padding: 9px;
+  border-radius: 12px;
+  background: #161310;
+  border: 1px solid rgb(217 183 116 / 28%);
+  box-shadow: inset 0 1px 0 rgb(255 244 218 / 7%), 0 6px 16px rgb(0 0 0 / 32%);
   color: var(--v9-ink);
 }
 
-.v9Pillar:has(details[open]) .v9PillarContext {
+.v9MilestoneBar {
+  margin-top: auto;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #14110E;
+  border: 1px solid rgb(217 183 116 / 28%);
+  box-shadow: inset 0 1px 0 rgb(255 244 218 / 7%), 0 4px 12px rgb(0 0 0 / 28%);
+  color: var(--v9-ink);
+  font: 700 13px/1.2 var(--font-display, 'GyeonggiTitle', sans-serif);
+  cursor: help;
+}
+
+.v9MilestoneBar[data-boss] {
+  border-color: rgb(240 133 136 / 50%);
+  background: #201313;
+}
+
+.milestoneLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.milestoneDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--v9-brass, #D9B774);
+  flex: none;
+}
+
+.milestoneDot[data-done] {
+  background: var(--v9-jade, #35B8A3);
+}
+
+.milestoneText {
+  color: #E7DED0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.milestoneBoss {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #0D0C0A;
+  border: 1px solid rgb(217 183 116 / 26%);
+  color: var(--v9-brass, #D9B774);
+  font: 700 13px/1.15 var(--font-num, 'GmarketSans', sans-serif);
+  white-space: nowrap;
+}
+
+.milestoneBoss[data-now] {
+  border-color: rgb(240 133 136 / 52%);
+  background: #331819;
+  color: var(--v9-danger, #F08588);
+}
+
+.v9Pillar:has(details[open]) .v9PillarContext,
+.v9Pillar:has(details[open]) .v9MilestoneBar {
   display: none;
+}
+
+@media (min-height: 920px) {
+  .v9Pillar { gap: 12px; }
+  .v9PillarContext { padding: 11px; }
+  .v9MilestoneBar { padding: 10px 12px; }
+}
+
+@media (max-width: 1120px) {
+  .v9Pillar { gap: 6px; }
+  .v9PillarContext { padding: 7px; }
+  .v9MilestoneBar { padding: 5px 8px; }
 }
 
 .v9Pillar .slotDock > details[open] {
@@ -328,8 +408,10 @@
 /* ── 모드 M-L: 모바일 가로 풀블리드 2열 ── */
 .v9MlWrap {
   display: grid;
-  width: fit-content;
+  width: var(--outer-w, fit-content);
   max-width: 100%;
+  height: var(--outer-h, 100%);
+  max-height: 100%;
   margin: 0 auto;
   grid-template-columns: calc(var(--map-w) + var(--frame-px) * 2) var(--col-w);
   gap: var(--v9-gap, 8px);
@@ -340,7 +422,9 @@
   display: grid;
   grid-template-rows: calc(var(--map-h) + var(--frame-px) * 2) var(--armory-h, 50px);
   gap: var(--v9-gap, 8px);
-  align-content: start;
+  height: var(--outer-h, 100%);
+  max-height: 100%;
+  align-content: center;
   min-width: 0;
 }
 
@@ -361,7 +445,8 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: 6px;
-  height: calc(100dvh - 12px);
+  height: var(--outer-h, 100%);
+  max-height: 100%;
   min-width: 0;
   min-height: 0;
 }
@@ -371,6 +456,7 @@
   display: grid;
   width: min(100%, var(--rail-w));
   max-width: 100%;
+  max-height: 100%;
   margin: 0 auto;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: var(--hud-h) calc(var(--map-h) + var(--frame-px) * 2) var(--wave-strip-h) var(--armory-h) var(--q-h);

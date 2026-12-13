@@ -5,6 +5,7 @@ import type { LineIconName } from '../icons/LineIcon';
 import { Badge } from '../kit';
 import { BattleIcon, type BattleIconName } from './BattleIcon';
 import css from './ContextCard.module.css';
+import { useGameTooltipHandlers, type TooltipData } from './GameTooltip';
 import type { r6Forecast } from './r6Forecast';
 import { FORECAST_WARNING } from '../copy';
 import { ENEMY_NAME, foeIconUrl, ROLE_TRAIT, TRAIT_ICON, type ForecastWarning, type PreviewFoe, type WavePreview } from './wavePreview';
@@ -80,6 +81,16 @@ const TRAIT_NAMES: Partial<Record<LineIconName, string>> = {
   'traits/siege': '공성',
 };
 
+const TRAIT_DESC: Partial<Record<LineIconName, string>> = {
+  'traits/armor': '물리 피해를 줄여 막아요',
+  'traits/ward': '에너지 피해를 줄여 막아요',
+  'traits/fast': '이동 속도가 매우 빨라요',
+  'traits/flying': '하늘을 날아 이동해요 (대공 필요)',
+  'traits/split': '쓰러지면 작은 적으로 나뉘어요',
+  'traits/regen': '이동 중 체력을 서서히 회복해요',
+  'traits/siege': '성문에 큰 피해를 입혀요',
+};
+
 const toBattleTraitIcon = (t: LineIconName): BattleIconName => {
   switch (t) {
     case 'traits/armor':
@@ -95,10 +106,109 @@ const toBattleTraitIcon = (t: LineIconName): BattleIconName => {
   }
 };
 
+function R6PillarSpeciesRow({
+  species,
+  compact,
+  onPathPreview,
+}: {
+  species: ReturnType<typeof r6Forecast>['species'][number];
+  compact: boolean;
+  onPathPreview?: ((active: boolean) => void) | undefined;
+}) {
+  const { id, count, name, traits, boss } = species;
+  const shownTraits = traits.slice(0, compact ? 2 : 3);
+  const extraTraits = Math.max(0, traits.length - shownTraits.length);
+  const tip: TooltipData = {
+    id: `forecast-species-${id}`,
+    title: name,
+    badge: boss ? `보스 ×${count}` : `×${count}마리`,
+    thumbSrc: speciesPortraitUrl(id),
+    accent: boss ? 'danger' : 'brass',
+    body: traits.length > 0
+      ? traits.map(t => `${TRAIT_NAMES[t] ?? t}: ${TRAIT_DESC[t] ?? ''}`).join('\n')
+      : '특별한 저항 없이 전진하는 기본 무리예요.',
+    footer: onPathPreview ? '전장에 적이 지나갈 이동 경로가 표시돼요.' : undefined,
+  };
+  const { props: tipProps } = useGameTooltipHandlers(tip, { allowTap: true });
+
+  return (
+    <li
+      className={css.v9SpeciesRow}
+      data-boss={boss || undefined}
+      onPointerEnter={e => {
+        tipProps.onPointerEnter?.(e);
+        onPathPreview?.(true);
+      }}
+      onPointerLeave={() => {
+        tipProps.onPointerLeave?.();
+        onPathPreview?.(false);
+      }}
+      onClick={tipProps.onClick}
+      onFocus={e => {
+        tipProps.onFocus?.(e);
+        onPathPreview?.(true);
+      }}
+      onBlur={() => {
+        tipProps.onBlur?.();
+        onPathPreview?.(false);
+      }}
+    >
+      <span className={css.v9SpeciesArtWrap}>
+        <img src={speciesPortraitUrl(id)} alt="" className={css.speciesArt} draggable={false} />
+      </span>
+      <div className={css.v9SpeciesInfo}>
+        <span className={css.v9SpeciesName}>
+          {name}
+          <span className="sr-only"> {count}마리</span>
+          {boss && <span className={css.v9BossTag}><span className="sr-only">, </span>보스</span>}
+        </span>
+        {shownTraits.length > 0 && (
+          <span className={css.v9TraitRow}>
+            {shownTraits.map(t => (
+              <span key={t} className={css.v9TraitChip}>
+                <BattleIcon name={toBattleTraitIcon(t)} size={12} />
+                <span>{TRAIT_NAMES[t]}</span>
+              </span>
+            ))}
+            {extraTraits > 0 && <span className={css.v9TraitExtra}>+{extraTraits}</span>}
+          </span>
+        )}
+      </div>
+      <span className={`${css.v9SpeciesCount} num`} aria-hidden="true">×{count}</span>
+    </li>
+  );
+}
+
+function R6StripSpeciesChip({ species }: { species: ReturnType<typeof r6Forecast>['species'][number] }) {
+  const { id, name, count, traits, boss } = species;
+  const tip: TooltipData = {
+    id: `forecast-strip-${id}`,
+    title: name,
+    badge: `×${count}마리`,
+    thumbSrc: speciesPortraitUrl(id),
+    accent: boss ? 'danger' : 'brass',
+    body: traits.length > 0
+      ? traits.map(t => `${TRAIT_NAMES[t] ?? t}: ${TRAIT_DESC[t] ?? ''}`).join(' · ')
+      : '기본 무리예요.',
+  };
+  const { props: tipProps } = useGameTooltipHandlers(tip, { allowTap: true });
+
+  return (
+    <li className={css.v9StripChip} data-boss={boss || undefined} {...tipProps}>
+      <span className={css.v9StripArt}>
+        <img src={speciesPortraitUrl(id)} alt="" draggable={false} />
+      </span>
+      <span className={css.v9StripName}>{name}</span>
+      <span className={`${css.v9StripCount} num`}>×{count}</span>
+    </li>
+  );
+}
+
 /**
- * V9.2 R6 컴팩트 웨이브 예고 인레이:
- * - 기존 '추천 대응' 트레이 및 '마우스를 올리면 이동 경로 미리보기' 문구 제거.
- * - pillar(데스크톱 필러 인레이) · strip(모바일/태블릿 세로 전술 바) · micro(크롬북·모바일 가로 독 칩).
+ * V9.3 R6 컴팩트 웨이브 예고 브리핑 모듈:
+ * - pillar(데스크톱 독립 패널, 호버/탭 시 종족 특성 프리뷰 + 경로 연동)
+ * - strip(모바일/태블릿 세로 전술 바)
+ * - micro(크롬북·모바일 가로 독 칩)
  */
 export function R6WaveForecast({
   preview,
@@ -119,6 +229,17 @@ export function R6WaveForecast({
   onPathPreview?(active: boolean): void;
 }) {
   const [pinnedPreview, setPinnedPreview] = useState(false);
+
+  const microTip: TooltipData = {
+    id: 'forecast-micro',
+    title: wave ? `${wave}웨이브 예고` : '다음 웨이브 예고',
+    badge: `총 ${preview.total}마리`,
+    icon: preview.boss ? 'boss' : 'wave',
+    accent: preview.boss ? 'danger' : 'jade',
+    body: preview.species.map(s => `${s.name} ×${s.count}`).join(' · '),
+    footer: '누르면 전장에 이동 경로가 켜지고 꺼져요.',
+  };
+  const { props: microTipProps } = useGameTooltipHandlers(microTip, { allowTap: false });
 
   const togglePath = () => {
     if (!onPathPreview) return;
@@ -143,8 +264,8 @@ export function R6WaveForecast({
           type="button"
           className={css.v9MicroBtn}
           aria-pressed={pinnedPreview}
-          title={wave ? `${wave}웨이브 예고 · 총 ${preview.total}마리 (누르면 경로 보기)` : '다음 웨이브 경로 보기'}
           onClick={togglePath}
+          {...microTipProps}
         >
           <span className={css.v9MicroTop}>
             <BattleIcon name={preview.boss ? 'boss' : 'wave'} size={14} />
@@ -183,14 +304,8 @@ export function R6WaveForecast({
           <span className={`${css.v9StripTotal} num`}>총 {preview.total}마리</span>
         </div>
         <ul className={css.v9StripSpecies}>
-          {preview.species.map(({ id, name, count, boss }) => (
-            <li key={id} className={css.v9StripChip} data-boss={boss || undefined} title={`${name} ${count}마리`}>
-              <span className={css.v9StripArt}>
-                <img src={speciesPortraitUrl(id)} alt="" draggable={false} />
-              </span>
-              <span className={css.v9StripName}>{name}</span>
-              <span className={`${css.v9StripCount} num`}>×{count}</span>
-            </li>
+          {preview.species.map(sp => (
+            <R6StripSpeciesChip key={sp.id} species={sp} />
           ))}
         </ul>
         {airGap && (
@@ -203,7 +318,7 @@ export function R6WaveForecast({
     );
   }
 
-  // 기본 pillar 변형 (①-A / ② 데스크톱 필러 인레이)
+  // 기본 pillar 변형 (①-A / ② 데스크톱 전술 브리핑 모듈)
   return (
     <section
       className={css.v9Inlay}
@@ -217,7 +332,7 @@ export function R6WaveForecast({
     >
       <div className={css.v9InlayHead}>
         <h2 className={css.v9InlayTitle}>
-          <BattleIcon name={preview.boss ? 'boss' : 'wave'} size={16} />
+          <BattleIcon name={preview.boss ? 'boss' : 'wave'} size={17} />
           <span>{wave ? `${wave}웨이브 예고` : '웨이브 예고'}</span>
         </h2>
         <div className={css.headBadges}>
@@ -226,36 +341,14 @@ export function R6WaveForecast({
         </div>
       </div>
       <ul className={css.v9SpeciesList}>
-        {preview.species.map(({ id, count, name, traits, boss }) => {
-          const shownTraits = traits.slice(0, compact ? 2 : 3);
-          const extraTraits = Math.max(0, traits.length - shownTraits.length);
-          return (
-            <li key={id} className={css.v9SpeciesRow} data-boss={boss || undefined}>
-              <span className={css.v9SpeciesArtWrap}>
-                <img src={speciesPortraitUrl(id)} alt="" className={css.speciesArt} draggable={false} />
-              </span>
-              <div className={css.v9SpeciesInfo}>
-                <span className={css.v9SpeciesName}>
-                  {name}
-                  <span className="sr-only"> {count}마리</span>
-                  {boss && <span className={css.v9BossTag}><span className="sr-only">, </span>보스</span>}
-                </span>
-                {shownTraits.length > 0 && (
-                  <span className={css.v9TraitRow}>
-                    {shownTraits.map(t => (
-                      <span key={t} className={css.v9TraitChip}>
-                        <BattleIcon name={toBattleTraitIcon(t)} size={12} />
-                        <span>{TRAIT_NAMES[t]}</span>
-                      </span>
-                    ))}
-                    {extraTraits > 0 && <span className={css.v9TraitExtra}>+{extraTraits}</span>}
-                  </span>
-                )}
-              </div>
-              <span className={`${css.v9SpeciesCount} num`} aria-hidden="true">×{count}</span>
-            </li>
-          );
-        })}
+        {preview.species.map(sp => (
+          <R6PillarSpeciesRow
+            key={sp.id}
+            species={sp}
+            compact={compact}
+            onPathPreview={onPathPreview}
+          />
+        ))}
       </ul>
       {airGap && (
         <p className={css.v9Warn} role="status">

@@ -6,6 +6,7 @@ import { useBattleFit } from '../battleFit';
 import { Button, Card } from '../kit';
 import { useLayout } from '../useLayout';
 import { BattleIcon } from './BattleIcon';
+import { useGameTooltipHandlers, type TooltipData } from './GameTooltip';
 import { answerLine, EARNED_LABEL, readLock, REVIEW_BADGE, REVIEW_BADGE_LABEL, STAKES_LABEL, stakesGold } from './gameCopy';
 import css from './QuestionPanel.module.css';
 
@@ -267,13 +268,27 @@ export function QuestionPanel({
 
   const isBurning = burningSeconds > 0;
   const litDots = isBurning ? streakMax : streak % streakMax;
+  const hearthTip: TooltipData | null = r6
+    ? {
+        id: 'quiz-hearth',
+        title: isBurning ? '연속 정답 보너스 발동 중!' : `연속 정답 보너스 ${litDots}/${streakMax}`,
+        badge: isBurning ? `${burningSeconds}초` : undefined,
+        icon: 'hearth',
+        accent: 'brass',
+        body: isBurning
+          ? '모든 타워의 공격 속도가 올라갔어요! 계속 맞히면 유지돼요.'
+          : `${streakMax}번 연속 맞히면 타워 공격 속도가 빨라지는 보너스가 켜져요.`,
+      }
+    : null;
+  const { props: hearthTipProps } = useGameTooltipHandlers(hearthTip, { allowTap: true });
+
   const hearthBadge = r6 ? (
     <div
       className={css.hearthRow}
       data-burning={isBurning || undefined}
       role="img"
       aria-label={isBurning ? `연속 정답 보너스 ${burningSeconds}초` : `연속 정답 ${litDots}/${streakMax}`}
-      title={isBurning ? `연속 정답 보너스 ${burningSeconds}초` : `연속 정답 ${litDots}/${streakMax}`}
+      {...hearthTipProps}
     >
       <BattleIcon name="hearth" size={narrow ? 14 : 16} />
       <span className={css.hearthDots} aria-hidden="true">

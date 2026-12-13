@@ -1,22 +1,24 @@
 import { useState, type Ref } from 'react';
 import type { GameView } from '../../application/view';
 import type { Balance } from '../../contracts/balance';
+import type { MapBiome } from '../../game/r6/mapPhase';
 import { fmtNumber } from '../copy';
 import { LineIcon } from '../icons/LineIcon';
 import { Card, IconButton } from '../kit';
-import { BattleIcon } from './BattleIcon';
+import { BattleIcon, type BattleIconName } from './BattleIcon';
+import { useGameTooltipHandlers, type TooltipData } from './GameTooltip';
 import css from './Hud.module.css';
 import { RelicStrip } from './RelicStrip';
 import { RollingNumber } from './RollingNumber';
 
-export type HudLayoutVariant = 'pillar' | 'bar' | 'compact-col' | 'mobile-2tier';
+export type HudLayoutVariant = 'pillar' | 'bar' | 'compact-col' | 'ml-compact' | 'mobile-2tier';
 
 interface Props {
   view: GameView;
   burning: Balance['burning'];
   mode: 'R' | 'S';
   compactRail?: boolean;
-  /** V9.2 R6 통합 텔레메트리 명판 배치 형태. */
+  /** V9.3 R6 통합 텔레메트리 명판 배치 형태. */
   layoutVariant?: HudLayoutVariant | undefined;
   /** 골드 칸(정답 금화가 날아갈 곳)을 화면이 알 수 있게 붙이는 ref. */
   goldRef?: Ref<HTMLElement>;
@@ -27,9 +29,14 @@ interface Props {
   icons?: Record<string, string>;
   r6?: boolean;
   remaining?: number;
+  biome?: MapBiome | undefined;
   biomeLabel?: string | undefined;
   biomeTitle?: string | undefined;
   phaseBadge?: string | undefined;
+  phaseId?: string | undefined;
+  phaseIndex?: number | undefined;
+  affordableTowers?: readonly { readonly name: string; readonly cost: number }[] | undefined;
+  nextCorrectGold?: number | undefined;
   lightTheme?: boolean;
   soundOn?: boolean;
   fullscreenSupported?: boolean;
@@ -49,11 +56,26 @@ export function streakGems(view: Pick<GameView, 'burningSecondsLeft' | 'battleSt
 const GATE_SEGMENTS = 5;
 const BOSS_INTERVAL = 5;
 
+const CHAPTER_GLYPHS: Record<string, BattleIconName> = {
+  morning_sun: 'chapter.morning_sun',
+  high_noon: 'chapter.high_noon',
+  golden_dusk: 'chapter.golden_dusk',
+  blue_moon: 'chapter.blue_moon',
+  mist_dawn: 'chapter.mist_dawn',
+  jade_storm: 'chapter.jade_storm',
+  amber_twilight: 'chapter.amber_twilight',
+  amethyst_star: 'chapter.amethyst_star',
+  aurora_ridge: 'chapter.aurora_ridge',
+  solar_crown: 'chapter.solar_crown',
+};
+
+const CYCLE_STEP_LABELS = ['아침', '한낮', '노을', '달밤'] as const;
+
 /**
- * 상태 카드 / V9.2 통합 텔레메트리 명판:
+ * 상태 카드 / V9.3 통합 지휘 명판 & 전장·챕터 크레스트:
  * - r6=false: 기존 v1(r5-battle-hud) 구조 100% 보존.
- * - r6=true: 스모크드 월넛 통합 명판(#141210 + 플러시 오목 소켓, 돌출 0px).
- *   구역 1(성문 5칸 비취 게이지 + 웨이브/보스 진행선) | 구역 2(골드 + 점수 방패) | 구역 3(소리·테마·전체화면·일시정지 + 유물).
+ * - r6=true: 스모크드 월넛 독립 모듈(#13100E + 샴페인 브라스 크라운).
+ *   1단(미니맵·바이옴·시간대 StageCrest) | 2단(성문·웨이브·골드·점수 2×2 계기판) | 3단(통합 세그먼트 컨트롤 레일).
  */
 export function Hud({
   view,
@@ -66,9 +88,14 @@ export function Hud({
   relicInfo,
   icons = {},
   r6 = false,
+  biome,
   biomeLabel,
   biomeTitle,
   phaseBadge,
+  phaseId = 'morning_sun',
+  phaseIndex = 0,
+  affordableTowers = [],
+  nextCorrectGold,
   lightTheme = true,
   soundOn = true,
   fullscreenSupported = false,
@@ -96,13 +123,161 @@ export function Hud({
   const hitPhase = gate.hits > 0 ? (gate.hits % 2 ? 'a' : 'b') : undefined;
   const variant: HudLayoutVariant = layoutVariant ?? (phone ? 'mobile-2tier' : 'pillar');
 
+  // Hooks는 항상 최상단에서 호출해 v1/r6 분기와 무관하게 호출 순서를 고정한다.
+  const thumbUrl = biome
+    ? `${import.meta.env.BASE_URL}assets/r6/ui/thumb-${biome}-${lightTheme ? 'day' : 'dark'}.webp`
+    : undefined;
+  const bossLeft = view.milestoneWave ? 0 : BOSS_INTERVAL - ((waveNo - 1) % BOSS_INTERVAL) - 1;
+  const nextBossWave = view.milestoneWave ? waveNo : waveNo + bossLeft;
+  const chapterGlyph = CHAPTER_GLYPHS[phaseId] ?? 'chapter.morning_sun';
+  const phaseParts = phaseBadge ? phaseBadge.split(' · ') : null;
+  const phaseName = phaseParts && phaseParts.length === 2 ? phaseParts[1] : phaseBadge;
+  const curCycle = phaseIndex % 4;
+
+  const crestTip: TooltipData | null = r6 && (biomeLabel || phaseBadge)
+    ? {
+        id: 'hud-crest',
+        title: biomeTitle ?? biomeLabel ?? '전장 정보',
+        badge: biomeLabel,
+        subtitle: phaseBadge,
+        thumbSrc: thumbUrl,
+        accent: 'jade',
+        progress: {
+          segments: CYCLE_STEP_LABELS.map((label, i) => ({
+            label,
+            state: i < curCycle ? 'done' : i === curCycle ? 'active' : 'todo',
+          })),
+        },
+        footer: `5웨이브마다 보스 등장 · ${lightTheme ? '낮 지형' : '어두운 밤 지형'}`,
+      }
+    : null;
+
+  const gateTip: TooltipData | null = r6
+    ? {
+        id: 'hud-gate',
+        title: '성문 내구도',
+        badge: `${view.gateHp} / ${view.gateMaxHp}`,
+        icon: 'gate',
+        accent: low ? 'danger' : 'jade',
+        body: low
+          ? '위험해요! 성문이 얼마 남지 않았습니다. 타워를 보강하세요.'
+          : '적이 성문에 닿으면 내구도가 줄어들고, 0이 되면 패배해요.',
+        stats: [
+          { label: '현재 상태', value: low ? '위기 (34% 이하)' : '안정', tone: low ? 'danger' : 'jade' },
+          { label: '남은 비율', value: `${Math.round(ratio * 100)}%`, tone: low ? 'danger' : 'brass' },
+        ],
+      }
+    : null;
+
+  const waveTip: TooltipData | null = r6
+    ? {
+        id: 'hud-wave',
+        title: waveNo <= 20 ? `${waveNo} / 20 웨이브` : `${waveNo} 웨이브`,
+        badge: phaseName ?? '진행 중',
+        icon: view.milestoneWave ? 'boss' : 'wave',
+        accent: view.milestoneWave ? 'danger' : 'jade',
+        body: view.milestoneWave
+          ? '이번 웨이브는 강력한 보스가 나타나요! 단일·대공 화력을 점검하세요.'
+          : `${nextBossWave}웨이브 보스 등장까지 ${bossLeft}웨이브 남았어요.`,
+        stats: [
+          { label: '현재 구간', value: phaseBadge ?? `${waveNo}웨이브`, tone: 'brass' },
+          { label: '다음 보스', value: view.milestoneWave ? '이번 웨이브!' : `${nextBossWave}웨이브`, tone: view.milestoneWave ? 'danger' : 'muted' },
+        ],
+      }
+    : null;
+
+  const goldTip: TooltipData | null = r6
+    ? {
+        id: 'hud-gold',
+        title: '보유 골드',
+        badge: `${fmtNumber(view.gold)} G`,
+        icon: 'gold',
+        accent: 'brass',
+        body: affordableTowers.length > 0
+          ? `지금 바로 설치할 수 있어요: ${affordableTowers.map(t => `${t.name}(${fmtNumber(t.cost)})`).join(' · ')}`
+          : '어휘 문제를 맞히거나 적을 처치해 골드를 모으세요.',
+        stats: nextCorrectGold !== undefined
+          ? [{ label: '다음 정답 보상', value: `+${fmtNumber(nextCorrectGold)} G`, tone: 'brass' }]
+          : undefined,
+      }
+    : null;
+
+  const scoreTip: TooltipData | null = r6
+    ? {
+        id: 'hud-score',
+        title: '누적 점수',
+        badge: `${fmtNumber(view.pt)} 점`,
+        icon: 'score',
+        accent: 'brass',
+        body: '문제를 빠르고 정확하게 풀고 적을 막을수록 점수가 올라가요.',
+        splitBar: {
+          leftLabel: '문제 점수',
+          leftValue: view.stats.ptFromQuestions,
+          rightLabel: '처치 점수',
+          rightValue: view.stats.ptFromKills,
+        },
+      }
+    : null;
+
+  const soundTip: TooltipData | null = r6 && onSound
+    ? {
+        id: 'hud-sound',
+        title: soundOn ? '소리 켜짐' : '소리 꺼짐',
+        badge: '단축키 M',
+        icon: soundOn ? 'sound-on' : 'sound-off',
+        accent: soundOn ? 'jade' : 'brass',
+        body: soundOn ? '누르면 배경음과 효과음을 끕니다.' : '누르면 배경음과 효과음을 켭니다.',
+      }
+    : null;
+
+  const themeTip: TooltipData | null = r6 && onToggleTheme
+    ? {
+        id: 'hud-theme',
+        title: lightTheme ? '낮 지형 모드' : '밤 지형 모드',
+        icon: lightTheme ? 'moon' : 'sun',
+        accent: 'sky',
+        body: lightTheme ? '어두운 밤 전장으로 전환해요.' : '밝은 낮 전장으로 전환해요.',
+      }
+    : null;
+
+  const fsTip: TooltipData | null = r6 && fullscreenSupported && onToggleFullscreen
+    ? {
+        id: 'hud-fs',
+        title: isFullscreen ? '전체화면 해제' : '전체화면 전환',
+        badge: '단축키 F',
+        icon: isFullscreen ? 'exit-fullscreen' : 'fullscreen',
+        accent: isFullscreen ? 'jade' : 'brass',
+        body: isFullscreen ? '창 모드로 돌아갑니다.' : '화면 여백 없이 전장을 크게 봅니다.',
+      }
+    : null;
+
+  const pauseTip: TooltipData | null = r6
+    ? {
+        id: 'hud-pause',
+        title: '일시정지 및 설정',
+        badge: 'Esc',
+        icon: 'pause',
+        accent: 'brass',
+        body: '전투를 멈추고 소리·글자 크기·도움말을 조절해요.',
+      }
+    : null;
+
+  const crestHandlers = useGameTooltipHandlers(crestTip, { allowTap: true });
+  const gateHandlers = useGameTooltipHandlers(gateTip, { allowTap: true });
+  const waveHandlers = useGameTooltipHandlers(waveTip, { allowTap: true });
+  const goldHandlers = useGameTooltipHandlers(goldTip, { allowTap: true });
+  const scoreHandlers = useGameTooltipHandlers(scoreTip, { allowTap: true });
+  const soundHandlers = useGameTooltipHandlers(soundTip);
+  const themeHandlers = useGameTooltipHandlers(themeTip);
+  const fsHandlers = useGameTooltipHandlers(fsTip);
+  const pauseHandlers = useGameTooltipHandlers(pauseTip);
+
   if (r6) {
     const segFillCount = Math.round(ratio * GATE_SEGMENTS);
     const bossStep = ((waveNo - 1) % BOSS_INTERVAL) + 1;
     const isWrapup = view.phase === 'WAVE_WRAPUP';
-    const isCompact = variant === 'compact-col' || variant === 'mobile-2tier';
-    const iconSize = variant === 'mobile-2tier' ? 17 : variant === 'compact-col' ? 18 : 20;
-    const phaseParts = phaseBadge ? phaseBadge.split(' · ') : null;
+    const isCompact = variant === 'compact-col' || variant === 'ml-compact' || variant === 'mobile-2tier';
+    const iconSize = variant === 'ml-compact' ? 15 : variant === 'mobile-2tier' ? 18 : variant === 'compact-col' ? 19 : 21;
 
     const gateSocket = (
       <div
@@ -112,9 +287,9 @@ export function Hud({
         aria-valuemin={0}
         aria-valuemax={view.gateMaxHp}
         aria-valuenow={view.gateHp}
-        title={`성문 ${view.gateHp}/${view.gateMaxHp}`}
         data-low={low || undefined}
         data-hit={!reducedMotion ? hitPhase : undefined}
+        {...gateHandlers.props}
       >
         <BattleIcon name="gate" size={iconSize} className={css.emblem} />
         <div className={css.gateReadout}>
@@ -139,15 +314,15 @@ export function Hud({
         data-boss={view.milestoneWave || undefined}
         role="img"
         aria-label={`웨이브 ${waveNo}${view.milestoneWave ? ', 보스 웨이브' : ''}`}
-        title={biomeTitle ? `${biomeTitle} · ${waveNo}웨이브` : `${waveNo}웨이브`}
+        {...waveHandlers.props}
       >
         <BattleIcon name={view.milestoneWave ? 'boss' : 'wave'} size={iconSize} className={css.emblem} />
         <div className={css.waveReadout}>
-          <span className={`${css.waveVal} num`}>
+            <span className={`${css.waveVal} num`}>
             <strong>{waveNo}</strong>
             {waveNo <= 20 && <span className={css.valMuted}> / 20</span>}
           </span>
-          {variant !== 'compact-col' && (
+          {variant !== 'compact-col' && variant !== 'ml-compact' && (
             <span className={css.bossTrack} aria-hidden="true">
               {Array.from({ length: BOSS_INTERVAL }, (_, i) => {
                 const step = i + 1;
@@ -170,7 +345,12 @@ export function Hud({
     );
 
     const goldSocket = (
-      <div className={`${css.socket} ${css.goldSocket}`} role="img" aria-label={`골드 ${view.gold}`} title="골드">
+      <div
+        className={`${css.socket} ${css.goldSocket}`}
+        role="img"
+        aria-label={`골드 ${view.gold}`}
+        {...goldHandlers.props}
+      >
         <BattleIcon name="gold" size={iconSize} className={css.emblem} />
         <span className={css.goldReadout}>
           <RollingNumber ref={goldRef} value={view.gold} className={`${css.goldVal} num`} reducedMotion={reducedMotion} />
@@ -188,9 +368,9 @@ export function Hud({
         className={`${css.socket} ${css.scoreSocket}`}
         role="img"
         aria-label={`점수 ${view.pt}점, 문제 ${view.stats.ptFromQuestions} · 처치 ${view.stats.ptFromKills}`}
-        title={`점수 ${fmtNumber(view.pt)} · 문제 ${fmtNumber(view.stats.ptFromQuestions)} · 처치 ${fmtNumber(view.stats.ptFromKills)}`}
+        {...scoreHandlers.props}
       >
-        <BattleIcon name="score" size={variant === 'mobile-2tier' ? 16 : 18} className={css.emblem} />
+        <BattleIcon name="score" size={variant === 'mobile-2tier' ? 17 : 19} className={css.emblem} />
         <span className={`${css.scoreVal} num`}>{fmtNumber(view.pt)}</span>
       </div>
     );
@@ -202,15 +382,15 @@ export function Hud({
     ) : null;
 
     const controls = (
-      <div className={css.ctrlCluster}>
+      <div className={variant === 'pillar' ? css.ctrlRail : css.ctrlCluster}>
         {onSound && (
           <button
             type="button"
             className={css.ctrlBtn}
             aria-label={soundOn ? '소리 끄기' : '소리 켜기'}
-            title={soundOn ? '소리 끄기 (M)' : '소리 켜기 (M)'}
             data-active={soundOn || undefined}
             onClick={() => onSound(!soundOn)}
+            {...soundHandlers.props}
           >
             <BattleIcon name={soundOn ? 'sound-on' : 'sound-off'} size={17} />
           </button>
@@ -220,8 +400,8 @@ export function Hud({
             type="button"
             className={css.ctrlBtn}
             aria-label={lightTheme ? '어두운 화면으로 바꾸기' : '밝은 화면으로 바꾸기'}
-            title={lightTheme ? '어두운 화면으로 바꾸기' : '밝은 화면으로 바꾸기'}
             onClick={onToggleTheme}
+            {...themeHandlers.props}
           >
             <BattleIcon name={lightTheme ? 'moon' : 'sun'} size={16} />
           </button>
@@ -232,9 +412,9 @@ export function Hud({
             className={`${css.ctrlBtn} ${variant === 'bar' ? css.ctrlBtnText : ''}`}
             aria-label={isFullscreen ? '전체화면 나가기' : '전체화면'}
             aria-pressed={isFullscreen}
-            title={isFullscreen ? '전체화면 나가기 (F)' : '전체화면 (F)'}
             data-active={isFullscreen || undefined}
             onClick={onToggleFullscreen}
+            {...fsHandlers.props}
           >
             <BattleIcon name={isFullscreen ? 'exit-fullscreen' : 'fullscreen'} size={16} />
             {variant === 'bar' && (
@@ -246,8 +426,8 @@ export function Hud({
           type="button"
           className={`${css.ctrlBtn} ${css.pauseBtn} ${variant === 'bar' ? css.ctrlBtnText : ''}`}
           aria-label="일시정지"
-          title="일시정지 (Esc)"
           onClick={onPause}
+          {...pauseHandlers.props}
         >
           <BattleIcon name="pause" size={16} />
           {variant === 'bar' && <span className={css.ctrlLabel}>일시정지</span>}
@@ -260,7 +440,6 @@ export function Hud({
         className={css.wrapupBar}
         role="status"
         aria-label="방어 성공 · 마무리 문제를 풀면 다음 웨이브"
-        title="방어 성공 · 마무리 문제를 풀면 다음 웨이브"
       >
         <BattleIcon name="check" size={14} />
         <span>방어 성공</span>
@@ -279,34 +458,52 @@ export function Hud({
         {variant === 'pillar' && (
           <>
             {(biomeLabel || phaseBadge) && (
-              <div className={css.stageRibbon} title={biomeTitle ?? biomeLabel}>
+              <div
+                className={css.stageCrest}
+                data-biome={biome ?? 'meadow'}
+                {...crestHandlers.props}
+              >
+                <span className={css.biomeBar} aria-hidden="true" />
+                {thumbUrl && (
+                  <span className={css.thumbFrame} aria-hidden="true">
+                    <img src={thumbUrl} width={26} height={18} alt="" draggable={false} />
+                  </span>
+                )}
                 {biomeLabel && (
-                  <span className={css.biomeGroup}>
-                    <span className={css.biomeDot} aria-hidden="true" />
-                    <span className={css.biomeText} data-biome-chip>{biomeLabel}</span>
-                  </span>
+                  <span className={css.biomeText} data-biome-chip>{biomeLabel}</span>
                 )}
+                {biomeLabel && phaseBadge && <span className={css.crestPin} aria-hidden="true" />}
                 {phaseBadge && (
-                  <span className={css.phaseText}>
-                    {phaseParts && phaseParts.length === 2 ? (
-                      <>
-                        <span className={css.phaseRange}>{phaseParts[0]} · </span>
-                        <strong>{phaseParts[1]}</strong>
-                      </>
-                    ) : phaseBadge}
+                  <span className={css.phaseCapsule} data-phase={phaseId}>
+                    <BattleIcon name={chapterGlyph} size={14} className={css.phaseGlyph} />
+                    <span className={css.phaseText}>
+                      {phaseParts && phaseParts.length === 2 ? (
+                        <>
+                          <span className={css.phaseRange}>{phaseParts[0]} · </span>
+                          <strong>{phaseParts[1]}</strong>
+                        </>
+                      ) : phaseBadge}
+                    </span>
                   </span>
                 )}
+                <span className={css.cycleRail} aria-hidden="true">
+                  {[0, 1, 2, 3].map(seg => (
+                    <span
+                      key={seg}
+                      className={css.cycleSeg}
+                      data-state={seg < curCycle ? 'done' : seg === curCycle ? 'active' : 'todo'}
+                    />
+                  ))}
+                </span>
               </div>
             )}
-            <div className={css.plaqueTopBar}>
-              {controls}
-            </div>
             <div className={css.plaqueGrid}>
               {gateSocket}
               {waveSocket}
               {goldSocket}
               {scoreSocket}
             </div>
+            {controls}
             {relics}
             {wrapupBadge}
           </>
@@ -318,9 +515,55 @@ export function Hud({
             {waveSocket}
             {goldSocket}
             {scoreSocket}
+            {biomeLabel && (
+              <div className={css.stageMini} data-biome={biome ?? 'meadow'} {...crestHandlers.props}>
+                {thumbUrl && (
+                  <span className={css.thumbFrameMini} aria-hidden="true">
+                    <img src={thumbUrl} width={20} height={14} alt="" draggable={false} />
+                  </span>
+                )}
+                <span data-biome-chip>{biomeLabel}</span>
+              </div>
+            )}
             {relics}
             {wrapupBadge}
             {controls}
+          </div>
+        )}
+
+        {variant === 'ml-compact' && (
+          <div className={css.plaqueMlRow}>
+            <div className={css.mlStatsGrid}>
+              {gateSocket}
+              {goldSocket}
+              {waveSocket}
+              {scoreSocket}
+            </div>
+            {relics}
+            {wrapupBadge}
+            <div className={css.mlBtns}>
+              {onSound && (
+                <button
+                  type="button"
+                  className={css.ctrlBtn}
+                  aria-label={soundOn ? '소리 끄기' : '소리 켜기'}
+                  data-active={soundOn || undefined}
+                  onClick={() => onSound(!soundOn)}
+                  {...soundHandlers.props}
+                >
+                  <BattleIcon name={soundOn ? 'sound-on' : 'sound-off'} size={15} />
+                </button>
+              )}
+              <button
+                type="button"
+                className={`${css.ctrlBtn} ${css.pauseBtn}`}
+                aria-label="일시정지"
+                onClick={onPause}
+                {...pauseHandlers.props}
+              >
+                <BattleIcon name="pause" size={15} />
+              </button>
+            </div>
           </div>
         )}
 
@@ -333,8 +576,8 @@ export function Hud({
                 type="button"
                 className={`${css.ctrlBtn} ${css.pauseBtn}`}
                 aria-label="일시정지"
-                title="일시정지 (Esc)"
                 onClick={onPause}
+                {...pauseHandlers.props}
               >
                 <BattleIcon name="pause" size={16} />
               </button>
@@ -349,9 +592,9 @@ export function Hud({
                   type="button"
                   className={css.ctrlBtn}
                   aria-label={soundOn ? '소리 끄기' : '소리 켜기'}
-                  title={soundOn ? '소리 끄기 (M)' : '소리 켜기 (M)'}
                   data-active={soundOn || undefined}
                   onClick={() => onSound(!soundOn)}
+                  {...soundHandlers.props}
                 >
                   <BattleIcon name={soundOn ? 'sound-on' : 'sound-off'} size={16} />
                 </button>
@@ -362,9 +605,9 @@ export function Hud({
                   className={css.ctrlBtn}
                   aria-label={isFullscreen ? '전체화면 나가기' : '전체화면'}
                   aria-pressed={isFullscreen}
-                  title={isFullscreen ? '전체화면 나가기 (F)' : '전체화면 (F)'}
                   data-active={isFullscreen || undefined}
                   onClick={onToggleFullscreen}
+                  {...fsHandlers.props}
                 >
                   <BattleIcon name={isFullscreen ? 'exit-fullscreen' : 'fullscreen'} size={16} />
                 </button>
@@ -382,8 +625,8 @@ export function Hud({
                 type="button"
                 className={`${css.ctrlBtn} ${css.pauseBtn}`}
                 aria-label="일시정지"
-                title="일시정지 (Esc)"
                 onClick={onPause}
+                {...pauseHandlers.props}
               >
                 <BattleIcon name="pause" size={16} />
               </button>
@@ -394,10 +637,16 @@ export function Hud({
               {relics}
               {wrapupBadge}
               {biomeLabel && (
-                <span className={css.stageMini} title={biomeTitle ?? biomeLabel}>
-                  <span className={css.biomeDot} aria-hidden="true" />
+                <div className={css.stageMini} data-biome={biome ?? 'meadow'} {...crestHandlers.props}>
+                  {thumbUrl ? (
+                    <span className={css.thumbFrameMini} aria-hidden="true">
+                      <img src={thumbUrl} width={18} height={12} alt="" draggable={false} />
+                    </span>
+                  ) : (
+                    <span className={css.biomeDot} aria-hidden="true" />
+                  )}
                   <span data-biome-chip>{biomeLabel}</span>
-                </span>
+                </div>
               )}
               <div className={css.mobileBotCtrls}>
                 {onSound && (
@@ -405,9 +654,9 @@ export function Hud({
                     type="button"
                     className={css.ctrlBtn}
                     aria-label={soundOn ? '소리 끄기' : '소리 켜기'}
-                    title={soundOn ? '소리 끄기 (M)' : '소리 켜기 (M)'}
                     data-active={soundOn || undefined}
                     onClick={() => onSound(!soundOn)}
+                    {...soundHandlers.props}
                   >
                     <BattleIcon name={soundOn ? 'sound-on' : 'sound-off'} size={16} />
                   </button>
@@ -418,9 +667,9 @@ export function Hud({
                     className={css.ctrlBtn}
                     aria-label={isFullscreen ? '전체화면 나가기' : '전체화면'}
                     aria-pressed={isFullscreen}
-                    title={isFullscreen ? '전체화면 나가기 (F)' : '전체화면 (F)'}
                     data-active={isFullscreen || undefined}
                     onClick={onToggleFullscreen}
+                    {...fsHandlers.props}
                   >
                     <BattleIcon name={isFullscreen ? 'exit-fullscreen' : 'fullscreen'} size={16} />
                   </button>
