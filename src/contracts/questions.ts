@@ -180,15 +180,30 @@ export const bankManifestSchema = z.object({
 });
 export type BankManifest = z.infer<typeof bankManifestSchema>;
 
+function countHangulSyllables(text: string): number {
+  let count = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    // NFD 조합용 한글 자모(U+1100~U+11FF)가 있을 때만 NFC 정규화로 폴백해 100% 동일한 음절 수를 유지한다.
+    if (code >= 0x1100 && code <= 0x11ff) {
+      const nfc = text.normalize('NFC');
+      let nfcCount = 0;
+      for (let j = 0; j < nfc.length; j++) {
+        const c = nfc.charCodeAt(j);
+        if (c >= 0xac00 && c <= 0xd7a3) nfcCount++;
+      }
+      return nfcCount;
+    }
+    if (code >= 0xac00 && code <= 0xd7a3) count++;
+  }
+  return count;
+}
+
 /** 지문+보기 4개의 한글 음절 수(PRD §9.2 readingLoad). */
 export function readingLoad(q: Pick<BankQuestion, 'stem' | 'options'>): number {
-  let text = q.stem;
-  for (let i = 0; i < q.options.length; i++) text += q.options[i]!.text;
-  const s = text.normalize('NFC');
-  let count = 0;
-  for (let i = 0; i < s.length; i++) {
-    const code = s.charCodeAt(i);
-    if (code >= 0xac00 && code <= 0xd7a3) count++;
+  let count = countHangulSyllables(q.stem);
+  for (let i = 0; i < q.options.length; i++) {
+    count += countHangulSyllables(q.options[i]!.text);
   }
   return count;
 }
