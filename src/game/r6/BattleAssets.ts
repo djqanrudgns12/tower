@@ -1002,9 +1002,24 @@ export class R6BattleAssets {
     for (const [species, plan] of plans) {
       for (const id of plan.load3d) waveMetas.set(id, { species, meta: monster3dMeta(id)! });
     }
-    this.waveDensity = planWaveMonster3dDensity(this.monster3dDensity(), [...waveMetas].map(([id, { meta }]) => ({
+    const baseDensity = this.monster3dDensity();
+    const planned = planWaveMonster3dDensity(baseDensity, [...waveMetas].map(([id, { meta }]) => ({
       id, meta, count: counts.get(id) ?? 1, boss: id.includes('-boss-'),
     })), undefined, this.maxTextureSize);
+    // 같은 웨이브의 PREP_QUIZ → BATTLE 전환에서 이미 실렸거나 요청 중인 유효 밀도가 있으면 그대로 유지해 이중 다운로드를 막는다.
+    if (state.wave === this.lastPreparedWave && baseDensity === this.lastPreparedBaseDensity) {
+      for (const [id, nextDensity] of planned) {
+        const prevDensity = this.waveDensity.get(id);
+        if (!prevDensity || prevDensity === nextDensity) continue;
+        const prevKey = monster3dKey(id, prevDensity);
+        if (this.scene.textures.exists(prevKey) || this.jobs.has(prevKey)) {
+          planned.set(id, prevDensity);
+        }
+      }
+    }
+    this.lastPreparedWave = state.wave;
+    this.lastPreparedBaseDensity = baseDensity;
+    this.waveDensity = planned;
     // 종족이 매번 등장해도 개체·밀도는 달라진다. 지난 시트와 지연 응답을 웨이브 너머로 쌓지 않는다.
     const wanted = new Set<string>();
     for (const [id, density] of this.waveDensity) {
@@ -1150,7 +1165,16 @@ export class R6BattleAssets {
         for (const mKey of keys.m3d) {
           this.jobs.get(mKey)?.pending?.abort();
           this.jobs.delete(mKey);
+          this.retired.delete(mKey);
           if (this.scene.textures?.exists?.(mKey)) this.scene.textures.remove(mKey);
+        }
+        const spPrefix = `r6.m3d.${sp}-`;
+        for (const rKey of this.retired) {
+          if (!rKey.startsWith(spPrefix)) continue;
+          this.jobs.get(rKey)?.pending?.abort();
+          this.jobs.delete(rKey);
+          if (this.scene.textures?.exists?.(rKey)) this.scene.textures.remove(rKey);
+          this.retired.delete(rKey);
         }
         for (const rKey of keys.rigs) {
           if (usedElsewhere('rigs', rKey)) continue;
@@ -1170,9 +1194,17 @@ export class R6BattleAssets {
 
   /** 이번 웨이브 개체별 3D 시트 밀도(planWaveMonster3dDensity). 없는 개체는 화면 밀도를 따른다. */
   private waveDensity = new Map<string, Monster3dDensity>();
+  private renderQualityLevel = 0;
+  private lastPreparedWave = -1;
+  private lastPreparedBaseDensity: Monster3dDensity | null = null;
+
+  /** 화질 단계(0~3)를 반영해 저화질·가벼운 화면에서 고밀도 3D 시트 적재를 막는다. */
+  setQuality(level: number) {
+    this.renderQualityLevel = level;
+  }
 
   private monster3dDensity(): Monster3dDensity {
-    return pickMonster3dDensity(this.terrainDemand, this.useHighSheets());
+    return pickMonster3dDensity(this.terrainDemand, this.useHighSheets(), this.renderQualityLevel);
   }
 
   /** 이 적이 3D 프리렌더 몬스터로 그려질 개체인지(아직 못 실었어도). */

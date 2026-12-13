@@ -111,6 +111,12 @@ describe('3D 몬스터 표시 규칙', () => {
     expect(pickMonster3dDensity(3.3, false)).toBe('hi');
     expect(pickMonster3dDensity(0, true)).toBe('md');
     expect(pickMonster3dDensity(0, false)).toBe('lo');
+    // 화질 1단계는 최대 중밀도(@3), 화질 2~3단계(저화질·가벼운 화면)는 저밀도(@2) 고정
+    expect(pickMonster3dDensity(3.8, true, 1)).toBe('md');
+    expect(pickMonster3dDensity(2.7, true, 1)).toBe('md');
+    expect(pickMonster3dDensity(1.6, true, 1)).toBe('lo');
+    expect(pickMonster3dDensity(3.8, true, 2)).toBe('lo');
+    expect(pickMonster3dDensity(3.8, true, 3)).toBe('lo');
   });
 
   it('격자 진행 방향을 네 방향으로 고르고 대각에서는 지금 방향을 붙든다', () => {

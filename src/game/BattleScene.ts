@@ -228,7 +228,9 @@ export class BattleScene extends Phaser.Scene {
     const fit = Math.min(w / frame.width, h / frame.height);
     this.cssCell = fit * CELL_PX * (this.layerContext.projected ? R6_MAP_SCALE : 1) * this.scale.zoom;
     // 전체보기 기준 물리 px/world(캔버스 px = 물리 px). 지형 원본 단계(1x/2x/3x)를 여기에 맞춘다.
-    const light = this.bridge.controller.renderQuality.current === 3;
+    const quality = this.bridge.controller.renderQuality.current;
+    const light = quality === 3;
+    this.r6Assets?.setQuality(quality);
     this.r6Assets?.setTerrainDemand(light ? Math.min(fit, 2.8) : fit);
     if (sel) {
       const factor = Math.max(1, 48 / Math.max(1, this.cssCell));
@@ -344,6 +346,7 @@ export class BattleScene extends Phaser.Scene {
     let t0 = tFrame;
 
     const { controller } = this.bridge;
+    this.r6Assets?.setQuality(controller.renderQuality.current);
     if (this.scale.zoom !== 1 / this.canvasDensity()) this.resizeToHost();
     const themeChanged = this.bridge.lightTheme !== this.lastLightTheme;
     if (themeChanged) {

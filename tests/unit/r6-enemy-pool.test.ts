@@ -438,8 +438,16 @@ describe('R6 SpineRigPool·통합 낙하 루프·뷰포트 컬링·아틀라스 
     assets.updateModels(() => false);
     expect(existingTextures.has(old)).toBe(false);
     expect(existingTextures.has(current)).toBe(true);
+    // retired 상태로 남아 있는 3D 시트도 evictUnusedSpecies 호출 시 즉시 textures.remove 된다.
+    const retiredLeftover = 'r6.m3d.elf-armored-t1.lo';
+    existingTextures.add(retiredLeftover);
+    fakeState.enemies[0]!.entityId = 'elf-armored-t1';
+    assets.prepareWave(ctx, fakeState);
+    fakeState.enemies[0]!.entityId = 'elf-runner-t2';
+    assets.prepareWave(ctx, fakeState);
     assets.evictUnusedSpecies(new Set(), 0);
     expect(existingTextures.has(current)).toBe(false);
+    expect(existingTextures.has(retiredLeftover)).toBe(false);
   });
 
   it('3D 몬스터 이미지를 풀로 재사용하고 evictSpecies 때 해당 종족 풀 슬롯만 파기한다', () => {

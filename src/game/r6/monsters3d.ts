@@ -67,13 +67,20 @@ export const MONSTER3D_FALLBACK: Readonly<Record<Monster3dDensity, readonly Mons
 };
 
 /**
- * 화면 밀도(물리 px/world)로 아틀라스를 고른다: 확대 흐림이 없는(3% 여유) 가장 작은 단계.
+ * 화면 밀도(물리 px/world)와 화질 단계(0~3)로 아틀라스를 고른다: 확대 흐림이 없는(3% 여유) 가장 작은 단계.
  * DPR1 노트북(약 1.6) → 저밀도, DPR2(약 2.7~3.2) → 중밀도, 큰 DPR2·DPR3 → 고밀도. 모르면(0) 고해상도 화면 여부로 정한다.
+ * 화질 2단계 이상(저화질·가벼운 화면)은 저밀도(@2)로 고정하고, 화질 1단계는 최대 중밀도(@3)로 제한한다.
  */
-export function pickMonster3dDensity(demand: number, high: boolean): Monster3dDensity {
-  if (!(demand > 0)) return high ? 'md' : 'lo';
-  const need = demand / 1.03;
-  return need <= 2 ? 'lo' : need <= 3 ? 'md' : 'hi';
+export function pickMonster3dDensity(demand: number, high: boolean, quality = 0): Monster3dDensity {
+  if (quality >= 2) return 'lo';
+  let picked: Monster3dDensity;
+  if (!(demand > 0)) picked = high ? 'md' : 'lo';
+  else {
+    const need = demand / 1.03;
+    picked = need <= 2 ? 'lo' : need <= 3 ? 'md' : 'hi';
+  }
+  if (quality === 1 && picked === 'hi') return 'md';
+  return picked;
 }
 
 /**
