@@ -24,6 +24,7 @@ import { resolveRunGrade } from './r6/mapPhase';
 import { isR6Battlefield } from './r6/manifest';
 import { projectField, r6Overview, R6_MAP_SCALE } from './r6/mapProjection';
 import { r6BiomeAmbientKind, towerAmbientTint } from './r6/vfxTiming';
+import { isBattlePerfEnabled, recordBattleFrame, recordBattleSection } from './perfProbe';
 
 /**
  * 전장 장면: 층(지면·타워·적·효과·입력/선택 표시)을 만들고 카메라·미니맵과 사건 전달만 맡는다.
@@ -301,6 +302,10 @@ export class BattleScene extends Phaser.Scene {
   };
 
   override update(time: number, delta: number) {
+    const perfOn = import.meta.env.DEV && isBattlePerfEnabled();
+    const tFrame = perfOn ? performance.now() : 0;
+    let t0 = tFrame;
+
     const { controller } = this.bridge;
     if (this.scale.zoom !== 1 / this.canvasDensity()) this.resizeToHost();
     if (this.layerContext.projected && this.r6Assets && (this.bridge.lightTheme !== this.lastLightTheme || this.r6Assets.terrainDensityChanged())) {
@@ -309,21 +314,43 @@ export class BattleScene extends Phaser.Scene {
       this.r6Assets.swapMapTheme(grade, this.lastLightTheme, (key, padKey, gateBackKey, gateFrontKey, gateTier) =>
         this.ground.setGroundTexture(key, grade, this.lastLightTheme, padKey, gateBackKey, gateFrontKey, gateTier));
     }
+    if (perfOn) { const t1 = performance.now(); recordBattleSection('themeAndResize', t1 - t0); t0 = t1; }
+
     const s = controller.state;
     const alpha = controller.alpha;
     this.r6Assets?.updateModels(this.enemyLayer.usesModel);
+    if (perfOn) { const t1 = performance.now(); recordBattleSection('updateModels', t1 - t0); t0 = t1; }
+
     this.enemyLayer.advance(s);
+    if (perfOn) { const t1 = performance.now(); recordBattleSection('enemyAdvance', t1 - t0); t0 = t1; }
+
     this.enemyLayer.sync(s, time, alpha, delta);
+    if (perfOn) { const t1 = performance.now(); recordBattleSection('enemySync', t1 - t0); t0 = t1; }
+
     const ambientTint = this.r6Assets
       ? towerAmbientTint(r6BiomeAmbientKind(controller.ctx.map.id, resolveRunGrade(controller)), this.bridge.lightTheme)
       : undefined;
     this.towerLayer.sync(s, time, delta, this.enemyPosLookup, ambientTint);
+    if (perfOn) { const t1 = performance.now(); recordBattleSection('towerSync', t1 - t0); t0 = t1; }
+
     this.ambient?.update(delta, controller.renderQuality.current >= 2);
+    if (perfOn) { const t1 = performance.now(); recordBattleSection('ambientUpdate', t1 - t0); t0 = t1; }
+
     this.ground.syncAtmosphere(time, delta, s.phase);
+    if (perfOn) { const t1 = performance.now(); recordBattleSection('groundAtmosphere', t1 - t0); t0 = t1; }
+
     this.ground.syncPads(s, delta, this.enemyLayer.activeFootprints());
+    if (perfOn) { const t1 = performance.now(); recordBattleSection('groundPads', t1 - t0); t0 = t1; }
+
     this.effects.syncHazards(s, alpha);
+    if (perfOn) { const t1 = performance.now(); recordBattleSection('effectsHazards', t1 - t0); t0 = t1; }
+
     this.effects.syncShots(s, alpha, this.enemyProgressLookup, this.towerLiftLookup, this.enemyLiftLookup, this.towerMuzzleLookup);
+    if (perfOn) { const t1 = performance.now(); recordBattleSection('effectsShots', t1 - t0); t0 = t1; }
+
     this.inputLayer.draw(s);
+    if (perfOn) { const t1 = performance.now(); recordBattleSection('inputDraw', t1 - t0); t0 = t1; }
+
     const v = this.cameras.main.worldView;
     if (this.miniCam?.visible) this.miniFrame.clear().lineStyle(6, 0xf5ebd4, 1).strokeRect(v.x, v.y, v.width, v.height);
     // 보이는 영역이 바뀌면 DOM 겹층(타워 옆 도구 묶음 등)이 칸 위치를 다시 맞춘다.
@@ -331,6 +358,11 @@ export class BattleScene extends Phaser.Scene {
     if (cameraKey !== this.cameraKey && v.width > 0) {
       this.cameraKey = cameraKey;
       this.bridge.onCamera?.({ x: v.x, y: v.y, width: v.width, height: v.height, ...(this.layerContext.projected ? { projected: true } : {}) });
+    }
+    if (perfOn) {
+      const tEnd = performance.now();
+      recordBattleSection('cameraAndMini', tEnd - t0);
+      recordBattleFrame(tEnd - tFrame);
     }
   }
 }

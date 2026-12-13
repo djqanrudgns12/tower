@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { Profiler, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ProfilerOnRenderCallback, type ReactNode } from 'react';
 import type { RunController } from '../../application/RunController';
 import { remainingEnemies, type Notice } from '../../application/view';
 import type { FontScale, VolumeStepBgm, VolumeStepSfx } from '../../application/session';
@@ -11,6 +11,7 @@ import { isR6Tower } from '../../domain/r6Towers';
 import { buildCost } from '../../domain/towers';
 import { FieldBridgeHandle, type FieldDrag, type FieldSelection, type FieldTap, type FieldView } from '../../game/bridge';
 import { PhaserBattlefield } from '../../game/PhaserBattlefield';
+import { isBattlePerfEnabled, recordReactCommit } from '../../game/perfProbe';
 import { biomeForGrade, mapThemeLabel, resolveRunGrade, speciesPortraitUrl } from '../../game/r6/mapPhase';
 import { r6Overview } from '../../game/r6/mapProjection';
 import { biomeFromMapId } from '../audio/scales';
@@ -79,6 +80,17 @@ const HINT_WAVES = 3;
 const READY_HINT = '준비되면 전투 시작을 눌러요.';
 
 const spoken = (n: Notice) => n.text.replace(/버닝|불꽃/g, '연속 정답 보너스').replace(/고비|대장/g, '보스');
+
+const onPerfRender: ProfilerOnRenderCallback = (id, _phase, actualDuration, baseDuration) => {
+  if (import.meta.env.DEV) recordReactCommit(id, actualDuration, baseDuration);
+};
+
+function DevProfiler({ id, children }: { id: string; children: ReactNode }) {
+  if (import.meta.env.DEV && isBattlePerfEnabled()) {
+    return <Profiler id={id} onRender={onPerfRender}>{children}</Profiler>;
+  }
+  return <>{children}</>;
+}
 
 export function GameScreen({
   controller,
@@ -639,24 +651,26 @@ export function GameScreen({
   const locked = canGrow && nextDraft !== undefined && !view.draft ? `${nextDraft}웨이브를 마치면 새 타워` : null;
 
   const renderArmory = (variant: 'rail' | 'strip', r6Layout?: ArmoryR6Layout) => (
-    <Armory
-      balance={b}
-      towers={towers}
-      gold={view.gold}
-      armed={armed}
-      icons={icons}
-      variant={variant}
-      r6Layout={r6Layout}
-      compact={variant === 'rail' && compact}
-      fresh={goldSeen.fresh}
-      locked={locked}
-      lockedWave={locked ? nextDraft ?? null : null}
-      lockedType={nextUnlock?.type ?? null}
-      hotkeyActive={view.phase === 'BUILD' || fieldFocused}
-      onArm={onArm}
-      onPress={beginDrag}
-      takeClick={takeClick}
-    />
+    <DevProfiler id="Armory">
+      <Armory
+        balance={b}
+        towers={towers}
+        gold={view.gold}
+        armed={armed}
+        icons={icons}
+        variant={variant}
+        r6Layout={r6Layout}
+        compact={variant === 'rail' && compact}
+        fresh={goldSeen.fresh}
+        locked={locked}
+        lockedWave={locked ? nextDraft ?? null : null}
+        lockedType={nextUnlock?.type ?? null}
+        hotkeyActive={view.phase === 'BUILD' || fieldFocused}
+        onArm={onArm}
+        onPress={beginDrag}
+        takeClick={takeClick}
+      />
+    </DevProfiler>
   );
 
   const pickFromList = (slotId: string) => {
@@ -787,27 +801,29 @@ export function GameScreen({
   ) : view.question && !paused ? (
     <div className={css.questionWrap}>
       {coachLine('question')}
-      <QuestionPanel
-        question={view.question}
-        phase={phase}
-        prep={view.question.label.startsWith('준비') ? view.prep : null}
-        correctGold={view.stakes.correctGold}
-        variant={qVariant}
-        stackedHeader={qStackedHeader}
-        keepTwoColumns={isV9 && battleFit.mobileLandscape}
-        forceCols={qForceCols}
-        r6={r6}
-        streak={view.battleStreak}
-        streakMax={b.burning.streak}
-        burningSeconds={view.burningSecondsLeft}
-        twoByTwoMinPx={isV9 && (battleFit.mobileLandscape || battleFit.arrangement === 'M-P-compact') ? 124 : DEFAULTS.layout.optionGrid.twoByTwoMinCellWidthPx}
-        showKeyHints={showKeyHints}
-        hotkeyActive={!fieldFocused && !paused && !evolveOpen && !recruitOpen}
-        lastCorrectReview={view.lastCorrectReview}
-        onAnswer={onAnswer}
-        onSkip={onSkip}
-        onNext={onNext}
-      />
+      <DevProfiler id="QuestionPanel">
+        <QuestionPanel
+          question={view.question}
+          phase={phase}
+          prep={view.question.label.startsWith('준비') ? view.prep : null}
+          correctGold={view.stakes.correctGold}
+          variant={qVariant}
+          stackedHeader={qStackedHeader}
+          keepTwoColumns={isV9 && battleFit.mobileLandscape}
+          forceCols={qForceCols}
+          r6={r6}
+          streak={view.battleStreak}
+          streakMax={b.burning.streak}
+          burningSeconds={view.burningSecondsLeft}
+          twoByTwoMinPx={isV9 && (battleFit.mobileLandscape || battleFit.arrangement === 'M-P-compact') ? 124 : DEFAULTS.layout.optionGrid.twoByTwoMinCellWidthPx}
+          showKeyHints={showKeyHints}
+          hotkeyActive={!fieldFocused && !paused && !evolveOpen && !recruitOpen}
+          lastCorrectReview={view.lastCorrectReview}
+          onAnswer={onAnswer}
+          onSkip={onSkip}
+          onNext={onNext}
+        />
+      </DevProfiler>
     </div>
   ) : view.phase === 'GAME_OVER' ? (
     <Card as="section" float className={`${css.build} ${css.stack}`} data-r6={isV9 || undefined}>
@@ -978,36 +994,38 @@ export function GameScreen({
   const { props: milestoneTipProps } = useGameTooltipHandlers(milestoneTipData, { allowTap: true });
 
   const renderHud = (layoutVariant?: HudLayoutVariant) => (
-    <Hud
-      view={view}
-      burning={b.burning}
-      relicInfo={b}
-      icons={icons}
-      mode={isV9 ? battleFit.mode : layout.mode}
-      compactRail={compact}
-      layoutVariant={layoutVariant}
-      goldRef={goldRef}
-      reducedMotion={reducedMotion}
-      bestWave={bestWave}
-      r6={r6}
-      remaining={remaining}
-      biome={runBiome}
-      biomeLabel={themeLabel?.biomeShort}
-      biomeTitle={themeLabel?.biomeName}
-      phaseBadge={themeLabel?.chapterBadge}
-      phaseId={themeLabel?.phaseId}
-      phaseIndex={themeLabel?.phaseIndex}
-      affordableTowers={affordableTowers}
-      nextCorrectGold={view.stakes.correctGold}
-      lightTheme={lightTheme}
-      soundOn={soundOn}
-      fullscreenSupported={fullscreen.supported}
-      isFullscreen={fullscreen.active}
-      onToggleFullscreen={fullscreen.toggle}
-      onSound={onSound}
-      {...(onToggleTheme ? { onToggleTheme } : {})}
-      onPause={() => controller.pause('USER')}
-    />
+    <DevProfiler id="Hud">
+      <Hud
+        view={view}
+        burning={b.burning}
+        relicInfo={b}
+        icons={icons}
+        mode={isV9 ? battleFit.mode : layout.mode}
+        compactRail={compact}
+        layoutVariant={layoutVariant}
+        goldRef={goldRef}
+        reducedMotion={reducedMotion}
+        bestWave={bestWave}
+        r6={r6}
+        remaining={remaining}
+        biome={runBiome}
+        biomeLabel={themeLabel?.biomeShort}
+        biomeTitle={themeLabel?.biomeName}
+        phaseBadge={themeLabel?.chapterBadge}
+        phaseId={themeLabel?.phaseId}
+        phaseIndex={themeLabel?.phaseIndex}
+        affordableTowers={affordableTowers}
+        nextCorrectGold={view.stakes.correctGold}
+        lightTheme={lightTheme}
+        soundOn={soundOn}
+        fullscreenSupported={fullscreen.supported}
+        isFullscreen={fullscreen.active}
+        onToggleFullscreen={fullscreen.toggle}
+        onSound={onSound}
+        {...(onToggleTheme ? { onToggleTheme } : {})}
+        onPause={() => controller.pause('USER')}
+      />
+    </DevProfiler>
   );
 
   const mobileLegacyContext = !isV9 && !practiceDone && legacyContextBody && view.phase !== 'BATTLE' ? (
@@ -1020,6 +1038,7 @@ export function GameScreen({
   const isTP = isV9 && battleFit.arrangement === 'T-P';
 
   return (
+    <DevProfiler id="GameScreen">
     <BattlePortraits.Provider value={portraits}>
       <GameTooltipProvider>
         <main
@@ -1249,5 +1268,6 @@ export function GameScreen({
       )}
       </GameTooltipProvider>
     </BattlePortraits.Provider>
+    </DevProfiler>
   );
 }
