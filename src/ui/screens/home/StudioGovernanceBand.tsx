@@ -24,7 +24,7 @@ const CLASSROOM_ECOSYSTEM: readonly EcoToolItem[] = [
   { name: '롤린썬더', desc: '학급 구슬 추첨', href: 'https://rollinthunder.net' },
   { name: '우리들의 아트 갤러리', desc: '갤러리워크 · 작품 전시', href: 'https://gallery.ssamuniverse.com' },
   { name: '쌤유 글방', desc: '단계별 글쓰기 가이드', href: 'https://write.ssamuniverse.com' },
-  { name: 'Tidy Task', desc: '수업 할 일 관리', comingSoon: true },
+  { name: 'Tidy Task', desc: '수업 할 일 관리', href: 'https://djqanrudgns12.github.io/Tidy-Task-Local/' },
 ];
 
 const CREATOR_CHANNELS: readonly SocialChannelItem[] = [
