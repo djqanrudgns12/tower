@@ -441,4 +441,89 @@ describe('R6 SpineRigPool·통합 낙하 루프·뷰포트 컬링·아틀라스 
     assets.evictUnusedSpecies(new Set(), 0);
     expect(existingTextures.has(current)).toBe(false);
   });
+
+  it('3D 몬스터 이미지를 풀로 재사용하고 evictSpecies 때 해당 종족 풀 슬롯만 파기한다', () => {
+    const h = makeTestHarness('elf', 'elf-infantry-t1');
+    const createdM3d: Array<Record<string, unknown>> = [];
+    h.scene.add.image = (_x?: number, _y?: number, key?: string) => {
+      const img: Record<string, unknown> = {
+        key,
+        name: '',
+        visible: true,
+        active: true,
+        alpha: 1,
+        destroyed: false,
+        texture: { key: key ?? '' },
+        setOrigin: () => img,
+        setDisplaySize: () => img,
+        setScale: () => img,
+        setTexture: (k: string) => { img.key = k; img.texture = { key: k }; return img; },
+        setFrame: () => img,
+        setPosition: () => img,
+        setFlipX: () => img,
+        setDepth: () => img,
+        setAlpha: (a: number) => { img.alpha = a; return img; },
+        setRotation: () => img,
+        setTint: () => img,
+        setTintMode: () => img,
+        clearTint: () => img,
+        setName: (n: string) => { img.name = n; return img; },
+        setVisible: (v: boolean) => { img.visible = v; return img; },
+        setActive: (v: boolean) => { img.active = v; return img; },
+        destroy: vi.fn(() => { img.destroyed = true; }),
+      };
+      if (typeof key === 'string' && key.startsWith('r6.m3d.')) createdM3d.push(img);
+      return img;
+    };
+    const m3dMeta = {
+      fps: 30,
+      frames: { walk: 12, hit: 6, fall: 11 },
+      origin: { move: [0.5, 0.85], fall: [0.5, 0.85] },
+      bodyHeight: 40,
+      bodyHalfWidth: 16,
+      stridePx: 32,
+      cellPx: 128,
+    };
+    const m3dAssets = {
+      revision: 1,
+      mapMeta: null,
+      hasModel3d: () => true,
+      enemyModel3d: (enemy: { faction: string; entityId?: string }) => ({
+        key: `r6.m3d.${enemy.entityId ?? enemy.faction}.lo`,
+        meta: m3dMeta,
+        scale: 1,
+        texelPerWorld: 2,
+      }),
+      enemyArt: () => null,
+    } as unknown as R6BattleAssets;
+
+    const layer = new EnemyLayer(h.layerCtx, m3dAssets);
+    h.state.enemies = [{ ...h.baseEnemy, id: 10, faction: 'elf', entityId: 'elf-infantry-t1' }];
+    layer.advance(h.state);
+    layer.sync(h.state, 1000, 1, 16);
+    expect(createdM3d).toHaveLength(1);
+
+    // 적이 사라지면 destroy 대신 m3dPool로 반환
+    h.state.enemies = [];
+    layer.sync(h.state, 1016, 1, 16);
+    expect(layer.pooledM3dCount).toBe(1);
+    expect(createdM3d[0]!.destroyed).toBe(false);
+
+    // 새 3D 적 스폰 시 기존 이미지를 재사용
+    h.state.enemies = [{ ...h.baseEnemy, id: 11, faction: 'human', entityId: 'human-infantry-t1' }];
+    layer.advance(h.state);
+    layer.sync(h.state, 1032, 1, 16);
+    expect(createdM3d).toHaveLength(1);
+    expect(layer.pooledM3dCount).toBe(0);
+
+    // 반환 후 종족 축출 시 해당 종족만 파기
+    h.state.enemies = [];
+    layer.sync(h.state, 1048, 1, 16);
+    expect(layer.pooledM3dCount).toBe(1);
+    layer.evictSpecies('elf');
+    expect(layer.pooledM3dCount).toBe(1);
+    layer.evictSpecies('human');
+    expect(layer.pooledM3dCount).toBe(0);
+    expect(createdM3d[0]!.destroyed).toBe(true);
+  });
 });

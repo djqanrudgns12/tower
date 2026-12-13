@@ -148,12 +148,20 @@ interface FallingModel {
   groundY: number;
   lift: number;
   lastFrame: number;
+  glow: ImageGlowState;
+}
+
+interface PooledM3d {
+  sprite: Phaser.GameObjects.Image;
+  species: Species;
+  glow: ImageGlowState;
 }
 
 /** 쓰러진 3D 몬스터를 다 눕힌 뒤 머무는 시간과 사라지는 시간(ms). */
 const FALL_HOLD_MS = 520;
 const FALL_FADE_MS = 360;
 const MAX_FALLING_MODELS = 28;
+const M3D_POOL_CAP = 48;
 /** 3D 몬스터 피격 첫 순간의 강한 흰 점멸(ADD) 길이·색. 그 뒤는 타워별 점멸색으로 이어진다. */
 const M3D_POP_MS = 70;
 const M3D_POP_TINT = 0x8a8a8a;
@@ -361,6 +369,7 @@ export class EnemyLayer {
   private readonly fallingEntries: FallingEntry[] = [];
   private readonly fallingModels: FallingModel[] = [];
   private readonly spinePool = new SpineRigPool();
+  private readonly m3dPool: PooledM3d[] = [];
   private readonly shadowPool: Phaser.GameObjects.Image[] = [];
   private readonly ringPool: Phaser.GameObjects.Image[] = [];
   /** 매 프레임 재사용하는 빛 계산 결과(할당 없음). */
@@ -396,6 +405,23 @@ export class EnemyLayer {
     const grade = resolveRunGrade(c.bridge.controller);
     this.cachedGradeKey = c.bridge.controller.state?.config?.grade;
     this.cachedBiome = biomeForGrade(grade);
+    const cleanup = () => this.clearPools();
+    c.scene.events?.once?.('shutdown', cleanup);
+    c.scene.events?.once?.('destroy', cleanup);
+  }
+
+  private clearPools(): void {
+    this.spinePool.clear();
+    for (let i = 0; i < this.m3dPool.length; i++) this.m3dPool[i]!.sprite.destroy();
+    this.m3dPool.length = 0;
+    for (let i = 0; i < this.shadowPool.length; i++) this.shadowPool[i]!.destroy();
+    this.shadowPool.length = 0;
+    for (let i = 0; i < this.ringPool.length; i++) this.ringPool[i]!.destroy();
+    this.ringPool.length = 0;
+    for (let i = 0; i < this.fallingEntries.length; i++) this.fallingEntries[i]!.object.destroy();
+    this.fallingEntries.length = 0;
+    for (let i = 0; i < this.fallingModels.length; i++) this.fallingModels[i]!.sprite.destroy();
+    this.fallingModels.length = 0;
   }
 
   /** 새 틱이 오면 보간 구간을 한 칸 민다. */
@@ -460,6 +486,21 @@ export class EnemyLayer {
       this.fallingModels[i]!.sprite.destroy();
       this.fallingModels.splice(i, 1);
     }
+    for (let i = this.m3dPool.length - 1; i >= 0; i--) {
+      if (this.m3dPool[i]!.species !== species) continue;
+      this.m3dPool[i]!.sprite.destroy();
+      this.m3dPool.splice(i, 1);
+    }
+  }
+
+  private releaseM3d(sprite: Phaser.GameObjects.Image, species: Species, glow: ImageGlowState): void {
+    glow.alpha = 0;
+    if (this.c.scene.sys?.isActive?.() === false || this.m3dPool.length >= M3D_POOL_CAP) {
+      sprite.destroy();
+      return;
+    }
+    sprite.setVisible(false).setActive(false).setAlpha(1).setRotation(0).clearTint().setTintMode(Phaser.TintModes.MULTIPLY).setName('r6:pool:m3d');
+    this.m3dPool.push({ sprite, species, glow });
   }
 
   private acquireShadow(): Phaser.GameObjects.Image | null {
@@ -496,6 +537,10 @@ export class EnemyLayer {
     return this.spinePool.size;
   }
 
+  get pooledM3dCount(): number {
+    return this.m3dPool.length;
+  }
+
   private releaseSpine(rigKey: string, species: Species, object: SpineGameObject, hook?: SpineHookState): void {
     if (hook) {
       hook.falling = false;
@@ -525,7 +570,7 @@ export class EnemyLayer {
       v.m3d.glow.alpha = 0;
       if (this.fallingModels.length >= MAX_FALLING_MODELS) {
         const oldest = this.fallingModels.shift();
-        oldest?.sprite.destroy();
+        if (oldest) this.releaseM3d(oldest.sprite, oldest.species, oldest.glow);
       }
       const fallDir = dir ?? 's';
       sprite.setName(`r6:fallen:${enemyId}`).setTintMode(Phaser.TintModes.MULTIPLY).clearTint()
@@ -537,7 +582,7 @@ export class EnemyLayer {
       this.releaseRing(v);
       this.enteredBossIds.delete(enemyId);
       this.enemies.delete(enemyId);
-      this.fallingModels.push({ sprite, species, meta, dir: fallDir, elapsedMs: 0, baseAlpha: sprite.alpha, groundY: sprite.y + v.lift, lift: v.lift, lastFrame: 0 });
+      this.fallingModels.push({ sprite, species, meta, dir: fallDir, elapsedMs: 0, baseAlpha: sprite.alpha, groundY: sprite.y + v.lift, lift: v.lift, lastFrame: 0, glow: v.m3d.glow });
       return;
     }
     const spine = v?.spine;
@@ -1017,7 +1062,7 @@ export class EnemyLayer {
     for (let i = 0; i < hpQueueLen; i++) this.drawHpAndBadges(this.hpQueuePool[i]!, palette);
     for (const [id, v] of this.enemies) if (!seen.has(id)) {
       v.sprite?.destroy();
-      v.m3d?.sprite.destroy();
+      if (v.m3d) this.releaseM3d(v.m3d.sprite, v.m3d.species, v.m3d.glow);
       if (v.spine) this.releaseSpine(v.spine.rigKey, v.spine.species, v.spine.object, v.spine.hook);
       this.releaseShadow(v);
       this.releaseRing(v);
@@ -1107,10 +1152,23 @@ export class EnemyLayer {
     const species = (SPECIES_SET.has(enemy.faction) ? enemy.faction : 'human') as Species;
     const { meta, scale } = model;
     const frame = monster3dFrameName('walk', 's', 0);
-    const sprite = this.c.scene.add.image(0, 0, model.key, frame)
-      .setOrigin(meta.origin.move[0], meta.origin.move[1]).setName(`r6:enemy:${enemy.id}`);
-    const glow: ImageGlowState = { alpha: 0, color: 0 };
-    attachImageThreatGlow(sprite, this.c.scene, () => this.c.bridge.controller.renderQuality.current, glow);
+    const pooled = this.m3dPool.pop();
+    let sprite: Phaser.GameObjects.Image;
+    let glow: ImageGlowState;
+    if (pooled) {
+      sprite = pooled.sprite;
+      glow = pooled.glow;
+      glow.alpha = 0;
+      glow.color = 0;
+      sprite.setTexture(model.key, frame).setOrigin(meta.origin.move[0], meta.origin.move[1])
+        .setVisible(true).setActive(true).setAlpha(1).setRotation(0)
+        .setTintMode(Phaser.TintModes.MULTIPLY).clearTint().setName(`r6:enemy:${enemy.id}`);
+    } else {
+      sprite = this.c.scene.add.image(0, 0, model.key, frame)
+        .setOrigin(meta.origin.move[0], meta.origin.move[1]).setName(`r6:enemy:${enemy.id}`);
+      glow = { alpha: 0, color: 0 };
+      attachImageThreatGlow(sprite, this.c.scene, () => this.c.bridge.controller.renderQuality.current, glow);
+    }
     if (v.spine) {
       this.releaseSpine(v.spine.rigKey, v.spine.species, v.spine.object, v.spine.hook);
       v.spine = null;
@@ -1142,7 +1200,7 @@ export class EnemyLayer {
       }
       const fadeAt = playMs + FALL_HOLD_MS;
       if (f.elapsedMs >= fadeAt + FALL_FADE_MS) {
-        f.sprite.destroy();
+        this.releaseM3d(f.sprite, f.species, f.glow);
         this.fallingModels.splice(i, 1);
       } else if (f.elapsedMs > fadeAt) {
         f.sprite.setAlpha(f.baseAlpha * (1 - (f.elapsedMs - fadeAt) / FALL_FADE_MS));

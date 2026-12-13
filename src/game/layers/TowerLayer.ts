@@ -17,6 +17,13 @@ import { flyerLift, topFit, WIND_SPIN, windSpinStep } from './cues';
 import { DEPTH, fieldPosition, fieldPositionInto, FIXED_WEAPON, toWorld, type LayerContext } from './shared';
 
 const DRONE_BURST_STARTS: readonly number[] = [0.22, 0.65];
+const MAX_POOLED_DRONES = 8;
+
+interface PooledDrone {
+  image: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Image | null;
+  shots: Phaser.GameObjects.Graphics;
+}
 
 /**
  * `form`은 본체 그림이 맞춰진 형태, `lift`는 무기를 기본 높이보다 올리는 높이(월드 px, 형태에 따른 올림 + 장착점이 정한 올림), `mountX`는 장착점이 정한 가로 이동(월드 px).
@@ -58,6 +65,7 @@ export class TowerLayer {
 
   private readonly r6: R6TowerPlayback | null;
   private readonly flights = new Map<number, DroneFlight>();
+  private readonly freeDrones: PooledDrone[] = [];
   private readonly r6TowerMap = new Map<number, RunState['towers'][number]>();
   private readonly seenTowerIds = new Set<number>();
   private readonly tmpMuzzle = { x: 0, y: 0 };
@@ -73,6 +81,35 @@ export class TowerLayer {
     this.r6 = assets ? new R6TowerPlayback(c, assets, {
       onDeploy: (x, y, type) => this.r6Vfx?.onDeploy(x, y, type),
     }) : null;
+    const cleanup = () => this.clearDronePool();
+    c.scene.events?.once?.('shutdown', cleanup);
+    c.scene.events?.once?.('destroy', cleanup);
+  }
+
+  private clearDronePool() {
+    for (const d of this.freeDrones) {
+      d.image.destroy();
+      d.shadow?.destroy();
+      d.shots.destroy();
+    }
+    this.freeDrones.length = 0;
+  }
+
+  private releaseDrone(flight: DroneFlight) {
+    if (this.c.scene.sys?.isActive?.() === false || this.freeDrones.length >= MAX_POOLED_DRONES) {
+      flight.image.destroy();
+      flight.shadow?.destroy();
+      flight.shots.destroy();
+      return;
+    }
+    flight.image.setVisible(false).setActive(false);
+    flight.shadow?.setVisible(false);
+    if (flight.shotsHasInk) {
+      flight.shots.clear();
+      flight.shotsHasInk = false;
+    }
+    flight.shots.setVisible(false);
+    this.freeDrones.push({ image: flight.image, shadow: flight.shadow, shots: flight.shots });
   }
 
   /** 발사체·즉발 효과의 시작점도 무기와 같이 올린다(EffectLayer가 읽는다). */
@@ -140,14 +177,30 @@ export class TowerLayer {
     if (!form) return false;
     const size = r6HangarDroneScale(stage, form.scale);
     const name = `r6:tower:${tower.id}:drone`;
-    const image = scene.add.image(0, 0, key, weapon * 8).setDepth(DEPTH.projectiles + 2).setName(name)
-      .setOrigin(art.pivot[0] / art.width, art.pivot[1] / art.height)
-      .setDisplaySize(art.width * size, art.height * size).setVisible(true);
+    const pooled = this.freeDrones.pop();
     const hasShadow = scene.textures.exists(R6_VFX_ATLAS_KEY) && scene.textures.get(R6_VFX_ATLAS_KEY).has('tower_shadow');
-    const shadow = hasShadow
-      ? scene.add.image(0, 0, R6_VFX_ATLAS_KEY, 'tower_shadow').setDepth(DEPTH.overlay + 0.8).setVisible(true)
-      : null;
-    const shots = scene.add.graphics().setDepth(DEPTH.projectiles + 1).setName(name + ':shots');
+    let image: Phaser.GameObjects.Image;
+    let shadow: Phaser.GameObjects.Image | null;
+    let shots: Phaser.GameObjects.Graphics;
+    if (pooled) {
+      image = pooled.image.setTexture(key, weapon * 8).setName(name)
+        .setOrigin(art.pivot[0] / art.width, art.pivot[1] / art.height)
+        .setDisplaySize(art.width * size, art.height * size).setActive(true).setVisible(true);
+      shadow = pooled.shadow
+        ? pooled.shadow.setVisible(true)
+        : hasShadow
+          ? scene.add.image(0, 0, R6_VFX_ATLAS_KEY, 'tower_shadow').setDepth(DEPTH.overlay + 0.8).setVisible(true)
+          : null;
+      shots = pooled.shots.setName(name + ':shots').setVisible(true);
+    } else {
+      image = scene.add.image(0, 0, key, weapon * 8).setDepth(DEPTH.projectiles + 2).setName(name)
+        .setOrigin(art.pivot[0] / art.width, art.pivot[1] / art.height)
+        .setDisplaySize(art.width * size, art.height * size).setVisible(true);
+      shadow = hasShadow
+        ? scene.add.image(0, 0, R6_VFX_ATLAS_KEY, 'tower_shadow').setDepth(DEPTH.overlay + 0.8).setVisible(true)
+        : null;
+      shots = scene.add.graphics().setDepth(DEPTH.projectiles + 1).setName(name + ':shots');
+    }
     this.flights.set(e.towerId, {
       image, shadow, shots, start: scene.time.now, fps: form.attack.fps,
       weapon, targetId: first.enemyId, target: { ...target }, goal: target, facing: 0,
@@ -175,9 +228,7 @@ export class TowerLayer {
       const tower = this.r6TowerMap.get(id);
       const frame = (time - flight.start) * flight.fps / 1000;
       if (!tower || bridge.reducedMotion || frame >= 7) {
-        image.destroy();
-        shadow?.destroy();
-        shots.destroy();
+        this.releaseDrone(flight);
         this.flights.delete(id);
         continue;
       }

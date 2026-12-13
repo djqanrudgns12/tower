@@ -61,6 +61,7 @@ const BLEND_NORMAL = 0 as Phaser.BlendModes;
 const BLEND_ADD = 1 as Phaser.BlendModes;
 const MAX_CUES = 96;
 const PTS_PER_CUE = 8;
+const MAX_POOLED_SHELLS = 16;
 export const VFX_POOL_SIZE = 160;
 const TAU = Math.PI * 2;
 const HIT_THROTTLE_MS = 120;
@@ -359,6 +360,7 @@ export class R6CombatVfx {
   private readonly hangarLaunchAt = new Map<number, number>();
   private readonly shellRadii = new Map<number, number>();
   private readonly shellSprites = new Map<number, Phaser.GameObjects.Image>();
+  private readonly freeShellSprites: Phaser.GameObjects.Image[] = [];
   private readonly shellSmokeAt = new Map<number, number>();
   private readonly hitThrottle = new Map<number, number>();
   private readonly seenTowerIds = new Set<number>();
@@ -426,6 +428,8 @@ export class R6CombatVfx {
     this.particleIdxPool.clear();
     for (const img of this.shellSprites.values()) img.destroy();
     this.shellSprites.clear();
+    for (let i = 0; i < this.freeShellSprites.length; i++) this.freeShellSprites[i]!.destroy();
+    this.freeShellSprites.length = 0;
     this.shellSmokeAt.clear();
     this.cueIndexPool.clear();
     this.pendingMuzzles.length = 0;
@@ -1092,11 +1096,16 @@ export class R6CombatVfx {
         if (this.atlasReady) {
           let img = this.shellSprites.get(p.id);
           if (!img) {
-            img = scene.add.image(headX, headY, R6_VFX_ATLAS_KEY, 'shell_orb')
-              .setDepth(DEPTH.projectiles + 1)
-              .setBlendMode(BLEND_NORMAL)
-              .setTint(pal.amber)
-              .setScale(0.24);
+            const reused = this.freeShellSprites.pop();
+            if (reused) {
+              img = reused.setPosition(headX, headY).setTint(pal.amber).setScale(0.24).setVisible(true).setActive(true);
+            } else {
+              img = scene.add.image(headX, headY, R6_VFX_ATLAS_KEY, 'shell_orb')
+                .setDepth(DEPTH.projectiles + 1)
+                .setBlendMode(BLEND_NORMAL)
+                .setTint(pal.amber)
+                .setScale(0.24);
+            }
             this.shellSprites.set(p.id, img);
           }
           img.setPosition(headX, headY).setRotation(Math.atan2(headY - tailY, headX - tailX));
@@ -1110,7 +1119,12 @@ export class R6CombatVfx {
       if (this.shellSprites.size > 0) {
         for (const [id, img] of this.shellSprites) {
           if (!this.seenShellIds.has(id)) {
-            img.destroy();
+            if (this.freeShellSprites.length < MAX_POOLED_SHELLS) {
+              img.setVisible(false).setActive(false);
+              this.freeShellSprites.push(img);
+            } else {
+              img.destroy();
+            }
             this.shellSprites.delete(id);
             this.shellSmokeAt.delete(id);
           }
