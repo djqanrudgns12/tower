@@ -1,3 +1,405 @@
+/* ==========================================================================
+   V9.2 보석 링 메달리온 무기고 (Smoked Walnut & Champagne Brass) + 레거시 v1 호환
+   0-그라데이션 · 0-블러 · 해금 전 8% 실루엣 + 청동 자물쇠
+   ========================================================================== */
+
+/* ── 1. V9.2 R6 보석 메달리온 무기고 ── */
+.v9Dock {
+  --v9-plaque-face: var(--v9-plaque-bg, #141210);
+  --v9-socket-face: var(--v9-socket-bg, #0D0C0A);
+  --v9-card-face: var(--v9-panel-bg, #1A1816);
+  --v9-brass-line: var(--v9-brass-dim, #8A6F3F);
+  --v9-brass-bright: var(--v9-brass, #D9B774);
+  --v9-jade-on: var(--v9-jade, #35B8A3);
+  --v9-danger-on: var(--v9-danger, #F08588);
+  --v9-ink-hi: var(--v9-ink, #F4EFE6);
+  --v9-ink-lo: var(--v9-ink-muted, #B5ACA0);
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.v9Dock[data-layout='grid-3x2'] {
+  gap: 3px;
+}
+
+.v9Dock[data-layout='dock'] {
+  gap: 0;
+}
+
+.v9Head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.v9Title {
+  margin: 0;
+  font: 700 13px/1.2 var(--font-display, 'GyeonggiTitle', sans-serif);
+  color: var(--v9-ink-hi);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.v9Dock[data-layout='grid-3x2'] .v9Title {
+  font-size: 13px;
+}
+
+.v9Count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--v9-socket-face);
+  border: 1px solid rgb(217 183 116 / 22%);
+  color: var(--v9-brass-bright);
+  font: 700 13px/1.25 var(--font-num, 'GmarketSans', sans-serif);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ── 그리드 분기 ── */
+.v9Grid {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.v9Grid[data-layout='grid-2x3'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.v9Grid[data-layout='grid-3x2'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.v9Grid[data-layout='strip-6'] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.v9Grid[data-layout='dock'] {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+/* ── 해금된 보석 카드 ── */
+.jewelCard,
+.lockedCard {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1px solid rgb(217 183 116 / 20%);
+  background: var(--v9-card-face);
+  box-shadow: inset 0 1px 0 rgb(255 245 220 / 6%), 0 2px 6px rgb(0 0 0 / 28%);
+  color: var(--v9-ink-hi);
+  touch-action: none;
+  user-select: none;
+  transition: border-color 140ms ease-out, background-color 140ms ease-out, box-shadow 160ms ease-out;
+}
+
+.jewelCard {
+  cursor: pointer;
+}
+
+.jewelCard[data-role='rail'] { --role: var(--role-rail, #45C7B3); }
+.jewelCard[data-role='mortar'] { --role: var(--role-mortar, #E49D52); }
+.jewelCard[data-role='cryo'] { --role: var(--role-cryo, #7DB8E8); }
+.jewelCard[data-role='prism'] { --role: var(--role-prism, #B59AE8); }
+.jewelCard[data-role='hangar'] { --role: var(--role-hangar, #7CC46E); }
+.jewelCard[data-role='bastion'] { --role: var(--role-bastion, #C2B49C); }
+
+@media (hover: hover) {
+  .jewelCard:hover:not([aria-selected='true'], [data-short]) {
+    border-color: var(--v9-brass-bright);
+    background: #231F1B;
+  }
+}
+
+.jewelCard:active {
+  background: var(--v9-socket-face);
+}
+
+.jewelCard:focus-visible {
+  outline: 2px solid var(--v9-jade-on);
+  outline-offset: -2px;
+}
+
+.jewelCard[aria-selected='true'] {
+  border-color: var(--v9-jade-on);
+  background: #142B27;
+  box-shadow: inset 0 0 0 1px var(--v9-jade-on), 0 0 0 3px rgb(53 184 163 / 24%);
+}
+
+.jewelCard[data-fresh] {
+  animation: v9Fresh 720ms ease-out 1;
+}
+
+@keyframes v9Fresh {
+  0% { box-shadow: 0 0 0 0 rgb(217 183 116 / 45%); border-color: var(--v9-brass-bright); }
+  45% { box-shadow: 0 0 0 5px rgb(217 183 116 / 28%); border-color: var(--v9-brass-bright); }
+  100% { box-shadow: 0 0 0 8px transparent; }
+}
+
+.jewelCard[data-short] .jewelInner {
+  filter: grayscale(0.8);
+  opacity: 0.45;
+}
+
+.jewelCard[data-short] .jewelPrice {
+  color: var(--v9-danger-on);
+}
+
+/* ── 원형 보석 오목 소켓 ── */
+.jewelSocket {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--v9-socket-face);
+  border: 2px solid rgb(217 183 116 / 38%);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 70%);
+  overflow: visible;
+  flex: none;
+}
+
+.jewelSocket[data-tower='rail'] { border-color: rgb(69 199 179 / 55%); }
+.jewelSocket[data-tower='mortar'] { border-color: rgb(228 157 82 / 55%); }
+.jewelSocket[data-tower='cryo'] { border-color: rgb(125 184 232 / 55%); }
+.jewelSocket[data-tower='prism'] { border-color: rgb(181 154 232 / 55%); }
+.jewelSocket[data-tower='hangar'] { border-color: rgb(124 196 110 / 55%); }
+.jewelSocket[data-tower='bastion'] { border-color: rgb(194 180 156 / 55%); }
+
+.jewelCard[aria-selected='true'] .jewelSocket {
+  border-color: var(--v9-jade-on);
+}
+
+.jewelInner {
+  width: 88%;
+  height: 88%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.jewelHotkey {
+  position: absolute;
+  top: -4px;
+  left: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--v9-plaque-face);
+  border: 1px solid var(--v9-brass-line);
+  color: var(--v9-ink-lo);
+  font: 700 13px/1 var(--font-num, 'GmarketSans', sans-serif);
+  opacity: 0.72;
+}
+
+.jewelHotkey::after {
+  content: attr(data-key);
+}
+
+.jewelHotkey[data-active='true'] {
+  opacity: 1;
+  border-color: var(--v9-jade-on);
+  background: #142B27;
+  color: var(--v9-jade-on);
+}
+
+.jewelPicked {
+  position: absolute;
+  bottom: -3px;
+  right: -5px;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--v9-jade-on);
+  color: #0F1715;
+  border: 1px solid #0D0C0A;
+  opacity: 0;
+  scale: 0.4;
+  transition: opacity 120ms ease-out, scale 200ms var(--ease-pop);
+}
+
+.jewelCard[aria-selected='true'] .jewelPicked {
+  opacity: 1;
+  scale: 1;
+}
+
+.jewelName,
+.lockedName {
+  font: 700 13px/1.15 var(--font-display, 'GyeonggiTitle', sans-serif);
+  color: var(--v9-ink-hi);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.jewelPrice {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 700 13px/1.15 var(--font-num, 'GmarketSans', sans-serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--v9-brass-bright);
+  white-space: nowrap;
+}
+
+/* ── 잠긴 타워 카드 (8% 실루엣 + 청동 자물쇠) ── */
+.lockedCard {
+  background: var(--v9-plaque-face);
+  border-style: dashed;
+  border-color: rgb(217 183 116 / 20%);
+  color: var(--v9-ink-lo);
+  cursor: default;
+}
+
+.jewelSocket[data-locked='true'] {
+  border-color: rgb(217 183 116 / 20%);
+}
+
+.silhouetteWrap {
+  width: 86%;
+  height: 86%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  filter: grayscale(1) brightness(0.45);
+  opacity: 0.14;
+}
+
+.lockOverlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.lockedName {
+  color: var(--v9-ink-lo);
+  opacity: 0.78;
+}
+
+.lockedWaveBadge {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--v9-socket-face);
+  border: 1px solid rgb(217 183 116 / 22%);
+  color: var(--v9-brass-bright);
+  font: 700 13px/1.15 var(--font-num, 'GmarketSans', sans-serif);
+  white-space: nowrap;
+}
+
+/* ── 레이아웃 변형: M-P 3×2 (모든 타워명 13px 1줄) ── */
+.jewelCard[data-layout='grid-3x2'],
+.lockedCard[data-layout='grid-3x2'] {
+  padding: 2px 3px;
+  gap: 1px;
+  min-height: 58px;
+  border-radius: 9px;
+}
+
+.jewelCard[data-layout='grid-3x2'] .jewelSocket,
+.lockedCard[data-layout='grid-3x2'] .jewelSocket {
+  width: 24px;
+  height: 24px;
+  border-width: 1.5px;
+}
+
+.jewelCard[data-layout='grid-3x2'] .jewelName,
+.lockedCard[data-layout='grid-3x2'] .lockedName {
+  font-size: 13px;
+  line-height: 1.1;
+}
+
+.jewelCard[data-layout='grid-3x2'] .jewelPrice,
+.lockedCard[data-layout='grid-3x2'] .lockedWaveBadge {
+  font-size: 13px;
+  line-height: 1.1;
+}
+
+/* ── 레이아웃 변형: T-P 6열 ── */
+.jewelCard[data-layout='strip-6'],
+.lockedCard[data-layout='strip-6'] {
+  padding: 8px 4px;
+  gap: 4px;
+  min-height: 112px;
+}
+
+.jewelCard[data-layout='strip-6'] .jewelSocket,
+.lockedCard[data-layout='strip-6'] .jewelSocket {
+  width: 48px;
+  height: 48px;
+}
+
+/* ── 레이아웃 변형: 컴팩트 독 (3 / M-L / M-P-compact) ── */
+.jewelCard[data-layout='dock'] {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 2px 4px;
+  gap: 1px;
+  border-radius: 8px;
+}
+
+.jewelCard[data-layout='dock'] .jewelSocket {
+  width: 22px;
+  height: 22px;
+  border-width: 1.5px;
+}
+
+.jewelCard[data-layout='dock'] .jewelPrice {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.lockedDock {
+  flex: 0 0 44px;
+  min-height: 44px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border-radius: 8px;
+  border: 1px dashed rgb(217 183 116 / 26%);
+  background: var(--v9-plaque-face);
+  color: var(--v9-brass-bright);
+  cursor: help;
+}
+
+.lockOverlayDock {
+  display: grid;
+  place-items: center;
+}
+
+.lockedDockWave {
+  font: 700 13px/1 var(--font-num, 'GmarketSans', sans-serif);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   2. 레거시 v1 (?balance=v1) 호환 스타일 (r5-battle-hud.test.ts 보존)
+   ========================================================================== */
 .rail {
   --ring: var(--focus-ring);
   display: grid;
@@ -80,19 +482,7 @@
 
 .socket[data-short] .art { opacity: 0.48; }
 .socket[data-short] .price { color: var(--status-danger); }
-.rail[data-r6] .socket[data-short] .art { opacity: 1; }
-.rail[data-r6] .socket[data-short] .artModel { filter: grayscale(0.75); opacity: 0.55; }
-.rail[data-r6] .socket[data-short]:not([aria-selected='true']) { background: var(--bg-elevated); box-shadow: inset 3px 0 0 var(--border-hairline), var(--hi-inset); }
-.rail[data-r6] .socket[data-short] .nameLine strong { color: var(--text-body); }
-
 .socket[data-fresh] { animation: fresh 700ms ease-out 1; }
-.rail[data-r6] .socket[data-fresh] { animation: freshRing 760ms var(--ease-out) 1; }
-
-@keyframes freshRing {
-  0% { box-shadow: inset 3px 0 0 var(--role, transparent), 0 0 0 0 var(--ring-amber-soft), var(--elev-1); border-color: var(--accent-amber); }
-  35% { box-shadow: inset 3px 0 0 var(--role, transparent), 0 0 0 6px var(--ring-amber-soft), var(--elev-1); border-color: var(--accent-amber); }
-  100% { box-shadow: inset 3px 0 0 var(--role, transparent), 0 0 0 10px transparent, var(--elev-1); }
-}
 
 @keyframes fresh {
   0% { outline: 3px solid var(--accent-amber); outline-offset: 2px; }
@@ -133,136 +523,10 @@
   white-space: nowrap;
 }
 
-/* ── R6 웜 세라믹 공방 독 ── */
 .dock { display: grid; gap: 6px; min-width: 0; }
 .dock:has(.strip) { gap: 3px; }
-.dockHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2);
-}
-.title {
-  font: 700 var(--fs-body)/1.35 var(--font-display);
-  color: var(--text-strong);
-}
-.ownedCount {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--bg-pressed);
-  border: 1px solid var(--border-hairline);
-  color: var(--text-muted);
-  font: 700 var(--fs-caption)/1.2 var(--font-num, var(--font-display));
-  font-variant-numeric: tabular-nums;
-}
-
-.rail[data-r6] { grid-template-columns: 1fr; gap: 6px; }
-
-/* 타워 카드: 역할 색 받침(왼쪽 3px 띠 + 모델 받침 원반) · 솟은 판 · 가격 칩. 호버는 1px 떠오르고 누르면 눌린다. */
-.socket[data-role] {
-  --role: var(--role-rail);
-  --card-shadow: inset 3px 0 0 var(--role), var(--elev-1);
-}
-.socket[data-role='mortar'] { --role: var(--role-mortar); }
-.socket[data-role='cryo'] { --role: var(--role-cryo); }
-.socket[data-role='prism'] { --role: var(--role-prism); }
-.socket[data-role='hangar'] { --role: var(--role-hangar); }
-.socket[data-role='bastion'] { --role: var(--role-bastion); }
-
-.rail[data-r6] :is(.socket, .locked) {
-  grid-template: auto / 46px minmax(0, 1fr) auto;
-  justify-items: start;
-  align-items: center;
-  gap: 10px;
-  min-height: 54px;
-  padding: 4px 10px 4px 8px;
-  text-align: start;
-  border-radius: var(--radius-card, 12px);
-  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), translate var(--dur-2) var(--ease-settle);
-}
-
-.rail[data-r6] .socket {
-  border-color: var(--border-hairline);
-  box-shadow: var(--card-shadow, var(--elev-1));
-}
-
-@media (hover: hover) {
-  .rail[data-r6] .socket:hover:not([aria-selected='true'], [data-short]) {
-    translate: 0 -1px;
-    background: var(--bg-card);
-    border-color: var(--border-strong);
-    box-shadow: inset 3px 0 0 var(--role, transparent), var(--elev-hover);
-  }
-}
-
-.rail[data-r6] .socket:active {
-  translate: 0 1px;
-  background: var(--bg-pressed);
-  box-shadow: inset 3px 0 0 var(--role, transparent), inset 0 1px 2px var(--key-drop);
-}
-
-/* 선택: 2px 틸 고리 + 바깥 옅은 테 + 모서리 체크 표식 */
-.rail[data-r6] .socket[aria-selected='true'] {
-  border-color: var(--accent-teal);
-  background: var(--accent-teal-dim);
-  box-shadow: inset 3px 0 0 var(--role, var(--accent-teal)), 0 0 0 1px var(--accent-teal), 0 0 0 5px var(--ring-teal-soft), var(--elev-1);
-}
-
-.picked {
-  position: absolute;
-  top: 2px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--accent-teal);
-  color: var(--on-accent);
-  box-shadow: 0 0 0 2px var(--bg-panel);
-  opacity: 0;
-  scale: 0.4;
-  transition: opacity var(--dur-1) var(--ease-out), scale var(--dur-3) var(--ease-pop);
-  pointer-events: none;
-}
-.picked > svg { stroke-width: 2.6; }
-.socket[aria-selected='true'] .picked { opacity: 1; scale: 1; }
-
-.rail[data-r6] .art,
-.rail[data-r6] .lockWell {
-  position: relative;
-  width: 46px;
-  height: 46px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-control, 10px);
-  border: 1px solid var(--border-hairline);
-  background: var(--r6-portrait-well, var(--bg-elevated));
-  box-shadow: inset 0 1px 2px var(--key-drop);
-  overflow: hidden;
-  flex: none;
-}
-
-/* 초상화 웰: 진화 창·전장 고르기와 같은 타워별 웰 색 */
-.rail[data-r6] .art[data-tower='rail'] { background: var(--tower-well-rail, var(--r6-portrait-well)); }
-.rail[data-r6] .art[data-tower='mortar'] { background: var(--tower-well-mortar, var(--r6-portrait-well)); }
-.rail[data-r6] .art[data-tower='cryo'] { background: var(--tower-well-cryo, var(--r6-portrait-well)); }
-.rail[data-r6] .art[data-tower='prism'] { background: var(--tower-well-prism, var(--r6-portrait-well)); }
-.rail[data-r6] .art[data-tower='hangar'] { background: var(--tower-well-hangar, var(--r6-portrait-well)); }
-.rail[data-r6] .art[data-tower='bastion'] { background: var(--tower-well-bastion, var(--r6-portrait-well)); }
-
-/* 모델 받침: 역할 색 원반(바닥 타원) 위에 모델이 선다. */
-.rail[data-r6] .socket[data-role] .art::before {
-  content: '';
-  position: absolute;
-  left: 14%;
-  right: 14%;
-  bottom: 9%;
-  height: 22%;
-  border-radius: 50%;
-  background: var(--role);
-  opacity: 0.28;
-}
+.dockHead { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.title { font: 700 var(--fs-body)/1.35 var(--font-display); color: var(--text-strong); }
 
 .artModel {
   position: relative;
@@ -270,182 +534,4 @@
   place-items: center;
   width: 100%;
   height: 100%;
-}
-
-.rail[data-r6] .artModel { width: 112%; height: 112%; translate: 0 2%; }
-.rail[data-r6] .artModel > svg { filter: drop-shadow(0 1px 1px var(--key-drop)); }
-
-.rail[data-r6] .lockWell {
-  border-radius: 50%;
-  background: var(--bg-card);
-  border-color: var(--border-hairline);
-}
-
-.rail[data-r6][data-compact] :is(.socket, .locked) {
-  grid-template: auto / 36px minmax(0, 1fr) auto;
-  min-height: 44px;
-  padding: 3px 8px 3px 6px;
-  gap: 7px;
-}
-.rail[data-r6][data-compact] .art,
-.rail[data-r6][data-compact] .lockWell { width: 36px; height: 36px; border-radius: var(--radius-sm, 8px); }
-.rail[data-r6][data-compact] .lockWell { border-radius: 50%; }
-
-/* 1366×650 풀보유(5~6타워) 2열 압축: 레일 세로 스크롤 0 */
-.rail[data-r6][data-compact][data-dense] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
-}
-.rail[data-r6][data-compact][data-dense] :is(.socket, .locked) {
-  grid-template: auto / 32px minmax(0, 1fr);
-  min-height: 44px;
-  padding: 4px 6px;
-  gap: 2px 6px;
-}
-.rail[data-r6][data-compact][data-dense] .art {
-  grid-row: 1 / span 2;
-  width: 32px;
-  height: 32px;
-}
-.rail[data-r6][data-compact][data-dense] .identity > span:last-child { display: none; }
-.rail[data-r6][data-compact][data-dense] .price { justify-self: start; padding: 2px 6px; }
-
-.identity { display: grid; gap: 1px; min-width: 0; font-size: var(--fs-caption); line-height: 1.3; }
-.nameLine { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.nameLine strong {
-  font-family: var(--font-display);
-  font-size: var(--fs-body);
-  font-weight: 700;
-  color: var(--text-strong);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.identity > span:not(.nameLine) {
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hotkey {
-  flex: none;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 4px;
-  display: inline-grid;
-  place-items: center;
-  border-radius: var(--radius-xs, 6px);
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-pressed);
-  box-shadow: 0 1px 0 var(--border-hairline);
-  color: var(--text-muted);
-  opacity: 0.6;
-  font: 700 var(--fs-caption)/1 var(--font-num, var(--font-display));
-  transition: opacity var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out);
-}
-.hotkey[data-active] {
-  opacity: 1;
-  border-color: var(--teal-border, var(--accent-teal));
-  background: var(--accent-teal-dim);
-  box-shadow: 0 1px 0 var(--accent-teal);
-  color: var(--accent-teal);
-}
-.hotkey::before {
-  content: attr(data-key);
-}
-
-.rail[data-r6] .price {
-  gap: 4px;
-  min-height: 28px;
-  padding: 0 9px;
-  border-radius: var(--radius-sm, 8px);
-  background: var(--accent-amber-dim);
-  border: 1px solid var(--amber-border, var(--border-hairline));
-  box-shadow: var(--hi-inset);
-  color: var(--accent-amber);
-  font-size: calc(15px * var(--font-scale, 1));
-}
-.rail[data-r6] .socket[data-short] .price {
-  background: var(--status-danger-bg);
-  border-color: var(--danger-border, var(--status-danger));
-  color: var(--status-danger);
-}
-.rail[data-r6] .lockWave {
-  background: var(--accent-amber-dim);
-  border-color: var(--amber-border, var(--border-hairline));
-  color: var(--accent-amber);
-}
-
-/* 모바일 하단 스트립 */
-.strip[data-r6] { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
-.strip[data-r6] :is(.socket, .locked) {
-  flex: 1 1 0;
-  min-width: 56px;
-  padding: 3px 2px;
-  gap: 1px;
-  overflow: hidden;
-}
-.strip[data-r6] .art,
-.strip[data-r6] .lockWell {
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-sm, 8px);
-  background: var(--r6-portrait-well, var(--bg-elevated));
-}
-.strip[data-r6] .locked {
-  grid-template-rows: 1fr auto auto;
-}
-.strip[data-r6] .identity {
-  max-width: 100%;
-  justify-items: center;
-}
-.strip[data-r6] .nameLine {
-  max-width: 100%;
-}
-.strip[data-r6] .identity > span:not(.nameLine) { display: none; }
-.strip[data-r6] .nameLine strong,
-.strip[data-r6] .locked .identity strong {
-  font-size: var(--fs-caption);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.strip[data-r6] .lockWave {
-  padding: 1px 5px;
-  gap: 2px;
-}
-
-:global([data-short-landscape]) .dock {
-  gap: 3px;
-}
-:global([data-short-landscape]) .rail[data-r6] {
-  gap: 3px;
-}
-:global([data-short-landscape]) .rail[data-r6] :is(.socket, .locked) {
-  grid-template: auto / 30px minmax(0, 1fr) auto;
-  min-height: var(--touch);
-  padding: 3px 6px;
-  gap: 5px;
-}
-:global([data-short-landscape]) .rail[data-r6] .art,
-:global([data-short-landscape]) .rail[data-r6] .lockWell {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-xs, 6px);
-}
-:global([data-short-landscape]) .rail[data-r6] .lockWell {
-  border-radius: 50%;
-}
-:global([data-short-landscape]) .rail[data-r6] .identity > span:not(.nameLine) {
-  display: none;
-}
-:global([data-short-landscape]) .rail[data-r6] .nameLine strong {
-  font-size: var(--fs-caption);
-}
-:global([data-short-landscape]) .rail[data-r6] .price {
-  padding: 2px 6px;
 }

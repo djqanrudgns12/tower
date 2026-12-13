@@ -3,7 +3,7 @@ import { R6_TOWERS, type R6TowerId } from '../../contracts/balanceV2';
 import { buildCost, towerStats } from '../../domain/towers';
 import { isR6Tower } from '../../domain/r6Towers';
 import { Badge, Button, Modal, Panel } from '../kit';
-import { LineIcon } from '../icons/LineIcon';
+import { BattleIcon } from './BattleIcon';
 import { BattleTowerPortrait } from './BattleTowerPortrait';
 import { battleTheme, battleTowerRole, WEAPON_RANKS } from './r6Display';
 import { statBars } from './statBars';
@@ -26,7 +26,7 @@ export function TowerUnlockModal({ balance, tower, wave, owned, icons, onClose }
     <Modal
       titleId="tower-unlock-title"
       title="새 타워 해금"
-      icon={<LineIcon name="hud/upgrade" size={18} />}
+      icon={<BattleIcon name="upgrade" size={18} />}
       badge={<Badge tone="amber">{wave}웨이브 완료</Badge>}
       dismissable={false}
       onClose={onClose}
@@ -35,7 +35,7 @@ export function TowerUnlockModal({ balance, tower, wave, owned, icons, onClose }
         <Panel className={css.unlock} aria-label="해금 타워 정보">
           <div className={css.identity}>
             <h3>{theme.towers[tower].name}</h3>
-            <Badge tone="amber"><LineIcon name="hud/gold" size={14} />{buildCost(balance, tower)} 골드</Badge>
+            <Badge tone="amber"><BattleIcon name="gold" size={14} />{buildCost(balance, tower)} 골드</Badge>
           </div>
           <p>{battleTowerRole(balance, tower)}{stats.canHitFlyer ? ' · 공중 공격 가능' : ''}</p>
           <div className={css.unlockGrid}>
@@ -63,12 +63,12 @@ export function TowerUnlockModal({ balance, tower, wave, owned, icons, onClose }
             return (
               <li key={type} data-new={type === tower || undefined}>
                 <span>{theme.towers[type].name}</span>
-                <small>{type === tower ? '새 해금' : owned.includes(type) ? '보유' : <><LineIcon name="hud/lock" size={12} />{at}웨이브</>}</small>
+                <small>{type === tower ? '새 해금' : owned.includes(type) ? '보유' : <><BattleIcon name="lock" size={12} />{at}웨이브</>}</small>
               </li>
             );
           })}
         </ul>
-        <div className={css.actions}><Button variant="primary" onClick={onClose}><LineIcon name="hud/check" size={18} />확인</Button></div>
+        <div className={css.actions}><Button variant="primary" onClick={onClose}><BattleIcon name="check" size={18} />확인</Button></div>
       </div>
     </Modal>
   );

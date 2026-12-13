@@ -1,5 +1,4 @@
 import { BattleIcon } from './BattleIcon';
-import { LineIcon } from '../icons/LineIcon';
 import { fmtNumber } from '../copy';
 import css from './WaveBand.module.css';
 
@@ -31,8 +30,8 @@ export function WaveBand({ wave, boss, kind = 'start', gold = 0, bossArt, onDone
         {!clear && boss && bossArt
           ? <img className={css.boss} src={bossArt} alt="" draggable={false} />
           : clear
-            ? <LineIcon name="hud/check" size={24} />
-            : <BattleIcon name={boss ? 'gate' : 'wave'} size={24} />}
+            ? <BattleIcon name="check" size={24} />
+            : <BattleIcon name={boss ? 'boss' : 'wave'} size={24} />}
       </span>
       <span className={css.copy}>
         <span className={css.kicker}>{kicker}</span>

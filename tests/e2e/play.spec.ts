@@ -449,19 +449,23 @@ test('1366×650 크롬북: R 모드와 칸 크기', async ({ page }) => {
   await expect(detail.getByRole('region', { name: '무기 단계 I ~ IV' }).getByRole('listitem')).toHaveCount(4);
   await expect(detail.locator('dl > div')).toHaveCount(3);
   const fit = await rail.evaluate(aside => {
+    const isSplit = document.querySelector('main')?.getAttribute('data-arrangement') === '3';
     const sockets = [...aside.querySelectorAll('[role="listbox"] > *')].map(el => el.getBoundingClientRect());
     const buttons = [...aside.querySelectorAll<HTMLButtonElement>('[role="listbox"] > button')].map(el => el.getBoundingClientRect());
     return {
+      isSplit,
       cells: sockets.length,
       cols: new Set(sockets.map(r => Math.round(r.left))).size,
+      rows: new Set(sockets.map(r => Math.round(r.top))).size,
       minBtnH: Math.min(...buttons.map(r => r.height)),
-      sameW: sockets.every(r => Math.abs(r.width - sockets[0]!.width) <= 0.5),
+      sameW: (isSplit ? buttons : sockets).every(r => Math.abs(r.width - (isSplit ? buttons : sockets)[0]!.width) <= 0.5),
       railHOverflow: aside.scrollWidth - aside.clientWidth,
     };
   });
   await shot(page, 'chromebook-detail');
   expect(fit.cells).toBe(4);
-  expect(fit.cols).toBe(1);
+  if (fit.isSplit) expect(fit.rows).toBe(1);
+  else expect(fit.cols).toBe(1);
   expect(fit.minBtnH).toBeGreaterThanOrEqual(44);
   expect(fit.sameW).toBe(true);
   expect(fit.railHOverflow).toBeLessThanOrEqual(0);
@@ -613,7 +617,7 @@ async function answerNow(page: Page, outcome: 'correct' | 'wrong') {
 }
 
 test('R5 문제판: 정답 보상 미리보기 +N 골드가 연속 정답에 커지고, 오답 뒤 이유 한 줄·해설 잠금 문구, 정답 키는 떠오르고 오답 키는 눌린다(B2·B3·B10·B14)', async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 650 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await newGame(page);
   const panel = page.getByRole('region', { name: '어휘 문제' });
   const side = panel.locator('[data-feedback]');

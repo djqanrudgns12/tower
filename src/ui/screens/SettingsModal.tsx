@@ -268,6 +268,12 @@ export function SettingsModal({ settings, inRun = false, initialTab = 'sound', o
 
               <SwitchRow label={T.contrast} checked={settings.highContrastMap} hint={S.contrastHint} onChange={highContrastMap => onUpdate({ highContrastMap })} />
               <SwitchRow label={T.keyHints} checked={settings.showKeyHints} onChange={showKeyHints => onUpdate({ showKeyHints })} />
+              <SwitchRow
+                label="전투 시작 시 전체화면"
+                checked={settings.autoFullscreen !== false}
+                hint="새 게임을 시작할 때 화면을 꽉 채워 열어요. 전투 중 F키나 상단 버튼으로 언제든 바꿀 수 있어요."
+                onChange={autoFullscreen => onUpdate({ autoFullscreen })}
+              />
 
               <div className={css.row}>
                 <Button variant="ghost" className={css.shortcutBtn} aria-expanded={shortcutsOpen} onClick={() => setShortcutsOpen(v => !v)}>
@@ -281,6 +287,7 @@ export function SettingsModal({ settings, inRun = false, initialTab = 'sound', o
                     <div><dt>방향키 / Enter</dt><dd>전장 자리 이동 · 타워 설치</dd></div>
                     <div><dt>Z / Backspace</dt><dd>방금 설치 되돌리기</dd></div>
                     <div><dt>Space / Enter</dt><dd>다음 문제 · 버튼 실행</dd></div>
+                    <div><dt>F</dt><dd>전체화면 켜고 끄기</dd></div>
                     <div><dt>Esc / M</dt><dd>창 닫기 · 소리 켜고 끄기</dd></div>
                   </dl>
                 )}

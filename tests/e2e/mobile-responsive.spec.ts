@@ -162,25 +162,28 @@ test.describe('모바일·태블릿 전 구간 반응형 검증', () => {
       expect(ov.x, `전투 ${vp.width}x${vp.height} 가로 넘침`).toBeLessThanOrEqual(0);
 
       const hudAudit = await page.getByRole('region', { name: '전투 상태' }).evaluate(hud => {
-        const meterSvg = hud.querySelector('[role="meter"] > svg')?.getBoundingClientRect();
-        const streak = hud.querySelector('[aria-label^="연속 정답"]')?.getBoundingClientRect();
+        const meterIcon = hud.querySelector('[role="meter"] > :is(img, svg)')?.getBoundingClientRect();
+        const meterBox = hud.querySelector('[role="meter"]')?.getBoundingClientRect();
         const gold = hud.querySelector('[aria-label^="골드"]')?.getBoundingClientRect();
-        // 웨이브 영역은 meter/gold 다음이면서 streak 이전 요소
-        const stat = hud.querySelector('[aria-label^="웨이브"]')?.closest('div, span')?.getBoundingClientRect();
+        const wave = hud.querySelector('[aria-label^="웨이브"]')?.getBoundingClientRect();
+        const pauseBtn = hud.querySelector('button[aria-label="일시정지"]')?.getBoundingClientRect();
         return {
-          meterSvgW: meterSvg?.width ?? 0,
-          meterSvgH: meterSvg?.height ?? 0,
-          goldRight: gold?.right ?? 0,
-          statLeft: stat?.left ?? 0,
-          statRight: stat?.right ?? 0,
-          streakLeft: streak?.left ?? 9999,
+          meterIconW: meterIcon?.width ?? 0,
+          meterIconH: meterIcon?.height ?? 0,
+          meterRight: meterBox?.right ?? 0,
+          waveLeft: wave?.left ?? 0,
+          waveRight: wave?.right ?? 0,
+          pauseLeft: pauseBtn?.left ?? 9999,
+          goldBottom: gold?.bottom ?? 0,
         };
       });
-      expect(hudAudit.meterSvgW, `${vp.width} 성문 아이콘 폭 >= 14px`).toBeGreaterThanOrEqual(14);
-      expect(hudAudit.meterSvgH, `${vp.width} 성문 아이콘 높이 >= 14px`).toBeGreaterThanOrEqual(14);
-      expect(hudAudit.statRight, `${vp.width} 웨이브가 연속 정답 알약과 겹치지 않음`).toBeLessThanOrEqual(hudAudit.streakLeft + 0.5);
+      expect(hudAudit.meterIconW, `${vp.width} 성문 아이콘 폭 >= 14px`).toBeGreaterThanOrEqual(14);
+      expect(hudAudit.meterIconH, `${vp.width} 성문 아이콘 높이 >= 14px`).toBeGreaterThanOrEqual(14);
+      expect(hudAudit.meterRight, `${vp.width} 성문과 웨이브 비겹침`).toBeLessThanOrEqual(hudAudit.waveLeft + 0.5);
+      expect(hudAudit.waveRight, `${vp.width} 웨이브와 일시정지 비겹침`).toBeLessThanOrEqual(hudAudit.pauseLeft + 0.5);
 
       const panel = page.getByRole('region', { name: '어휘 문제' });
+      await expect(panel.locator('[aria-label^="연속 정답"]')).toHaveCount(1);
       await expect(panel).toHaveAttribute('data-stacked-header', 'true');
 
       const snap = () => panel.evaluate(el => {
@@ -220,15 +223,30 @@ test.describe('모바일·태블릿 전 구간 반응형 검증', () => {
       expect(ov.x, `짧은 가로 ${vp.width}x${vp.height} 가로 넘침`).toBeLessThanOrEqual(0);
       expect(ov.y, `짧은 가로 ${vp.width}x${vp.height} 세로 넘침`).toBeLessThanOrEqual(0);
 
-      // 레일과 문제판 비겹침 + 보기 4개 뷰포트 안 수납
+      // M-L 2열 풀블리드: 좌(전장+무기고 독) · 우(명판+문제판) 비겹침 + 보기 4개 뷰포트 안 수납
       const battleBoxes = await page.evaluate(() => {
-        const rail = document.querySelector('aside[aria-label="타워 관리"]')!.getBoundingClientRect();
+        const field = document.querySelector('canvas')!.getBoundingClientRect();
+        const armory = document.querySelector('[role="listbox"][aria-label="타워 칸"]')!.getBoundingClientRect();
+        const rightCol = document.querySelector('aside[aria-label="타워 관리"]')!.getBoundingClientRect();
+        const hud = document.querySelector('section[aria-label="전투 상태"]')!.getBoundingClientRect();
         const panel = document.querySelector('section[aria-label="어휘 문제"]')!.getBoundingClientRect();
         const optBottoms = [...document.querySelectorAll('section[aria-label="어휘 문제"] [role="group"][aria-label="보기"] > button')]
           .map(b => b.getBoundingClientRect().bottom);
-        return { railBottom: rail.bottom, panelTop: panel.top, maxOptBottom: Math.max(...optBottoms) };
+        return {
+          fieldRight: field.right,
+          fieldBottom: field.bottom,
+          armoryTop: armory.top,
+          armoryRight: armory.right,
+          rightColLeft: rightCol.left,
+          hudBottom: hud.bottom,
+          panelTop: panel.top,
+          maxOptBottom: Math.max(...optBottoms),
+        };
       });
-      expect(battleBoxes.railBottom, `${vp.width} 레일 하단이 문제판과 겹치지 않음`).toBeLessThanOrEqual(battleBoxes.panelTop + 1);
+      expect(battleBoxes.fieldRight, `${vp.width} 전장이 우측 열과 겹치지 않음`).toBeLessThanOrEqual(battleBoxes.rightColLeft + 1);
+      expect(battleBoxes.armoryRight, `${vp.width} 무기고 독이 우측 열과 겹치지 않음`).toBeLessThanOrEqual(battleBoxes.rightColLeft + 1);
+      expect(battleBoxes.fieldBottom, `${vp.width} 전장과 하단 무기고 비겹침`).toBeLessThanOrEqual(battleBoxes.armoryTop + 1);
+      expect(battleBoxes.hudBottom, `${vp.width} 우측 명판과 문제판 비겹침`).toBeLessThanOrEqual(battleBoxes.panelTop + 1);
       expect(battleBoxes.maxOptBottom, `${vp.width} 보기 4개 모두 뷰포트 안`).toBeLessThanOrEqual(vp.height + 0.5);
 
       // 오답 해설이 문제판 안에 수납되고 뷰포트를 넘지 않음

@@ -1,3 +1,9 @@
+/* ==========================================================================
+   V9.2 알라바스터 고서 단어책 (Alabaster Wordbook)
+   MaruBuri 지문 · NanumSquareNeo 보기 · GmarketSans 보상/불씨
+   제출 전후 0.0px 고정 · 0-그라데이션 · 0-블러
+   ========================================================================== */
+
 .panel {
   position: relative;
   display: grid;
@@ -34,13 +40,29 @@
   --amber: var(--quiz-teal-bg);
   --on-dark: #fff;
   --line: var(--quiz-border);
-  --opt-font: max(var(--fs-body), 16px);
-  /* 문제판은 늘 밝은 종이라 키캡 층 색을 밝은 판 기준으로 고정한다. */
+  --opt-font: max(var(--fs-body), 15px);
   --key-hi: rgb(255 255 255 / 80%);
   --key-drop: rgb(35 30 24 / 16%);
   --hi-inset: inset 0 1px 0 rgb(255 255 255 / 75%);
   --ok-ring: color-mix(in srgb, var(--quiz-teal) 24%, transparent);
   --bad-ring: color-mix(in srgb, var(--quiz-danger) 20%, transparent);
+}
+
+/* V9.2 R6 알라바스터 용지 & 스모크드 월넛 프레임 오버라이드 */
+.panel[data-r6] {
+  --quiz-bg: #FAF7F0;
+  --quiz-card: #FFFFFF;
+  --quiz-card-sunk: #EFEAE0;
+  --quiz-border: #CBBFA8;
+  --quiz-lip: #AFA087;
+  --quiz-ink: #1F1914;
+  --quiz-ink-muted: #554A3E;
+  --quiz-amber: #8A5307;
+  --quiz-amber-bg: #FAF0D8;
+  border: 2px solid #2A231D;
+  box-shadow:
+    inset 0 0 0 1px rgb(217 183 116 / 45%),
+    0 4px 16px rgb(0 0 0 / 32%);
 }
 
 .correctPulse { display: none; }
@@ -57,65 +79,70 @@
 }
 
 @keyframes correctPulse {
-  0% { opacity: .95; }
+  0% { opacity: 0.95; }
   100% { opacity: 0; }
 }
 
 :global(:root[data-font='large']) .panel,
 :global(:root[data-font='xlarge']) .panel { --opt-font: var(--fs-4); }
 
-/* R 모드 수직선 잠금 */
+/* 데스크톱 필러 좌열 (①-A / ②): 전장 + 문제판 우측 수직선 정렬 */
 .panel.seam {
-  grid-template-columns: minmax(0, 1fr) calc(var(--rail-w, var(--rail-min)) - 16px);
-  column-gap: var(--s3);
-  min-height: var(--q-h, 208px);
-  padding: var(--s3) var(--s4);
+  grid-template-columns: minmax(0, 1fr) var(--quiz-side-w, clamp(192px, 24%, 238px));
+  column-gap: 10px;
+  min-height: var(--q-h, 176px);
+  padding: 10px 14px;
 }
-:global([data-r6]) .panel.seam {
-  grid-template-columns: minmax(0, 1fr) var(--quiz-side-w, clamp(184px, 26%, 232px));
-  column-gap: 8px;
-  min-height: 100%;
-  padding: 8px 12px;
-}
+
 :global([data-fit-battle]:not([data-short-landscape])) .panel.seam {
   height: 100%;
   min-height: 0;
   overflow: hidden;
 }
 
-:global(:root[data-font='large']) .panel.seam,
-:global(:root[data-font='xlarge']) .panel.seam { padding-block: var(--s2); }
-
-/* 태블릿 두 칸 */
+/* 태블릿 세로 (T-P): 2×2 보기 + 우측 사이드카 */
 .panel.wide {
-  grid-template-columns: minmax(0, 1fr) 264px;
-  column-gap: var(--s4);
-  padding: var(--s4);
+  grid-template-columns: minmax(0, 1fr) 232px;
+  column-gap: 12px;
+  padding: 12px 14px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
-/* 휴대폰 */
+/* 휴대폰 (M-P / M-P-compact / M-L) & 크롬북 스플릿 (③) */
 .panel.narrow {
-  --opt-font: max(var(--fs-body), 16px);
-  grid-template-columns: minmax(0, 1fr) 112px;
+  --opt-font: max(var(--fs-body), 15px);
+  grid-template-columns: minmax(0, 1fr) 98px;
+  grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas: 'stem side' 'opts opts';
-  gap: var(--s2);
-  padding: var(--s3);
+  gap: 6px;
+  padding: 8px 10px;
+  height: 100%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
+
 .panel.narrow[data-stacked-header] {
-  grid-template-columns: minmax(0, 1fr) 112px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr);
   grid-template-areas:
     'meta side'
     'stem stem'
     'opts opts';
+  align-content: start;
 }
+
 :global([data-r6]) .panel.narrow {
-  padding: 8px;
-  gap: 6px;
+  padding: 6px 8px;
+  gap: 4px;
 }
+
 :global([data-short-landscape]) .panel.narrow {
-  padding: 4px 8px;
-  gap: 4px 8px;
-  min-height: var(--q-h);
+  padding: 5px 7px;
+  gap: 4px;
 }
 
 :global(:root[data-font='large']) .panel.narrow,
@@ -124,100 +151,130 @@
 .main {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  gap: var(--s2);
+  gap: 8px;
   min-width: 0;
   min-height: 0;
 }
 
-:global([data-r6]) .seam .main { gap: 6px; }
 :global([data-fit-battle]:not([data-short-landscape])) .seam .main {
-  grid-template-rows: minmax(48px, 1fr) auto;
+  grid-template-rows: minmax(42px, 1fr) auto;
 }
 
 .narrow .main { display: contents; }
+
 .stemMeta {
   grid-area: meta;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   align-self: center;
-  gap: 4px 6px;
-  min-height: var(--touch);
+  gap: 3px;
+  min-height: 36px;
   min-width: 0;
+  overflow: hidden;
 }
+
 .stemMeta .tag,
 .stemMeta .badge,
 .stemMeta .review,
 .stemMeta .dots,
 .stemMeta .stakeTag,
 .stemMeta .wrapupHint,
-.stemMeta .recentCorrectBtn {
+.stemMeta .recentCorrectBtn,
+.stemMeta .hearthRow {
   margin: 0;
-  vertical-align: middle;
+  flex: none;
 }
+
+.stemMeta .tag {
+  padding: 2px 5px;
+}
+
+.stemMeta .dots {
+  gap: 2.5px;
+  margin-right: 2px;
+}
+
+.stemMeta .stakeTag,
+.stemMeta .hearthRow {
+  padding: 2px 5px;
+  gap: 3px;
+}
+
+:global([data-short-landscape]) .stemMeta .dot,
+:global([data-arrangement='M-P-compact']) .stemMeta .dot {
+  width: 5px;
+  height: 5px;
+}
+
+:global([data-short-landscape]) .stemMeta .hearthDot,
+:global([data-arrangement='M-P-compact']) .stemMeta .hearthDot {
+  display: none;
+}
+
 .narrow .stem { grid-area: stem; align-self: center; }
 .panel.narrow[data-stacked-header] .stem { align-self: start; }
-.narrow .options { grid-area: opts; }
-.narrow .side { grid-area: side; align-self: start; min-height: var(--touch); }
+.narrow .options { grid-area: opts; align-self: stretch; }
+.narrow .side { grid-area: side; align-self: start; min-height: 44px; }
 .panel.narrow[data-stacked-header] .side {
-  height: var(--touch);
-  min-height: var(--touch);
+  height: 44px;
+  min-height: 44px;
   align-self: center;
 }
 
-/* 문제 지문: 현행 20px 유지. 2줄 초과 극단 지문은 내부 스크롤로 격리해 보기 크기를 보호한다. */
+/* ── 문제 지문: MaruBuri 장식 명조 ── */
 .stem {
-  font-size: max(var(--fs-3), var(--q-font));
+  margin: 0;
+  font-family: 'MaruBuri', var(--font-body);
+  font-size: max(17px, var(--q-font));
   font-weight: 700;
-  line-height: 1.32;
+  line-height: 1.35;
   color: var(--ink);
   align-self: center;
   min-height: 0;
+  word-break: keep-all;
 }
-:global([data-r6]) .seam .stem {
+
+:global([data-r6]) .seam .stem,
+:global([data-r6]) .wide .stem {
   max-height: 100%;
   overflow-y: auto;
 }
+
 @media (max-width: 1366px) {
   :global(:root[data-font='base']) :global([data-fit-battle]:not([data-short-landscape])) .seam .stem {
-    font-size: 18px;
+    font-size: 17px;
   }
 }
 
 .narrow .stem {
-  font-size: max(var(--fs-2), calc(var(--q-font) - 2px));
-  font-weight: 800;
-}
-:global([data-r6]) .narrow .stem {
-  line-height: 1.25;
-}
-:global([data-short-landscape]) .narrow .stem {
-  font-size: max(14px, var(--fs-caption));
-  line-height: 1.22;
-  max-height: 44px;
+  font-size: max(15px, calc(var(--q-font) - 2px));
+  line-height: 1.3;
+  min-height: fit-content;
+  max-height: 54px;
   overflow-y: auto;
 }
-:global([data-short-landscape]) .narrow .options {
-  gap: 4px;
-}
-:global([data-short-landscape]) .narrow .option {
-  min-height: var(--touch);
-  padding: 2px 20px 2px 8px;
-  font-size: max(14px, var(--fs-caption));
-  line-height: 1.15;
+
+:global([data-arrangement='3']) .narrow .stem,
+:global([data-short-landscape]) .narrow .stem {
+  max-height: none;
+  min-height: fit-content;
+  font-size: max(16px, calc(var(--q-font) - 1px));
+  line-height: 1.3;
 }
 
 .tag,
 .badge {
   display: inline-block;
-  margin-right: var(--s2);
-  padding: 2px var(--s2);
-  border-radius: var(--radius-xs, 6px);
-  font-family: var(--font-display);
-  font-size: var(--fs-1);
-  font-weight: 800;
-  line-height: 1.45;
-  vertical-align: 0.14em;
+  margin-right: 6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-family: var(--font-display, 'GyeonggiTitle', sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  vertical-align: 0.1em;
+  white-space: nowrap;
 }
 
 .tag[data-tone='prep'] {
@@ -225,11 +282,13 @@
   color: var(--quiz-teal);
   border: 1px solid var(--teal-border, transparent);
 }
+
 .tag[data-tone='battle'] {
-  background: var(--quiz-teal-bg);
-  color: var(--quiz-teal);
-  border: 1px solid var(--teal-border, transparent);
+  background: var(--quiz-amber-bg);
+  color: var(--quiz-amber);
+  border: 1px solid var(--amber-border, transparent);
 }
+
 .tag[data-tone='boss'] {
   background: var(--quiz-danger-bg);
   color: var(--quiz-danger);
@@ -241,30 +300,32 @@
 .review {
   display: inline-flex;
   align-items: center;
-  gap: var(--s1);
-  margin-right: var(--s2);
-  padding: 0 var(--s2) 0 var(--s1);
+  gap: 4px;
+  margin-right: 6px;
+  padding: 0 7px 0 5px;
   border: 1px solid var(--brass-3);
-  border-radius: var(--radius-xs, 6px);
+  border-radius: 6px;
   background: var(--brass-1);
   color: var(--ink);
-  font-size: var(--fs-1);
-  font-weight: 800;
+  font-family: var(--font-display, 'GyeonggiTitle', sans-serif);
+  font-size: 13px;
+  font-weight: 700;
   line-height: 20px;
   vertical-align: 0.1em;
+  white-space: nowrap;
 }
 
 .dots {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  margin-right: var(--s2);
-  vertical-align: 0.2em;
+  gap: 4px;
+  margin-right: 6px;
+  vertical-align: 0.16em;
 }
 
 .dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--line);
 }
@@ -287,31 +348,30 @@
   border-bottom: 3px solid var(--quiz-amber);
 }
 
+/* ── 4지선다 키캡 (NanumSquareNeo, keep-all) ── */
 .options {
   display: grid;
-  gap: var(--s2);
+  gap: 7px;
   grid-auto-rows: 1fr;
 }
 
-:global([data-r6]) .seam .options { gap: 6px; }
-:global([data-r6]) .narrow .options { gap: 6px; }
+:global([data-r6]) .narrow .options { gap: 5px; }
 
 .options[data-cols='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .options[data-cols='1'] { grid-template-columns: 1fr; }
 
-/* 답안 키캡: 세라믹 보더 + 2px 립, 제출 흔들림 0.0px */
 .panel .option {
-  min-height: var(--quiz-option-min, 56px);
+  min-height: var(--quiz-option-min, 46px);
   justify-content: flex-start;
-  gap: var(--s2);
+  gap: 8px;
   min-width: 0;
-  padding: var(--s1) var(--s3);
+  padding: 4px 12px;
   text-align: left;
-  font-family: var(--font-body);
+  font-family: 'NanumSquareNeo', var(--font-body);
   font-size: var(--opt-font);
   font-weight: 700;
-  line-height: 1.25;
-  border-radius: var(--radius-card, 12px);
+  line-height: 1.24;
+  border-radius: 10px;
   --face: var(--quiz-card);
   --button-edge: var(--quiz-border);
   --button-lip: var(--quiz-lip);
@@ -330,42 +390,31 @@
   box-shadow: inset 0 1px 2px var(--key-drop), 0 1px 0 var(--quiz-lip);
 }
 
-.narrow .option { position: relative; padding: var(--s1) 22px var(--s1) var(--s3); gap: var(--s2); }
-:global([data-r6]) .seam .option {
+.narrow .option {
   position: relative;
-  padding: 3px 30px 3px 8px;
-  gap: 6px;
-  line-height: 1.2;
+  min-height: 44px;
+  padding: 4px 20px 4px 7px;
+  gap: 5px;
 }
-:global([data-r6]) .seam .num {
-  width: 22px;
-  height: 22px;
-}
-:global([data-r6]) .seam .seal {
-  position: absolute;
-  right: 5px;
-  top: 50%;
-  translate: 0 -50%;
-  width: 22px;
-  height: 22px;
-}
-:global([data-r6]) .seam .seal > svg {
-  width: 16px;
-  height: 16px;
+
+.seam .option,
+.wide .option {
+  position: relative;
+  padding: 4px 32px 4px 10px;
 }
 
 .num {
   flex: none;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   display: inline-grid;
   place-items: center;
   border: 1px solid var(--quiz-border);
-  border-radius: var(--radius-sm, 8px);
+  border-radius: 6px;
   background: var(--quiz-card-sunk);
-  font-family: var(--font-num, var(--font-display));
-  font-size: var(--fs-caption);
-  font-weight: 800;
+  font-family: var(--font-num, 'GmarketSans', sans-serif);
+  font-size: 13px;
+  font-weight: 700;
   color: var(--quiz-ink);
   transition: opacity var(--t-ui), border-color var(--t-ui), background-color var(--t-ui);
 }
@@ -389,26 +438,29 @@
 }
 
 .seal {
-  flex: none;
-  width: 24px;
-  height: 24px;
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 22px;
+  height: 22px;
   display: grid;
   place-items: center;
   border-radius: 50%;
 }
 
-/* 채점 표식: 정답은 틸 원 안 체크, 고른 오답은 붉은 원 안 X. 원이 약한 스프링으로 튀어나온다(안쪽 요소만 움직여 보기 상자는 그대로). */
 .option[data-state='correct'] .seal,
 .option[data-state='wrong'] .seal {
   background: currentColor;
 }
+
 .option[data-state='correct'] .seal > svg,
 .option[data-state='wrong'] .seal > svg {
-  width: 68%;
-  height: 68%;
+  width: 14px;
+  height: 14px;
   color: var(--quiz-card);
-  stroke-width: 2.6;
 }
+
 .option[data-state='correct'] .seal { animation: sealPop var(--dur-3) var(--ease-pop) 1 both; }
 .option[data-state='wrong'] .seal { animation: sealPop var(--dur-2) var(--ease-out) 1 both; }
 
@@ -417,7 +469,6 @@
   100% { scale: 1; opacity: 1; }
 }
 
-/* 고른 오답: 글자와 번호만 200ms 짧게 흔들린다. */
 .option[data-state='wrong'] :is(.num, .optionText) { animation: wrongShake 200ms var(--ease-out) 1; }
 
 @keyframes wrongShake {
@@ -427,8 +478,6 @@
   75% { translate: -1px 0; }
 }
 
-.narrow .seal { position: absolute; right: 2px; top: 50%; translate: 0 -50%; width: 20px; }
-
 .panel .option:disabled {
   --face: var(--quiz-card-sunk);
   --button-edge: var(--quiz-border);
@@ -437,14 +486,17 @@
   box-shadow: 0 1px 0 var(--quiz-lip);
   cursor: default;
 }
+
 .panel .option[data-state='chosen']:disabled { --face: var(--quiz-card); --button-edge: var(--quiz-teal); }
+
 .panel .option[data-state='correct']:disabled {
   --face: var(--quiz-teal-bg);
   --text: var(--quiz-teal);
   --button-edge: var(--quiz-teal);
   --button-lip: var(--keycap-lip-teal, var(--quiz-teal));
-  box-shadow: inset 0 1px 0 var(--key-hi), 0 2px 0 var(--lip-color), 0 0 0 4px var(--ok-ring);
+  box-shadow: inset 0 1px 0 var(--key-hi), 0 2px 0 var(--lip-color), 0 0 0 3px var(--ok-ring);
 }
+
 .panel .option[data-state='wrong']:disabled {
   --face: var(--quiz-danger-bg);
   --text: var(--quiz-danger);
@@ -456,7 +508,7 @@
 .option[data-state='correct'] .num,
 .option[data-state='wrong'] .num { color: inherit; border-color: currentColor; background: transparent; }
 
-/* 오른쪽 열: 상단 보상 카드 + 하단 독립 '모르겠어요' 버튼 */
+/* ── 오른쪽 보상·불씨·모르겠어요 열 ── */
 .side {
   display: flex;
   flex-direction: column;
@@ -468,87 +520,145 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: var(--s1);
+  gap: 4px;
   min-width: 0;
 }
 
 .seam .side,
 .wide .side {
   contain: size;
-  padding: 8px 10px;
-  gap: 8px;
-  border-radius: var(--radius-card, 12px);
+  padding: 7px 9px;
+  gap: 6px;
+  border-radius: 10px;
   background: var(--paper-2);
   border: 1px solid var(--quiz-border);
   box-shadow: inset 0 1px 2px var(--key-drop);
   transition: background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
 }
-/* 채점 뒤 오른쪽 칸 분위기: 정답은 틸 종이, 오답은 흰 종이 + 붉은 윗줄(해설을 읽는 칸) */
+
 .seam .side[data-tone='correct'],
 .wide .side[data-tone='correct'] {
   background: var(--quiz-teal-bg);
   border-color: var(--quiz-teal);
 }
+
 .seam .side[data-tone='wrong'],
 .wide .side[data-tone='wrong'] {
   background: var(--quiz-card);
   border-color: var(--quiz-border);
   box-shadow: inset 0 3px 0 var(--quiz-danger);
 }
-:global([data-r6]) .seam .side { padding: 6px 10px; gap: 6px; }
-:global([data-r6]) .seam .explainBox { gap: 4px; }
-:global([data-r6]) .seam .explainBox button {
-  white-space: nowrap;
-  font-size: var(--fs-caption);
-  padding-inline: 8px;
-}
-:global([data-r6]) .seam .explainText { gap: 3px; }
-:global([data-r6]) .seam .why,
-:global([data-r6]) .seam .explain {
-  font-size: var(--fs-caption);
-  line-height: 1.35;
-}
 
 .seam .result,
 .wide .result { flex: 1; min-height: 0; }
 
-.stake {
+.stakeGroup {
   display: grid;
-  gap: 2px;
+  gap: 5px;
+}
+
+.stake {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   margin: 0;
-  padding: 6px 10px;
-  border-radius: var(--radius-control, 10px);
+  padding: 5px 8px;
+  border-radius: 8px;
   background: var(--quiz-amber-bg);
   border: 1px solid var(--amber-border, var(--quiz-border));
 }
 
 .stakeLabel {
-  font-size: var(--fs-1);
+  font-size: 13px;
   font-weight: 700;
   line-height: 1.2;
   color: var(--quiz-ink-muted);
+  white-space: nowrap;
 }
 
 .stakeValue {
   display: inline-flex;
   align-items: center;
-  gap: var(--s1);
+  gap: 4px;
   margin: 0;
-  font-family: var(--font-num, var(--font-display));
-  font-size: var(--fs-3);
-  font-weight: 800;
-  line-height: 1.2;
+  font-family: var(--font-num, 'GmarketSans', sans-serif);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.1;
   color: var(--quiz-amber);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ── V9.2 연속 정답 불씨 (Hearth) ── */
+.hearthRow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: var(--quiz-card);
+  border: 1px solid var(--quiz-border);
+  color: var(--quiz-ink-muted);
+  white-space: nowrap;
+}
+
+.hearthRow[data-burning] {
+  background: var(--quiz-amber-bg);
+  border-color: var(--quiz-amber);
+  color: var(--quiz-amber);
+}
+
+.hearthDots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.hearthDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: transparent;
+  border: 1.5px solid var(--quiz-border);
+}
+
+.hearthDot[data-lit] {
+  background: #D97706;
+  border-color: #B45309;
+}
+
+.hearthVal {
+  font-family: var(--font-num, 'GmarketSans', sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--quiz-ink);
 }
 
 .panel .skip {
   align-self: stretch;
-  min-height: var(--touch);
+  min-height: 44px;
   --face: var(--quiz-card);
   --button-edge: var(--quiz-border);
   --button-lip: var(--quiz-lip);
   --text: var(--quiz-ink-muted);
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.narrow .skip {
+  position: relative;
+  min-height: 44px;
+  padding: 0 8px;
+}
+
+.narrow .skip::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
 }
 
 @media (hover: hover) {
@@ -563,17 +673,16 @@
 .stakeTag {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  margin-right: var(--s2);
-  padding: 0 var(--s1);
+  gap: 3px;
+  padding: 2px 6px;
   border: 1px solid var(--brass-3);
-  border-radius: var(--radius-xs, 6px);
+  border-radius: 6px;
   background: var(--brass-1);
   color: var(--ink);
-  font-size: var(--fs-1);
-  font-weight: 800;
-  line-height: 16px;
-  vertical-align: 0.1em;
+  font-family: var(--font-num, 'GmarketSans', sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -584,53 +693,41 @@
 .stakeNums > * { grid-area: 1 / 1; text-align: right; visibility: hidden; }
 .stakeNums > [data-shown] { visibility: visible; }
 
-.narrow .skip { align-self: stretch; padding: 0 var(--s2); }
-
 .good {
   display: inline-flex;
   align-items: center;
-  gap: var(--s2);
+  gap: 6px;
   margin: 0;
-  font-family: var(--font-accent, var(--font-display));
-  font-size: var(--fs-4);
-  font-weight: 800;
+  font-family: var(--font-display, 'GyeonggiTitle', sans-serif);
+  font-size: 18px;
+  font-weight: 700;
   color: var(--green);
-}
-.good > svg {
-  flex: none;
-  padding: 3px;
-  border-radius: 50%;
-  background: var(--quiz-teal);
-  color: var(--quiz-card);
-  stroke-width: 2.6;
-  animation: sealPop var(--dur-3) var(--ease-pop) 1 both;
-}
-.good > span { animation: goodIn var(--dur-3) var(--ease-settle) 60ms 1 both; }
-
-@keyframes goodIn {
-  0% { opacity: 0; translate: -6px 0; }
-  100% { opacity: 1; translate: 0; }
+  white-space: nowrap;
 }
 
 .narrow .good {
-  min-height: var(--touch);
-  font-size: var(--fs-3);
-  line-height: 1.1;
+  min-height: 36px;
+  font-size: 15px;
   justify-content: center;
 }
 
+/* ── 오답 해설 상자 ── */
 .explainBox {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  gap: var(--s2);
+  gap: 6px;
   flex: 1;
   min-height: 0;
+}
+
+.explainBox button {
+  white-space: nowrap;
 }
 
 .explainText {
   display: grid;
   align-content: start;
-  gap: var(--s1);
+  gap: 4px;
   min-height: 0;
   overflow: auto;
 }
@@ -638,62 +735,62 @@
 .why {
   display: flex;
   align-items: flex-start;
-  gap: var(--s1);
+  gap: 5px;
   margin: 0;
   padding-bottom: 4px;
   border-bottom: 1px dashed var(--quiz-border);
-  font-size: var(--read-font);
+  font-size: 13px;
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.35;
   color: var(--red);
 }
 
-.why > svg { flex: none; margin-top: 0.2em; }
+.why > svg { flex: none; margin-top: 2px; }
 
 .explain {
   margin: 0;
-  font-size: var(--read-font);
+  font-size: 13px;
   font-weight: 400;
-  line-height: 1.45;
+  line-height: 1.4;
   color: var(--ink);
 }
 
 .battleMoveNote {
   margin: 0;
-  font-size: var(--fs-1);
+  font-size: 13px;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.3;
   color: var(--text-muted);
 }
 
 .wrapupHint {
   display: inline-block;
-  margin-right: var(--s2);
-  font-size: var(--fs-1);
+  margin-right: 6px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--quiz-teal);
-  vertical-align: 0.08em;
+  white-space: nowrap;
 }
 
 .recentCorrectBtn {
   display: inline-flex;
   align-items: center;
-  margin-left: var(--s2);
-  padding: 2px 8px;
-  min-height: 24px;
-  border-radius: var(--radius-xs, 6px);
+  margin-left: 6px;
+  padding: 2px 10px;
+  min-height: 32px;
+  border-radius: 6px;
   border: 1px solid var(--teal-border, var(--quiz-border));
   background: var(--quiz-teal-bg);
   color: var(--quiz-teal);
-  font-size: var(--fs-1);
+  font-size: 13px;
   font-weight: 700;
   line-height: 1.2;
   vertical-align: middle;
   cursor: pointer;
   position: relative;
+  white-space: nowrap;
 }
 
-/* 문제 머리줄 높이 예산 때문에 칩 겉모양은 24px로 두고, 손가락·터치패드로 누르는 영역만 44px로 넓힌다. */
 .recentCorrectBtn::after {
   content: '';
   position: absolute;
@@ -708,7 +805,7 @@
   align-content: start;
   gap: 6px;
   padding: 10px 12px;
-  border-radius: var(--radius-card, 12px);
+  border-radius: 10px;
   border: 2px solid var(--quiz-teal);
   background: var(--quiz-bg);
   color: var(--quiz-ink);
@@ -720,45 +817,41 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--s2);
-  font-size: var(--fs-2);
+  gap: 8px;
+  font-size: 14px;
 }
 
 .recentCorrectClose {
-  min-height: 28px;
-  padding: 0 10px;
-  border-radius: var(--radius-xs, 6px);
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 6px;
   border: 1px solid var(--quiz-border);
   background: var(--quiz-card-sunk);
   color: var(--quiz-ink);
-  font-size: var(--fs-1);
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .recentCorrectBody {
   margin: 0;
-  font-size: var(--read-font);
+  font-size: 13px;
   line-height: 1.4;
 }
 
+/* 좁은 화면(M-P / M-P-compact / M-L / 3): 해설은 단어책 카드 내부를 깔끔히 덮어 위 카드(타워 칸)를 가리지 않고 높이 0px 고정! */
 .narrow .explainBox {
-  position: fixed;
-  left: max(var(--s2), env(safe-area-inset-left));
-  right: max(var(--s2), env(safe-area-inset-right));
-  top: auto;
-  bottom: max(var(--s2), env(safe-area-inset-bottom));
-  max-width: var(--frame-max);
-  margin-inline: auto;
-  max-height: min(240px, 44dvh);
-  z-index: 20;
-  padding: var(--s3);
-  gap: var(--s2);
-  border-radius: var(--radius-card, 12px);
+  position: absolute;
+  inset: 6px;
+  z-index: 10;
+  padding: 10px 12px;
+  gap: 8px;
+  border-radius: 10px;
   background: var(--paper);
-  border: 2px solid var(--quiz-border);
-  box-shadow: 0 -6px 24px rgb(35 30 24 / 24%);
-  animation: rise var(--t-ui) var(--ease-out) 1;
+  border: 2px solid var(--quiz-danger);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
+  animation: fadeIn var(--t-ui) var(--ease-out) 1;
 }
 
 .narrow .explainBox:focus {
@@ -770,33 +863,7 @@
   min-height: 0;
 }
 
-:global([data-short-landscape]) .narrow .explainBox {
-  position: absolute;
-  inset: 0;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 6px 10px;
-  gap: 4px;
-  border-radius: inherit;
-  box-shadow: none;
-}
-
-@keyframes rise {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .narrow .explainBox { animation-name: fadeIn; }
-}
-:global(:root[data-motion='minimal']) .narrow .explainBox { animation-name: fadeIn; }

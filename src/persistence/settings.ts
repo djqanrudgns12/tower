@@ -49,6 +49,8 @@ export interface Settings {
   lastSchoolName: string;
   /** NEIS 표준학교코드 (선택). */
   lastSchoolCode: string;
+  /** 전투 시작 시 자동 전체화면 진입 여부(기본 true). */
+  autoFullscreen?: boolean;
 }
 
 const KEY = 'vocabulary-td.settings';
@@ -94,6 +96,7 @@ const defaults = (): Settings => ({
   showKeyHints: true,
   lastSchoolName: '',
   lastSchoolCode: '',
+  autoFullscreen: true,
 });
 
 /** v1 저장본과 부분 패치를 정규화하고 motionMode ↔ reducedMotion을 일치시킨다. */
@@ -132,6 +135,7 @@ export function normalizeSettings(base: Settings, raw: Partial<Settings>): Setti
     showKeyHints: typeof raw.showKeyHints === 'boolean' ? raw.showKeyHints : base.showKeyHints,
     lastSchoolName: typeof raw.lastSchoolName === 'string' ? raw.lastSchoolName : (base.lastSchoolName ?? ''),
     lastSchoolCode: typeof raw.lastSchoolCode === 'string' ? raw.lastSchoolCode : (base.lastSchoolCode ?? ''),
+    autoFullscreen: typeof raw.autoFullscreen === 'boolean' ? raw.autoFullscreen : (base.autoFullscreen ?? true),
   };
 }
 

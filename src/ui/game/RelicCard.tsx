@@ -1,5 +1,6 @@
 import { RELICS } from '../../contracts/balanceV2';
 import { LineIcon, isLineIcon } from '../icons/LineIcon';
+import { BattleIcon } from './BattleIcon';
 import { Badge, Button, nextSegment } from '../kit';
 import { battleTheme, relicEffectText } from './r6Display';
 import dialogCss from './BattleDialogs.module.css';
@@ -121,7 +122,7 @@ function R6RelicCard({ balance, choices, wave, onPick }: {
     <Modal
       titleId="r6-relic-title"
       title="보물 선택"
-      icon={<LineIcon name="hud/chest" size={18} />}
+      icon={<BattleIcon name="chest" size={18} />}
       badge={wave !== undefined ? <Badge tone="amber">{wave}웨이브 보상</Badge> : undefined}
       dismissable={false}
       onClose={() => {}}
@@ -151,7 +152,7 @@ function R6RelicCard({ balance, choices, wave, onPick }: {
                 <span className={dialogCss.relicIconWell} aria-hidden="true">
                   <LineIcon name={isLineIcon(icon) ? icon : 'hud/chest'} size={24} />
                 </span>
-                <strong>{label}{index === current && <LineIcon name="hud/check" size={14} />}</strong>
+                <strong>{label}{index === current && <BattleIcon name="check" size={14} />}</strong>
                 <span className={dialogCss.relicEffect}>{relicEffectText(effect)}</span>
                 <span className={dialogCss.relicDesc}>{description}</span>
                 {effect.towers && <small>{effect.towers.map(type => theme.towers[type].name).join(' · ')}</small>}
@@ -161,7 +162,7 @@ function R6RelicCard({ balance, choices, wave, onPick }: {
         </div>
         <div className={dialogCss.actions}>
           <Button variant="primary" size="lg" disabled={!selected} onClick={() => { if (selected) onPick(selected); }}>
-            <LineIcon name="hud/check" size={18} />{selected ? `${theme.relics[selected].name} 선택` : '선택'}
+            <BattleIcon name="check" size={18} />{selected ? `${theme.relics[selected].name} 선택` : '선택'}
           </Button>
         </div>
       </div>

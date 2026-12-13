@@ -9,7 +9,6 @@ import { buildCost, sellRefund } from '../../domain/towers';
 import type { FieldView } from '../../game/bridge';
 import { fmtNumber } from '../copy';
 import { EvolveIcon, UndoArrowIcon } from '../icons/GameIcons';
-import { LineIcon } from '../icons/LineIcon';
 import { Button } from '../kit';
 import { evolutionChoices, upgradeCost } from './evolution';
 import { cellRect, type CellRect } from './fieldGeometry';
@@ -206,7 +205,7 @@ export function TowerTools(p: Pick<Props, 'balance' | 'gold' | 'onUpgrade' | 'on
         </Button>
       ) : (
         <Button variant="primary" className={css.tool} aria-disabled={p.gold < next || undefined} aria-label={`강화 ${next} 골드`} onClick={p.onUpgrade}>
-          <LineIcon name="hud/upgrade" size={18} />
+          <BattleIcon name="upgrade" size={18} />
           <span>강화</span>{' '}
           <Cost value={next} />
         </Button>
@@ -226,7 +225,7 @@ export function TowerTools(p: Pick<Props, 'balance' | 'gold' | 'onUpgrade' | 'on
           onClick={() => (confirmSell ? p.onSell() : setConfirmSell(true))}
           onBlur={() => setConfirmSell(false)}
         >
-          <LineIcon name="hud/sell" size={18} />
+          <BattleIcon name="sell" size={18} />
           <span>{confirmSell ? '확인' : '판매'}</span>{' '}
           <Cost value={refund} plus />
         </Button>

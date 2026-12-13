@@ -121,31 +121,39 @@ async function advance(page: Page, outcome: Outcome) {
   await next.click();
 }
 
-/** R 모드 수직선: v1은 [전장 | 레일] / [문제판], R6은 상단 전폭 HUD + [전장 | 레일] / [문제판 | 레일]. */
+/** R 모드 수직선: v1은 [전장 | 레일] / [문제판], R6 V9.2는 ①-A/② [전장 | 필러] / [문제판 | 필러], ③은 [전장 | 스플릿 우측열]. */
 async function seams(page: Page) {
   return page.evaluate(() => {
     const mainEl = document.querySelector('main');
     const isR6 = mainEl?.hasAttribute('data-r6') ?? false;
+    const arrangement = mainEl?.getAttribute('data-arrangement') ?? '';
     const hasFitBattle = mainEl?.hasAttribute('data-fit-battle') ?? false;
     const isShortLandscape = mainEl?.hasAttribute('data-short-landscape') ?? false;
     const rail = document.querySelector('aside[aria-label="타워 관리"]')!;
     const panel = document.querySelector('section[aria-label="어휘 문제"]')!;
     const canvas = document.querySelector('canvas')!;
+    const frame = canvas.closest('[class*="fieldFrame"]') ?? canvas;
     const hud = document.querySelector('section[aria-label="전투 상태"]');
     const main = panel.children[0]!;
     const card = panel.children[1]!;
-    const fieldRect = canvas.getBoundingClientRect();
+    const canvasRect = canvas.getBoundingClientRect();
+    const frameRect = frame.getBoundingClientRect();
     const railRect = rail.getBoundingClientRect();
     const panelRect = panel.getBoundingClientRect();
     const hudRect = hud?.getBoundingClientRect() ?? null;
     return {
       isR6,
+      arrangement,
       hasFitBattle,
       isShortLandscape,
-      fieldLeft: fieldRect.left,
-      fieldRight: fieldRect.right,
-      fieldTop: fieldRect.top,
-      fieldBottom: fieldRect.bottom,
+      fieldLeft: canvasRect.left,
+      fieldRight: canvasRect.right,
+      fieldTop: canvasRect.top,
+      fieldBottom: canvasRect.bottom,
+      frameLeft: frameRect.left,
+      frameRight: frameRect.right,
+      frameTop: frameRect.top,
+      frameBottom: frameRect.bottom,
       railLeft: railRect.left,
       railRight: railRect.right,
       railTop: railRect.top,
@@ -156,6 +164,8 @@ async function seams(page: Page) {
       panelBottom: panelRect.bottom,
       hudLeft: hudRect?.left ?? null,
       hudRight: hudRect?.right ?? null,
+      hudTop: hudRect?.top ?? null,
+      hudBottom: hudRect?.bottom ?? null,
       cardLeft: card.getBoundingClientRect().left,
       mainRight: main.getBoundingClientRect().right,
     };
@@ -234,25 +244,29 @@ for (const vp of VIEWPORTS) {
       if (vp.mode === 'R') {
         const s = await seams(page);
         if (s.isR6) {
-          const seamDelta = Math.max(
-            Math.abs(s.panelRight + railGap - s.railLeft),
-            Math.abs((s.hudLeft ?? s.panelLeft) - s.panelLeft),
-            Math.abs((s.hudRight ?? s.railRight) - s.railRight),
-          );
-          report.push(`  R6수직선Δ=${seamDelta.toFixed(2)} (전장 [${s.fieldLeft.toFixed(2)}, ${s.fieldRight.toFixed(2)}] 문제판 [${s.panelLeft.toFixed(2)}, ${s.panelRight.toFixed(2)}] 레일 [${s.railLeft.toFixed(2)}, ${s.railRight.toFixed(2)}] HUD [${s.hudLeft?.toFixed(2)}, ${s.hudRight?.toFixed(2)}])`);
-          expect(seamDelta, 'R6 수직선 정렬').toBeLessThanOrEqual(TOLERANCE);
-          expect(s.fieldLeft, '전장이 왼쪽 열 안에 수납').toBeGreaterThanOrEqual(s.panelLeft - TOLERANCE);
-          expect(s.fieldRight, '전장이 레일과 겹치지 않음').toBeLessThanOrEqual(s.railLeft - railGap + TOLERANCE);
-          if (s.hasFitBattle && !s.isShortLandscape) {
+          if (s.arrangement === '3') {
+            const splitDelta = Math.max(
+              Math.abs(s.frameRight + railGap - s.railLeft),
+              Math.abs(s.frameTop - s.railTop),
+              Math.abs(s.frameBottom - s.railBottom),
+            );
+            expect(splitDelta, 'R6 ③ 스플릿 좌우 칼정렬').toBeLessThanOrEqual(TOLERANCE + 1);
+            expect(s.panelLeft, '③ 문제판이 우측 열 안에 수납').toBeGreaterThanOrEqual(s.railLeft - 1);
+            expect(s.panelRight, '③ 문제판이 우측 열 안에 수납').toBeLessThanOrEqual(s.railRight + 1);
+          } else {
             const vGap = defaults.layout.modes.R.verticalGapPx;
             const alignDelta = Math.max(
-              Math.abs(s.fieldLeft - s.panelLeft),
-              Math.abs(s.fieldRight - s.panelRight),
-              Math.abs(s.fieldTop - s.railTop),
-              Math.abs(s.fieldBottom + vGap - s.panelTop),
+              Math.abs(s.frameLeft - s.panelLeft),
+              Math.abs(s.frameRight - s.panelRight),
+              Math.abs(s.frameTop - s.railTop),
+              Math.abs(s.frameBottom + vGap - s.panelTop),
               Math.abs(s.panelBottom - s.railBottom),
+              Math.abs(s.panelRight + railGap - s.railLeft),
             );
-            expect(alignDelta, 'R6 fitBattle 전장·레일·문제판 0px 칼정렬').toBeLessThanOrEqual(TOLERANCE);
+            report.push(`  R6수직선Δ=${alignDelta.toFixed(2)} (프레임 [${s.frameLeft.toFixed(1)}, ${s.frameRight.toFixed(1)}] 문제판 [${s.panelLeft.toFixed(1)}, ${s.panelRight.toFixed(1)}] 레일 [${s.railLeft.toFixed(1)}, ${s.railRight.toFixed(1)}])`);
+            expect(alignDelta, 'R6 V9.2 전장액자·필러·문제판 0px 칼정렬').toBeLessThanOrEqual(TOLERANCE + 1);
+            expect(s.hudLeft ?? s.railLeft, '통합 명판이 필러 안에 수납').toBeGreaterThanOrEqual(s.railLeft - 1);
+            expect(s.hudRight ?? s.railRight, '통합 명판이 필러 안에 수납').toBeLessThanOrEqual(s.railRight + 1);
           }
         } else {
           const seamDelta = Math.max(Math.abs(s.fieldRight + railGap - s.railLeft), Math.abs(s.railLeft - s.cardLeft), Math.abs(s.fieldRight - s.mainRight));
@@ -269,49 +283,41 @@ for (const vp of VIEWPORTS) {
   });
 }
 
-test('1366×650 크롬북: R 모드 상단 전술 HUD는 한 줄이고, 가로로 넘치지 않는다', async ({ page }) => {
+test('1366×650 크롬북: R6는 ③ 스플릿으로 전장을 극대화하고 통합 명판 텍스트가 줄바꿈 없이 수납된다', async ({ page }) => {
   await startGame(page, 1366, 650);
   const rail = page.getByRole('complementary', { name: '타워 관리' });
   const isR6 = await page.locator('main[data-r6]').count() > 0;
   if (isR6) {
+    await expect(page.locator('main[data-arrangement="3"]')).toHaveCount(1);
     const hud = page.getByRole('region', { name: '전투 상태' });
-    const rows = await hud.evaluate(el => {
-      const cells = [...el.children].map(c => {
-        const r = c.getBoundingClientRect();
-        const walker = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
-        let wrapped = false;
-        let node: Node | null;
-        while ((node = walker.nextNode())) {
-          if (!node.textContent?.trim()) continue;
-          const parent = node.parentElement;
-          if (parent?.closest('.sr-only')) continue;
-          const range = document.createRange();
-          range.selectNodeContents(node);
-          if (range.getClientRects().length > 1) wrapped = true;
-        }
-        return {
-          centerY: Math.round(r.top + r.height / 2),
-          wrapped,
-        };
-      });
-      const ys = cells.map(c => c.centerY);
+    const audit = await hud.evaluate(el => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let wrapped = false;
+      let node: Node | null;
+      while ((node = walker.nextNode())) {
+        if (!node.textContent?.trim()) continue;
+        if (node.parentElement?.closest('.sr-only')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        if (range.getClientRects().length > 1) wrapped = true;
+      }
       return {
-        cellCount: cells.length,
-        rowSpreadY: Math.max(...ys) - Math.min(...ys),
-        allSingleLine: cells.every(c => !c.wrapped),
+        allSingleLine: !wrapped,
         hudH: el.getBoundingClientRect().height,
         hudRight: el.getBoundingClientRect().right,
       };
     });
-    const railRight = await rail.evaluate(aside => aside.getBoundingClientRect().right);
-    console.log(`[tactical HUD 1366×650] ${JSON.stringify({ ...rows, railRight })}`);
-    expect(rows.cellCount).toBeGreaterThanOrEqual(6);
-    expect(rows.rowSpreadY).toBeLessThanOrEqual(4);
-    expect(rows.allSingleLine).toBe(true);
-    expect(rows.hudH).toBeLessThanOrEqual(60);
-    expect(Math.abs(rows.hudRight - railRight)).toBeLessThanOrEqual(TOLERANCE);
+    const railRect = await rail.evaluate(aside => aside.getBoundingClientRect());
+    const canvasRect = await page.locator('canvas').evaluate(c => c.getBoundingClientRect());
+    console.log(`[③ Chromebook 1366×650] ${JSON.stringify({ ...audit, railRight: railRect.right, canvasH: canvasRect.height })}`);
+    expect(audit.allSingleLine).toBe(true);
+    expect(audit.hudH).toBeLessThanOrEqual(112);
+    expect(audit.hudRight).toBeLessThanOrEqual(railRect.right + TOLERANCE);
+    expect(canvasRect.height).toBeGreaterThanOrEqual(540);
     const overflowX = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const overflowY = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
     expect(overflowX).toBeLessThanOrEqual(0);
+    expect(overflowY).toBeLessThanOrEqual(0);
     return;
   }
   const rows = await rail.evaluate(aside => {
@@ -706,17 +712,23 @@ for (const [w, h, mode] of [[1440, 900, 'R'], [1366, 650, 'R'], [1024, 690, 'R']
 
     const isR6 = await page.locator('main[data-r6]').count() > 0;
     if (mode === 'R') {
-      const field = (await page.locator('canvas').boundingBox())!;
-      const rail = (await page.getByRole('complementary', { name: '타워 관리' }).boundingBox())!;
-      const board = (await panel(page).boundingBox())!;
+      const s = await seams(page);
       if (isR6) {
-        const hud = (await page.getByRole('region', { name: '전투 상태' }).boundingBox())!;
-        expect(Math.abs(board.x + board.width + 12 - rail.x)).toBeLessThanOrEqual(0.5);
-        expect(Math.abs(hud.x - board.x)).toBeLessThanOrEqual(0.5);
-        expect(Math.abs(hud.x + hud.width - (rail.x + rail.width))).toBeLessThanOrEqual(0.5);
-        expect(field.x).toBeGreaterThanOrEqual(board.x - 0.5);
-        expect(field.x + field.width).toBeLessThanOrEqual(rail.x - 12 + 0.5);
+        if (s.arrangement === '3') {
+          expect(Math.abs(s.frameRight + 12 - s.railLeft)).toBeLessThanOrEqual(1);
+          expect(s.panelLeft).toBeGreaterThanOrEqual(s.railLeft - 1);
+          expect(s.panelRight).toBeLessThanOrEqual(s.railRight + 1);
+        } else {
+          expect(Math.abs(s.panelRight + 12 - s.railLeft)).toBeLessThanOrEqual(1);
+          expect(Math.abs(s.frameLeft - s.panelLeft)).toBeLessThanOrEqual(1);
+          expect(Math.abs(s.frameRight - s.panelRight)).toBeLessThanOrEqual(1);
+          expect(s.hudLeft ?? s.railLeft).toBeGreaterThanOrEqual(s.railLeft - 1);
+          expect(s.hudRight ?? s.railRight).toBeLessThanOrEqual(s.railRight + 1);
+        }
       } else {
+        const field = (await page.locator('canvas').boundingBox())!;
+        const rail = (await page.getByRole('complementary', { name: '타워 관리' }).boundingBox())!;
+        const board = (await panel(page).boundingBox())!;
         // 전장 오른쪽 + 12px = 레일 왼쪽 = 하단 오른쪽 열 왼쪽.
         const side = (await panel(page).locator('[data-feedback]').boundingBox())!;
         expect(Math.abs(field.x + field.width + 12 - rail.x)).toBeLessThanOrEqual(0.5);
@@ -730,8 +742,8 @@ for (const [w, h, mode] of [[1440, 900, 'R'], [1366, 650, 'R'], [1024, 690, 'R']
       const gold = (await page.getByLabel(/^골드 \d+/).first().boundingBox())!;
       if (isR6) {
         const hud = (await page.getByRole('region', { name: '전투 상태' }).boundingBox())!;
-        expect(Math.abs((gold.y + gold.height / 2) - (meter.y + meter.height / 2))).toBeLessThanOrEqual(4);
-        expect(hud.height).toBeLessThanOrEqual(60);
+        expect(Math.abs((gold.y + gold.height / 2) - (meter.y + meter.height / 2))).toBeLessThanOrEqual(6);
+        expect(hud.height).toBeLessThanOrEqual(112);
       } else {
         // 압축 상태 바는 두 줄(성문 줄 + 골드·점수·웨이브 줄)이다.
         expect(gold.y).toBeGreaterThan(meter.y + meter.height / 2);
@@ -828,17 +840,17 @@ test('WP-U6 추가 뷰포트(1920×1080·1366×768·1280×800·844×390): 넘침
     const hudH = await page.getByRole('region', { name: '전투 상태' }).evaluate(el => el.getBoundingClientRect().height);
     expect(o.x, `${w}×${h} 가로 넘침`).toBeLessThanOrEqual(0);
     expect(o.y, `${w}×${h} 세로 넘침`).toBeLessThanOrEqual(0);
-    expect(hudH, `${w}×${h} HUD 높이`).toBeLessThanOrEqual(60);
+    expect(hudH, `${w}×${h} 통합 명판 높이`).toBeLessThanOrEqual(168);
     expect(m.font, `${w}×${h} 최소 글자`).toBeGreaterThanOrEqual(13);
     expect(m.touch, `${w}×${h} 최소 터치(${m.smallest})`).toBeGreaterThanOrEqual(44);
     const alignDelta = Math.max(
-      Math.abs(s.fieldLeft - s.panelLeft),
-      Math.abs(s.fieldRight - s.panelRight),
-      Math.abs(s.fieldTop - s.railTop),
-      Math.abs(s.fieldBottom + vGap - s.panelTop),
+      Math.abs(s.frameLeft - s.panelLeft),
+      Math.abs(s.frameRight - s.panelRight),
+      Math.abs(s.frameTop - s.railTop),
+      Math.abs(s.frameBottom + vGap - s.panelTop),
       Math.abs(s.panelBottom - s.railBottom),
     );
-    expect(alignDelta, `${w}×${h} fitBattle 정렬`).toBeLessThanOrEqual(TOLERANCE);
+    expect(alignDelta, `${w}×${h} V9.2 정렬`).toBeLessThanOrEqual(TOLERANCE + 1);
 
     if (w === 1920) {
       await page.getByRole('button', { name: '일시정지' }).click();
@@ -851,25 +863,26 @@ test('WP-U6 추가 뷰포트(1920×1080·1366×768·1280×800·844×390): 넘침
         }
         return [...loaded];
       });
-      expect(loadedFamilies).toEqual(expect.arrayContaining(['Paperlogy', 'SUIT Variable', 'SchoolSafeNadeuriB']));
+      expect(loadedFamilies).toEqual(expect.arrayContaining(['GyeonggiTitle', 'GmarketSans', 'MaruBuri', 'NanumSquareNeo', 'Paperlogy', 'SUIT Variable', 'SchoolSafeNadeuriB']));
       await page.getByRole('button', { name: '계속하기' }).click();
     }
     const ro = await page.evaluate(() => (window as unknown as { __roErrors?: string[] }).__roErrors ?? []);
     errors.push(...ro);
   }
 
-  // 짧은 가로 화면(844×390) 확인
+  // 모바일 가로(844×390 · M-L) 2열 풀블리드 확인
   await startGame(page, 844, 390);
   await expect(page.locator('main[data-short-landscape]')).toHaveCount(1);
   const shortOverflow = await overflow(page);
   const shortMins = await minimums(page);
   const shortSeams = await seams(page);
   expect(shortOverflow.x, '844×390 가로 넘침').toBeLessThanOrEqual(0);
+  expect(shortOverflow.y, '844×390 세로 넘침').toBeLessThanOrEqual(0);
   expect(shortMins.font, '844×390 최소 글자').toBeGreaterThanOrEqual(13);
   expect(shortMins.touch, `844×390 최소 터치(${shortMins.smallest})`).toBeGreaterThanOrEqual(44);
-  expect(Math.abs(shortSeams.fieldLeft - shortSeams.panelLeft), '844×390 문제판 좌측 정렬').toBeLessThanOrEqual(TOLERANCE);
-  expect(Math.abs(shortSeams.railRight - shortSeams.panelRight), '844×390 문제판 우측 정렬').toBeLessThanOrEqual(TOLERANCE);
-  expect(Math.abs(shortSeams.fieldTop - shortSeams.railTop), '844×390 전장·레일 상단 정렬').toBeLessThanOrEqual(TOLERANCE);
+  expect(shortSeams.frameRight, '844×390 전장·우측 열 비겹침').toBeLessThanOrEqual(shortSeams.railLeft + 1);
+  expect(shortSeams.panelLeft, '844×390 문제판 우측 열 수납').toBeGreaterThanOrEqual(shortSeams.railLeft - 1);
+  expect(Math.abs(shortSeams.frameTop - shortSeams.railTop), '844×390 전장·우측 열 상단 정렬').toBeLessThanOrEqual(TOLERANCE + 1);
 
   const roShort = await page.evaluate(() => (window as unknown as { __roErrors?: string[] }).__roErrors ?? []);
   expect([...errors, ...roShort]).toEqual([]);

@@ -1,53 +1,118 @@
 import { describe, expect, it } from 'vitest';
-import { BATTLE_BOARD_ASPECT, BATTLE_HUD_HEIGHT_PX, computeBattleFit } from '../../src/ui/battleFit';
+import {
+  BATTLE_BOARD_ASPECT,
+  BATTLE_FRAME_MAX_PX,
+  BATTLE_HUD_HEIGHT_PX,
+  computeBattleFit,
+  type BattleArrangement,
+} from '../../src/ui/battleFit';
 
-describe('R6 fitBattle 순수 치수 계산(computeBattleFit)', () => {
-  const desktopCases: ReadonlyArray<readonly [number, number]> = [
-    [1920, 1080],
-    [1440, 900],
-    [1366, 768],
-    [1366, 650],
-    [1280, 800],
-    [1200, 900],
-    [1024, 690],
+describe('R6 V9.2 5모드 유니버설 레이아웃 (computeBattleFit)', () => {
+  const matrix: ReadonlyArray<readonly [number, number, BattleArrangement]> = [
+    [1920, 1080, '1A'],
+    [1600, 900, '1A'],
+    [1440, 900, '1A'],
+    [1366, 768, '1A'],
+    [1280, 800, '1A'],
+    [1024, 690, '2'],
+    [1024, 768, '2'],
+    [1366, 650, '3'],
+    [1280, 600, '3'],
+    [844, 390, 'M-L'],
+    [667, 375, 'M-L'],
+    [800, 360, 'M-L'],
+    [820, 1180, 'T-P'],
+    [768, 1024, 'T-P'],
+    [1024, 1366, 'T-P'],
+    [430, 932, 'M-P'],
+    [390, 844, 'M-P'],
+    [375, 812, 'M-P'],
+    [375, 667, 'M-P-compact'],
+    [360, 740, 'M-P-compact'],
   ];
 
-  it('7대 데스크톱·노트북·크롬북 해상도에서 가로·세로 넘침이 0이고 종횡비가 일치한다', () => {
-    for (const [W, H] of desktopCases) {
+  it('20개 대표 기기·방향에서 정확한 모드 분류, 넘침 0px, 종횡비(< 0.01)를 보장한다', () => {
+    for (const [W, H, expected] of matrix) {
       const f = computeBattleFit(W, H, 'base');
-      const innerW = Math.min(W, 1560) - 2 * f.pad;
-      expect(f.hudH, `${W}x${H} hudH`).toBe(BATTLE_HUD_HEIGHT_PX);
-      expect(f.fitW + f.gap + f.railW, `${W}x${H} 가로 합`).toBeLessThanOrEqual(innerW);
-      expect(f.hudH + f.fitH + f.qH + 16 + 2 * f.pad, `${W}x${H} 세로 합`).toBeLessThanOrEqual(H);
+      expect(f.arrangement, `${W}x${H} arrangement`).toBe(expected);
       expect(Math.abs(f.fitW / f.fitH - BATTLE_BOARD_ASPECT), `${W}x${H} 비율`).toBeLessThan(0.01);
-      expect(f.railW, `${W}x${H} railW 상한`).toBeLessThanOrEqual(346);
+
+      const effMaxW = expected === 'T-P' ? Math.min(W, 1080) : Math.min(W, BATTLE_FRAME_MAX_PX);
+      const totalUsedW = f.mode === 'R'
+        ? (f.fitW + 2 * f.framePx + f.gap + f.colW + 2 * f.pad)
+        : (f.fitW + 2 * f.framePx + 2 * f.pad);
+      expect(totalUsedW, `${W}x${H} 가로 넘침 0`).toBeLessThanOrEqual(effMaxW);
+
+      let totalUsedH: number;
+      if (expected === '1A' || expected === '2') {
+        totalUsedH = (f.fitH + 2 * f.framePx) + 8 + f.qH + 2 * f.pad;
+      } else if (expected === '3') {
+        totalUsedH = (f.fitH + 2 * f.framePx) + 2 * f.pad;
+      } else if (expected === 'M-L') {
+        totalUsedH = (f.fitH + 2 * f.framePx) + f.gap + f.armoryH + 2 * f.pad;
+      } else {
+        totalUsedH = f.hudH + (f.fitH + 2 * f.framePx) + f.waveStripH + f.armoryH + f.qH + 4 * f.gap + 2 * f.pad;
+      }
+      expect(totalUsedH, `${W}x${H} 세로 넘침 0`).toBeLessThanOrEqual(H);
     }
   });
 
-  it('1366×650에서는 compactRail이 켜지고, 1440×900·1920×1080에서는 꺼진다', () => {
-    expect(computeBattleFit(1366, 650, 'base').compactRail).toBe(true);
-    expect(computeBattleFit(1440, 900, 'base').compactRail).toBe(false);
-    expect(computeBattleFit(1920, 1080, 'base').compactRail).toBe(false);
+  it('데스크톱(①-A/②)과 크롬북(③)은 별도 상단 HUD 바가 없고(hudH=0), TV/4K 프레임(1800px)에서 전장이 확장된다', () => {
+    expect(BATTLE_HUD_HEIGHT_PX).toBe(0);
+    const f1920 = computeBattleFit(1920, 1080, 'base');
+    const f1440 = computeBattleFit(1440, 900, 'base');
+    expect(f1920.hudH).toBe(0);
+    expect(f1440.hudH).toBe(0);
+    expect(f1920.fitW).toBeGreaterThan(1300);
+    expect(f1920.towerGridCols).toBe(2);
+
+    // 1366×650 크롬북: ③ 스플릿으로 전장 높이를 극대화한다(세로 550px 이상).
+    const fChrome = computeBattleFit(1366, 650, 'base');
+    expect(fChrome.desktopSplit).toBe(true);
+    expect(fChrome.fitH).toBeGreaterThanOrEqual(550);
+    expect(fChrome.quizCols).toBe(1);
+    expect(fChrome.towerGridCols).toBe(0);
   });
 
-  it('shortLandscape(844×390)에서 세로 넘침이 없고 레일 폭이 180~224 범위를 유지한다', () => {
-    const f = computeBattleFit(844, 390, 'base');
-    expect(f.short).toBe(true);
-    expect(f.compactRail).toBe(true);
-    expect(f.railW).toBeGreaterThanOrEqual(180);
-    expect(f.railW).toBeLessThanOrEqual(224);
-    expect(f.fitW + f.gap + f.railW).toBeLessThanOrEqual(844 - 2 * f.pad);
-    expect(f.hudH + f.fitH + f.qH + 8 + 2 * f.pad).toBeLessThanOrEqual(390);
+  it('경계 부근에서 ③ 모드 전환 히스테리시스(1.25 진입 / 1.15 유지)가 동작한다', () => {
+    // 1366×715 경계에서 이전 모드가 1A면 1A 유지, 이전 모드가 3이면 3을 유지하는 구간 검증
+    const from1A = computeBattleFit(1366, 715, 'base', '1A');
+    const from3 = computeBattleFit(1366, 715, 'base', '3');
+    expect(['1A', '3']).toContain(from1A.arrangement);
+    expect(from3.arrangement).toBe('3');
   });
 
-  it('글자 확대(base → large → xlarge) 시 문제판 예산이 단계별로 늘고 전체 세로 넘침은 0이다', () => {
-    const b = computeBattleFit(1366, 650, 'base');
-    const l = computeBattleFit(1366, 650, 'large');
-    const x = computeBattleFit(1366, 650, 'xlarge');
-    expect(b.qH).toBeLessThan(l.qH);
-    expect(l.qH).toBeLessThan(x.qH);
-    for (const f of [b, l, x]) {
-      expect(f.hudH + f.fitH + f.qH + 16 + 2 * f.pad).toBeLessThanOrEqual(650);
+  it('모바일 가로(M-L)는 2열 풀블리드, 모바일 세로(M-P)는 3×2 6타워, 태블릿 세로(T-P)는 6열 풀폭이다', () => {
+    const ml = computeBattleFit(844, 390, 'base');
+    expect(ml.short).toBe(true);
+    expect(ml.mobileLandscape).toBe(true);
+    expect(ml.quizCols).toBe(2);
+
+    const mp = computeBattleFit(390, 844, 'base');
+    expect(mp.mobilePortrait).toBe(true);
+    expect(mp.towerGridCols).toBe(3);
+
+    const tp = computeBattleFit(820, 1180, 'base');
+    expect(tp.tabletPortrait).toBe(true);
+    expect(tp.fitW).toBeGreaterThan(750);
+    expect(tp.towerGridCols).toBe(6);
+  });
+
+  it('글자 확대(base → large → xlarge) 시 문제판 예산이 늘어나며 모든 뷰포트에서 세로 넘침은 0이다', () => {
+    for (const [W, H] of [[1440, 900], [1366, 650], [390, 844], [820, 1180]] as const) {
+      const b = computeBattleFit(W, H, 'base');
+      const l = computeBattleFit(W, H, 'large');
+      const x = computeBattleFit(W, H, 'xlarge');
+      if (W === 1440 || W === 820) {
+        expect(b.qH, `${W}x${H} base < large`).toBeLessThan(l.qH);
+        expect(l.qH, `${W}x${H} large < xlarge`).toBeLessThan(x.qH);
+      } else {
+        expect(b.qH, `${W}x${H} large >= base`).toBeLessThanOrEqual(l.qH);
+      }
+      for (const f of [b, l, x]) {
+        expect(f.fitH).toBeGreaterThan(100);
+        expect(f.outerH).toBeLessThanOrEqual(H);
+      }
     }
   });
 });

@@ -1,59 +1,57 @@
-import { isR6Tower } from '../../domain/r6Towers';
-import type { R6TowerId } from '../../contracts/balanceV2';
-import { BattleIcon } from './BattleIcon';
-import { BattlePortraits, BattleTowerPortrait, useBattlePortraits } from './BattleTowerPortrait';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import type { TowerId } from '../../contracts/balance';
-import type { OptionId } from '../../contracts/questions';
 import type { RunController } from '../../application/RunController';
 import { remainingEnemies, type Notice } from '../../application/view';
-import { relicBalance } from '../../domain/relics';
-import { buildCost } from '../../domain/towers';
-import { FieldBridgeHandle, type FieldDrag, type FieldSelection, type FieldTap, type FieldView } from '../../game/bridge';
-import { biomeForGrade, mapThemeLabel, resolveRunGrade, speciesPortraitUrl } from '../../game/r6/mapPhase';
-import { r6Overview } from '../../game/r6/mapProjection';
-import { PhaserBattlefield } from '../../game/PhaserBattlefield';
 import type { FontScale, VolumeStepBgm, VolumeStepSfx } from '../../application/session';
 import { DEFAULTS } from '../../content';
+import type { TowerId } from '../../contracts/balance';
+import type { R6TowerId } from '../../contracts/balanceV2';
+import type { OptionId } from '../../contracts/questions';
+import { relicBalance } from '../../domain/relics';
+import { isR6Tower } from '../../domain/r6Towers';
+import { buildCost } from '../../domain/towers';
+import { FieldBridgeHandle, type FieldDrag, type FieldSelection, type FieldTap, type FieldView } from '../../game/bridge';
+import { PhaserBattlefield } from '../../game/PhaserBattlefield';
+import { biomeForGrade, mapThemeLabel, resolveRunGrade, speciesPortraitUrl } from '../../game/r6/mapPhase';
+import { r6Overview } from '../../game/r6/mapProjection';
 import { biomeFromMapId } from '../audio/scales';
 import { SoundDirector } from '../audio/sound';
-import { commandErrorText, DIFFICULTY_COPY } from '../copy';
-import { LineIcon } from '../icons/LineIcon';
-
-import { Button, Card, ProgressSteps } from '../kit';
 import { useLobbySprites } from '../screens/home/canvasAssets';
-import { useBattleFit } from '../battleFit';
+import { BATTLE_FRAME_MAX_PX, useBattleFit } from '../battleFit';
+import { commandErrorText, DIFFICULTY_COPY } from '../copy';
+import { useFullscreen } from '../fullscreen';
+import { Button, Card } from '../kit';
 import { useLayout } from '../useLayout';
-import { Armory } from './Armory';
+import { Armory, type ArmoryR6Layout } from './Armory';
+import { BattleIcon } from './BattleIcon';
+import { BattlePortraits, BattleTowerPortrait, useBattlePortraits } from './BattleTowerPortrait';
 import { CoinFlight, coinsFor, type Flight } from './CoinFlight';
-import { R6WaveForecast, Remaining, WaveForecast } from './ContextCard';
+import { R6WaveForecast, Remaining, WaveForecast, type ForecastVariant } from './ContextCard';
 import { EvolveCard } from './EvolveCard';
 import { evolutionChoices, previewForm, previewMarker, towerForm, undoBuildCommand, upgradeCommand, upgradeCost, type FormId } from './evolution';
-import { FieldOverlay, TowerTools, type FieldFlash } from './FieldOverlay';
 import { FULL_VIEW, toScreenPoint, WORLD_CELL } from './fieldGeometry';
+import { FieldOverlay, TowerTools, type FieldFlash } from './FieldOverlay';
 import { COACH_TEXT, currentCoach, FIELD_KEY_HINT, markCoachDone, readCoachDone } from './firstRunCoach';
 import { NEXT_FOES } from './gameCopy';
 import css from './GameScreen.module.css';
-import { Hud } from './Hud';
+import { Hud, type HudLayoutVariant } from './Hud';
 import { PauseOverlay } from './PauseOverlay';
+import { practiceCoach } from './practiceCoach';
 import { QuestionPanel, type PhaseTag } from './QuestionPanel';
+import { nextTowerUnlock } from './r6Display';
+import { r6Forecast } from './r6Forecast';
+import { recruitCardInfo, recruitCommand, recruitOffer, relicCommand, showRecruit, showRelic } from './recruit';
 import { RecruitCard } from './RecruitCard';
 import { RelicCard } from './RelicCard';
 import { RelicStrip } from './RelicStrip';
-import { recruitCardInfo, recruitCommand, recruitOffer, relicCommand, showRecruit, showRelic } from './recruit';
-import { practiceCoach } from './practiceCoach';
 import { nextSlot, SlotList, slotDescription, type Arrow } from './SlotList';
 import { TowerDetail } from './TowerDetail';
-import { useTowerDrag } from './useTowerDrag';
-import { ENEMY_NAME, foeIconUrl, forecastWarning, wavePreview, type PreviewFoe } from './wavePreview';
-import { WaveBand } from './WaveBand';
 import { TowerUnlockModal } from './TowerUnlockModal';
-import { nextTowerUnlock } from './r6Display';
-import { r6Forecast } from './r6Forecast';
+import { useTowerDrag } from './useTowerDrag';
+import { WaveBand } from './WaveBand';
+import { ENEMY_NAME, foeIconUrl, forecastWarning, wavePreview, type PreviewFoe } from './wavePreview';
 
 interface Props {
   controller: RunController;
-  /** 판 설정의 타워(호환용). 화면은 엔진이 가진 타워(view.owned)를 쓴다. */
   towers: readonly TowerId[];
   fontScale: FontScale;
   reducedMotion: boolean;
@@ -64,7 +62,6 @@ interface Props {
   sfxVolume?: number;
   highContrastMap?: boolean;
   showKeyHints?: boolean;
-  /** 이 기기의 같은 학년·난이도 최고 기록(그 판 전까지). 상태 카드의 최고 기록 선에 쓴다. 연습·기록이 없으면 null·생략. */
   bestWave?: number | null;
   onFont(scale: FontScale): void;
   onSound(on: boolean): void;
@@ -72,20 +69,14 @@ interface Props {
   onBgmVolume?(volume: VolumeStepBgm): void;
   onSfxVolume?(volume: VolumeStepSfx): void;
   onExit(reason: 'over' | 'abandon'): void;
-  /** 첫 연습 판(PRD §12.2). 있으면 안내 문장·건너뛰기·연습 끝 패널을 보인다. */
   practice?: { onFinish(next: 'new' | 'again' | 'home'): void };
 }
 
 const EMPTY: FieldSelection = { slotId: null, towerId: null, previewType: null, previewBranch: null };
 const FLASH_MS = 2400;
-/** 준비 바 안내 한 줄은 처음 몇 웨이브에만(R4 PRD §9.1). */
 const HINT_WAVES = 3;
 const READY_HINT = '준비되면 전투 시작을 눌러요.';
 
-/**
- * 엔진 알림은 웨이브 번호·골드 획득·연속 정답 보너스를 다시 말한다. 화면에는 시작 띠·상태 카드·날아오는 금화가 이미 보이므로
- * 글 토스트를 띄우지 않고(R4 PRD §3 #11·#12) 화면 읽기에만 알린다. 화면 용어(ui-rules-v4, tests/unit/terms.test.ts)로 바꿔 읽힌다.
- */
 const spoken = (n: Notice) => n.text.replace(/버닝|불꽃/g, '연속 정답 보너스').replace(/고비|대장/g, '보스');
 
 export function GameScreen({
@@ -109,7 +100,6 @@ export function GameScreen({
   practice,
 }: Props) {
   const view = useSyncExternalStore(controller.subscribe, controller.getView);
-  // 원정 보물(prd-r4 §7.2-F)을 적용한 밸런스: 화면의 강화비·판매 환급·사거리·능력치가 엔진 판정과 같은 값을 읽는다(보물이 없으면 원본).
   const relicKey = view.relics.join('|');
   const b = useMemo(() => relicBalance(controller.ctx.balance, relicKey ? relicKey.split('|') : []), [controller.ctx.balance, relicKey]);
   const map = controller.ctx.map;
@@ -119,7 +109,6 @@ export function GameScreen({
   const manifest = useBattlePortraits(r6, view.owned);
   const portraits = useMemo(() => ({ r6, manifest }), [r6, manifest]);
   const [unlocked, setUnlocked] = useState<{ tower: R6TowerId; wave: number } | null>(null);
-  // 연출(ui-rules-v3 §2 움직임): 보상 금화 비행, 웨이브 띠, 진화 빛기둥. 보상은 이미 상태에 반영된 뒤의 그림이다.
   const goldRef = useRef<HTMLElement>(null);
   const answerFrom = useRef<{ x: number; y: number } | null>(null);
   const motionRef = useRef(reducedMotion);
@@ -127,20 +116,18 @@ export function GameScreen({
   const fxSeq = useRef(0);
   const [flights, setFlights] = useState<Flight[]>([]);
   const [band, setBand] = useState<{ id: number; wave: number; boss: boolean; kind: 'start' | 'clear'; gold: number } | null>(null);
-  // 성문 피격: 전장 가장자리 붉은 번쩍(연속 피격은 0.7초에 한 번만).
   const [gateFlash, setGateFlash] = useState(0);
   const gateFlashAt = useRef(0);
   const [pillar, setPillar] = useState<{ id: number; slotId: string } | null>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
   const cameraRef = useRef<FieldView>(FULL_VIEW);
+  const fullscreen = useFullscreen();
 
-  // 소리와 연출은 도메인 사건을 구독해 갱신한다(PRD §11.5).
   const [sound] = useState(() => new SoundDirector(DEFAULTS.audio, controller.ctx.balance.waves.bossEveryWaves));
   useEffect(() => {
     const unlock = () => sound.unlock();
     window.addEventListener('pointerdown', unlock, { once: true });
     window.addEventListener('keydown', unlock, { once: true });
-    /** 금화가 from(화면 좌표)에서 상태 카드의 골드 칸으로 날아간다. 움직임 줄이기면 숫자 굴림만 남는다. */
     const fly = (from: { x: number; y: number } | null, gold: number) => {
       const to = goldRef.current?.getBoundingClientRect();
       if (motionRef.current || !from || !to || to.width === 0) return;
@@ -148,7 +135,6 @@ export function GameScreen({
       const flight = { id: fxSeq.current, from, to: { x: to.left + to.width / 2, y: to.top + to.height / 2 }, coins: coinsFor(gold) };
       setFlights(f => [...f, flight]);
     };
-    /** 전장 세계 좌표(px) → 화면 좌표. 카메라가 확대해 보이지 않는 곳이면 전장 가장자리로 붙인다. */
     const fieldPoint = (wx: number, wy: number) => {
       const box = fieldRef.current?.getBoundingClientRect();
       if (!box || box.width === 0) return null;
@@ -164,8 +150,6 @@ export function GameScreen({
       sound.handle(events);
       for (const e of events) {
         if (e.type === 'answered' && e.result === 'correct' && e.gold > 0) fly(answerFrom.current, e.gold);
-        // 웨이브 생존·보스 처치 보상(B8): 옛 보상 알림 글 대신 같은 금화 비행을 다시 쓴다(토스트는 되살리지 않는다).
-        // 처치 좌표는 길 위 1/1000칸 단위(game/layers/shared toWorld와 같은 셈)다.
         if (e.type === 'kill' && e.kind === 'boss' && e.gold > 0) fly(fieldPoint((e.x * WORLD_CELL) / 1000, (e.y * WORLD_CELL) / 1000), e.gold);
         if (e.type === 'waveComplete' && e.milestoneGold > 0) fly(fieldPoint((gateCell[0] + 0.5) * WORLD_CELL, (gateCell[1] + 0.5) * WORLD_CELL), e.milestoneGold);
         if (e.type === 'waveComplete') {
@@ -204,7 +188,7 @@ export function GameScreen({
   useEffect(() => { sound.setPaused(view.pause.length > 0); }, [sound, view.pause.length]);
   const audioPhase = view.phase === 'GAME_OVER' ? 'RESULT'
     : view.phase === 'PREP_QUIZ' ? 'PREP_QUIZ'
-    : view.phase === 'BATTLE' ? 'BATTLE' : 'BUILD';
+      : view.phase === 'BATTLE' ? 'BATTLE' : 'BUILD';
   useEffect(() => {
     sound.setSceneContext({
       biome: biomeFromMapId(map.id, runGrade),
@@ -228,19 +212,21 @@ export function GameScreen({
 
   const layout = useLayout();
   const battleFit = useBattleFit();
+  const isV9 = r6;
   const r6Plateau = r6 && map.id === 'garden_u';
-  const shortLandscape = r6Plateau && layout.portraitHint;
-  const sideDock = layout.mode === 'R' || shortLandscape;
-  const fitBattle = r6Plateau && sideDock;
+  const legacyShortLandscape = !isV9 && layout.portraitHint;
+  const sideDock = isV9 ? battleFit.mode === 'R' : (layout.mode === 'R' || legacyShortLandscape);
+  const fitBattle = isV9 && battleFit.mode === 'R';
   const boardAspect = r6Overview.width / r6Overview.height;
   const stackedHeight = r6Plateau && layout.mode === 'S' ? Math.ceil(layout.mapW / boardAspect) : layout.mapH;
   const boardWidth = r6Plateau ? Math.min(layout.mapW, Math.ceil(stackedHeight * boardAspect)) : layout.mapW;
-  const mapH = fitBattle ? battleFit.fitH : stackedHeight;
-  const mapW = fitBattle ? battleFit.fitW : boardWidth;
+  const mapH = isV9 ? battleFit.fitH : stackedHeight;
+  const mapW = isV9 ? battleFit.fitW : boardWidth;
+  const currentCell = isV9 ? battleFit.cell : layout.cell;
+
   const [rawSelection, setSelection] = useState<FieldSelection>(EMPTY);
   const [evolveOpen, setEvolveOpen] = useState(false);
   const [icons, setIcons] = useState<Record<string, string>>({});
-  // 인수된 원화(manifest의 integrated_pass) 주소. 다음 적 초상화·대장 시작 띠가 실제 종족 그림을 보이는 데 쓴다.
   const sprites = useLobbySprites();
   const urlOf = useCallback((id: string) => sprites.get(id)?.url, [sprites]);
   const [flash, setFlash] = useState<FieldFlash | null>(null);
@@ -249,15 +235,12 @@ export function GameScreen({
   const [camera, setCamera] = useState<FieldView>(FULL_VIEW);
   const [dragging, setDragging] = useState(false);
   const [coachDone, setCoachDone] = useState(readCoachDone);
-  // 전장 키보드 커서(PRD §12.4). 포커스가 전장에 있을 때만 그린다.
   const [cursor, setCursor] = useState<string | null>(null);
   const [fieldFocused, setFieldFocused] = useState(false);
   const [lastBuilt, setLastBuilt] = useState<number | null>(null);
   const [pathPreview, setPathPreview] = useState(false);
   const paused = view.pause.length > 0;
-  // 새 타워 고르기 창(징집): 웨이브 사이에 막으로 전장과 문제 카드까지 덮는다. 열리면 떠 있던 메뉴·도구 묶음·진화 창을 먼저 닫는다.
   const recruitChoices = showRecruit(view) ? recruitOffer(view) : null;
-  // 원정 보물 창(prd-r4 §7.2-F): 새 타워 창과 같은 규칙으로 웨이브 사이에 띄운다. 둘 다 있으면 새 타워가 먼저다.
   const relicChoices = !unlocked && showRelic(view) ? view.relicOffer!.offers : null;
   const recruitOpen = recruitChoices !== null || relicChoices !== null || unlocked !== null;
   const [recruitSeen, setRecruitSeen] = useState(recruitOpen);
@@ -268,20 +251,16 @@ export function GameScreen({
       setEvolveOpen(false);
     }
   }
-  // 선택한 타워가 팔리거나 사라지면 선택이 없는 것으로 본다(렌더 중 파생, effect로 setState하지 않음).
   const towerGone = rawSelection.towerId !== null && !view.towers.some(t => t.id === rawSelection.towerId);
   const selection = towerGone ? EMPTY : rawSelection;
   const selectedTower = selection.towerId !== null ? view.towers.find(t => t.id === selection.towerId) ?? null : null;
-  /** 먼저 골라 둔 타워: 빈 자리를 누르면 바로 설치한다. */
   const armed = selection.slotId === null && selection.towerId === null ? selection.previewType : null;
   const hasSelection = selection.slotId !== null || selection.towerId !== null;
-  const magnify = (r6Plateau ? mapW / 15 : layout.cell) < layout.magnifyBelow && hasSelection && !dragging;
+  const magnify = currentCell < layout.magnifyBelow && hasSelection && !dragging;
   const trading = view.phase === 'BUILD' || view.phase === 'BATTLE';
   const lock = view.phase === 'PREP_QUIZ' ? '준비 문제를 먼저 풀어 주세요' : view.phase === 'WAVE_WRAPUP' ? '다음 웨이브 준비 중이에요' : null;
-  // 가진 타워(새 타워로 늘어난다). 타워 칸·설치 메뉴·자리 목록은 이 타워만 보인다(엔진은 그 밖 설치를 NOT_OWNED로 막는다).
   const towers = view.owned;
   const occupied = useMemo(() => new Set(view.towers.map(t => t.slotId)), [view.towers]);
-  // 골드가 늘어 새로 살 수 있게 된 타워: 그 칸에 호박색 링이 한 번 켜진다.
   const [goldSeen, setGoldSeen] = useState<{ gold: number; fresh: ReadonlySet<TowerId>; n: number }>({ gold: view.gold, fresh: new Set(), n: 0 });
   if (goldSeen.gold !== view.gold) {
     const fresh = new Set(towers.filter(t => goldSeen.gold < buildCost(b, t) && view.gold >= buildCost(b, t)));
@@ -308,24 +287,18 @@ export function GameScreen({
     setEvolveOpen(false);
   }, []);
 
-  /**
-   * 설치·판매로 누른 단추(전장 옆 메뉴·도구)가 사라지면 포커스가 body로 떨어진다. 그때만 전장으로 돌려
-   * 화살표로 다음 자리를 고를 수 있게 한다(PRD §12.4). 포커스가 살아 있으면 건드리지 않는다.
-   */
   const refocusField = useCallback(() => requestAnimationFrame(() => {
     const active = document.activeElement;
     if (active && active !== document.body && active !== document.documentElement && active.isConnected) return;
     fieldRef.current?.querySelector<HTMLElement>('[data-keyscope="field"]')?.focus();
   }), []);
 
-  /** 설치. 실패하면 그 자리 옆에 이유를 짧게 보인다. 골라 둔 타워는 골드가 남으면 계속 골라 둔다(연속 설치). */
   const build = useCallback((slotId: string, type: TowerId, keepArmed: boolean) => {
     const r = controller.dispatch({ type: 'build', slotId, tower: type });
     if (!r.ok) {
       showFlash(commandErrorText(r.error, r.error === 'NOT_ENOUGH_GOLD' ? { need: buildCost(b, type) - view.gold } : undefined), slotId);
       return false;
     }
-    // 새 타워 번호는 명령 때 정해진다. 그 타워 위에 3초 동안 되돌리기 칩을 띄운다(ui-rules-v2 §4).
     for (const e of r.events) if (e.type === 'towerBuilt') setLastBuilt(e.towerId);
     setFlash(null);
     setCoachDone(d => markCoachDone(d, 'place'));
@@ -350,7 +323,6 @@ export function GameScreen({
       build(tap.slotId, armed, true);
       return;
     }
-    // 준비 문제·마무리 중에는 설치할 수 없다. 메뉴 없이 확대만 되지 않게 그 자리에 이유를 짧게 보인다.
     if (!trading) {
       showFlash(lock ?? '지금은 할 수 없어요', tap.slotId);
       return;
@@ -358,7 +330,6 @@ export function GameScreen({
     setSelection({ ...EMPTY, slotId: tap.slotId });
   }, [armed, build, clear, trading, lock, showFlash]);
 
-  // 브리지는 판 하나 동안 같은 객체. Phaser는 매 프레임 selection·magnify를 읽는다.
   const [bridge] = useState(() => new FieldBridgeHandle(controller));
   useLayoutEffect(() => { controller.renderQuality.setLight(lightGraphics); }, [controller, lightGraphics]);
   const keyboardSlotId = fieldFocused ? cursor : null;
@@ -430,7 +401,6 @@ export function GameScreen({
     }
   }, [armed, clear, blockReason, showFlash, map.slots, occupied]);
 
-  /** 키보드·목록으로 고른 뒤 전장 옆 메뉴의 첫 단추로 포커스를 옮긴다(PRD §12.4). */
   const focusOverlay = () => requestAnimationFrame(() => {
     const control = fieldRef.current?.querySelector<HTMLElement>('[data-overlay] button:not([disabled])')
       ?? document.querySelector<HTMLElement>('[data-tower-tools] button:not([disabled])');
@@ -480,7 +450,6 @@ export function GameScreen({
   };
   const onFieldFocus = () => {
     setFieldFocused(true);
-    // 처음 들어오면 선택한 자리, 없으면 첫 자리에서 시작한다.
     setCursor(c => c ?? selection.slotId ?? selectedTower?.slotId ?? map.slots[0]?.id ?? null);
   };
 
@@ -506,7 +475,6 @@ export function GameScreen({
     return undefined;
   }, [view.phase, onExit]);
 
-  // 연습은 첫 웨이브를 지키고 성문이 회복되면 끝난다. 다음 준비로 넘어가지 않게 루프를 멈춘다.
   const practiceDone = !!practice && view.completedWave >= 1;
   useEffect(() => {
     if (practiceDone) controller.stop();
@@ -514,7 +482,6 @@ export function GameScreen({
   const coach = practice ? practiceCoach(view, selection) : null;
   const coachLine = (at: NonNullable<typeof coach>['at']) =>
     coach?.at === at ? <p className={css.coach} role="status">{coach.text}</p> : null;
-  // 연습이 아닌 판의 첫 판 코치 마크. 그 조작을 한 번 하면 다시 보이지 않는다(준비 바 안내 한 줄로 보인다).
   const mark = practice ? null : currentCoach(view, coachDone);
   const skip = practice && !practiceDone ? (
     <Button variant="ghost" className={css.skipPractice} onClick={() => practice.onFinish('home')}>
@@ -524,7 +491,6 @@ export function GameScreen({
 
   const onAnswer = useCallback((choice: OptionId) => {
     if (!view.question) return;
-    // 금화가 날아오를 자리: 고른 답안 키 가운데. 채점 사건은 다음 틱에 온다.
     const key = document.querySelector<HTMLElement>(`[data-option-id="${choice}"]`)?.getBoundingClientRect();
     answerFrom.current = key ? { x: key.left + key.width / 2, y: key.top + key.height / 2 } : null;
     controller.dispatch({ type: 'answer', encounterId: view.question.encounterId, choice });
@@ -562,7 +528,6 @@ export function GameScreen({
       focusOverlay();
     }
   };
-  /** 설치 되돌리기: 전액 환불. 시간이 지났으면 엔진이 거절하고 이유를 짧게 보인다. */
   const onUndo = useCallback((towerId: number) => {
     const tower = view.towers.find(t => t.id === towerId);
     const r = controller.dispatch(undoBuildCommand(towerId));
@@ -591,6 +556,11 @@ export function GameScreen({
         return;
       }
       if (e.ctrlKey || e.metaKey) return;
+      if (e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        fullscreen.toggle();
+        return;
+      }
       if (view.phase === 'BUILD') {
         const idx = ['1', '2', '3', '4', '5', '6'].indexOf(e.key);
         if (idx >= 0 && towers[idx] && !target?.closest('[data-keyscope="field"]')) {
@@ -609,7 +579,8 @@ export function GameScreen({
     };
     window.addEventListener('keydown', down);
     return () => window.removeEventListener('keydown', down);
-  }, [paused, evolveOpen, recruitOpen, view.phase, view.towers, towers, lastBuilt, onArm, onUndo]);
+  }, [paused, evolveOpen, recruitOpen, view.phase, view.towers, towers, lastBuilt, onArm, onUndo, fullscreen]);
+
   const onSell = () => {
     if (!selectedTower) return;
     if (towerResult(controller.dispatch({ type: 'sell', towerId: selectedTower.id }))) {
@@ -617,11 +588,9 @@ export function GameScreen({
       refocusField();
     }
   };
-  // 전투는 ‘전투 시작’ 단추로만 시작한다. 전역 Enter로 시작하면 거래 뒤 포커스가 떨어진 상태의 Enter가 전투를 연다.
   const onStart = () => {
     if (view.towers.length === 0 && !confirmEmpty) {
       setConfirmEmpty(true);
-      // 확인 줄이 뜨면 누른 단추가 사라진다. 안전한 ‘취소’로 포커스를 옮긴다(반복 Enter로 바로 시작하지 않게).
       requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-cancel-empty]')?.focus());
       return;
     }
@@ -636,8 +605,8 @@ export function GameScreen({
     }
   };
 
-  // ── 상황 카드: 고른 타워 → 능력치, 아무것도 안 고르고 웨이브 사이 → 다음 적, 전투 중 → 남은 적 ──
-  const compact = fitBattle ? battleFit.compactRail : (layout.compactRail || shortLandscape);
+  const compact = isV9 ? battleFit.compactRail : layout.compactRail;
+  const hasPillarContext = isV9 ? (battleFit.arrangement === '1A' || battleFit.arrangement === '2') : layout.mode === 'R';
   const detail = selectedTower ? (() => {
     const form = towerForm(selectedTower);
     const cost = upgradeCost(b, selectedTower.type, selectedTower.level);
@@ -648,6 +617,7 @@ export function GameScreen({
   })() : selection.previewType ? (
     <TowerDetail balance={b} type={selection.previewType} level={1} form="base" icons={icons} compact={compact} />
   ) : null;
+
   const between = view.phase === 'PREP_QUIZ' || view.phase === 'BUILD' || view.phase === 'WAVE_WRAPUP';
   const nextWave = Math.max(1, view.wave + (view.phase === 'WAVE_WRAPUP' || (r6 && view.phase === 'BATTLE') ? 1 : 0));
   const st = controller.state;
@@ -661,27 +631,13 @@ export function GameScreen({
     <TowerTools key={selectedTower.id} tower={selectedTower} balance={b} gold={view.gold} dock
       onUpgrade={onUpgrade} onEvolve={onEvolve} onSell={onSell} onUndo={onUndo} />
   ) : null;
-  const contextBody: ReactNode = detail ? <>{detail}{tools}</> : (r6Preview
-    ? <R6WaveForecast
-      preview={r6Preview}
-      wave={nextWave}
-      airGap={r6Preview.traits.includes('traits/flying') && !towers.some(canHitAir)}
-      owned={towers}
-      icons={icons}
-      compact={compact}
-      onArm={onArm}
-      {...(fitBattle ? { onPathPreview: setPathPreview } : {})}
-    />
-    : between && forecast
-      ? <WaveForecast balance={b} preview={forecast} urlOf={urlOf} icons={icons} warning={warning} compact={compact || layout.mode === 'S'} />
-      : view.phase === 'BATTLE' ? <Remaining count={remaining} /> : null);
 
   const nextUnlock = nextTowerUnlock(b, view.completedWave, st.config.availableTowers, towers);
   const nextDraft = nextUnlock?.wave ?? b.draft.afterWaves.find(w => w > view.completedWave);
   const canGrow = towers.length < b.draft.maxOwned && st.config.availableTowers.some(t => !towers.includes(t));
   const locked = canGrow && nextDraft !== undefined && !view.draft ? `${nextDraft}웨이브를 마치면 새 타워` : null;
 
-  const armory = (variant: 'rail' | 'strip') => (
+  const renderArmory = (variant: 'rail' | 'strip', r6Layout?: ArmoryR6Layout) => (
     <Armory
       balance={b}
       towers={towers}
@@ -689,6 +645,7 @@ export function GameScreen({
       armed={armed}
       icons={icons}
       variant={variant}
+      r6Layout={r6Layout}
       compact={variant === 'rail' && compact}
       fresh={goldSeen.fresh}
       locked={locked}
@@ -701,7 +658,6 @@ export function GameScreen({
     />
   );
 
-  // 목록에서 고르면 전장 옆 메뉴의 첫 단추로 포커스를 옮긴다(PRD §12.4).
   const pickFromList = (slotId: string) => {
     pickSlot(slotId);
     focusOverlay();
@@ -716,22 +672,50 @@ export function GameScreen({
     />
   );
 
-  const seam = layout.mode === 'R' ? css.seamR : css.stack;
+  const r6ForecastNode = (forecastVariant: ForecastVariant, compactPreview = false) => r6Preview ? (
+    <R6WaveForecast
+      preview={r6Preview}
+      wave={nextWave}
+      airGap={r6Preview.traits.includes('traits/flying') && !towers.some(canHitAir)}
+      owned={towers}
+      icons={icons}
+      compact={compactPreview}
+      variant={forecastVariant}
+      onArm={onArm}
+      onPathPreview={setPathPreview}
+    />
+  ) : null;
+
+  const legacyContextBody: ReactNode = detail ? <>{detail}{tools}</> : (between && forecast
+    ? <WaveForecast balance={b} preview={forecast} urlOf={urlOf} icons={icons} warning={warning} compact={compact || layout.mode === 'S'} />
+    : view.phase === 'BATTLE' ? <Remaining count={remaining} /> : null);
+
+  const isBuildSeam = isV9 ? (battleFit.arrangement === '1A' || battleFit.arrangement === '2' || battleFit.arrangement === 'T-P') : layout.mode === 'R';
+  const seamClass = isBuildSeam ? css.seamR : css.stack;
   const phase: PhaseTag = view.question?.wrapup || view.phase === 'WAVE_WRAPUP'
     ? { text: '마무리', tone: 'prep' }
     : view.phase === 'PREP_QUIZ' ? { text: '준비', tone: 'prep' }
       : view.milestoneWave ? { text: '보스', tone: 'boss' } : { text: '전투', tone: 'battle' };
-  // 첫 판 '놓기' 안내(B11)는 준비 바가 아니라 전장 쪽지로, 조작(타워 칸) 옆에 한 문장. 타워를 고르거나 끌면 숨긴다(옛 GameScreen 전장 쪽지).
   const placeNote = mark === 'place' && !hasSelection && !armed && !dragging;
-  // 준비 바 안내 한 줄: 연습 안내 → 첫 판 코치('놓기'는 전장 쪽지가 맡는다) → 첫 3웨이브 안내 순. 화면 상시 문장은 이것 하나다(v4 §7.1).
   const buildHint = practice
     ? (coach?.at === 'start' ? coach.text : null)
     : mark === 'place' ? null : mark ? COACH_TEXT[mark] : view.wave <= HINT_WAVES ? (view.towers.length === 0 ? COACH_TEXT.place : READY_HINT) : null;
-  // 준비 바의 다음 적 칩(B5): 초상화 × 수, 보스는 맨 앞(상황 카드와 같은 미리보기).
   const nextFoes: PreviewFoe[] = forecast ? [...(forecast.bossFoe ? [forecast.bossFoe] : []), ...forecast.kinds] : [];
 
+  const qVariant: 'seam' | 'wide' | 'narrow' = isV9
+    ? (battleFit.arrangement === '1A' || battleFit.arrangement === '2'
+        ? 'seam'
+        : battleFit.arrangement === 'T-P'
+          ? 'wide'
+          : 'narrow')
+    : (legacyShortLandscape ? 'narrow' : layout.mode === 'R' ? 'seam' : layout.wideQuestion ? 'wide' : 'narrow');
+  const qStackedHeader = isV9
+    ? (battleFit.mobilePortrait || battleFit.mobileLandscape || battleFit.desktopSplit)
+    : (!legacyShortLandscape && layout.mode !== 'R' && !layout.wideQuestion);
+  const qForceCols: 1 | undefined = isV9 && battleFit.desktopSplit ? 1 : undefined;
+
   const bottom = practiceDone ? (
-    <Card as="section" float className={`${css.build} ${seam}`} aria-label="연습 끝">
+    <Card as="section" float className={`${css.build} ${seamClass}`} data-r6={isV9 || undefined} aria-label="연습 끝">
       <div className={css.buildMain}>
         <h2 className={css.buildTitle}>연습을 마쳤어요</h2>
         <p className={css.buildHint}>성문이 다시 가득 찼어요. 이제 새 게임에서 성문을 지켜요.</p>
@@ -742,14 +726,14 @@ export function GameScreen({
       </div>
     </Card>
   ) : view.phase === 'BUILD' ? (
-    <Card as="section" float className={`${css.build} ${seam}`} aria-label="전투 준비">
+    <Card as="section" float className={`${css.build} ${seamClass}`} data-r6={isV9 || undefined} aria-label="전투 준비">
       <div className={css.buildMain}>
         <h2 className={css.buildTitle} data-boss={view.milestoneWave || undefined}>
-          <span className={css.buildEmblem} aria-hidden="true"><BattleIcon name={view.milestoneWave ? 'gate' : 'wave'} size={r6 ? 22 : 32} /></span>
+          <span className={css.buildEmblem} aria-hidden="true"><BattleIcon name={view.milestoneWave ? 'boss' : 'wave'} size={r6 ? 20 : 32} /></span>
           {view.wave}웨이브
           {view.milestoneWave && <span className={css.bossTag}>보스</span>}
         </h2>
-        {r6Preview && r6Preview.species.length > 0 && (
+        {r6Preview && r6Preview.species.length > 0 && !battleFit.mobileLandscape && (
           <div className={css.foeRow} data-r6 role="img" aria-label={`${NEXT_FOES} ${r6Preview.total}마리: ${r6Preview.species.map(sp => `${sp.name} ${sp.count}`).join(', ')}`}>
             <span className={css.foeLabel} aria-hidden="true">{NEXT_FOES}</span>
             {r6Preview.species.map(sp => (
@@ -793,7 +777,7 @@ export function GameScreen({
           </div>
         ) : (
           <Button variant="primary" size="lg" block onClick={onStart}>
-            <LineIcon name="hud/play" size={20} />
+            <BattleIcon name="play" size={18} />
             전투 시작
           </Button>
         )}
@@ -807,10 +791,14 @@ export function GameScreen({
         phase={phase}
         prep={view.question.label.startsWith('준비') ? view.prep : null}
         correctGold={view.stakes.correctGold}
-        variant={shortLandscape ? 'narrow' : layout.mode === 'R' ? 'seam' : layout.wideQuestion ? 'wide' : 'narrow'}
-        stackedHeader={!shortLandscape && layout.mode !== 'R' && !layout.wideQuestion}
-        keepTwoColumns={fitBattle}
-        twoByTwoMinPx={DEFAULTS.layout.optionGrid.twoByTwoMinCellWidthPx}
+        variant={qVariant}
+        stackedHeader={qStackedHeader}
+        forceCols={qForceCols}
+        r6={r6}
+        streak={view.battleStreak}
+        streakMax={b.burning.streak}
+        burningSeconds={view.burningSecondsLeft}
+        twoByTwoMinPx={isV9 && (battleFit.mobileLandscape || battleFit.arrangement === 'M-P-compact') ? 124 : DEFAULTS.layout.optionGrid.twoByTwoMinCellWidthPx}
         showKeyHints={showKeyHints}
         hotkeyActive={!fieldFocused && !paused && !evolveOpen && !recruitOpen}
         lastCorrectReview={view.lastCorrectReview}
@@ -820,7 +808,7 @@ export function GameScreen({
       />
     </div>
   ) : view.phase === 'GAME_OVER' ? (
-    <Card as="section" float className={`${css.build} ${css.stack}`}>
+    <Card as="section" float className={`${css.build} ${css.stack}`} data-r6={isV9 || undefined}>
       <h2 className={css.buildTitle}>{view.endReason === 'DEFEAT' ? '성문이 무너졌어요' : '이번 판을 마쳤어요'}</h2>
     </Card>
   ) : null;
@@ -834,12 +822,10 @@ export function GameScreen({
     if (!r.ok) showFlash(commandErrorText(r.error));
   };
 
-  // 배너가 떠 있는 동안 전투 화면은 자주 다시 그려지므로 보스 초상화는 배너(웨이브)마다 한 번만 고른다.
   const bossWave = band?.boss && band.kind === 'start' ? band.wave : null;
   const bossArt = useMemo(() => {
     if (bossWave === null) return undefined;
     if (r6) {
-      // R6: 이번 웨이브에 보스가 섞인 종족의 초상화.
       const species = r6Runtime ? r6Forecast(r6Runtime, map.id, seed, bossWave).species.find(sp => sp.boss) : undefined;
       return species ? speciesPortraitUrl(species.id) : undefined;
     }
@@ -850,8 +836,8 @@ export function GameScreen({
   const field = (
     <div
       ref={fieldRef}
-      className={`${css.field} ${layout.fieldBleed ? css.bleed : ''}`}
-      style={{ width: mapW, height: mapH, ...(layout.fieldBleed ? { marginInline: -layout.pad } : {}) }}
+      className={`${css.field} ${!isV9 && layout.fieldBleed ? css.bleed : ''}`}
+      style={{ width: mapW, height: mapH, ...(!isV9 && layout.fieldBleed ? { marginInline: -layout.pad } : {}) }}
     >
       <PhaserBattlefield
         bridge={bridge}
@@ -887,8 +873,7 @@ export function GameScreen({
           boxH={mapH}
           camera={camera}
           slotId={trading || selection.slotId === null ? selection.slotId : null}
-          // 진화 창이 열리면 도구 묶음은 닫는다(창 뒤에 겹쳐 보이지 않게).
-          tower={evolveOpen || (r6 && !camera.projected) ? null : selectedTower}
+          tower={evolveOpen || (r6 && hasPillarContext && !camera.projected) ? null : selectedTower}
           flash={flash}
           pillar={pillar}
           onPillarDone={id => setPillar(p => (p?.id === id ? null : p))}
@@ -923,7 +908,7 @@ export function GameScreen({
       )}
       {coach?.at === 'field' && <div className={css.coachField}>{coachLine('field')}</div>}
       {placeNote && (
-        <div className={layout.mode === 'R' ? css.noteNearRail : css.coachField}>
+        <div className={sideDock ? css.noteNearRail : css.coachField}>
           <p className={css.coach} role="status">{COACH_TEXT.place}</p>
         </div>
       )}
@@ -933,18 +918,24 @@ export function GameScreen({
   const safePad = (px: number) =>
     `max(${px}px, env(safe-area-inset-top, 0px)) max(${px}px, env(safe-area-inset-right, 0px)) max(${px}px, env(safe-area-inset-bottom, 0px)) max(${px}px, env(safe-area-inset-left, 0px))`;
 
-  const mainStyle: CSSProperties = fitBattle
+  const mainStyle: CSSProperties = isV9
     ? ({
         padding: safePad(battleFit.pad),
+        '--frame-max': `${BATTLE_FRAME_MAX_PX}px`,
         '--map-w': `${battleFit.fitW}px`,
         '--map-h': `${battleFit.fitH}px`,
+        '--frame-px': `${battleFit.framePx}px`,
+        '--col-w': `${battleFit.colW}px`,
         '--rail-w': `${battleFit.railW}px`,
         '--hud-h': `${battleFit.hudH}px`,
         '--q-h': `${battleFit.qH}px`,
+        '--armory-h': `${battleFit.armoryH}px`,
+        '--wave-strip-h': `${battleFit.waveStripH}px`,
+        '--v9-gap': `${battleFit.gap}px`,
       } as CSSProperties)
     : sideDock
       ? ({
-          padding: safePad(shortLandscape ? 8 : layout.pad),
+          padding: safePad(legacyShortLandscape ? 8 : layout.pad),
           '--map-w': `${boardWidth}px`,
           '--map-h': `${mapH}px`,
           '--rail-w': `${layout.railW}px`,
@@ -953,82 +944,178 @@ export function GameScreen({
       : { padding: safePad(layout.pad) };
 
   const themeLabel = r6 ? mapThemeLabel(Math.max(1, view.wave), runGrade) : null;
-  const hud = (
-    <Hud view={view} burning={b.burning} relicInfo={b} icons={icons} mode={layout.mode} compactRail={compact}
-      goldRef={goldRef} reducedMotion={reducedMotion} bestWave={bestWave}
-      r6={r6} remaining={remaining} biomeLabel={themeLabel?.biomeShort} biomeTitle={themeLabel?.biomeName} phaseBadge={themeLabel?.chapterBadge}
-      lightTheme={lightTheme} soundOn={soundOn} onSound={onSound}
+  const renderHud = (layoutVariant?: HudLayoutVariant) => (
+    <Hud
+      view={view}
+      burning={b.burning}
+      relicInfo={b}
+      icons={icons}
+      mode={isV9 ? battleFit.mode : layout.mode}
+      compactRail={compact}
+      layoutVariant={layoutVariant}
+      goldRef={goldRef}
+      reducedMotion={reducedMotion}
+      bestWave={bestWave}
+      r6={r6}
+      remaining={remaining}
+      biomeLabel={themeLabel?.biomeShort}
+      biomeTitle={themeLabel?.biomeName}
+      phaseBadge={themeLabel?.chapterBadge}
+      lightTheme={lightTheme}
+      soundOn={soundOn}
+      fullscreenSupported={fullscreen.supported}
+      isFullscreen={fullscreen.active}
+      onToggleFullscreen={fullscreen.toggle}
+      onSound={onSound}
       {...(onToggleTheme ? { onToggleTheme } : {})}
-      onPause={() => controller.pause('USER')} />
+      onPause={() => controller.pause('USER')}
+    />
   );
-  const mobileContext = !practiceDone && contextBody && (r6 || view.phase !== 'BATTLE') && (
+
+  const mobileLegacyContext = !isV9 && !practiceDone && legacyContextBody && view.phase !== 'BATTLE' ? (
     <Card className={css.contextS} data-covered={(!layout.wideQuestion && !!view.question?.feedback && view.question.feedback.result !== 'correct') || undefined}>
-      {contextBody}
-      {!r6 && <RelicStrip balance={b} relics={view.relics} icons={icons} variant="icons" size={20} max={6} labeled />}
+      {legacyContextBody}
+      <RelicStrip balance={b} relics={view.relics} icons={icons} variant="icons" size={20} max={6} labeled />
     </Card>
-  );
+  ) : null;
+
+  const isTP = isV9 && battleFit.arrangement === 'T-P';
 
   return (
     <BattlePortraits.Provider value={portraits}>
       <main
-        className={`r04-panel-colors ${css.screen} ${sideDock ? css.modeR : css.modeS}`}
+        className={`r04-panel-colors ${css.screen} ${isV9 ? css.v9Root : (sideDock ? css.modeR : css.modeS)}`}
         style={mainStyle}
         data-r6={r6 || undefined}
         data-grade={runGrade}
         data-biome={r6 ? biomeForGrade(runGrade) : undefined}
+        data-arrangement={isV9 ? battleFit.arrangement : undefined}
         data-fit-battle={fitBattle || undefined}
-        data-short-landscape={shortLandscape || undefined}
+        data-short-landscape={(isV9 ? battleFit.mobileLandscape : legacyShortLandscape) || undefined}
         inert={paused || evolveOpen || recruitOpen}
       >
         <h1 className="sr-only">어휘력 타워 디펜스 · {runGrade}학년 · {Math.max(1, view.wave)}웨이브</h1>
-        {sideDock ? (
+
+        {isV9 ? (
+          battleFit.arrangement === '1A' || battleFit.arrangement === '2' ? (
+            <div className={css.v9DeskWrap}>
+              <div className={css.fieldTrack}>
+                <div className={css.fieldFrame}>{field}</div>
+              </div>
+              <div className={css.v9Bottom}>{bottom}</div>
+              <aside aria-label="타워 관리" className={css.v9Pillar}>
+                {renderHud('pillar')}
+                {!practiceDone && (
+                  <div className={css.sockets}>
+                    {renderArmory('rail', 'grid-2x3')}
+                    {coachLine('panel')}
+                  </div>
+                )}
+                {!practiceDone && <div className={css.slotDock}>{slotList}</div>}
+                <div className={css.v9PillarContext} tabIndex={0} data-context data-forecast={!detail || undefined}>
+                  {skip}
+                  {!practiceDone && (detail ? <>{detail}{tools}</> : r6ForecastNode('pillar', battleFit.compactRail))}
+                </div>
+              </aside>
+            </div>
+          ) : battleFit.arrangement === '3' ? (
+            <div className={css.v9SplitWrap}>
+              <div className={css.fieldTrack}>
+                <div className={css.fieldFrame}>{field}</div>
+              </div>
+              <aside aria-label="타워 관리" className={css.v9SplitCol}>
+                {renderHud('compact-col')}
+                <div className={css.v9SplitQuiz}>
+                  {view.phase === 'BUILD' && !practiceDone && detail ? (
+                    <div className={css.v9SplitBuildStack}>
+                      {detail}
+                      {tools}
+                      {bottom}
+                    </div>
+                  ) : bottom}
+                </div>
+                {!practiceDone && (
+                  <div className={css.v9SplitDock}>
+                    {renderArmory('strip', 'dock')}
+                    {r6ForecastNode('micro', true)}
+                  </div>
+                )}
+                {!practiceDone && <div className={css.slotDock}>{slotList}</div>}
+                {skip && <div className={css.phoneExtras}>{skip}</div>}
+              </aside>
+            </div>
+          ) : battleFit.arrangement === 'M-L' ? (
+            <div className={css.v9MlWrap}>
+              <div className={css.v9MlLeft}>
+                <div className={css.fieldTrack}>
+                  <div className={css.fieldFrame}>{field}</div>
+                </div>
+                {!practiceDone && (
+                  <div className={css.v9MlDock}>
+                    {renderArmory('strip', 'dock')}
+                    {r6ForecastNode('micro', true)}
+                  </div>
+                )}
+              </div>
+              <aside aria-label="타워 관리" className={css.v9MlRight}>
+                {renderHud('compact-col')}
+                <div className={css.v9SplitQuiz}>{bottom}</div>
+                {skip && <div className={css.phoneExtras}>{skip}</div>}
+              </aside>
+            </div>
+          ) : (
+            <div className={css.v9StackWrap} data-arrangement={battleFit.arrangement}>
+              <div className={css.v9StackHud}>{renderHud(isTP ? 'bar' : 'mobile-2tier')}</div>
+              <div className={css.fieldTrack}>
+                <div className={css.fieldFrame}>{field}</div>
+              </div>
+              {!practiceDone && (
+                <div className={css.v9StackWave}>
+                  {r6ForecastNode('strip', !isTP)}
+                </div>
+              )}
+              {!practiceDone && (
+                <div className={css.v9StackArmory}>
+                  {renderArmory('strip', isTP ? 'strip-6' : battleFit.towerGridCols === 3 ? 'grid-3x2' : 'dock')}
+                  {coachLine('panel')}
+                </div>
+              )}
+              <div className={css.v9StackBottom}>{bottom}</div>
+              {!practiceDone && skip && <div className={css.phoneExtras}>{skip}</div>}
+            </div>
+          )
+        ) : sideDock ? (
           <>
-            {r6 && <div className={css.hudRow}>{hud}</div>}
-            {fitBattle ? <div className={css.fieldTrack}>{field}</div> : field}
-            <Card as="aside" material="board" pad="none" className={css.rail} style={r6 ? undefined : { height: layout.mapH }} aria-label="타워 관리">
-              {!r6 && hud}
+            {field}
+            <Card as="aside" material="board" pad="none" className={css.rail} style={{ height: layout.mapH }} aria-label="타워 관리">
+              {renderHud()}
               {!practiceDone && (
                 <div className={css.sockets}>
-                  {armory('rail')}
+                  {renderArmory('rail')}
                   {coachLine('panel')}
                 </div>
               )}
               {!practiceDone && <div className={css.slotDock}>{slotList}</div>}
-              <Card className={css.context} tabIndex={0} data-context data-forecast={r6 && !detail || undefined}>
+              <Card className={css.context} tabIndex={0} data-context>
                 {skip}
-                {practiceDone ? null : contextBody}
+                {practiceDone ? null : legacyContextBody}
               </Card>
-              {r6 && !compact && !practiceDone && (
-                <Card className={css.roadmap} aria-label="다음 목표 안내">
-                  <div className={css.roadmapHead}>
-                    <strong>다음 목표</strong>
-                    <span>{Math.ceil(Math.max(1, view.wave) / 5) * 5}웨이브 보스</span>
-                  </div>
-                  <ProgressSteps
-                    steps={5}
-                    completed={((Math.max(1, view.wave) - 1) % 5) + 1}
-                    milestones={[5]}
-                    label={`현재 5웨이브 구간 중 ${((Math.max(1, view.wave) - 1) % 5) + 1}웨이브`}
-                  />
-                  {locked && <p className={css.roadmapNext}>{locked}</p>}
-                </Card>
-              )}
             </Card>
             <div className={css.bottom}>{bottom}</div>
           </>
         ) : (
           <>
-            {hud}
+            {renderHud()}
             {layout.portraitHint && <p className={css.hint}>세로로 돌리면 더 편해요.</p>}
             {field}
             {!practiceDone && (
               <div className={css.stripRow}>
-                {armory('strip')}
+                {renderArmory('strip')}
                 {coachLine('panel')}
               </div>
             )}
             {bottom}
-            {mobileContext}
+            {mobileLegacyContext}
             {!practiceDone && (
               <div className={css.phoneExtras}>
                 {skip}
@@ -1038,10 +1125,11 @@ export function GameScreen({
           </>
         )}
       </main>
+
       {flights.length > 0 && <CoinFlight flights={flights} onDone={id => setFlights(f => f.filter(x => x.id !== id))} />}
       {ghostType && (
         <div ref={ghostRef} className={css.ghost} aria-hidden="true">
-          <BattleTowerPortrait type={ghostType} icons={icons} size={Math.max(44, Math.round(layout.cell * 1.1))} />
+          <BattleTowerPortrait type={ghostType} icons={icons} size={Math.max(44, Math.round(currentCell * 1.1))} />
         </div>
       )}
       {unlocked && !paused && (
@@ -1067,7 +1155,6 @@ export function GameScreen({
           onClose={() => {
             setEvolveOpen(false);
             setSelection(s => ({ ...s, previewBranch: null }));
-            // 연 단추(도구 묶음의 진화)는 창이 열린 동안 닫혀 있었다. 다시 뜬 도구 묶음 첫 단추로 돌아간다.
             focusOverlay();
           }}
         />

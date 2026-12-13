@@ -1,6 +1,6 @@
 import { evolutionAt, isR6Tower } from '../../domain/r6Towers';
 import { Badge, ProgressSteps } from '../kit';
-import { LineIcon, type LineIconName } from '../icons/LineIcon';
+import { BattleIcon, type BattleIconName } from './BattleIcon';
 import { battleTheme, battleTowerName, battleTowerRole, WEAPON_RANKS } from './r6Display';
 import { BattleTowerPortrait } from './BattleTowerPortrait';
 import type { Balance, TowerId } from '../../contracts/balance';
@@ -25,7 +25,7 @@ interface Props {
   compact?: boolean;
 }
 
-const ICON: Record<StatKey, LineIconName> = { power: 'hud/stat-power', speed: 'hud/stat-speed', range: 'hud/stat-range' };
+const ICON: Record<StatKey, BattleIconName> = { power: 'stat.power', speed: 'stat.speed', range: 'stat.range' };
 
 /**
  * 능력치 막대 줄(아이콘·이름·칸 5개·숫자). 늘어날 칸은 호박색이다(R4 PRD §9.2). 상황 카드와 새 타워·진화 카드가 같이 쓴다.
@@ -39,7 +39,7 @@ export function StatRows({ bars, values = true, labels = true }: { bars: readonl
         const up = bar.next !== null && bar.next > bar.filled;
         return (
           <div key={bar.key} className={css.row}>
-            <dt className={css.label} title={bar.label}><LineIcon name={ICON[bar.key]} size={16} /><span className={labels ? undefined : 'sr-only'}>{bar.label}</span></dt>
+            <dt className={css.label} title={bar.label}><BattleIcon name={ICON[bar.key]} size={16} /><span className={labels ? undefined : 'sr-only'}>{bar.label}</span></dt>
             <dd className={css.value}>
               <span className={css.track} role="img" aria-label={`${bar.label} ${bar.filled}/${SEGMENTS}${up ? `, 바뀌면 ${bar.next}/${SEGMENTS}` : ''}`}>
                 {Array.from({ length: SEGMENTS }, (_, i) => (
@@ -126,7 +126,7 @@ export function TowerDetail({ balance, type, level, form, icons, next = null, co
             const up = bar.next !== null && bar.next > bar.filled;
             return (
               <li key={bar.key} className={css.chip} data-up={up || undefined} aria-label={`${bar.label} ${bar.value}${up ? ', 강화하면 오름' : ''}`} title={bar.label}>
-                <LineIcon name={ICON[bar.key]} size={16} />
+                <BattleIcon name={ICON[bar.key]} size={16} />
                 <span aria-hidden="true">{bar.value}</span>
               </li>
             );

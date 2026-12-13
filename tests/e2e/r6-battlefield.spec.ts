@@ -251,10 +251,12 @@ test('실제 전투 화면의 4개 해상도에서 문제판과 전장이 한 �
         }
         const sx = pads[0]!.scaleX;
         const sy = pads[0]!.scaleY;
-        const left = Math.min(...pads.map(p => p.x)) + Math.min(...xs) * sx - pads[0]!.displayOriginX;
-        const right = Math.max(...pads.map(p => p.x)) + (Math.max(...xs) + 1) * sx - pads[0]!.displayOriginX;
-        const top = Math.min(...pads.map(p => p.y)) + Math.min(...ys) * sy - pads[0]!.displayOriginY;
-        const bottom = Math.max(...pads.map(p => p.y)) + (Math.max(...ys) + 1) * sy - pads[0]!.displayOriginY;
+        const ox = pads[0]!.displayOriginX * sx;
+        const oy = pads[0]!.displayOriginY * sy;
+        const left = Math.min(...pads.map(p => p.x)) + Math.min(...xs) * sx - ox;
+        const right = Math.max(...pads.map(p => p.x)) + (Math.max(...xs) + 1) * sx - ox;
+        const top = Math.min(...pads.map(p => p.y)) + Math.min(...ys) * sy - oy;
+        const bottom = Math.max(...pads.map(p => p.y)) + (Math.max(...ys) + 1) * sy - oy;
         return {
           horizontal: (right - left) / view.width * 100, vertical: (bottom - top) / view.height * 100,
           inside: left >= view.x && top >= view.y && right <= view.right && bottom <= view.bottom,

@@ -23,6 +23,7 @@ import type { DifficultyId } from '../contracts/balance';
 import { PILOT_TOWERS, prefetchGradeContent, reviewQuestions } from '../content';
 import type { RunState } from '../domain/types';
 import { cleanNickname } from './copy';
+import { enterFullscreen, isAutomatedBrowser, isFullscreen, supportsFullscreen } from './fullscreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { NoteScreen } from './screens/NoteScreen';
 import { ResultScreen } from './screens/ResultScreen';
@@ -123,6 +124,9 @@ export function App() {
   }, []);
 
   const startNew = async (input: { grade: 3 | 4 | 5 | 6; difficulty: DifficultyId; nickname: string }, signal: AbortSignal) => {
+    if (settings.autoFullscreen !== false && supportsFullscreen() && !isAutomatedBrowser() && !isFullscreen()) {
+      void enterFullscreen();
+    }
     const [result, bestWave] = await Promise.all([
       startNewRun(
         {
@@ -149,6 +153,9 @@ export function App() {
   };
 
   const startPracticeRun = () => {
+    if (settings.autoFullscreen !== false && supportsFullscreen() && !isAutomatedBrowser() && !isFullscreen()) {
+      void enterFullscreen();
+    }
     setMessage(null);
     setScreen({ name: 'game', controller: startPractice(settings.playerId), practice: true });
   };

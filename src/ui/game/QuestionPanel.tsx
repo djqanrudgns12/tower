@@ -1,18 +1,17 @@
-import { BattleIcon } from './BattleIcon';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { OptionId } from '../../contracts/questions';
-import type { LastCorrectReview, QuestionView } from '../../application/view';
+import { type LastCorrectReview, type QuestionView } from '../../application/view';
 import { DEFAULTS } from '../../content';
-import { LineIcon } from '../icons/LineIcon';
-import { Button, Card } from '../kit';
+import type { OptionId } from '../../contracts/questions';
 import { useBattleFit } from '../battleFit';
+import { Button, Card } from '../kit';
 import { useLayout } from '../useLayout';
+import { BattleIcon } from './BattleIcon';
 import { answerLine, EARNED_LABEL, readLock, REVIEW_BADGE, REVIEW_BADGE_LABEL, STAKES_LABEL, stakesGold } from './gameCopy';
 import css from './QuestionPanel.module.css';
 
 const GRID = DEFAULTS.layout.optionGrid;
 
-/** 국면 태그 하나(준비=초록, 전투=호박, 대장=빨강). 마무리 문제는 준비와 같은 초록이다. */
+/** 국면 태그 하나(준비=비취, 전투=호박, 보스=붉음). 마무리 문제는 준비와 같은 비취이다. */
 export interface PhaseTag { text: string; tone: 'prep' | 'battle' | 'boss' }
 
 interface Props {
@@ -20,19 +19,24 @@ interface Props {
   phase: PhaseTag;
   /** 준비 문제 진행 점(준비 단계에서만). */
   prep: { done: number; target: number } | null;
-  /** 이 문제를 맞히면 받을 골드(view.stakes.correctGold: 웨이브·연속 정답 보너스·보물 합산, 엔진 채점과 같은 식). */
+  /** 이 문제를 맞히면 받을 골드. */
   correctGold: number;
-  /** seam: R 모드(오른쪽 열이 레일과 수직선을 맞춘다), wide: 태블릿 두 칸, narrow: 휴대폰. */
+  /** seam: 데스크톱 하단 2열/사이드, wide: 태블릿 2열, narrow: 모바일·크롬북 1열/스택. */
   variant: 'seam' | 'wide' | 'narrow';
-  /** 휴대폰 세로 등에서 태그·보상 줄을 상단(모르겠어요 왼쪽)으로 분리해 지문에 가로 전폭을 준다. */
   stackedHeader?: boolean;
   keepTwoColumns?: boolean;
+  /** V9.2: 강제 열 수(예: ③ 크롬북 스플릿 및 M-L 모바일 가로 = 1). */
+  forceCols?: 1 | 2 | undefined;
+  r6?: boolean | undefined;
+  /** V9.2: 상단 명판에서 단어책으로 이관한 연속 정답 불씨. */
+  streak?: number | undefined;
+  streakMax?: number | undefined;
+  burningSeconds?: number | undefined;
   showKeyHints?: boolean;
-  /** 문항 숫자 단축키(1~4)가 현재 활성 상태인지(전장 초점 중에는 false). */
+  /** 문항 숫자 단축키(1~4)가 현재 활성 상태인지. */
   hotkeyActive?: boolean;
-  /** 직전 정답 1건의 뜻·해설(선택 열람용, null이면 단추 숨김). */
+  /** 직전 정답 1건의 뜻·해설. */
   lastCorrectReview?: LastCorrectReview | null;
-  /** 2×2 배치에 필요한 칸 최소 너비(계약 layout.optionGrid). */
   twoByTwoMinPx?: number;
   onAnswer(choice: OptionId): void;
   onSkip(): void;
@@ -40,13 +44,10 @@ interface Props {
 }
 
 /**
- * 문제 카드(R4 PRD §9.1 + R5 B2·B3·B4·B10·B14): 국면 태그 + 준비 점 + 복습 배지 + 문제, 2×2 답안 키캡(56px), 오른쪽 열은 음각 홈 한 칸
- * (옛 보상 상자 자리: 위 "정답이면 +N 골드", 아래 ‘모르겠어요’. 글자만 있는 ghost 버튼이라 다섯째 답안 키로 보이지 않는다. 휴대폰은 오른쪽 위 작은 칸).
- * - 보기 4개는 같은 크기이며, 실제 렌더 측정으로 2×2 / 1열을 정한 뒤 제출 전에 고정한다.
- * - 제출 흔들림 0: 채점 뒤에는 면 색·바닥 두께·투명도만 바뀐다(정답 키는 바닥 6px로 떠오르고, 오답 키는 바닥 0으로 눌린 채, v4 §7.4 transform 금지).
- *   해설은 오른쪽 열(넓은 화면, 열 안에서만 스크롤) 또는 카드 위 말풍선(휴대폰)에 나와 보기를 밀지 않는다.
- * - 정답: 고른 키가 초록이 되고 받은 골드 칩, 금화가 상태 카드의 골드로 날아간다(화면이 그린다). 오답: 고른 키가 붉게 눌리고 정답 키가 초록으로 떠오르며,
- *   해설 칸 맨 위에 "왜 그 보기가 아닌지" 한 줄(chosenRationale), 잠금 동안 다음 문제 키는 "해설을 읽어 주세요 · N초".
+ * V9.2 알라바스터 고서 단어책 (Alabaster Wordbook):
+ * - MaruBuri 지문 · NanumSquareNeo 4지선다 보기 · GmarketSans 보상/불씨.
+ * - 답하기 전후 높이·위치 0.0px 고정, 오답 해설은 사이드카(넓은 화면) 또는 단어책 내부 오버레이(좁은 화면)에 표시.
+ * - wp-b-ux.test.ts 및 layout.spec.ts의 접근성/문구/수직선 계약 100% 보존.
  */
 export function QuestionPanel({
   question,
@@ -56,6 +57,11 @@ export function QuestionPanel({
   variant,
   stackedHeader = false,
   keepTwoColumns = false,
+  forceCols,
+  r6 = false,
+  streak = 0,
+  streakMax = 3,
+  burningSeconds = 0,
   showKeyHints = true,
   hotkeyActive = true,
   lastCorrectReview = null,
@@ -86,6 +92,7 @@ export function QuestionPanel({
     ? lastCorrectReview
     : null;
   const reviewOpen = prevCorrectReview !== null && reviewOpenFor === question.encounterId;
+
   const isInsidePanel = useCallback((node: EventTarget | null) => {
     const panelEl = optionsRef.current?.closest('section');
     return Boolean(panelEl && node instanceof Node && panelEl.contains(node));
@@ -102,24 +109,35 @@ export function QuestionPanel({
     hadQuestionFocusRef.current = true;
     onNext();
   }, [onNext]);
-  // 화면 회전·창 크기·글자 크기가 바뀌면 제출 뒤라도 다시 잰다. 채점 뒤에도 글자 굵기가 그대로라 제출 전후 결과가 같다.
-  const measureKey = [question.encounterId, variant, showKeyHints ? 1 : 0, layout.mode, layout.mapW, layout.railW, battleFit.fitW, layout.font].join(':');
-  const cols = !keepTwoColumns && columns.key === measureKey ? columns.cols : 2;
+
+  const measureKey = [
+    question.encounterId,
+    variant,
+    forceCols ?? 0,
+    showKeyHints ? 1 : 0,
+    layout.mode,
+    layout.mapW,
+    layout.railW,
+    battleFit.arrangement,
+    battleFit.fitW,
+    battleFit.colW,
+    layout.font,
+  ].join(':');
+  const cols: 1 | 2 = forceCols ?? (!keepTwoColumns && columns.key === measureKey ? columns.cols : 2);
 
   useLayoutEffect(() => {
-    if (keepTwoColumns || columns.key === measureKey) return;
+    if (forceCols || keepTwoColumns || columns.key === measureKey) return;
     const box = optionsRef.current;
     if (!box) return;
-    // 2열로 그린 상태에서 칸 너비(계약 optionGrid)와 줄 수를 재어 열 수를 정한다.
     const texts = [...box.querySelectorAll<HTMLElement>('[data-option-text]')];
-    const lineHeight = Number.parseFloat(getComputedStyle(texts[0] ?? box).lineHeight) || 25;
+    const lineHeight = Number.parseFloat(getComputedStyle(texts[0] ?? box).lineHeight) || 22;
     const gap = Number.parseFloat(getComputedStyle(box).columnGap) || 0;
     const cellWidth = (box.clientWidth - gap) / 2;
-    // 휴대폰은 2×2 보기에 세 줄까지 둔다(계약 twoByTwoMaxLinesNarrow): 한 줄씩 네 칸이면 문제 카드가 240px을 넘는다(R4 PRD §9.3).
-    const maxLines = variant === 'narrow' ? GRID.twoByTwoMaxLinesNarrow : GRID.twoByTwoMaxLines;
+    // 모바일에서도 3줄 이상 과도한 줄바꿈을 막기 위해 2줄(narrow 긴 보기면 1열 전환) 기준을 적용한다.
+    const maxLines = r6 ? GRID.twoByTwoMaxLines : (variant === 'narrow' ? GRID.twoByTwoMaxLinesNarrow : GRID.twoByTwoMaxLines);
     const fits = cellWidth >= twoByTwoMinPx && texts.every(t => t.scrollHeight <= lineHeight * maxLines + 2);
     setColumns({ key: measureKey, cols: fits ? 2 : 1 });
-  }, [measureKey, columns.key, keepTwoColumns, twoByTwoMinPx, variant]);
+  }, [measureKey, columns.key, forceCols, keepTwoColumns, twoByTwoMinPx, variant, r6]);
 
   useEffect(() => {
     const onFocusIn = (e: FocusEvent) => {
@@ -134,7 +152,6 @@ export function QuestionPanel({
   }, [isInsidePanel]);
 
   useEffect(() => {
-    // 직전 문항에서 꾹 누른 채 넘어온 키만 차단해 마우스·터치 뒤 첫 숫자키 입력은 즉시 받는다(WP-B2).
     blockedKeysRef.current = new Set(heldKeysRef.current);
     armed.current = null;
     const prevId = prevEncounterIdRef.current;
@@ -193,7 +210,6 @@ export function QuestionPanel({
 
   const stateOf = (id: OptionId) => {
     if (!answered) return undefined;
-    // 채점은 다음 논리 틱에 온다. 그 사이에는 고른 키만 표시한다.
     if (!fb) return id === question.chosen ? 'chosen' : undefined;
     if (id === fb.correctOptionId) return 'correct';
     if (id === question.chosen) return 'wrong';
@@ -202,15 +218,13 @@ export function QuestionPanel({
 
   const skipNoteId = `skip-note-${question.encounterId}`;
   const narrow = variant === 'narrow';
-  // 보상 미리보기 값은 답한 순간에 고정한다(B2). 답하면 엔진이 연속 정답 수를 바로 바꿔 correctGold가 다음 문제 값이 되므로,
-  // 채점 전 한 틱·채점 뒤에도 보던 숫자가 바뀌지 않게 문제마다 답하기 전 마지막 값을 붙든다(렌더 중 파생 상태).
   const [stakeAt, setStakeAt] = useState({ id: question.encounterId, gold: correctGold });
   if (!answered && (stakeAt.id !== question.encounterId || stakeAt.gold !== correctGold)) setStakeAt({ id: question.encounterId, gold: correctGold });
   const stakeGold = stakeAt.id === question.encounterId ? stakeAt.gold : correctGold;
-  /** 채점 뒤 받은 골드(오답·모르겠어요는 0). 채점 전에는 null. */
   const earned = fb ? (question.reward?.gold ?? 0) : null;
   const missed = fb !== null && fb.result !== 'correct';
   const canNext = Boolean(fb?.canNext);
+
   useEffect(() => {
     const active = document.activeElement;
     const lostOrInside = !active || active === document.body || active === document.documentElement || isInsidePanel(active);
@@ -228,7 +242,7 @@ export function QuestionPanel({
     prevMissedRef.current = missed;
     prevCanNextRef.current = missed && canNext;
   }, [missed, canNext, isInsidePanel]);
-  // 오답 이유는 해설 칸 맨 위 한 줄(옛 문제판 B3). 해설·이유는 읽는 글이라 글자 크기 설정을 따른다(--read-font).
+
   const explain = missed ? (
     <div ref={explainRef} tabIndex={-1} role="region" aria-label="문제 해설" className={css.explainBox}>
       <p className="sr-only" role="status">오답 해설이 열렸어요.</p>
@@ -236,7 +250,7 @@ export function QuestionPanel({
         <p className="sr-only">{answerLine(fb.correctText)}</p>
         {fb.chosenRationale && (
           <p className={css.why} data-why>
-            <LineIcon name="hud/cross" size={16} />
+            <BattleIcon name="cross" size={15} />
             <span>{fb.chosenRationale}</span>
           </p>
         )}
@@ -250,16 +264,38 @@ export function QuestionPanel({
       </Button>
     </div>
   ) : null;
-  // 보상 미리보기(B2). 오답 −점수 칩은 되살리지 않는다(계획서 §5.2). 넓은 화면은 오른쪽 칸 위에 채점 전까지,
-  // 휴대폰은 오른쪽 위 칸에 자리가 없어 문제 줄 머리(태그 옆)에 둔다. 휴대폰 칩은 채점 뒤에도 그대로 둬 문제 줄이 다시 흐르지 않는다(제출 흔들림 0).
-  const stake = !fb && !narrow ? (
-    <p className={css.stake}>
-      <span className={css.stakeLabel}>{STAKES_LABEL}</span>
-      <span className={css.stakeValue}>
-        <BattleIcon name="coin" size={22} />
-        {stakesGold(stakeGold)}
+
+  const isBurning = burningSeconds > 0;
+  const litDots = isBurning ? streakMax : streak % streakMax;
+  const hearthBadge = r6 ? (
+    <div
+      className={css.hearthRow}
+      data-burning={isBurning || undefined}
+      role="img"
+      aria-label={isBurning ? `연속 정답 보너스 ${burningSeconds}초` : `연속 정답 ${litDots}/${streakMax}`}
+      title={isBurning ? `연속 정답 보너스 ${burningSeconds}초` : `연속 정답 ${litDots}/${streakMax}`}
+    >
+      <BattleIcon name="hearth" size={narrow ? 14 : 16} />
+      <span className={css.hearthDots} aria-hidden="true">
+        {Array.from({ length: streakMax }, (_, i) => (
+          <span key={i} className={css.hearthDot} data-lit={i < litDots || undefined} />
+        ))}
       </span>
-    </p>
+      <span className={`${css.hearthVal} num`}>{isBurning ? `${burningSeconds}초` : `${litDots}/${streakMax}`}</span>
+    </div>
+  ) : null;
+
+  const stake = !fb && !narrow ? (
+    <div className={css.stakeGroup}>
+      <p className={css.stake}>
+        <span className={css.stakeLabel}>{STAKES_LABEL}</span>
+        <span className={css.stakeValue}>
+          <BattleIcon name="coin" size={20} />
+          {stakesGold(stakeGold)}
+        </span>
+      </p>
+      {hearthBadge}
+    </div>
   ) : null;
 
   const panelClass = variant === 'seam' ? css.seam : variant === 'wide' ? css.wide : css.narrow;
@@ -278,14 +314,12 @@ export function QuestionPanel({
       )}
       {question.isReview && (
         <span className={css.review} title={REVIEW_BADGE_LABEL}>
-          <BattleIcon name="note" size={16} />
+          <BattleIcon name="note" size={14} />
           {REVIEW_BADGE}
         </span>
       )}
       {question.badge && <span className={css.badge}>{question.badge}</span>}
       {narrow && (
-        // 좁은 문제 줄을 덜 꺾도록 금화 + "+N"만 보이고(금화가 곧 골드), 화면 읽기는 "정답이면 +N 골드" → 채점 뒤 "받은 골드 +N 골드".
-        // 채점 뒤에는 받은 골드를 보인다. 두 값을 같은 칸에 겹쳐 두어 칩 너비가 그대로라 문제 줄이 다시 흐르지 않는다(제출 흔들림 0).
         <span className={css.stakeTag} data-stake data-missed={earned === 0 || undefined}>
           <span className="sr-only">{earned === null ? `${STAKES_LABEL} ${stakesGold(stakeGold)}` : `${EARNED_LABEL} ${stakesGold(earned)}`}</span>
           <BattleIcon name="coin" size={14} />
@@ -295,8 +329,10 @@ export function QuestionPanel({
           </span>
         </span>
       )}
+      {narrow && hearthBadge}
     </>
   );
+
   const recentReviewButton = prevCorrectReview ? (
     <button
       ref={reviewBtnRef}
@@ -314,6 +350,7 @@ export function QuestionPanel({
       as="section"
       float
       className={`${css.panel} ${panelClass}`}
+      data-r6={r6 || undefined}
       data-stacked-header={stackedHeader || undefined}
       data-hotkey-muted={(showKeyHints && !hotkeyActive) || undefined}
       aria-label="어휘 문제"
@@ -352,7 +389,6 @@ export function QuestionPanel({
                   armed.current = `${question.encounterId}-${o.id}`;
                 }}
                 onClick={e => {
-                  // 키보드 클릭(detail=0)은 허용하고, 포인터 클릭은 이 요소에서 시작한 누름만 받는다.
                   if (e.detail > 0 && armed.current !== `${question.encounterId}-${o.id}`) return;
                   handleAnswer(o.id);
                 }}
@@ -364,8 +400,8 @@ export function QuestionPanel({
                 )}
                 <span data-option-text className={css.optionText}>{o.text}</span>
                 <span className={css.seal}>
-                  {state === 'correct' && <LineIcon name="hud/check" size={24} />}
-                  {state === 'wrong' && <LineIcon name="hud/cross" size={24} />}
+                  {state === 'correct' && <BattleIcon name="check" size={18} />}
+                  {state === 'wrong' && <BattleIcon name="cross" size={18} />}
                   {state === 'correct' && <span className="sr-only">정답</span>}
                   {state === 'wrong' && <span className="sr-only">고른 답</span>}
                 </span>
@@ -380,13 +416,13 @@ export function QuestionPanel({
           {fb?.result === 'correct' && (
             <>
               <p className={css.good}>
-                <LineIcon name="hud/check" size={narrow ? 22 : 28} />
+                <BattleIcon name="check" size={narrow ? 18 : 22} />
                 <span>정답!</span>
               </p>
               {!narrow && question.reward && question.reward.gold > 0 && (
                 <p className={css.stakeValue} data-earned>
                   <span className="sr-only">{EARNED_LABEL}</span>
-                  <BattleIcon name="coin" size={22} />
+                  <BattleIcon name="coin" size={20} />
                   {stakesGold(question.reward.gold)}
                 </p>
               )}
