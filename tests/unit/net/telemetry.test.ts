@@ -13,8 +13,8 @@ import { createLobbyTelemetryStore } from '../../../src/application/lobby';
 import { fetchInitialTelemetry } from '../../../src/persistence/lobbyClient';
 
 type Counts = TelemetrySnapshot;
-const live: Counts = { status: 'live', onlineNow: 7, todayPlays: 100, totalVisitors: 200, totalPlays: 300, updatedAtIso: '2026-10-30T13:00:00Z' };
-const local: Counts = { status: 'offline', onlineNow: null, todayPlays: 2, totalVisitors: null, totalPlays: 3, updatedAtIso: '2026-10-30T13:01:00Z' };
+const live: Counts = { status: 'live', onlineNow: 7, todayPlays: 100, todayVisitors: 50, totalVisitors: 200, totalPlays: 300, updatedAtIso: '2026-10-30T13:00:00Z' };
+const local: Counts = { status: 'offline', onlineNow: null, todayPlays: 2, todayVisitors: null, totalVisitors: null, totalPlays: 3, updatedAtIso: '2026-10-30T13:01:00Z' };
 
 function deferredCounts() {
   let resolve!: (counts: Counts) => void;

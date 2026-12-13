@@ -68,7 +68,7 @@ export const PRESENCE_REFRESH_MS = 60_000;
 export const PRESENCE_WINDOW_MS = 5 * 60 * 1000;
 
 /**
- * 홈 방문: 오늘 첫 방문이면 트리거가 지표를 올린다. 최근 5분 방문 기기 수를 함께 읽는다.
+ * 홈 방문: 오늘 첫 방문이면 트리거가 지표를 올린다. 오늘·누적 방문 기기 수와 판 수, 최근 5분 방문 기기 수를 함께 읽는다.
  * 접속 기록을 60초에 한 번만 고치므로 "최근 5분"은 실제로 최근 4~5분 사이에서 1분만큼 흔들린다.
  */
 export function visitStatements(hash: string, nowMs: number): SqlStatement[] {
@@ -82,6 +82,7 @@ export function visitStatements(hash: string, nowMs: number): SqlStatement[] {
     ),
     sql(
       `SELECT coalesce((SELECT plays FROM daily_metrics WHERE kst_date = ?1), 0) AS today_plays,
+              coalesce((SELECT unique_visitors FROM daily_metrics WHERE kst_date = ?1), 0) AS today_visitors,
               total_visitors, total_plays,
               (SELECT count(*) FROM lobby_presence WHERE seen_at > ?2) AS recent_visitors
          FROM global_metrics WHERE row_id = 1`,

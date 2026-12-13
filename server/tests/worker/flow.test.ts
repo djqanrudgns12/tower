@@ -45,11 +45,11 @@ describe('홈 방문(record_lobby_visit)', () => {
     const first = await t.call('/v1/lobby-visit', { token: alice.token, body: {} });
     expect(first.status).toBe(200);
     expect(lobbyVisitResponseSchema.safeParse(first.body).success).toBe(true);
-    expect(first.body).toMatchObject({ todayPlays: 0, totalVisitors: 1, totalPlays: 0, recentVisitors: 1 });
+    expect(first.body).toMatchObject({ todayPlays: 0, todayVisitors: 1, totalVisitors: 1, totalPlays: 0, recentVisitors: 1 });
     expect(first.body.updatedAtIso).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
 
     expect((await t.call('/v1/lobby-visit', { token: alice.token, body: {} })).body).toMatchObject({ totalVisitors: 1, recentVisitors: 1 });
-    expect((await t.call('/v1/lobby-visit', { token: bob.token, body: {} })).body).toMatchObject({ totalVisitors: 2, recentVisitors: 2 });
+    expect((await t.call('/v1/lobby-visit', { token: bob.token, body: {} })).body).toMatchObject({ todayVisitors: 2, totalVisitors: 2, recentVisitors: 2 });
 
     const aliceHash = await playerHash(await deriveKeys(TEST_SALT), alice.deviceId);
     await exec(t.db, 'UPDATE lobby_presence SET seen_at = ?1 WHERE visitor_hash = ?2', Date.now() - 5 * MINUTE - 1000, aliceHash);
