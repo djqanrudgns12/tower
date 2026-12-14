@@ -272,8 +272,12 @@ test('설정에서 기록을 지우고 닫으면 홈 ‘오답 노트’ 단추�
 
 test('R2 움직임 줄이기: 결과의 웨이브 숫자는 올라가지 않고 투명도로만 나타난다', async ({ page }) => {
   test.setTimeout(120_000);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await freshHome(page);
+  // 움직임 줄이기는 기기(OS) 설정이 아니라 환경설정에서 직접 고른 '정지'만 따른다(2026-12-14 사용자 결정).
+  await page.evaluate(() => {
+    localStorage.setItem('vocabulary-td.settings', JSON.stringify({ shareRecordsAsked: true, motionMode: 'minimal', reducedMotion: true, motionCustomized: true }));
+  });
+  await page.reload();
   await startRun(page, '움직임검증');
   await endRun(page);
 

@@ -3,6 +3,13 @@ import { R6_HOME_CREST } from '../r6Map';
 import type { PolicyTabId } from './StudioPolicyModal';
 import css from './home.module.css';
 
+/** 정적 안내 페이지(검색 노출용). 경로는 public/ 아래 폴더와 같다. */
+const GUIDE_PAGES = [
+  { path: 'guide/', label: '게임 방법' },
+  { path: 'vocabulary-game/', label: '초등 어휘력 게임' },
+  { path: 'classroom/', label: '교실 수업 활용' },
+] as const;
+
 interface Props {
   onFocusPlay(): void;
   onStartTutorial?: (() => void) | undefined;
@@ -63,6 +70,14 @@ export function AtelierFooter({
                 <span className={css.footerMetaPill}>{`v${APP_VERSION}`}</span>
                 <span className={css.footerMetaPill}>voca.ssamuniverse.com</span>
               </div>
+              {/* 검색 안내 페이지(public/<경로>/index.html)로 가는 일반 링크. 새 창 없이 같은 탭에서 정적 페이지를 연다. */}
+              <nav className={css.footerMetaPills} style={{ columnGap: 14, rowGap: 0 }} aria-label="안내 페이지">
+                {GUIDE_PAGES.map(page => (
+                  <a key={page.path} href={`${import.meta.env.BASE_URL}${page.path}`} className={css.footerLink}>
+                    {page.label}
+                  </a>
+                ))}
+              </nav>
             </div>
 
             <nav className={css.footerNavCol} aria-label="게임 바로가기">

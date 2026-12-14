@@ -90,7 +90,7 @@ test.describe('키보드 배치·되돌리기 및 연습/정규 조작 안내 �
     await expect(page.getByRole('img', { name: `골드 ${goldBefore}` })).toBeVisible();
   });
 
-  test('연습 판: 정규와 동일한 배치 안내를 표시하고 키보드만으로 배치·되돌리기를 할 수 있다', async ({ page }) => {
+  test('연습 판: 풀인터랙티브 튜토리얼에서도 키보드만으로 배치·되돌리기·강화를 할 수 있다', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     await page.evaluate(() => {
@@ -100,13 +100,19 @@ test.describe('키보드 배치·되돌리기 및 연습/정규 조작 안내 �
     await page.reload();
     await page.getByRole('button', { name: '튜토리얼 추천' }).click();
 
+    const coach = page.getByRole('region', { name: '튜토리얼 안내' });
+    await expect(coach).toHaveAttribute('data-tutorial-step', 'welcome-field', { timeout: 15_000 });
+    await coach.getByRole('button', { name: '튜토리얼 시작' }).click();
+
     const panel = page.getByRole('region', { name: '어휘 문제' });
     await expect(panel).toBeVisible({ timeout: 15_000 });
     await answerAllPrep(page);
 
-    await expect(page.getByRole('button', { name: '전투 시작' })).toBeVisible();
-    const commonHint = '타워를 끌어 놓거나 고른 뒤 빈 돌 받침에서 엔터로 놓아요.';
-    await expect(page.locator('main').getByText(commonHint)).toBeVisible();
+    await expect(coach).toHaveAttribute('data-tutorial-step', 'hud-metrics', { timeout: 8000 });
+    await coach.getByRole('button', { name: '다음으로' }).click();
+    await expect(coach).toHaveAttribute('data-tutorial-step', 'armory-showcase');
+    await coach.getByRole('button', { name: '타워 세워 보기' }).click();
+    await expect(coach).toHaveAttribute('data-tutorial-step', 'build-select');
 
     // 숫자키 1로 타워 선택 후 방향키 → Enter 배치
     await page.keyboard.press('1');
@@ -116,14 +122,15 @@ test.describe('키보드 배치·되돌리기 및 연습/정규 조작 안내 �
     await page.keyboard.press('Enter');
     await expect(page.getByRole('application', { name: /타워 1개/ })).toBeVisible();
 
-    // Z 키로 되돌리기 후 다시 배치
+    // Z 키로 되돌리기 → build-select로 안전 복귀 후 다시 배치
     await page.keyboard.press('z');
     await expect(page.getByRole('application', { name: /타워 0개/ })).toBeVisible();
+    await expect(coach).toHaveAttribute('data-tutorial-step', 'build-select');
     await page.keyboard.press('1');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('application', { name: /타워 1개/ })).toBeVisible();
 
-    // 마우스 없이 설치된 타워에서 Enter → 강화 메뉴 진입 → 강화 실행(골드 차감·다음 가격 변동) → Esc 복귀
+    // 마우스 없이 설치된 타워에서 Enter → 강화 메뉴 진입 → 강화 실행(골드 차감·다음 단계 진입) → Esc 복귀
     const goldTextAfterRebuild = await page.getByRole('img', { name: /^골드 \d+/ }).getAttribute('aria-label');
     const goldBeforeUpgrade = Number(goldTextAfterRebuild?.match(/\d+/)?.[0] ?? 0);
     await expect(field).toBeFocused();
@@ -133,6 +140,7 @@ test.describe('키보드 배치·되돌리기 및 연습/정규 조작 안내 �
     const upgradeCost1 = Number((await upgradeBtn.getAttribute('aria-label'))?.match(/\d+/)?.[0] ?? 0);
     await page.keyboard.press('Enter');
     await expect(page.getByRole('img', { name: `골드 ${goldBeforeUpgrade - upgradeCost1}` })).toBeVisible();
+    await expect(coach).toHaveAttribute('data-tutorial-step', 'battle-start');
     await expect(upgradeBtn).toBeVisible();
     const upgradeCost2 = Number((await upgradeBtn.getAttribute('aria-label'))?.match(/\d+/)?.[0] ?? 0);
     expect(upgradeCost2).toBeGreaterThan(upgradeCost1);
@@ -140,7 +148,7 @@ test.describe('키보드 배치·되돌리기 및 연습/정규 조작 안내 �
     await expect(field).toBeFocused();
   });
 
-  test('숫자키 1~4: 연습 마우스 진입 직후 첫 숫자키 3 제출 및 정규 전장·문항 초점 구분', async ({ page }) => {
+  test('숫자키 1~4: 튜토리얼 2단계 진입 직후 첫 숫자키 3 제출 및 정규 전장·문항 초점 구분', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     await page.evaluate(() => {
@@ -149,8 +157,12 @@ test.describe('키보드 배치·되돌리기 및 연습/정규 조작 안내 �
     });
     await page.reload();
 
-    // 마우스로 '튜토리얼 추천' 클릭 직후(키보드 keyup 선행 없이) 숫자 3 한 번에 제출
+    // 마우스로 '튜토리얼 추천' → '시작하기' 클릭 직후(키보드 keyup 선행 없이) 숫자 3 한 번에 제출
     await page.getByRole('button', { name: '튜토리얼 추천' }).click();
+    const coach = page.getByRole('region', { name: '튜토리얼 안내' });
+    await expect(coach).toHaveAttribute('data-tutorial-step', 'welcome-field', { timeout: 15_000 });
+    await coach.getByRole('button', { name: '튜토리얼 시작' }).click();
+    await expect(coach).toHaveAttribute('data-tutorial-step', 'quiz-try');
     const panel = page.getByRole('region', { name: '어휘 문제' });
     await expect(panel).toBeVisible({ timeout: 15_000 });
     const opts = panel.getByRole('group', { name: '보기' }).getByRole('button');

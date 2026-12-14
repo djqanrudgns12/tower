@@ -774,6 +774,68 @@
   gap: 8px;
 }
 
+.selectGroup[data-tutorial-handoff='true'] {
+  padding: 4px;
+  margin: -4px;
+  border-radius: 15px;
+  background: var(--accent-teal-soft);
+  box-shadow: 0 0 0 2px var(--teal-border);
+}
+
+.nickCompound[data-tutorial-handoff='true'] {
+  box-shadow: 0 0 0 2px var(--teal-border);
+}
+
+.handoffBanner {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--accent-teal-soft);
+  border: 1.5px solid var(--teal-border);
+  color: var(--text-strong);
+}
+
+.handoffTag {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--home-tab-active-ink);
+  color: #FFFDF8;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.handoffText {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.38;
+  color: var(--text-strong);
+}
+
+.handoffCloseBtn {
+  flex-shrink: 0;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--teal-border);
+  background: var(--home-elevated-bg);
+  color: var(--text-strong);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.handoffCloseBtn:focus-visible {
+  outline: 2px solid var(--teal-border);
+  outline-offset: 2px;
+}
+
 /* ── 커스텀 세라믹 드롭다운 (HomeSelect) ── */
 .selectWrap {
   position: relative;
@@ -2071,24 +2133,6 @@
 .jumpBtn:active {
   background: var(--bg-pressed);
   box-shadow: inset 0 1px 2px var(--key-drop), 0 1px 0 var(--keycap-lip);
-}
-
-.liveMetaLine {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--home-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.liveDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: var(--accent-teal);
-  display: inline-block;
 }
 
 /* ── ROW 3: 1280px 2열 스튜디오 & 교실 도구 Bento (상단 1.32fr : 1fr 일치) ── */

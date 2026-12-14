@@ -23,6 +23,8 @@ export {
 } from './banks';
 export {
   contextFor,
+  FREE_PRACTICE,
+  freePracticeContext,
   getPracticeBank,
   PRACTICE,
   PRACTICE_BANK,

@@ -216,6 +216,7 @@ export async function recordLobbyVisit(ctx: Context, hash: string): Promise<Resp
   const m = metrics[0] ?? {};
   return json({
     todayPlays: Number(m.today_plays ?? 0),
+    todayVisitors: Number(m.today_visitors ?? 0),
     totalVisitors: Number(m.total_visitors ?? 0),
     totalPlays: Number(m.total_plays ?? 0),
     updatedAtIso: isoSeconds(ctx.now),

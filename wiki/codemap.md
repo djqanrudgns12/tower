@@ -24,16 +24,16 @@ generated_by: tools/wiki/gen.mjs
 | 영역 | 파일 수 | 총 줄 수 | 책임 |
 | --- | ---: | ---: | --- |
 | `src/domain` | 22 | 3,967 | 30Hz 고정 틱 전투·경제·징집·보물·퀴즈·시드 PRNG 순수 도메인 |
-| `src/contracts` | 10 | 1,670 | 밸런스·맵·문제은행·초안·로비·원화 manifest Zod 런타임 계약 |
-| `src/content` | 9 | 759 | 학년별 문제은행 지연 로더·의미 검사·철회 목록 적용 |
-| `src/application` | 13 | 2,166 | RunController(유일한 상태 작성자)·세션·로비·NEIS·QA 장면 상태 |
-| `src/persistence` | 6 | 1,784 | IndexedDB 로컬 기록·오답 노트·기기 인증·서버 동기화 큐 |
+| `src/contracts` | 10 | 1,696 | 밸런스·맵·문제은행·초안·로비·원화 manifest Zod 런타임 계약 |
+| `src/content` | 9 | 796 | 학년별 문제은행 지연 로더·의미 검사·철회 목록 적용 |
+| `src/application` | 13 | 2,221 | RunController(유일한 상태 작성자)·세션·로비·NEIS·QA 장면 상태 |
+| `src/persistence` | 6 | 1,786 | IndexedDB 로컬 기록·오답 노트·기기 인증·서버 동기화 큐 |
 | `src/game` | 42 | 13,103 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
-| `src/ui` | 105 | 26,420 | React 19 화면(홈·새 게임·전투 HUD/카드·오답 노트·설명서·결과) 및 오디오 |
-| `server/src` | 15 | 1,891 | Cloudflare Workers + D1 기기 발급·판 재채점·통합 랭킹·일일 정리 서버 |
+| `src/ui` | 115 | 28,616 | React 19 화면(홈·새 게임·전투 HUD/카드·오답 노트·설명서·결과) 및 오디오 |
+| `server/src` | 15 | 1,893 | Cloudflare Workers + D1 기기 발급·판 재채점·통합 랭킹·일일 정리 서버 |
 | `tools/content & orchestrate` | 20 | 4,980 | 공개 은행 컴파일러·학년 띠 공유·CR-1000 다중 모델 공동검수 및 commit-lock |
 | `tools/sim, qa & assets` | 14 | 3,621 | 밸런스 봇 시뮬레이터·관문 평가기·성능/장면 QA·WebP 알파 보존 변환기 |
-| `tests/unit & e2e` | 175 | 32,423 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
+| `tests/unit & e2e` | 178 | 33,031 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
 
 ## 3. 영역별 대표 진입 모듈
 
@@ -56,12 +56,12 @@ generated_by: tools/wiki/gen.mjs
 | --- | ---: | --- | --- |
 | [src/contracts/balance.ts](../src/contracts/balance.ts) | 581 | `EFFECT_KEYS`, `balanceSchema`, `difficultyRulesSchema`, `relicEffectSchema`, `Balance` | - |
 | [src/contracts/balanceV2.ts](../src/contracts/balanceV2.ts) | 251 | `R6_TOWERS`, `SPECIES`, `FAMILIES`, `RELICS`, `R6TowerId` | - |
-| [src/contracts/lobby.ts](../src/contracts/lobby.ts) | 247 | `TelemetryStatus`, `TelemetrySnapshot`, `RANKING_TAB_IDS`, `RankingTabId`, `HOME_RANKING_TAB_IDS` | - |
+| [src/contracts/lobby.ts](../src/contracts/lobby.ts) | 251 | `TelemetryStatus`, `TelemetrySnapshot`, `RANKING_TAB_IDS`, `RankingTabId`, `HOME_RANKING_TAB_IDS` | - |
 | [src/contracts/questions.ts](../src/contracts/questions.ts) | 209 | `OPTION_IDS`, `OptionId`, `QUESTION_TYPES`, `QuestionType`, `DIFFICULTY_TIERS` | - |
 | [src/contracts/questionDraft.ts](../src/contracts/questionDraft.ts) | 126 | `questionDraftSchema`, `draftBatchSchema`, `draftSidecarSchema`, `blindReviewSchema`, `explanationReviewSchema` | - |
 | [src/contracts/levels.ts](../src/contracts/levels.ts) | 100 | `LEVEL_RUBRIC_VERSION`, `levelJudgeSchema`, `levelPrecomputedSchema`, `LEVEL_FLAGS`, `levelMergedSchema` | - |
 | [src/contracts/balanceIds.ts](../src/contracts/balanceIds.ts) | 56 | `DIFFICULTY_IDS`, `ENEMY_KINDS`, `REGULAR_KINDS`, `BASE_ROLES`, `BOSS_TIERS` | 밸런스 계약의 순수 상수 ID 및 타입(zod 의존성 없음). |
-| [src/contracts/assetManifest.ts](../src/contracts/assetManifest.ts) | 45 | `ASSET_STATUS`, `assetEntrySchema`, `assetManifestSchema`, `AssetEntry`, `AssetManifest` | - |
+| [src/contracts/tutorial.ts](../src/contracts/tutorial.ts) | 48 | `TutorialStageId`, `TutorialMode`, `TutorialStepId`, `TutorialHudMetricId`, `TutorialFinishAction` | - |
 
 ### src/content
 
@@ -70,9 +70,9 @@ generated_by: tools/wiki/gen.mjs
 | [src/content/lint.ts](../src/content/lint.ts) | 284 | `LintInput`, `lintQuestion`, `lintBatchStrict`, `loadOf`, `lintBatchForGrade` | - |
 | [src/content/gradeLoader.ts](../src/content/gradeLoader.ts) | 150 | `GradeLoadState`, `BankLoader`, `BankValidationMode`, `GradeLoaderOptions`, `createGradeLoader` | - |
 | [src/content/banks.ts](../src/content/banks.ts) | 126 | `DEFAULTS`, `PILOT_TOWERS`, `getDifficultyGate`, `DIFFICULTY_GATE`, `getRetractions` | - |
-| [src/content/context.ts](../src/content/context.ts) | 73 | `PRACTICE`, `getPracticeBank`, `practiceContext`, `PRACTICE_BANK`, `contextFor` | - |
+| [src/content/context.ts](../src/content/context.ts) | 108 | `PRACTICE`, `getPracticeBank`, `practiceContext`, `PRACTICE_BANK`, `FREE_PRACTICE` | - |
 | [src/content/theme/index.ts](../src/content/theme/index.ts) | 54 | `loadR6Theme` | - |
-| [src/content/index.ts](../src/content/index.ts) | 31 | - | 계약·문제은행·지도·전투 컨텍스트 재내보내기 배럴. |
+| [src/content/index.ts](../src/content/index.ts) | 33 | - | 계약·문제은행·지도·전투 컨텍스트 재내보내기 배럴. |
 | [src/content/balance.ts](../src/content/balance.ts) | 14 | `getBalance`, `BALANCE` | - |
 | [src/content/maps.ts](../src/content/maps.ts) | 14 | `getMaps`, `MAPS` | - |
 
@@ -80,12 +80,12 @@ generated_by: tools/wiki/gen.mjs
 
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
-| [src/application/lobby.ts](../src/application/lobby.ts) | 828 | `subscribeRecordSharing`, `fnv1a32`, `loadAllStudyCards`, `pickRandomInitialStudyIndex`, `selectDailySteleCards` | - |
+| [src/application/lobby.ts](../src/application/lobby.ts) | 830 | `subscribeRecordSharing`, `fnv1a32`, `loadAllStudyCards`, `pickRandomInitialStudyIndex`, `selectDailySteleCards` | - |
 | [src/application/RunController.ts](../src/application/RunController.ts) | 380 | `TICK_MS`, `USER_CLEARABLE`, `RunControllerOptions`, `RunSaveStatus`, `RunController` | - |
 | [src/application/view.ts](../src/application/view.ts) | 190 | `QuestionView`, `TowerView`, `QuestionStakesView`, `LastCorrectReview`, `GameView` | - |
 | [src/application/neis.ts](../src/application/neis.ts) | 182 | `NeisSchool`, `SearchOptions`, `searchNeisSchools` | NEIS(교육부 나이스) 오픈 API 학교 정보 연동 서비스. |
+| [src/application/session.ts](../src/application/session.ts) | 168 | `StartResult`, `startNewRun`, `bestWaveOf`, `bestWaveFor`, `reviewNoteItems` | - |
 | [src/application/entryUrl.ts](../src/application/entryUrl.ts) | 144 | `ParsedEntryUrl`, `parseEntrySearchParams`, `consumeEntryUrlPatch`, `buildClassroomShareUrl`, `detectInAppBrowser` | - |
-| [src/application/session.ts](../src/application/session.ts) | 115 | `StartResult`, `startNewRun`, `bestWaveOf`, `bestWaveFor`, `reviewNoteItems` | - |
 | [src/application/mapPreview.ts](../src/application/mapPreview.ts) | 112 | `PREVIEW_PARAM`, `SAMPLE_TOWERS`, `MapPreviewRequest`, `parseMapPreview`, `startMapPreview` | - |
 | [src/application/balanceSession.ts](../src/application/balanceSession.ts) | 66 | `LocalBalanceVersion`, `getR6Battle`, `localBalanceContext`, `localBalanceSession` | - |
 
@@ -93,7 +93,7 @@ generated_by: tools/wiki/gen.mjs
 
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
-| [src/persistence/lobbyClient.ts](../src/persistence/lobbyClient.ts) | 946 | `subscribeRankingSync`, `isRunSyncPending`, `buildLocalRanking`, `fetchRanking`, `computeLocalPlayCounts` | - |
+| [src/persistence/lobbyClient.ts](../src/persistence/lobbyClient.ts) | 948 | `subscribeRankingSync`, `isRunSyncPending`, `buildLocalRanking`, `fetchRanking`, `computeLocalPlayCounts` | - |
 | [src/persistence/db.ts](../src/persistence/db.ts) | 267 | `RunRecord`, `RunAnswer`, `PendingRunSync`, `QuestionHistory`, `db` | - |
 | [src/persistence/reviewNote.ts](../src/persistence/reviewNote.ts) | 218 | `REVIEW_NOTE_KEY`, `REVIEW_NOTE_MAX`, `REVIEW_GRADUATE_CLEARS`, `ReviewNoteItem`, `ReviewNote` | - |
 | [src/persistence/settings.ts](../src/persistence/settings.ts) | 195 | `FontScale`, `MotionMode`, `VolumeStepBgm`, `VolumeStepSfx`, `BGM_STEPS` | - |
@@ -118,11 +118,11 @@ generated_by: tools/wiki/gen.mjs
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
 | [src/ui/screens/home/HomeDioramaEngine.ts](../src/ui/screens/home/HomeDioramaEngine.ts) | 1068 | `DioramaGrade`, `DioramaTowerSpec`, `PathSegment`, `DioramaStaticWorld`, `MonsterAtlasFrame` | - |
-| [src/ui/game/GameScreen.tsx](../src/ui/game/GameScreen.tsx) | 984 | `GameScreen` | - |
+| [src/ui/game/GameScreen.tsx](../src/ui/game/GameScreen.tsx) | 1012 | `GameScreen` | - |
 | [src/ui/screens/guide/guideDioramaCore.ts](../src/ui/screens/guide/guideDioramaCore.ts) | 872 | `GuideSlotInfo`, `GuidePathCellInfo`, `GuideAssets`, `GuidePlacedTower`, `GuideFlowRenderOpts` | - |
 | [src/ui/audio/sound.ts](../src/ui/audio/sound.ts) | 856 | `SoundDirector` | - |
 | [src/ui/screens/guide/R6GuideStages.tsx](../src/ui/screens/guide/R6GuideStages.tsx) | 844 | `R6FlowStage`, `R6QuizStage`, `R6TowerStage` | - |
-| [src/ui/game/Hud.tsx](../src/ui/game/Hud.tsx) | 812 | `HudLayoutVariant`, `streakGems`, `Hud` | - |
+| [src/ui/game/Hud.tsx](../src/ui/game/Hud.tsx) | 817 | `HudLayoutVariant`, `streakGems`, `Hud` | - |
 | [src/ui/screens/guide/GuideDioramaEngine.ts](../src/ui/screens/guide/GuideDioramaEngine.ts) | 771 | `renderGuideFlowStage`, `renderGuideQuizMiniStage`, `renderGuideTowerSandbox`, `renderGuideSpeciesShowcase`, `ALL_R6_TOWER_IDS` | - |
 | [src/ui/screens/home/MiniStageCanvas.tsx](../src/ui/screens/home/MiniStageCanvas.tsx) | 746 | `DemoEnemy`, `DemoProjectile`, `StageDemoSnapshot`, `sampleStageDemo`, `MiniStageCanvas` | - |
 
@@ -130,8 +130,8 @@ generated_by: tools/wiki/gen.mjs
 
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
-| [server/src/handlers.ts](../server/src/handlers.ts) | 420 | `Context`, `healthCheck`, `searchSchools`, `issueDevice`, `recordLobbyVisit` | 엔드포인트 판단. |
-| [server/src/store.ts](../server/src/store.ts) | 290 | `VERIFIED_LEVEL`, `RateLimit`, `DEVICE_RATE_LIMITS`, `RateAction`, `IP_RATE_LIMITS` | 요청마다 |
+| [server/src/handlers.ts](../server/src/handlers.ts) | 421 | `Context`, `healthCheck`, `searchSchools`, `issueDevice`, `recordLobbyVisit` | 엔드포인트 판단. |
+| [server/src/store.ts](../server/src/store.ts) | 291 | `VERIFIED_LEVEL`, `RateLimit`, `DEVICE_RATE_LIMITS`, `RateAction`, `IP_RATE_LIMITS` | 요청마다 |
 | [server/src/validate.ts](../server/src/validate.ts) | 234 | `MAX_ANSWERS_JSON_BYTES`, `MAX_ANSWERS`, `parseRunId`, `parseTimestamp`, `SubmitClaim` | - |
 | [server/src/audio.ts](../server/src/audio.ts) | 179 | `R2Range`, `R2ObjectLike`, `R2BucketLike`, `AudioEnv`, `handleAudioRequest` | - |
 | [server/src/ranking-cache.ts](../server/src/ranking-cache.ts) | 115 | `CacheLike`, `CacheScope`, `RankingCache`, `cacheSeconds` | 랭킹 응답 캐시(Workers Cache API, 거점별). |

@@ -111,6 +111,8 @@ export interface GameScreenHotkeysOpts {
   onArm: (type: TowerId, keepArmed: boolean, quiet?: boolean) => void;
   onUndo: (towerId: number) => void;
   onToggleFullscreen: () => void;
+  /** 튜토리얼 안내 단계(전장 소개·HUD·무기고 소개)에서는 BUILD 단계 1~6·되돌리기 단축키를 막는다. */
+  blockBuildHotkeys?: boolean;
 }
 
 /** 전투 화면 전역 단축키(Ctrl/Cmd+Z·Backspace 되돌리기, F 전체화면, BUILD 단계 1~6 타워 무장)를 연결한다. */
@@ -123,6 +125,7 @@ export function useGameScreenHotkeys({
   onArm,
   onUndo,
   onToggleFullscreen,
+  blockBuildHotkeys = false,
 }: GameScreenHotkeysOpts): void {
   useEffect(() => {
     if (!active) return;
@@ -145,6 +148,7 @@ export function useGameScreenHotkeys({
         return;
       }
       if (phase === 'BUILD') {
+        if (blockBuildHotkeys) return;
         const idx = ['1', '2', '3', '4', '5', '6'].indexOf(e.key);
         if (idx >= 0 && towers[idx] && !target?.closest('[data-keyscope="field"]')) {
           e.preventDefault();
@@ -162,7 +166,7 @@ export function useGameScreenHotkeys({
     };
     window.addEventListener('keydown', down);
     return () => window.removeEventListener('keydown', down);
-  }, [active, phase, viewTowers, towers, lastBuilt, onArm, onUndo, onToggleFullscreen]);
+  }, [active, phase, viewTowers, towers, lastBuilt, onArm, onUndo, onToggleFullscreen, blockBuildHotkeys]);
 }
 
 /** 골드가 늘어 새로 살 수 있게 된 타워 집합을 700ms 동안 반짝임 강조용으로 반환한다. */

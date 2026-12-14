@@ -1,0 +1,341 @@
+/*
+ * 랭킹 도크 하단 웜 세라믹 실시간 현황판.
+ * 홈 불변 제약 준수: CSS 그라디언트 0건 · 블러 필터 0건 · Left Accent 막대 0건 · 최소 글자 13px · WCAG AA ≥ 4.5:1.
+ * 주간(Warm Ceramic & Cream Linen)과 야간(Cozy Espresso Cocoa) 토큰을 그대로 따라 랭킹 도크와 한 몸처럼 어우러진다.
+ */
+.panel {
+  container-type: inline-size;
+  position: relative;
+  margin-top: 2px;
+  border-radius: 13px;
+  background: var(--home-card-bg);
+  border: 1px solid var(--teal-border);
+  box-shadow: var(--elev-1);
+  color: var(--text-strong);
+  overflow: hidden;
+}
+
+.board {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+  line-height: 1.2;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── 상단 리넨 띠: LIVE 필 · 지금 N명 | • 오늘 | 누적 ── */
+.headRow {
+  background: var(--home-elevated-bg);
+  box-shadow: inset 0 1px 0 var(--key-hi);
+}
+
+.cornerCell {
+  padding: 5px 8px 5px 10px;
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.livePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px 0 7px;
+  border-radius: 999px;
+  background: var(--accent-teal-soft);
+  border: 1px solid var(--teal-border);
+  color: var(--home-tab-active-ink);
+  vertical-align: middle;
+}
+
+.panel[data-state='loading'] .livePill {
+  background: var(--home-track-bg);
+  border-color: var(--home-control-border);
+  color: var(--home-text-muted);
+}
+
+.liveDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--tone-emerald);
+  box-shadow: 0 0 0 2px var(--ring-teal-soft);
+  flex-shrink: 0;
+  animation: livePulse 2s ease-in-out infinite;
+}
+
+.panel[data-state='loading'] .liveDot {
+  background: var(--home-text-muted);
+  box-shadow: none;
+  animation: none;
+}
+
+.liveWord {
+  font-family: var(--font-num);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1;
+}
+
+.nowLine {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+.nowLabel {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--home-text-muted);
+  margin-right: 2px;
+}
+
+.nowNum {
+  font-family: var(--font-num);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--home-tab-active-ink);
+  animation: liveTick 420ms var(--ease-out);
+}
+
+.panel[data-state='loading'] .nowNum {
+  color: var(--home-text-muted);
+  animation: none;
+}
+
+.nowUnit {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-body);
+}
+
+.colHead {
+  padding: 5px 12px 5px 8px;
+  text-align: right;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--home-text-muted);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.colHead.colToday {
+  width: 24%;
+  color: var(--accent-amber);
+  border-left: 1px solid var(--home-divider-subtle);
+}
+
+.colHead.colTotal {
+  width: 24%;
+  border-left: 1px solid var(--home-divider-subtle);
+}
+
+.colHeadInner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.todayDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--tone-amber);
+  flex-shrink: 0;
+}
+
+/* ── 본문 2행: 방문자 · 플레이 ── */
+.bodyRow {
+  background: var(--home-card-bg);
+}
+
+.rowHead {
+  padding: 5px 8px 5px 10px;
+  text-align: left;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-body);
+  white-space: nowrap;
+  vertical-align: middle;
+  border-top: 1px solid var(--home-divider-subtle);
+}
+
+.rowLabelWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.rowIcon {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rowIcon[data-kind='visitors'] {
+  background: var(--accent-teal-soft);
+  border: 1px solid var(--teal-border);
+  color: var(--home-tab-active-ink);
+}
+
+.rowIcon[data-kind='plays'] {
+  background: var(--accent-amber-dim);
+  border: 1px solid var(--amber-border);
+  color: var(--accent-amber);
+}
+
+.cell {
+  padding: 5px 12px 5px 8px;
+  text-align: right;
+  white-space: nowrap;
+  vertical-align: middle;
+  border-top: 1px solid var(--home-divider-subtle);
+}
+
+.cell.colToday {
+  background: var(--home-row-alt);
+  border-left: 1px solid var(--home-divider-subtle);
+}
+
+.cell.colTotal {
+  border-left: 1px solid var(--home-divider-subtle);
+}
+
+.figure {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 2px;
+  line-height: 1;
+  animation: liveTick 420ms var(--ease-out);
+}
+
+.numVal {
+  font-family: var(--font-num);
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  color: var(--text-strong);
+}
+
+.figure[data-tone='today'] .numVal {
+  color: var(--accent-amber);
+}
+
+.figure[data-empty='true'] {
+  font-family: var(--font-num);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--home-text-muted);
+  animation: none;
+}
+
+.unit {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--home-text-muted);
+}
+
+/* 크롬북 저높이 뷰포트에서는 상하 패딩을 미세 축소해 4위 이하 순위 여백을 지킨다. */
+@media (max-height: 750px) and (min-width: 960px) {
+  .cornerCell,
+  .colHead {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .rowHead,
+  .cell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+  .rowIcon {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* 좁은 폭(소형 휴대폰 320px 등)에서는 아이콘과 좌우 여백을 줄여 가로 넘침 0px을 유지한다. */
+@container (max-width: 310px) {
+  .cornerCell {
+    padding: 4px 6px 4px 8px;
+  }
+  .livePill {
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .nowLine {
+    margin-left: 5px;
+  }
+  .nowLabel {
+    display: none;
+  }
+  .nowNum {
+    font-size: 15px;
+  }
+  .rowHead {
+    padding: 4px 6px 4px 8px;
+  }
+  .rowIcon {
+    display: none;
+  }
+  .colHead.colToday,
+  .colHead.colTotal {
+    width: auto;
+  }
+  .colHead,
+  .cell {
+    padding: 4px 8px 4px 6px;
+  }
+  .todayDot {
+    display: none;
+  }
+  .numVal {
+    font-size: 14px;
+  }
+}
+
+@keyframes livePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+@keyframes liveTick {
+  0% { opacity: 0.35; transform: translateY(2px); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* 움직임 줄이기는 게임 환경설정 '정지'만 따른다(기기 설정 무시, 2026-12-14). */
+:global(:root[data-motion='minimal']) .liveDot,
+:global(:root[data-motion='minimal']) .nowNum,
+:global(:root[data-motion='minimal']) .figure {
+  animation: none;
+}

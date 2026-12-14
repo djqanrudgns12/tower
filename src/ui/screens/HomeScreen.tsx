@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { APP_NAME_EN, APP_NAME_KO, APP_VERSION } from '../../appMeta';
 import { DIFFICULTY_IDS, type DifficultyId } from '../../contracts/balanceIds';
 import type { HomeRankingTabId, RankingDifficultyFilter, RankingGradeFilter } from '../../contracts/lobby';
+import type { TutorialLaunchOptions } from '../../contracts/tutorial';
 import type { Settings } from '../../application/session';
 import { isGradeAvailable } from '../../content/banks';
 import type { LocalBalanceVersion } from '../../application/balanceSession';
@@ -55,6 +56,8 @@ interface Props {
   settings: Settings;
   initialModal?: 'new' | null;
   focusNicknameOnMount?: boolean;
+  /** 튜토리얼 완료 후 ‘실제 플레이 하러 가기’로 돌아왔을 때 학년·난이도 선택 영역을 강조한다. */
+  fromTutorial?: boolean;
   /** 오답 노트 화면을 여는 동작. 주지 않으면 오답 노트 버튼을 숨긴다. */
   onOpenNote?(): void;
   /** 오답 노트 버튼에 붙는 낱말 개수. */
@@ -63,7 +66,7 @@ interface Props {
   onHistoryCleared?(): void;
   onClearMessage(): void;
   onStartNew(input: { grade: Grade; difficulty: DifficultyId; nickname: string }, signal: AbortSignal): Promise<void>;
-  onPractice?(): void;
+  onPractice?(options?: TutorialLaunchOptions): void;
   onSettings(patch: Partial<Settings>): void;
 }
 
@@ -79,6 +82,7 @@ export function HomeScreen({
   settings,
   initialModal = null,
   focusNicknameOnMount = false,
+  fromTutorial = false,
   onOpenNote,
   noteCount = 0,
   onHistoryCleared,
@@ -147,9 +151,21 @@ export function HomeScreen({
 
   useEffect(() => {
     if (focusNicknameOnMount) {
+      document.getElementById('launchDeckCard')?.scrollIntoView({
+        behavior: settings.reducedMotion ? 'auto' : 'smooth',
+        block: 'center',
+      });
       nickInputRef.current?.focus();
+    } else if (fromTutorial) {
+      document.getElementById('launchDeckCard')?.scrollIntoView({
+        behavior: settings.reducedMotion ? 'auto' : 'smooth',
+        block: 'center',
+      });
+      requestAnimationFrame(() => {
+        document.getElementById('landingGradeSelect')?.focus();
+      });
     }
-  }, [focusNicknameOnMount]);
+  }, [focusNicknameOnMount, fromTutorial, settings.reducedMotion]);
 
   const focusNickAfterClose = useRef(false);
   useEffect(() => {
@@ -194,9 +210,9 @@ export function HomeScreen({
     void executeStart(confirmedNickname);
   };
 
-  const handleTriggerTutorial = () => {
+  const handleTriggerTutorial = (options?: TutorialLaunchOptions) => {
     onClearMessage();
-    onPractice?.();
+    onPractice?.(options);
   };
 
   const scrollAndFocus = (elementId: string, focusNick = false) => {
@@ -372,6 +388,7 @@ export function HomeScreen({
                 starting={starting}
                 message={startError ?? message}
                 tutorialRecommended={!settings.practiceSeen}
+                tutorialHandoff={fromTutorial}
                 practiceLabel={settings.practiceSeen ? '튜토리얼' : '튜토리얼 추천'}
                 inputRef={nickInputRef}
                 onGradeChange={next => {
@@ -409,7 +426,7 @@ export function HomeScreen({
 
         <AtelierFooter
           onFocusPlay={() => scrollAndFocus('launchDeckCard', true)}
-          onStartTutorial={onPractice ? handleTriggerTutorial : undefined}
+          onStartTutorial={onPractice ? () => handleTriggerTutorial() : undefined}
           onOpenRanking={() => setActiveModal({ kind: 'ranking', tab: rankingTab, grade: 'all', difficulty: 'all' })}
           onFocusStudy={() => scrollAndFocus('steleStudyPanel')}
           onOpenNote={onOpenNote}

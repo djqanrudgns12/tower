@@ -36,6 +36,8 @@ interface Props {
   showKeyHints?: boolean;
   /** 문항 숫자 단축키(1~4)가 현재 활성 상태인지. */
   hotkeyActive?: boolean;
+  /** 튜토리얼 설명 단계처럼 문항 숫자/엔터 단축키 입력을 일시 막아야 할 때 true. */
+  disableHotkeys?: boolean;
   /** 직전 정답 1건의 뜻·해설. */
   lastCorrectReview?: LastCorrectReview | null;
   twoByTwoMinPx?: number;
@@ -65,6 +67,7 @@ export const QuestionPanel = memo(function QuestionPanel({
   burningSeconds = 0,
   showKeyHints = true,
   hotkeyActive = true,
+  disableHotkeys = false,
   lastCorrectReview = null,
   twoByTwoMinPx = GRID.twoByTwoMinCellWidthPx,
   onAnswer,
@@ -180,6 +183,7 @@ export const QuestionPanel = memo(function QuestionPanel({
         return;
       }
       if ((e.target as HTMLElement | null)?.closest('input, textarea, [contenteditable], [data-keyscope="field"], [role="dialog"]')) return;
+      if (disableHotkeys) return;
       if (blockedKeysRef.current.has(id)) return;
       const index = ['1', '2', '3', '4'].indexOf(e.key);
       if (index >= 0 && !answered) {
@@ -207,7 +211,7 @@ export const QuestionPanel = memo(function QuestionPanel({
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', blur);
     };
-  }, [question, answered, fb?.canNext, reviewOpen, handleAnswer, handleNext]);
+  }, [question, answered, fb?.canNext, reviewOpen, disableHotkeys, handleAnswer, handleNext]);
 
   const stateOf = (id: OptionId) => {
     if (!answered) return undefined;
@@ -285,6 +289,7 @@ export const QuestionPanel = memo(function QuestionPanel({
   const hearthBadge = r6 ? (
     <div
       className={css.hearthRow}
+      data-tutorial-target="quiz-hearth"
       data-burning={isBurning || undefined}
       role="img"
       aria-label={isBurning ? `연속 정답 보너스 ${burningSeconds}초` : `연속 정답 ${litDots}/${streakMax}`}
@@ -365,6 +370,7 @@ export const QuestionPanel = memo(function QuestionPanel({
       as="section"
       float
       className={`${css.panel} ${panelClass}`}
+      data-tutorial-target="quiz-panel"
       data-r6={r6 || undefined}
       data-stacked-header={stackedHeader || undefined}
       data-hotkey-muted={(showKeyHints && !hotkeyActive) || undefined}
@@ -386,7 +392,7 @@ export const QuestionPanel = memo(function QuestionPanel({
           <Stem text={question.stem} />
           {!stackedHeader && recentReviewButton}
         </p>
-        <div ref={optionsRef} className={css.options} data-cols={cols} role="group" aria-label="보기">
+        <div ref={optionsRef} className={css.options} data-tutorial-target="quiz-options" data-cols={cols} role="group" aria-label="보기">
           {question.options.map((o, i) => {
             const state = stateOf(o.id);
             return (

@@ -32,11 +32,16 @@ describe('새 서버 연결(VITE_API_BASE)', () => {
       return new Response(JSON.stringify({ todayPlays: 3, totalVisitors: 40, totalPlays: 90, updatedAtIso: '2026-11-05T00:15:08Z', recentVisitors: 5 }));
     });
     vi.stubGlobal('fetch', fetchSpy);
-    expect(await fetchInitialTelemetry('local')).toEqual({ status: 'live', onlineNow: 5, todayPlays: 3, totalVisitors: 40, totalPlays: 90, updatedAtIso: '2026-11-05T00:15:08Z' });
+    expect(await fetchInitialTelemetry('local')).toEqual({ status: 'live', onlineNow: 5, todayPlays: 3, todayVisitors: null, totalVisitors: 40, totalPlays: 90, updatedAtIso: '2026-11-05T00:15:08Z' });
     const [url, init] = fetchSpy.mock.calls[0]!;
     expect(url).toBe(`${API}/v1/lobby-visit`);
     expect(init).toMatchObject({ method: 'POST', body: '{}', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' } });
     expect(init.headers).not.toHaveProperty('apikey');
+  });
+
+  it('서버가 오늘 방문 기기 수를 주면 todayVisitors로 옮긴다', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ todayPlays: 3, todayVisitors: 12, totalVisitors: 40, totalPlays: 90, updatedAtIso: '2026-11-05T00:15:08Z', recentVisitors: 5 }))));
+    expect(await fetchInitialTelemetry('local')).toMatchObject({ status: 'live', todayVisitors: 12, totalVisitors: 40 });
   });
 
   it('서버가 꺼졌거나 5xx·옛 응답 모양이면 이 기기 기록 수치로 돌아가고 접속 수는 비운다', async () => {
@@ -46,7 +51,7 @@ describe('새 서버 연결(VITE_API_BASE)', () => {
       () => Promise.resolve(new Response(JSON.stringify({ todayPlays: 1, totalVisitors: 1, totalPlays: 1, updatedAtIso: 'x' }))),
     ]) {
       vi.stubGlobal('fetch', vi.fn(reply));
-      expect(await fetchInitialTelemetry('local')).toMatchObject({ status: 'offline', onlineNow: null, totalVisitors: null });
+      expect(await fetchInitialTelemetry('local')).toMatchObject({ status: 'offline', onlineNow: null, todayVisitors: null, totalVisitors: null });
     }
   });
 

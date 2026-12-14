@@ -34,14 +34,12 @@ export interface GameScreenShellProps {
   bottom: ReactNode;
   detail: ReactNode;
   tools: ReactNode;
-  skip: ReactNode;
   slotList: ReactNode;
   legacyContextBody: ReactNode;
   mobileLegacyContext: ReactNode;
   renderHud: (variant?: HudLayoutVariant) => ReactNode;
   renderArmory: (variant: 'rail' | 'strip', r6Layout?: ArmoryR6Layout) => ReactNode;
   r6ForecastNode: (variant: ForecastVariant, compactPreview?: boolean) => ReactNode;
-  coachLine: (at: 'question' | 'field' | 'panel') => ReactNode;
 }
 
 /** V9 4종 배치(1A·2 / 3 / M-L / Stack)와 레거시 2종 배치(sideDock / stack)의 순수 레이아웃 셸. */
@@ -62,14 +60,12 @@ export function GameScreenShell({
   bottom,
   detail,
   tools,
-  skip,
   slotList,
   legacyContextBody,
   mobileLegacyContext,
   renderHud,
   renderArmory,
   r6ForecastNode,
-  coachLine,
 }: GameScreenShellProps) {
   const isTP = isV9 && battleFit.arrangement === 'T-P';
 
@@ -86,12 +82,10 @@ export function GameScreenShell({
             {!practiceDone && (
               <div className={css.sockets}>
                 {renderArmory('rail', 'grid-2x3')}
-                {coachLine('panel')}
               </div>
             )}
             {!practiceDone && <div className={css.slotDock}>{slotList}</div>}
-            <div className={css.v9PillarContext} tabIndex={0} data-context data-forecast={!detail || undefined}>
-              {skip}
+            <div className={css.v9PillarContext} tabIndex={0} data-context data-tutorial-target="tower-context" data-forecast={!detail || undefined}>
               {!practiceDone && (detail ? <>{detail}{tools}</> : r6ForecastNode('pillar', battleFit.compactRail))}
             </div>
             {!practiceDone && (
@@ -137,7 +131,6 @@ export function GameScreenShell({
               </div>
             )}
             {!practiceDone && <div className={css.slotDock}>{slotList}</div>}
-            {skip && <div className={css.phoneExtras}>{skip}</div>}
           </aside>
         </div>
       );
@@ -159,7 +152,6 @@ export function GameScreenShell({
           <aside aria-label="타워 관리" className={css.v9MlRight}>
             {renderHud('ml-compact')}
             <div className={css.v9SplitQuiz}>{bottom}</div>
-            {skip && <div className={css.phoneExtras}>{skip}</div>}
           </aside>
         </div>
       );
@@ -178,11 +170,9 @@ export function GameScreenShell({
         {!practiceDone && (
           <div className={css.v9StackArmory}>
             {renderArmory('strip', isTP ? 'strip-6' : battleFit.towerGridCols === 3 ? 'grid-3x2' : 'dock')}
-            {coachLine('panel')}
           </div>
         )}
         <div className={css.v9StackBottom}>{bottom}</div>
-        {!practiceDone && skip && <div className={css.phoneExtras}>{skip}</div>}
       </div>
     );
   }
@@ -196,12 +186,10 @@ export function GameScreenShell({
           {!practiceDone && (
             <div className={css.sockets}>
               {renderArmory('rail')}
-              {coachLine('panel')}
             </div>
           )}
           {!practiceDone && <div className={css.slotDock}>{slotList}</div>}
           <Card className={css.context} tabIndex={0} data-context>
-            {skip}
             {practiceDone ? null : legacyContextBody}
           </Card>
         </Card>
@@ -218,14 +206,12 @@ export function GameScreenShell({
       {!practiceDone && (
         <div className={css.stripRow}>
           {renderArmory('strip')}
-          {coachLine('panel')}
         </div>
       )}
       {bottom}
       {mobileLegacyContext}
       {!practiceDone && (
         <div className={css.phoneExtras}>
-          {skip}
           {slotList}
         </div>
       )}
@@ -318,7 +304,7 @@ export function BuildPrepCard({
             </div>
           </div>
         ) : (
-          <Button variant="primary" size="lg" block onClick={onStart}>
+          <Button variant="primary" size="lg" block data-tutorial-target="battle-start" onClick={onStart}>
             <BattleIcon name="play" size={18} />
             전투 시작
           </Button>

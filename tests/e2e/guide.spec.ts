@@ -290,23 +290,21 @@ test.describe('사용 설명서', () => {
     }
   });
 
-  test('G10·G11: 움직임 줄이기(OS·설정 정지)에서 시연이 멈추고, 고대비 윤곽선 설정이 캔버스에 닿는다', async ({ page }) => {
+  test('G10·G11: 기기(OS) 움직임 줄이기는 무시하고 설정 정지에서만 시연이 멈추며, 고대비 윤곽선 설정이 캔버스에 닿는다', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
+    // Windows '애니메이션 효과 끄기'와 같은 상태에서도 시연은 계속 돈다(2026-12-14 사용자 결정).
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/?balance=v1');
     let dialog = await openGuide(page);
     await openChapter(dialog, 1);
-    await expect(dialog.locator('canvas')).toHaveAttribute('data-animate', 'false');
+    await expect(dialog.locator('canvas')).toHaveAttribute('data-animate', 'true');
     await openChapter(dialog, 2);
     const outcomes = dialog.getByRole('radiogroup', { name: '문제 결과별 변화' });
     const shown = await outcomes.getByRole('radio', { checked: true }).textContent();
-    await page.waitForTimeout(2800);
-    await expect(outcomes.getByRole('radio', { checked: true }), '움직임 줄이기에서는 결과 순환이 멈춘다').toHaveText(shown!);
-    expect(await page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && a.effect?.getTiming().iterations === Infinity).length)).toBe(0);
+    await expect(outcomes.getByRole('radio', { checked: true }), '기기 설정이 줄이기여도 결과 순환은 이어진다').not.toHaveText(shown!, { timeout: 6000 });
     await page.keyboard.press('Escape');
 
-    // 설정 '정지' + 고대비(OS는 보통으로 돌려 설정만으로 멈추는지 본다).
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    // 설정 '정지' + 고대비: 기기 설정과 상관없이 설정만으로 멈춘다.
     await page.getByRole('button', { name: '설정' }).click();
     const settings = page.getByRole('dialog', { name: '환경설정' });
     await settings.getByRole('tab', { name: '화면·조작' }).click();
@@ -411,6 +409,8 @@ test('기본 설명서(R6) 대형 풀인터랙티브 5장 — 실전 4대 바이
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const darkDialog = await openGuide(page);
   await expect(darkDialog.locator('[data-chapter="1"] canvas')).toHaveAttribute('data-ready', 'true', { timeout: 10_000 });
+  // 기기 움직임 줄이기를 따르지 않으므로(2026-12-14) 테마 색 전환이 끝난 뒤에 대비를 잰다.
+  await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
   expect(await axe(page), 'R6 야간 axe').toEqual([]);
   await page.screenshot({ path: 'test-results/shots/r6-guide-ch1-dark.png' });
   await page.keyboard.press('Escape');

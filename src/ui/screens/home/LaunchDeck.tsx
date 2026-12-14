@@ -37,6 +37,8 @@ interface Props {
   message: string | null;
   /** 처음 방문한 학습자에게 튜토리얼 버튼 옆 ‘추천’ 배지를 표시한다. */
   tutorialRecommended?: boolean | undefined;
+  /** 튜토리얼 완료 직후 ‘실제 플레이 하러 가기’로 돌아왔을 때 학년·난이도 선택 영역을 강조한다. */
+  tutorialHandoff?: boolean | undefined;
   practiceLabel?: string | undefined;
   inputRef: RefObject<HTMLInputElement | null>;
   onGradeChange(next: Grade): void;
@@ -57,6 +59,7 @@ export function LaunchDeck({
   starting,
   message,
   tutorialRecommended = false,
+  tutorialHandoff = false,
   practiceLabel,
   inputRef,
   onGradeChange,
@@ -67,6 +70,8 @@ export function LaunchDeck({
 }: Props) {
   const [draft, setDraft] = useState(savedNickname);
   const [touched, setTouched] = useState(false);
+  const [handoffDismissed, setHandoffDismissed] = useState(false);
+  const showHandoff = tutorialHandoff && !handoffDismissed;
   const [hudState, setHudState] = useState<{ gold: number; toastVisible: boolean }>(() => ({
     gold: grade === 3 ? 180 : grade === 4 ? 215 : grade === 5 ? 240 : 275,
     toastVisible: true,
@@ -276,8 +281,32 @@ export function LaunchDeck({
           </p>
         </div>
 
+        {showHandoff && (
+          <div className={css.handoffBanner} role="status" data-tutorial-handoff-banner>
+            <span className={css.handoffTag}>튜토리얼 완료</span>
+            <p className={css.handoffText}>
+              {isEmpty
+                ? '닉네임을 적고 학년과 난이도를 고른 뒤 ‘새 게임’을 눌러 실전을 시작하세요.'
+                : '학년과 난이도를 고른 뒤 ‘새 게임’을 눌러 실전을 시작하세요.'}
+            </p>
+            <button
+              type="button"
+              className={css.handoffCloseBtn}
+              aria-label="튜토리얼 완료 안내 닫기"
+              onClick={() => setHandoffDismissed(true)}
+            >
+              닫기
+            </button>
+          </div>
+        )}
+
         <div className={css.controlRow}>
-          <div className={css.nickCompound} data-invalid={showError || undefined} data-valid={!isEmpty && check.error === null ? 'true' : undefined}>
+          <div
+            className={css.nickCompound}
+            data-invalid={showError || undefined}
+            data-valid={!isEmpty && check.error === null ? 'true' : undefined}
+            data-tutorial-handoff={showHandoff && isEmpty ? 'true' : undefined}
+          >
             <input
               ref={inputRef}
               id="landingNickInput"
@@ -326,7 +355,7 @@ export function LaunchDeck({
             </button>
           </div>
 
-          <div className={css.selectGroup}>
+          <div className={css.selectGroup} data-tutorial-handoff={showHandoff ? 'true' : undefined}>
             <HomeSelect<`${Grade}`>
               id="landingGradeSelect"
               ariaLabel="학년"

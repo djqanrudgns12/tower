@@ -24,6 +24,7 @@ import { R6_HOME_ICONS } from '../r6Map';
 import { HomeSelect, type HomeSelectOption, type HomeSelectTone } from './HomeSelect';
 import { RANKING_EXTRA } from './homeCopy';
 import { R6_PORTRAITS } from './portraitDeck';
+import { LiveBroadcastPanel } from './LiveBroadcastPanel';
 import css from './home.module.css';
 
 const DIFFICULTY_DOT_TONES: Record<DifficultyId, HomeSelectTone> = {
@@ -274,7 +275,6 @@ export function RankingBoard({
     void flushPendingRunSyncs({ force: true }).finally(() => setSyncTick(t => t + 1));
   };
 
-  const showLiveMeta = telemetry.status === 'live' && telemetry.onlineNow !== null;
   const scopeLabel = tab === 'local_device'
     ? '내 기록'
     : data?.source === 'remote_error'
@@ -539,12 +539,7 @@ export function RankingBoard({
                 )}
               </div>
             </div>
-            {showLiveMeta && (
-              <p className={css.liveMetaLine}>
-                <span className={css.liveDot} aria-hidden="true" />
-                실시간 {fmtNumber(telemetry.onlineNow!)}명 · 오늘 {fmtNumber(telemetry.todayPlays)}판
-              </p>
-            )}
+            <LiveBroadcastPanel telemetry={telemetry} />
           </div>
         </div>
       </div>

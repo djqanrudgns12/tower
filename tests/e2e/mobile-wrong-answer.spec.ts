@@ -5,8 +5,12 @@ test.describe('모바일 오답 진행 레이아웃 및 포커스 복원', () =>
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('/');
 
-    // 연습 시작
+    // 튜토리얼 시작 → 1단계 통과 → 2단계 문제 풀이 진입
     await page.getByRole('button', { name: '튜토리얼 추천' }).click();
+    const coach = page.getByRole('region', { name: '튜토리얼 안내' });
+    await expect(coach).toHaveAttribute('data-tutorial-step', 'welcome-field', { timeout: 15_000 });
+    await coach.getByRole('button', { name: '튜토리얼 시작' }).click();
+    await expect(coach).toHaveAttribute('data-tutorial-step', 'quiz-try');
     const panel = page.getByRole('region', { name: '어휘 문제' });
     await expect(panel).toBeVisible({ timeout: 15_000 });
 
@@ -29,6 +33,8 @@ test.describe('모바일 오답 진행 레이아웃 및 포커스 복원', () =>
     if (!pickedWrong) {
       await page.goto('/');
       await page.getByRole('button', { name: '튜토리얼 추천' }).click();
+      await expect(coach).toHaveAttribute('data-tutorial-step', 'welcome-field', { timeout: 15_000 });
+      await coach.getByRole('button', { name: '튜토리얼 시작' }).click();
       await expect(panel).toBeVisible({ timeout: 15_000 });
       await opts.nth(1).focus();
       await page.keyboard.press('Enter');
@@ -97,7 +103,7 @@ test.describe('모바일 오답 진행 레이아웃 및 포커스 복원', () =>
     }
   });
 
-  test('360×800 밝음·기본 및 어두움·아주 크게 연습: 연습 안내가 타워 4버튼 중앙 터치를 가로채지 않고 실제 탭 선택이 된다', async ({ page }) => {
+  test('360×800 밝음·기본 및 어두움·아주 크게 튜토리얼: 코치 카드가 타워 선택 버튼 중앙 터치를 가로채지 않고 실제 탭 선택이 된다', async ({ page }) => {
     const combos = [
       { lightTheme: true, fontScale: 'base' },
       { lightTheme: false, fontScale: 'xlarge' },
@@ -113,63 +119,62 @@ test.describe('모바일 오답 진행 레이아웃 및 포커스 복원', () =>
       await page.reload();
 
       await page.getByRole('button', { name: '튜토리얼 추천' }).click();
+      const coach = page.getByRole('region', { name: '튜토리얼 안내' });
+      await expect(coach).toHaveAttribute('data-tutorial-step', 'welcome-field', { timeout: 15_000 });
+      await coach.getByRole('button', { name: '튜토리얼 시작' }).click();
+      await expect(coach).toHaveAttribute('data-tutorial-step', 'quiz-try');
+
       const panel = page.getByRole('region', { name: '어휘 문제' });
       await expect(panel).toBeVisible({ timeout: 15_000 });
 
-      const coach = page.locator('[role="status"]').filter({ hasText: '골드를 받아요' });
-      await expect(coach).toBeVisible();
-      const options = page.getByRole('listbox', { name: '타워 칸' }).getByRole('option');
-      const optionCount = await options.count();
-      expect(optionCount).toBeGreaterThanOrEqual(1);
+      // 준비 문제 완료 후 HUD → 타워 도감 → 5단계 타워 선택으로 진입
+      const firstOpt = panel.getByRole('group', { name: '보기' }).getByRole('button').first();
+      await firstOpt.click();
+      await expect(firstOpt).toBeDisabled();
+      const explainRegion = panel.getByRole('region', { name: '문제 해설' });
+      const sawExplain = await explainRegion.waitFor({ state: 'visible', timeout: 1500 }).then(() => true).catch(() => false);
+      if (sawExplain) {
+        const nextBtn = explainRegion.getByRole('button');
+        await expect(nextBtn).toHaveText('다음 문제', { timeout: 6500 });
+        await expect(nextBtn).toBeEnabled();
+        await nextBtn.click();
+      }
 
+      await expect(coach).toHaveAttribute('data-tutorial-step', 'hud-metrics', { timeout: 8000 });
+      await coach.getByRole('button', { name: '다음으로' }).click();
+      await expect(coach).toHaveAttribute('data-tutorial-step', 'armory-showcase');
+      await coach.getByRole('button', { name: '타워 세워 보기' }).click();
+      await expect(coach).toHaveAttribute('data-tutorial-step', 'build-select');
+
+      const railTower = page.locator('[data-tutorial-target="armory-rail"]');
+      await expect(railTower).toBeVisible();
       const coachBox = (await coach.boundingBox())!;
-      for (let i = 0; i < optionCount; i++) {
-        const box = (await options.nth(i).boundingBox())!;
-        const overlap = !(
-          box.x + box.width <= coachBox.x
-          || coachBox.x + coachBox.width <= box.x
-          || box.y + box.height <= coachBox.y
-          || coachBox.y + coachBox.height <= box.y
-        );
-        expect(overlap, `${combo.lightTheme ? '밝음' : '어두움'}·${combo.fontScale} 연습 안내와 타워 ${i} 비겹침`).toBe(false);
-      }
+      const railBox = (await railTower.boundingBox())!;
+      const overlap = !(
+        railBox.x + railBox.width <= coachBox.x
+        || coachBox.x + coachBox.width <= railBox.x
+        || railBox.y + railBox.height <= coachBox.y
+        || coachBox.y + coachBox.height <= railBox.y
+      );
+      expect(overlap, `${combo.lightTheme ? '밝음' : '어두움'}·${combo.fontScale} 튜토리얼 코치 카드와 레일 포탑 비겹침`).toBe(false);
 
-      // 각 타워 버튼 정중앙 좌표의 hit test 대상이 타워 버튼 자신(role=option)이어야 한다.
-      for (let i = 0; i < optionCount; i++) {
-        const box = (await options.nth(i).boundingBox())!;
-        const cx = box.x + box.width / 2;
-        const cy = box.y + box.height / 2;
-        const hitInfo = await page.evaluate(({ x, y }) => {
-          const el = document.elementFromPoint(x, y);
-          const opt = el?.closest('[role="option"]');
-          return {
-            tag: el?.tagName ?? null,
-            role: opt?.getAttribute('role') ?? null,
-            label: opt?.getAttribute('aria-label') ?? null,
-          };
-        }, { x: cx, y: cy });
-        expect(hitInfo.role, `타워 ${i} 중앙 hit test`).toBe('option');
-      }
+      // 레일 포탑 버튼 정중앙 좌표의 hit test 대상이 타워 버튼 자신(role=option)이어야 한다.
+      const cx = railBox.x + railBox.width / 2;
+      const cy = railBox.y + railBox.height / 2;
+      const hitInfo = await page.evaluate(({ x, y }) => {
+        const el = document.elementFromPoint(x, y);
+        const opt = el?.closest('[role="option"]');
+        return {
+          tag: el?.tagName ?? null,
+          role: opt?.getAttribute('role') ?? null,
+          label: opt?.getAttribute('aria-label') ?? null,
+        };
+      }, { x: cx, y: cy });
+      expect(hitInfo.role, '레일 포탑 중앙 hit test').toBe('option');
 
-      // 준비 문제 완료 후 실제 중앙 클릭으로 첫 번째 타워 설치 선택(aria-selected=true) 검증
-      for (let step = 0; step < 3; step++) {
-        if (await page.getByRole('button', { name: '전투 시작' }).isVisible().catch(() => false)) break;
-        const firstOpt = panel.getByRole('group', { name: '보기' }).getByRole('button').first();
-        if (await firstOpt.isEnabled({ timeout: 500 }).catch(() => false)) {
-          await firstOpt.click();
-        }
-        const nextBtn = panel.getByRole('button', { name: '다음 문제' });
-        if (await nextBtn.isVisible({ timeout: 500 }).catch(() => false)) {
-          await expect(nextBtn).toBeEnabled({ timeout: 6000 });
-          await nextBtn.click();
-        }
-        await page.waitForTimeout(1050);
-      }
-
-      const firstTower = options.first();
-      const firstBox = (await firstTower.boundingBox())!;
-      await page.mouse.click(firstBox.x + firstBox.width / 2, firstBox.y + firstBox.height / 2);
-      await expect(firstTower).toHaveAttribute('aria-selected', 'true');
+      await page.mouse.click(cx, cy);
+      await expect(railTower).toHaveAttribute('aria-selected', 'true');
+      await expect(coach).toHaveAttribute('data-tutorial-step', 'build-place');
     }
   });
 });

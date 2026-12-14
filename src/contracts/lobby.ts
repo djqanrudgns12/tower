@@ -7,6 +7,8 @@ export interface TelemetrySnapshot {
   status: TelemetryStatus;
   onlineNow: number | null;
   todayPlays: number;
+  /** 오늘(KST) 홈을 연 기기 수. 서버가 아직 주지 않거나 연결이 없으면 null. */
+  todayVisitors: number | null;
   totalVisitors: number | null;
   totalPlays: number;
   updatedAtIso: string | null;
@@ -88,6 +90,8 @@ export const myRunsResponseSchema = z.object({
 
 export const lobbyVisitResponseSchema = z.object({
   todayPlays: z.number().int().min(0),
+  /** 새 필드라 옛 워커 응답에는 없을 수 있다. */
+  todayVisitors: z.number().int().min(0).optional(),
   totalVisitors: z.number().int().min(0),
   totalPlays: z.number().int().min(0),
   updatedAtIso: z.string(),
