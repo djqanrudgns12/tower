@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from 'react';
-import { DIFFICULTY_IDS, type DifficultyId } from '../../../contracts/balance';
+import { DIFFICULTY_IDS, type DifficultyId } from '../../../contracts/balanceIds';
 import {
   HOME_RANKING_TAB_IDS,
   type HomeRankingTabId,
@@ -9,7 +9,7 @@ import {
   type RankingResponse,
   type RankingTabId,
 } from '../../../contracts/lobby';
-import { isGradeAvailable } from '../../../content';
+import { isGradeAvailable } from '../../../content/banks';
 import {
   fetchRanking,
   flushPendingRunSyncs,

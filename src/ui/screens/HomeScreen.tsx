@@ -1,10 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { APP_NAME_EN, APP_NAME_KO, APP_VERSION } from '../../appMeta';
-import { DIFFICULTY_IDS, type DifficultyId } from '../../contracts/balance';
+import { DIFFICULTY_IDS, type DifficultyId } from '../../contracts/balanceIds';
 import type { HomeRankingTabId, RankingDifficultyFilter, RankingGradeFilter } from '../../contracts/lobby';
 import type { Settings } from '../../application/session';
-import { isGradeAvailable } from '../../content';
-import { type LocalBalanceVersion } from '../../application/balanceSession';
+import { isGradeAvailable } from '../../content/banks';
+import type { LocalBalanceVersion } from '../../application/balanceSession';
 import { biomeForGrade } from '../../game/r6/mapPhase';
 import { AtelierBackdropCanvas } from './home/AtelierBackdropCanvas';
 import { AtelierFooter } from './home/AtelierFooter';

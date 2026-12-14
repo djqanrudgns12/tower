@@ -8,7 +8,7 @@ import {
   pickRandomStudyGrade,
   type SteleCardItem,
 } from '../../../application/lobby';
-import { gradeContent, loadGradeContent, PUBLISHED_GRADES } from '../../../content';
+import { gradeContent, loadGradeContent, PUBLISHED_GRADES } from '../../../content/banks';
 import { useGradeContent } from '../../useGradeContent';
 import { R6_HOME_ICONS } from '../r6Map';
 import css from './home.module.css';

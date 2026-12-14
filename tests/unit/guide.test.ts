@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { getR6Battle } from '../../src/application/balanceSession';
 import { BALANCE, DIFFICULTY_GATE, practiceContext } from '../../src/content';
 import { TOWER_IDS } from '../../src/contracts/balance';
+import { correctGoldAt as economyCorrectGoldAt } from '../../src/domain/economy';
 import { correctGoldAt, streakBonusGold } from '../../src/domain/run';
 import { REVIEW_GRADUATE_CLEARS } from '../../src/persistence/reviewNote';
 import { difficultyReadout } from '../../src/ui/screens/guide/difficultyReadout';
@@ -214,10 +216,15 @@ describe('사용 설명서 모델 (R5 G1~G9)', () => {
     expect(difficultyReadout('Crazy').line).toBe('성문 7 · 정답 +25골드부터 · 교과 낱말 + 속담·관용구·방언');
     for (const id of ['Easy', 'Normal', 'Hard', 'Crazy'] as const) {
       const r = difficultyReadout(id);
+      const fromR6 = difficultyReadout(id, getR6Battle().balance);
+      const fromV1 = difficultyReadout(id, BALANCE);
+      expect(r).toEqual(fromR6);
+      expect(r).toEqual(fromV1);
       expect(r.gateHp).toBe(BALANCE.difficulties[id].gateHp);
       expect(r.correctGold).toBe(BALANCE.difficulties[id].correctGold);
       expect(r.parts.join(' · ')).toBe(r.line);
     }
+    expect(economyCorrectGoldAt).toBe(correctGoldAt);
 
     // 계약·출제 문턱이 바뀌면 판독도 따라 바뀐다(손으로 적은 수치 없음).
     const custom = structuredClone(BALANCE);

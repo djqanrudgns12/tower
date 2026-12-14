@@ -1,8 +1,17 @@
-import { BALANCE, DIFFICULTY_GATE } from '../../../content';
-import type { Balance, DifficultyId } from '../../../contracts/balance';
+import { getDifficultyGate } from '../../../content/banks';
+import { R6_DIFFICULTIES, type DifficultyReadoutTable } from '../../../content/r6Difficulties';
+import type { DifficultyId } from '../../../contracts/balanceIds';
 import type { DifficultyGate } from '../../../domain/context';
-import { correctGoldAt } from '../../../domain/run';
+import { correctGoldAt } from '../../../domain/economy';
 import { DIFFICULTY_COPY } from '../../copy';
+
+export interface DifficultyBalanceLike {
+  readonly difficulties: DifficultyReadoutTable;
+}
+
+const DEFAULT_DIFFICULTY_BALANCE: DifficultyBalanceLike = {
+  difficulties: R6_DIFFICULTIES,
+};
 
 /**
  * 난이도 판독 한 줄(R5 G5·N3): 성문 체력 · 첫 웨이브 정답 골드 · 나오는 낱말 범위.
@@ -27,7 +36,11 @@ export interface DifficultyReadout {
   line: string;
 }
 
-export function difficultyReadout(id: DifficultyId, balance: Balance = BALANCE, gate: DifficultyGate = DIFFICULTY_GATE): DifficultyReadout {
+export function difficultyReadout(
+  id: DifficultyId,
+  balance: DifficultyBalanceLike = DEFAULT_DIFFICULTY_BALANCE,
+  gate: DifficultyGate = getDifficultyGate(),
+): DifficultyReadout {
   const d = balance.difficulties[id];
   const variants = gate[id].allowedVariants;
   const advanced = variants.includes('idiom_proverb') || variants.includes('dialect');

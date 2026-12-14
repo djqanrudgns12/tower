@@ -1,8 +1,6 @@
 import type { SyntheticEvent } from 'react';
-import { getR6Battle } from '../../application/balanceSession';
 import { biomeForGrade, mapThemeLabel, type MapBiome } from '../../game/r6/mapPhase';
 
-export const R6_MAP_NAME = getR6Battle().theme.maps.garden_u.name;
 export const R6_MAP_PREVIEW = `${import.meta.env.BASE_URL}assets/r6/map/meadow-plateau.webp`;
 export const R6_MAP_DIAGRAM = `${import.meta.env.BASE_URL}assets/r6/meadow-plateau.webp`;
 export const R6_HOME_HERO = `${import.meta.env.BASE_URL}assets/r6/home/hero-meadow-daylight.webp`;

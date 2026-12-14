@@ -1,11 +1,11 @@
 import 'fake-indexeddb/auto';
 import { expect, it, vi } from 'vitest';
-import type * as Content from '../../src/content';
+import type * as ContentBanks from '../../src/content/banks';
 import { bankQuestionSchema, sharedBankFileSchema, type BankFile } from '../../src/contracts/questions';
 
 const fixtures = vi.hoisted(() => ({ banks: new Map<number, BankFile>() }));
-vi.mock('../../src/content', async importOriginal => {
-  const actual = await importOriginal<typeof Content>();
+vi.mock('../../src/content/banks', async importOriginal => {
+  const actual = await importOriginal<typeof ContentBanks>();
   return { ...actual, gradeContent: (grade: number) => ({ ...actual.gradeContent(grade), bank: fixtures.banks.get(grade) ?? null }) };
 });
 import { loadAllStudyCards, selectDailySteleCards } from '../../src/application/lobby';

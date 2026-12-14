@@ -6,7 +6,7 @@ export function subscribeRecordSharing(listener: () => void): () => void {
   window.addEventListener('storage', listener);
   return () => { window.removeEventListener(SETTINGS_CHANGED_EVENT, listener); window.removeEventListener('storage', listener); };
 }
-import { gradeContent, loadGradeContent, PUBLISHED_GRADES, RETRACTIONS, toRuntime } from '../content';
+import { gradeContent, loadGradeContent, PUBLISHED_GRADES, RETRACTIONS, toRuntime } from '../content/banks';
 import type { BankFile, RetractionList } from '../contracts/questions';
 import {
   computeHonorPoints,

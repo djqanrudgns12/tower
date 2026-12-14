@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULTS, gradeContent } from '../../src/content';
-import * as content from '../../src/content';
+import { DEFAULTS, gradeContent } from '../../src/content/banks';
+import * as contentBanks from '../../src/content/banks';
 import publishedGrade3 from '../../src/content/questions/grade3.json';
 import { bankFileSchema } from '../../src/contracts/questions';
 import { computeHonorPoints, isRankableRun, kstDateKey, kstIsoWeekKey, matchesRegradedRun, regradeRunAnswers } from '../../src/contracts/lobby';
@@ -55,8 +55,8 @@ const sampleRecord = (overrides: Partial<RunRecord>): RunRecord => ({
 
 const publicBank = bankFileSchema.parse(publishedGrade3);
 function usePublicBanks() {
-  const original = content.gradeContent;
-  vi.spyOn(content, 'gradeContent').mockImplementation(g => ({ ...original(g), bank: g === 3 ? publicBank : null }));
+  const original = contentBanks.gradeContent;
+  vi.spyOn(contentBanks, 'gradeContent').mockImplementation(g => ({ ...original(g), bank: g === 3 ? publicBank : null }));
 }
 
 describe('랜딩 로비 · 설정 v2 · 비석 학습 · 세분화 랭킹 단위 검증', () => {

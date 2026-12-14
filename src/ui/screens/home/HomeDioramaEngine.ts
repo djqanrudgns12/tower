@@ -1,4 +1,4 @@
-import { MAPS } from '../../../content';
+import { MAPS } from '../../../content/maps';
 import type { EntityId, R6TowerId } from '../../../contracts/balanceV2';
 import { headDirection, type R6Manifest, type R6TowerPack, type TowerFormArt } from '../../../game/r6/manifest';
 import { biomeForGrade, type MapBiome } from '../../../game/r6/mapPhase';

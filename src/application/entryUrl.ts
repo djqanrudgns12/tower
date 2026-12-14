@@ -1,5 +1,5 @@
-import { isGradeAvailable } from '../content';
-import { DIFFICULTY_IDS, type DifficultyId } from '../contracts/balance';
+import { isGradeAvailable } from '../content/banks';
+import { DIFFICULTY_IDS, type DifficultyId } from '../contracts/balanceIds';
 import { cleanPublicSchoolCode, cleanPublicSchoolName } from '../contracts/lobby';
 import type { Settings } from '../persistence/settings';
 

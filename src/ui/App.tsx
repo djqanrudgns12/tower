@@ -12,8 +12,8 @@ import type {
   VolumeStepBgm,
   VolumeStepSfx,
 } from '../application/session';
-import type { DifficultyId } from '../contracts/balance';
-import { PILOT_TOWERS, prefetchGradeContent, reviewQuestions } from '../content';
+import type { DifficultyId } from '../contracts/balanceIds';
+import { PILOT_TOWERS, prefetchGradeContent, reviewQuestions } from '../content/banks';
 import type { RunState } from '../domain/types';
 import { cleanNickname } from './copy';
 import { enterFullscreen, isAutomatedBrowser, isFullscreen, supportsFullscreen } from './fullscreen';

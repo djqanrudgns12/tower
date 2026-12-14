@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { DIFFICULTY_IDS, type DifficultyId } from '../../../contracts/balance';
+import { DIFFICULTY_IDS, type DifficultyId } from '../../../contracts/balanceIds';
 import { createTutorialLaunchOptions, type TutorialLaunchOptions } from '../../../contracts/tutorial';
-import { isGradeAvailable } from '../../../content';
-import { getR6Battle, type LocalBalanceVersion } from '../../../application/balanceSession';
+import { isGradeAvailable } from '../../../content/banks';
+import type { LocalBalanceVersion } from '../../../application/balanceSession';
 import { recommendNickname } from '../../../application/lobby';
 import type { MotionMode } from '../../../application/session';
 import { biomeForGrade } from '../../../game/r6/mapPhase';
 import { useGradeContent } from '../../useGradeContent';
 import { DIFFICULTY_COPY, cleanNickname } from '../../copy';
-import { difficultyReadout } from '../guide/difficultyReadout';
+import { difficultyReadout, type DifficultyBalanceLike } from '../guide/difficultyReadout';
 import { R6_HOME_ICONS, r6BiomePreview, showMapDiagram } from '../r6Map';
 import { HomeDioramaCanvas } from './HomeDioramaCanvas';
 import { BIOME_QUIZ_PREVIEW } from './HomeDioramaEngine';
@@ -75,9 +75,24 @@ export function LaunchDeck({
   const prevSavedRef = useRef(savedNickname);
   const commitRef = useRef(onCommitNickname);
 
+  const [v1Balance, setV1Balance] = useState<DifficultyBalanceLike | null>(null);
   const { status, retry } = useGradeContent(grade);
-  const r6 = balanceVersion === '2.0.0' ? getR6Battle() : null;
-  const readout = difficultyReadout(difficulty, r6?.balance);
+
+  useEffect(() => {
+    if (balanceVersion !== '1.0.0') return undefined;
+    let active = true;
+    void import('../../../content/balance')
+      .then(mod => {
+        if (active) setV1Balance(mod.getBalance());
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [balanceVersion]);
+
+  const activeBalance = balanceVersion === '1.0.0' ? (v1Balance ?? undefined) : undefined;
+  const readout = difficultyReadout(difficulty, activeBalance);
   const preview = r6BiomePreview(grade, lightTheme, 'home');
   const quizPreview = BIOME_QUIZ_PREVIEW[grade];
 
@@ -88,7 +103,7 @@ export function LaunchDeck({
   }));
 
   const difficultyOptions: HomeSelectOption<DifficultyId>[] = DIFFICULTY_IDS.map(d => {
-    const info = difficultyReadout(d, r6?.balance);
+    const info = difficultyReadout(d, activeBalance);
     return {
       value: d,
       label: DIFFICULTY_COPY[d].label,

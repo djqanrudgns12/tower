@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
-import { gradeLoadState, loadGradeContent, subscribeGradeContent } from '../content';
+import { gradeLoadState, loadGradeContent, subscribeGradeContent } from '../content/banks';
 
 export function useGradeContent(grade: number) {
   const snapshot = useCallback(() => gradeLoadState(grade), [grade]);
