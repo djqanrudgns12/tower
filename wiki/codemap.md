@@ -24,8 +24,8 @@ generated_by: tools/wiki/gen.mjs
 | 영역 | 파일 수 | 총 줄 수 | 책임 |
 | --- | ---: | ---: | --- |
 | `src/domain` | 21 | 3,960 | 30Hz 고정 틱 전투·경제·징집·보물·퀴즈·시드 PRNG 순수 도메인 |
-| `src/contracts` | 9 | 1,569 | 밸런스·맵·문제은행·초안·로비·원화 manifest Zod 런타임 계약 |
-| `src/content` | 4 | 542 | 학년별 문제은행 지연 로더·의미 검사·철회 목록 적용 |
+| `src/contracts` | 9 | 1,584 | 밸런스·맵·문제은행·초안·로비·원화 manifest Zod 런타임 계약 |
+| `src/content` | 4 | 643 | 학년별 문제은행 지연 로더·의미 검사·철회 목록 적용 |
 | `src/application` | 13 | 2,164 | RunController(유일한 상태 작성자)·세션·로비·NEIS·QA 장면 상태 |
 | `src/persistence` | 6 | 1,779 | IndexedDB 로컬 기록·오답 노트·기기 인증·서버 동기화 큐 |
 | `src/game` | 36 | 11,626 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
@@ -33,7 +33,7 @@ generated_by: tools/wiki/gen.mjs
 | `server/src` | 15 | 1,891 | Cloudflare Workers + D1 기기 발급·판 재채점·통합 랭킹·일일 정리 서버 |
 | `tools/content & orchestrate` | 20 | 4,980 | 공개 은행 컴파일러·학년 띠 공유·CR-1000 다중 모델 공동검수 및 commit-lock |
 | `tools/sim, qa & assets` | 14 | 3,621 | 밸런스 봇 시뮬레이터·관문 평가기·성능/장면 QA·WebP 알파 보존 변환기 |
-| `tests/unit & e2e` | 175 | 31,705 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
+| `tests/unit & e2e` | 175 | 31,743 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
 
 ## 3. 영역별 대표 진입 모듈
 
@@ -57,7 +57,7 @@ generated_by: tools/wiki/gen.mjs
 | [src/contracts/balance.ts](../src/contracts/balance.ts) | 551 | `DIFFICULTY_IDS`, `ENEMY_KINDS`, `REGULAR_KINDS`, `BASE_ROLES`, `BOSS_TIERS` | - |
 | [src/contracts/balanceV2.ts](../src/contracts/balanceV2.ts) | 251 | `R6_TOWERS`, `SPECIES`, `FAMILIES`, `RELICS`, `R6TowerId` | - |
 | [src/contracts/lobby.ts](../src/contracts/lobby.ts) | 247 | `TelemetryStatus`, `TelemetrySnapshot`, `RANKING_TAB_IDS`, `RankingTabId`, `HOME_RANKING_TAB_IDS` | - |
-| [src/contracts/questions.ts](../src/contracts/questions.ts) | 194 | `OPTION_IDS`, `OptionId`, `QUESTION_TYPES`, `QuestionType`, `DIFFICULTY_TIERS` | - |
+| [src/contracts/questions.ts](../src/contracts/questions.ts) | 209 | `OPTION_IDS`, `OptionId`, `QUESTION_TYPES`, `QuestionType`, `DIFFICULTY_TIERS` | - |
 | [src/contracts/questionDraft.ts](../src/contracts/questionDraft.ts) | 126 | `questionDraftSchema`, `draftBatchSchema`, `draftSidecarSchema`, `blindReviewSchema`, `explanationReviewSchema` | - |
 | [src/contracts/levels.ts](../src/contracts/levels.ts) | 100 | `LEVEL_RUBRIC_VERSION`, `levelJudgeSchema`, `levelPrecomputedSchema`, `LEVEL_FLAGS`, `levelMergedSchema` | - |
 | [src/contracts/assetManifest.ts](../src/contracts/assetManifest.ts) | 45 | `ASSET_STATUS`, `assetEntrySchema`, `assetManifestSchema`, `AssetEntry`, `AssetManifest` | - |
@@ -69,8 +69,8 @@ generated_by: tools/wiki/gen.mjs
 | --- | ---: | --- | --- |
 | [src/content/lint.ts](../src/content/lint.ts) | 284 | `LintInput`, `lintQuestion`, `lintBatchStrict`, `loadOf`, `lintBatchForGrade` | - |
 | [src/content/index.ts](../src/content/index.ts) | 155 | `BALANCE`, `MAPS`, `DEFAULTS`, `PILOT_TOWERS`, `RETRACTIONS` | - |
+| [src/content/gradeLoader.ts](../src/content/gradeLoader.ts) | 150 | `GradeLoadState`, `BankLoader`, `BankValidationMode`, `GradeLoaderOptions`, `createGradeLoader` | - |
 | [src/content/theme/index.ts](../src/content/theme/index.ts) | 54 | `loadR6Theme` | - |
-| [src/content/gradeLoader.ts](../src/content/gradeLoader.ts) | 49 | `GradeLoadState`, `BankLoader`, `createGradeLoader` | - |
 
 ### src/application
 

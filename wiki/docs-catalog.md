@@ -10,21 +10,21 @@ generated_by: tools/wiki/gen.mjs
 
 > 이 파일은 `npm run wiki:sync` (`tools/wiki/gen.mjs`)가 코드·계약 JSON·SQL에서 결정적으로 자동 생성합니다. 직접 수정하지 마세요.
 
-- 스캔된 마크다운 총계: **248개 파일** · **2,452,312자** · 추정 **약 1,594,123 토큰**
+- 스캔된 마크다운 총계: **249개 파일** · **2,464,031자** · 추정 **약 1,601,740 토큰**
 - **경고**: `해시 고정(validate-plan)` 문서는 1바이트도 수정·이동하면 안 되며, `링크·참조 검사(validate-plan)` 및 `코드·시험 경로 참조` 문서도 기존 경로를 그대로 유지해야 합니다.
 
 ## 분류별 요약
 
 | 분류 | 파일 수 | 글자 수 | 추정 토큰 |
 | --- | ---: | ---: | ---: |
-| 01. 진입·규약 및 LLM Wiki | 37 | 175,483 | 114,082 |
+| 01. 진입·규약 및 LLM Wiki | 37 | 175,604 | 114,160 |
 | 02. 리뉴얼 현행 기준 (PRD보다 우선) | 107 | 1,134,543 | 737,505 |
 | 03. 호스팅·배포·운영 기준 | 3 | 36,412 | 23,669 |
 | 04. 문제은행 CR-1000 공동검수 | 6 | 201,954 | 131,272 |
 | 05. 제작 PRD v0.5 및 계약 기준 | 6 | 143,424 | 93,229 |
 | 06. 밸런스 시뮬레이션 실험 기록 | 8 | 106,819 | 69,436 |
 | 07. 구판 PRD·초기 인계·아카이브 | 22 | 332,532 | 216,158 |
-| 08. 과거 작업 패키지 및 원화·배치 검수 이력 | 59 | 321,145 | 208,772 |
+| 08. 과거 작업 패키지 및 원화·배치 검수 이력 | 60 | 332,743 | 216,311 |
 
 ## 01. 진입·규약 및 LLM Wiki
 
@@ -54,7 +54,7 @@ generated_by: tools/wiki/gen.mjs
 | [wiki/concepts/ui-phaser-and-assets.md](../wiki/concepts/ui-phaser-and-assets.md) | 현행 활성 | Explanation | - | 6 | 6,348 |
 | [wiki/contracts.md](../wiki/contracts.md) | 현행 활성 | Reference / Navigation | - | 11 | 8,340 |
 | [wiki/decisions-index.md](../wiki/decisions-index.md) | 현행 활성 | Reference / Navigation | - | 1 | 2,901 |
-| [wiki/docs-catalog.md](../wiki/docs-catalog.md) | 현행 활성 | Reference / Navigation | - | 10 | 34,268 |
+| [wiki/docs-catalog.md](../wiki/docs-catalog.md) | 현행 활성 | Reference / Navigation | - | 10 | 34,389 |
 | [wiki/entities/tech-stack.md](../wiki/entities/tech-stack.md) | 현행 활성 | Reference / Navigation | - | 4 | 3,794 |
 | [wiki/entities/vocabulary-td.md](../wiki/entities/vocabulary-td.md) | 현행 활성 | Reference / Navigation | - | 5 | 3,523 |
 | [wiki/glossary.md](../wiki/glossary.md) | 현행 활성 | Reference / Navigation | - | 1 | 5,403 |
@@ -265,6 +265,7 @@ generated_by: tools/wiki/gen.mjs
 | [asset-source/r6/monsters/stone/REDO.md](../asset-source/r6/monsters/stone/REDO.md) | 이력 보존 | Archive / Record | - | 6 | 2,970 |
 | [asset-source/r6/monsters/stone/STATUS.md](../asset-source/r6/monsters/stone/STATUS.md) | 이력 보존 | Archive / Record | - | 4 | 3,794 |
 | [content-source/batches/Q20-003/PROGRESS.md](../content-source/batches/Q20-003/PROGRESS.md) | 이력 보존 | Archive / Record | - | 4 | 2,804 |
+| [docs/perf/REFACTOR_PERF_GUIDE.md](../docs/perf/REFACTOR_PERF_GUIDE.md) | 이력 보존 | Archive / Record | - | 10 | 11,598 |
 | [docs/work-packages/ART-002/REQUEST.md](../docs/work-packages/ART-002/REQUEST.md) | 이력 보존 | Archive / Record | - | 11 | 7,681 |
 | [docs/work-packages/ART-002/RETURN.md](../docs/work-packages/ART-002/RETURN.md) | 이력 보존 | Archive / Record | - | 8 | 9,055 |
 | [docs/work-packages/ART-003/REQUEST.md](../docs/work-packages/ART-003/REQUEST.md) | 이력 보존 | Archive / Record | - | 5 | 4,189 |
