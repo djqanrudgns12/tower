@@ -32,24 +32,7 @@ export function ChevronDownIcon({ size = 12 }: { size?: number }) {
   );
 }
 
-/** 능력치 막대 아이콘: 공격력(검), 공격 속도(과녁), 사거리(조준). 한 선 두께 1.6px, currentColor. */
-export function StatPowerIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" style={baseStyle} aria-hidden="true">
-      <path d="M3 13l7.2-7.2M10.2 5.8l2.6-2.6 .3 2.9-2.9-.3zM2.5 10.6l2.9 2.9M4.3 12.4l-1.6 1.6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-export function StatSpeedIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" style={baseStyle} aria-hidden="true">
-      <circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M8 4.8V8l2.4 1.6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
+/** 사거리(조준) 능력치 막대 아이콘. 한 선 두께 1.6px, currentColor. */
 export function StatRangeIcon({ size = 16 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" style={baseStyle} aria-hidden="true">
@@ -59,27 +42,8 @@ export function StatRangeIcon({ size = 16 }: { size?: number }) {
   );
 }
 
-/** 도구 키 아이콘(강화·진화·판매·되돌리기): 한 세트, 18 viewBox에 선 2px·둥근 끝, 색은 글자색(currentColor)을 따른다(ui-rules-v4 C6). */
+/** 도구 키 아이콘(진화·되돌리기): 한 세트, 18 viewBox에 선 2px·둥근 끝, 색은 글자색(currentColor)을 따른다(ui-rules-v4 C6). */
 const toolStroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
-
-/** 강화: 위 화살표. */
-export function UpgradeArrowIcon({ size = 18 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 18 18" style={baseStyle} aria-hidden="true">
-      <path d="M9 15V4M4.5 8.2L9 3.6l4.5 4.6" {...toolStroke} />
-    </svg>
-  );
-}
-
-/** 판매: 동전을 내려놓는다. */
-export function SellIcon({ size = 18 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 18 18" style={baseStyle} aria-hidden="true">
-      <circle cx="9" cy="6.8" r="4.2" {...toolStroke} />
-      <path d="M3 15h12M9 11v4" {...toolStroke} />
-    </svg>
-  );
-}
 
 /** 진화: 별빛(큰 별 윤곽 + 작은 반짝임). */
 export function EvolveIcon({ size = 18 }: { size?: number }) {

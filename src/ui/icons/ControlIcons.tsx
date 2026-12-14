@@ -16,9 +16,6 @@ function Svg({ size = 22, children }: IconProps & { children: ReactNode }) {
 
 export const PauseIcon = (p: IconProps) => <Svg {...p}><path d="M9 5v14M15 5v14" /></Svg>;
 export const PlayIcon = (p: IconProps) => <Svg {...p}><path d="M8 5l11 7-11 7z" fill="currentColor" /></Svg>;
-export const CloseIcon = (p: IconProps) => <Svg {...p}><path d="M6 6l12 12M18 6L6 18" /></Svg>;
 export const BackIcon = (p: IconProps) => <Svg {...p}><path d="M15 5l-7 7 7 7" /></Svg>;
 export const NoteIcon = (p: IconProps) => <Svg {...p}><path d="M6 3.5h11a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6z" /><path d="M6 3.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2" /><path d="M13 3.5v7l2-1.5 2 1.5v-7" /></Svg>;
-export const RetryIcon = (p: IconProps) => <Svg {...p}><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" /><path d="M4.5 4v4h4" /></Svg>;
 export const CheckIcon = (p: IconProps) => <Svg {...p}><path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>;
-export const CrossIcon = (p: IconProps) => <Svg {...p}><path d="M7 7l10 10M17 7L7 17" /></Svg>;

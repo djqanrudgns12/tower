@@ -417,64 +417,6 @@ export function drawNaturalRoad(
   return spine;
 }
 
-/** 맑은 시냇물 5겹 렌더러 (풀그늘 halo -> 모래톱 -> 맑은 여울 -> 깊은 물골 -> 좌상단 물턱 그늘). */
-export function drawNaturalBrook(
-  ctx: CanvasRenderingContext2D,
-  ctrlPts: readonly (readonly [number, number])[],
-  baseHalfW: number,
-  salt: number,
-): SplineSample[] {
-  const spine = sampleSpline(ctrlPts, 90);
-  if (spine.length < 2) return spine;
-
-  const hwWater = (t: number, side: 1 | -1) =>
-    baseHalfW * (1 + 0.13 * lineNoise1d(t, 7, salt + (side > 0 ? 5 : 23)));
-  const hwBank = (t: number, side: 1 | -1) => hwWater(t, side) + baseHalfW * 0.22;
-  const hwHalo = (t: number, side: 1 | -1) => hwBank(t, side) + baseHalfW * 0.28;
-  const hwDeep = (t: number, side: 1 | -1) => hwWater(t, side) * 0.56;
-
-  ctx.save();
-  traceBandPolygon(ctx, spine, hwHalo, 0, 0);
-  ctx.fillStyle = 'rgba(36, 62, 26, 0.22)';
-  ctx.fill();
-
-  traceBandPolygon(ctx, spine, hwBank, 0, 0);
-  ctx.fillStyle = '#dec38e';
-  ctx.fill();
-
-  traceBandPolygon(ctx, spine, hwWater, 0, 0);
-  ctx.fillStyle = '#4a9cc2';
-  ctx.fill();
-
-  traceBandPolygon(ctx, spine, hwDeep, 0, 0);
-  ctx.fillStyle = '#337ea3';
-  ctx.fill();
-
-  ctx.save();
-  traceBandPolygon(ctx, spine, hwWater, 0, 0);
-  ctx.clip();
-  ctx.beginPath();
-  ctx.rect(-300, -300, 5000, 4000);
-  for (let i = 0; i < spine.length; i++) {
-    const p = spine[i]!;
-    const hw = hwWater(p.t, 1);
-    if (i === 0) ctx.moveTo(p.x + p.nx * hw + 2.2, p.y + p.ny * hw + 2.8);
-    else ctx.lineTo(p.x + p.nx * hw + 2.2, p.y + p.ny * hw + 2.8);
-  }
-  for (let i = spine.length - 1; i >= 0; i--) {
-    const p = spine[i]!;
-    const hw = hwWater(p.t, -1);
-    ctx.lineTo(p.x - p.nx * hw + 2.2, p.y - p.ny * hw + 2.8);
-  }
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(20, 54, 74, 0.28)';
-  ctx.fill('evenodd');
-  ctx.restore();
-
-  ctx.restore();
-  return spine;
-}
-
 /** 오브젝트 발밑에 부드러운 단색 접지 타원 그림자를 깔고 원화를 그린다 (좌우반전 없음). */
 export function drawSpriteGrounded(
   ctx: CanvasRenderingContext2D,
