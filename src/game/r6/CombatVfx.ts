@@ -2,16 +2,24 @@ import type Phaser from 'phaser';
 import type { DomainEvent } from '../../domain/events';
 import type { RunState } from '../../domain/types';
 import { auraReaches, towerStats } from '../../domain/towers';
-import { CELL_PX, WORLD_H } from '../assets';
+import { CELL_PX } from '../assets';
 import { isColorblind } from '../bridge';
 import { DEPTH, fieldPosition, fieldPositionInto, toWorld, type LayerContext } from '../layers/shared';
-import { R6_VFX3D_KEYS, R6_VFX_ATLAS_KEY } from './BattleAssets';
+import { R6_VFX_ATLAS_KEY } from './BattleAssets';
+import { ensureVfxAtlas, IndexPool, VFX_FRAMES, VFX_POOL_SIZE, type VfxFrame } from './combatVfxAtlas';
+import { drawCueSlot, drawEllipseCoords, PTS_PER_CUE, type CueKind, type CueSlot } from './combatVfxDraw';
+import {
+  BLEND_NORMAL,
+  DEPTH_AIR_NORMAL,
+  DEPTH_GROUND_ADD,
+  DEPTH_GROUND_NORMAL,
+  VfxParticlePool,
+  type FlipOpts,
+} from './combatVfxParticles';
 import { r6BattlePalette, type R6BattlePalette } from './manifest';
 import { R6_MAP_SCALE, R6_MAP_SQUASH } from './mapProjection';
 import {
   explosionSize,
-  flipAlpha,
-  flipFrameAt,
   fragmentCount,
   HEAVY_HIT_FLASH_MS,
   IMPACT_SHAKE_MS,
@@ -24,14 +32,12 @@ import {
   shakeDecay,
   shakeIntensity,
   speciesKillTint,
-  VFX3D_EFFECTS,
-  VFX3D_ORDER,
-  VFX3D_TEXEL,
   vfxGraphicsBudget,
-  vfxParticleCap,
   weaponStageScale,
   type Vfx3dEffect,
 } from './vfxTiming';
+
+export { ensureVfxAtlas, IndexPool, VFX_FRAMES, VFX_POOL_SIZE, type VfxFrame };
 
 type Graphics = Phaser.GameObjects.Graphics;
 type Point = { x: number; y: number };
@@ -39,310 +45,17 @@ type Strike = Extract<DomainEvent, { type: 'strike' }>;
 type Impact = Extract<DomainEvent, { type: 'areaImpact' }>;
 type MuzzleLookup = (towerId: number, out: { x: number; y: number }, barrelIndex?: number) => boolean;
 
-/** 3D 플립북 한 장 띄우기 선택값. size는 렌더 크기 대비 배수, rot는 화면 회전(rad), delay는 시작 지연(ms). */
-interface FlipOpts {
-  ms?: number;
-  delay?: number;
-  rot?: number;
-  vx?: number;
-  vy?: number;
-  gravity?: number;
-  grow?: number;
-  tint?: number;
-  alpha?: number;
-  additive?: boolean;
-  depth?: number;
-}
-
 /** 곡사 발사 포구 섬광 대기: 타워 층이 포신 방향을 바꾼 다음 프레임(sync)에 포구 자리를 읽어 띄운다. */
 interface PendingMuzzle { towerId: number; fromX: number; fromY: number; toX: number; toY: number; level: number }
 
-const BLEND_NORMAL = 0 as Phaser.BlendModes;
-const BLEND_ADD = 1 as Phaser.BlendModes;
 const MAX_CUES = 96;
-const PTS_PER_CUE = 8;
 const MAX_POOLED_SHELLS = 16;
-export const VFX_POOL_SIZE = 160;
 const TAU = Math.PI * 2;
 const HIT_THROTTLE_MS = 120;
-const ATLAS_GRID = 4;
-const DEFAULT_CELL = 128;
 /** 발밑 기준점(평면 전장): 길 위치보다 0.14칸 아래(EnemyLayer·EffectLayer와 같다). */
 const FOOT = CELL_PX * 0.14;
 /** 쓰러진 3D 몸이 땅에 닿는 때(쓰러짐 11프레임 중 약 7번째, 30fps). 착지 먼지를 이때 피운다. */
 const LANDING_MS = 230;
-const VFX3D_INDEX: Readonly<Record<Vfx3dEffect, number>> = Object.fromEntries(
-  VFX3D_ORDER.map((name, i) => [name, i]),
-) as Record<Vfx3dEffect, number>;
-
-// 4개 고정 Z-Band (유닛 계층 내부 BLEND_ADD 진입 0건, 블렌드 전환 최소화)
-const DEPTH_GROUND_NORMAL = DEPTH.overlay + 2.4;
-const DEPTH_GROUND_ADD = DEPTH.overlay + 2.8;
-const DEPTH_AIR_NORMAL = DEPTH.fx - 10;
-const DEPTH_AIR_ADD = DEPTH.fx + 10;
-
-export const VFX_FRAMES = [
-  'muzzle_star',
-  'muzzle_cone',
-  'ring_shock',
-  'beam_core',
-  'smoke_soft',
-  'crater_decal',
-  'hex_pulse',
-  'frost_shard',
-  'spark_streak',
-  'glow_core',
-  'debris_poly',
-  'tower_shadow',
-  'shell_orb',
-  'prism_node',
-  'buff_orb',
-  'ember_dot',
-] as const;
-export type VfxFrame = (typeof VFX_FRAMES)[number];
-
-/** Int16Array O(1) 프리리스트 + 스왑-팝 활성 목록. 단위 시험에서도 직접 검증한다. */
-export class IndexPool {
-  readonly freeStack: Int16Array;
-  readonly activeList: Int16Array;
-  freeTop: number;
-  activeCount = 0;
-
-  constructor(readonly capacity: number) {
-    this.freeStack = new Int16Array(capacity);
-    this.activeList = new Int16Array(capacity);
-    this.freeTop = capacity;
-    for (let i = 0; i < capacity; i++) {
-      this.freeStack[i] = capacity - 1 - i;
-    }
-  }
-
-  allocate(cap = this.capacity): number {
-    if (this.activeCount >= cap || this.freeTop <= 0) return -1;
-    const idx = this.freeStack[--this.freeTop]!;
-    this.activeList[this.activeCount++] = idx;
-    return idx;
-  }
-
-  /** activeList의 activePos 위치를 O(1) 스왑-팝으로 해제하고 반환된 슬롯 인덱스를 돌려준다. */
-  releaseAt(activePos: number): number {
-    const idx = this.activeList[activePos]!;
-    this.activeList[activePos] = this.activeList[--this.activeCount]!;
-    this.freeStack[this.freeTop++] = idx;
-    return idx;
-  }
-
-  clear() {
-    this.freeTop = this.capacity;
-    this.activeCount = 0;
-    for (let i = 0; i < this.capacity; i++) {
-      this.freeStack[i] = this.capacity - 1 - i;
-    }
-  }
-}
-
-interface ParticleSlot {
-  img: Phaser.GameObjects.Image;
-  start: number;
-  duration: number;
-  x0: number;
-  y0: number;
-  vx: number;
-  vy: number;
-  gravity: number;
-  sx0: number;
-  sx1: number;
-  sy0: number;
-  sy1: number;
-  rot0: number;
-  rotSpeed: number;
-  alpha0: number;
-  /** 3D 플립북이면 VFX3D_ORDER 번호, 아니면 -1. */
-  flip: number;
-  /** 플립북 밀도(0 고밀도, 1 저밀도). */
-  flipSet: number;
-  flipFrame: number;
-  peak: number;
-}
-
-type CueKind = 'rail' | 'mortarImpact' | 'cryo' | 'prism' | 'bastion' | 'fragments';
-
-interface CueSlot {
-  kind: CueKind;
-  start: number;
-  duration: number;
-  pointCount: number;
-  a: number;
-  b: number;
-  c: number;
-  x: number;
-  y: number;
-}
-
-/** 512×512 WebP 아틀라스 프레임을 분할하거나(테스트·미로드 시) 동일 규격의 캔버스 폴백을 1회 생성한다. */
-export function ensureVfxAtlas(scene: Phaser.Scene): boolean {
-  const existing = scene.textures.exists(R6_VFX_ATLAS_KEY);
-  if (existing) {
-    const tex = scene.textures.get(R6_VFX_ATLAS_KEY);
-    if (tex.has(VFX_FRAMES[0])) return true;
-    const src = tex.getSourceImage() as { width?: number; height?: number } | undefined;
-    const w = src?.width || DEFAULT_CELL * ATLAS_GRID;
-    const h = src?.height || DEFAULT_CELL * ATLAS_GRID;
-    const cw = Math.max(1, Math.floor(w / ATLAS_GRID));
-    const ch = Math.max(1, Math.floor(h / ATLAS_GRID));
-    for (let i = 0; i < VFX_FRAMES.length; i++) {
-      tex.add(VFX_FRAMES[i]!, 0, (i % ATLAS_GRID) * cw, Math.floor(i / ATLAS_GRID) * ch, cw, ch);
-    }
-    return true;
-  }
-  if (typeof document === 'undefined') return false;
-  const size = DEFAULT_CELL * ATLAS_GRID;
-  const tex = scene.textures.createCanvas(R6_VFX_ATLAS_KEY, size, size);
-  if (!tex) return false;
-  const ctx = tex.getContext();
-  ctx.clearRect(0, 0, size, size);
-
-  const cell = (index: number, draw: () => void) => {
-    const col = index % ATLAS_GRID;
-    const row = Math.floor(index / ATLAS_GRID);
-    ctx.save();
-    ctx.translate(col * DEFAULT_CELL + 64, row * DEFAULT_CELL + 64);
-    draw();
-    ctx.restore();
-    tex.add(VFX_FRAMES[index]!, 0, col * DEFAULT_CELL, row * DEFAULT_CELL, DEFAULT_CELL, DEFAULT_CELL);
-  };
-
-  const softDot = (r: number, peak = 1) => {
-    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, r);
-    g.addColorStop(0, `rgba(255,255,255,${peak})`);
-    g.addColorStop(0.45, `rgba(255,255,255,${peak * 0.48})`);
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, TAU);
-    ctx.fill();
-  };
-
-  cell(0, () => {
-    softDot(48, 0.95);
-    ctx.fillStyle = 'rgba(255,255,255,0.96)';
-    ctx.beginPath();
-    ctx.moveTo(0, -54); ctx.lineTo(7, -7); ctx.lineTo(54, 0); ctx.lineTo(7, 7);
-    ctx.lineTo(0, 54); ctx.lineTo(-7, 7); ctx.lineTo(-54, 0); ctx.lineTo(-7, -7);
-    ctx.closePath();
-    ctx.fill();
-  });
-  cell(1, () => {
-    ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    ctx.beginPath();
-    ctx.moveTo(-36, -6); ctx.lineTo(50, -24); ctx.lineTo(50, 24); ctx.lineTo(-36, 6);
-    ctx.closePath();
-    ctx.fill();
-    softDot(20, 0.95);
-  });
-  cell(2, () => {
-    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.arc(0, 0, 42, 0, TAU);
-    ctx.stroke();
-  });
-  cell(3, () => {
-    const g = ctx.createLinearGradient(0, -28, 0, 28);
-    g.addColorStop(0, 'rgba(255,255,255,0)');
-    g.addColorStop(0.35, 'rgba(255,255,255,0.45)');
-    g.addColorStop(0.5, 'rgba(255,255,255,1)');
-    g.addColorStop(0.65, 'rgba(255,255,255,0.45)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(-56, -28, 112, 56);
-  });
-  cell(4, () => { softDot(46, 0.82); });
-  cell(5, () => {
-    softDot(38, 0.45);
-    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-    ctx.lineWidth = 4;
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * TAU + 0.2;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * 10, Math.sin(a) * 10);
-      ctx.lineTo(Math.cos(a + 0.14) * 28, Math.sin(a + 0.14) * 28);
-      ctx.lineTo(Math.cos(a - 0.08) * 50, Math.sin(a - 0.08) * 50);
-      ctx.stroke();
-    }
-  });
-  cell(6, () => {
-    ctx.strokeStyle = 'rgba(255,255,255,0.92)';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3;
-      const x = Math.cos(a) * 44, y = Math.sin(a) * 44;
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.stroke();
-  });
-  cell(7, () => {
-    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-    ctx.lineWidth = 4;
-    for (let i = 0; i < 3; i++) {
-      const a = (i * Math.PI) / 3;
-      ctx.beginPath();
-      ctx.moveTo(-Math.cos(a) * 44, -Math.sin(a) * 44);
-      ctx.lineTo(Math.cos(a) * 44, Math.sin(a) * 44);
-      ctx.stroke();
-    }
-  });
-  cell(8, () => {
-    ctx.fillStyle = 'rgba(255,255,255,0.96)';
-    ctx.beginPath();
-    ctx.moveTo(-48, 0); ctx.lineTo(24, -7); ctx.lineTo(48, 0); ctx.lineTo(24, 7);
-    ctx.closePath();
-    ctx.fill();
-  });
-  cell(9, () => { softDot(48, 1); });
-  cell(10, () => {
-    ctx.fillStyle = 'rgba(255,255,255,0.95)';
-    ctx.beginPath();
-    ctx.moveTo(-26, -16); ctx.lineTo(10, -32); ctx.lineTo(32, 4); ctx.lineTo(8, 30); ctx.lineTo(-30, 20);
-    ctx.closePath();
-    ctx.fill();
-  });
-  cell(11, () => {
-    ctx.save();
-    ctx.scale(1, 0.62);
-    softDot(48, 0.92);
-    ctx.restore();
-  });
-  cell(12, () => {
-    ctx.fillStyle = 'rgba(255,255,255,0.95)';
-    ctx.beginPath();
-    ctx.moveTo(-46, 0); ctx.lineTo(20, -14); ctx.lineTo(42, 0); ctx.lineTo(20, 14);
-    ctx.closePath();
-    ctx.fill();
-  });
-  cell(13, () => {
-    softDot(40, 0.7);
-    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(0, 0, 30, 0, TAU);
-    ctx.stroke();
-  });
-  cell(14, () => {
-    softDot(30, 0.96);
-    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, 32, 0, TAU);
-    ctx.stroke();
-  });
-  cell(15, () => { softDot(34, 0.98); });
-
-  tex.refresh();
-  return true;
-}
 
 /** O(1) 풀링 + 클로저 제로 CueSlot + Stretched-Quad 다층 VFX 엔진. */
 export class R6CombatVfx {
@@ -372,11 +85,7 @@ export class R6CombatVfx {
   private lastTowerSig = 0;
   private readonly polyPts: Point[] = Array.from({ length: 9 }, () => ({ x: 0, y: 0 }));
 
-  private readonly particlePool: ParticleSlot[] = [];
-  private readonly particleIdxPool = new IndexPool(VFX_POOL_SIZE);
-  private readonly atlasReady: boolean;
-  /** 플립북 프레임(밀도 → 이펙트 → 프레임). 아틀라스가 실리면 한 번 풀어 둔다. */
-  private readonly flipFrames: Array<Phaser.Textures.Frame[][] | null> = [null, null];
+  private readonly particles: VfxParticlePool;
   private readonly pendingMuzzles: PendingMuzzle[] = [];
   private muzzleOf?: MuzzleLookup;
   private lastShakeAt = -Infinity;
@@ -392,18 +101,7 @@ export class R6CombatVfx {
     this.cues = Array.from({ length: MAX_CUES }, () => ({
       kind: 'rail', start: 0, duration: 0, pointCount: 0, a: 0, b: 0, c: 0, x: 0, y: 0,
     }));
-    this.atlasReady = ensureVfxAtlas(scene);
-    if (this.atlasReady) {
-      for (let i = 0; i < VFX_POOL_SIZE; i++) {
-        const img = scene.add.image(0, 0, R6_VFX_ATLAS_KEY, 'glow_core').setVisible(false).setActive(false);
-        this.particlePool.push({
-          img, start: 0, duration: 200,
-          x0: 0, y0: 0, vx: 0, vy: 0, gravity: 0,
-          sx0: 1, sx1: 1, sy0: 1, sy1: 1, rot0: 0, rotSpeed: 0, alpha0: 1,
-          flip: -1, flipSet: 0, flipFrame: 0, peak: 0,
-        });
-      }
-    }
+    this.particles = new VfxParticlePool(c);
     const off = bridge.controller.onEvents(events => {
       if (!scene.sys.isActive()) return;
       for (let i = 0; i < events.length; i++) {
@@ -420,12 +118,10 @@ export class R6CombatVfx {
     scene.events.once('destroy', () => { off(); this.destroyPool(); });
   }
 
-  get activeParticleCount(): number { return this.particleIdxPool.activeCount; }
+  get activeParticleCount(): number { return this.particles.activeCount; }
 
   private destroyPool() {
-    for (const p of this.particlePool) p.img.destroy();
-    this.particlePool.length = 0;
-    this.particleIdxPool.clear();
+    this.particles.destroy();
     for (const img of this.shellSprites.values()) img.destroy();
     this.shellSprites.clear();
     for (let i = 0; i < this.freeShellSprites.length; i++) this.freeShellSprites[i]!.destroy();
@@ -434,95 +130,15 @@ export class R6CombatVfx {
     this.cueIndexPool.clear();
     this.pendingMuzzles.length = 0;
     this.hangarLaunchAt.clear();
-    this.flipFrames[0] = this.flipFrames[1] = null;
-  }
-
-  /** 평면 전장(칸 64 world px)에서는 플립북을 칸 크기에 맞춰 키운다(렌더는 투영 전장 칸 52 world px 기준). */
-  private get cellK(): number {
-    return this.c.projected ? 1 : 1 / R6_MAP_SCALE;
-  }
-
-  /** 쓸 수 있는 플립북 밀도(고밀도 우선). 실린 아틀라스가 없으면 -1(옛 입자로 대신한다). */
-  private flipSetIndex(): number {
-    const textures = this.c.scene.textures;
-    for (let d = 0; d < 2; d++) {
-      if (this.flipFrames[d]) return d;
-      const key = d === 0 ? R6_VFX3D_KEYS.hi : R6_VFX3D_KEYS.lo;
-      if (!textures?.exists?.(key)) continue;
-      const tex = textures.get(key);
-      const sets: Phaser.Textures.Frame[][] = [];
-      let complete = true;
-      for (const name of VFX3D_ORDER) {
-        const frames: Phaser.Textures.Frame[] = [];
-        for (let i = 0; i < VFX3D_EFFECTS[name].frames; i++) {
-          const id = `${name}.${i}`;
-          if (!tex.has(id)) { complete = false; break; }
-          frames.push(tex.get(id));
-        }
-        if (!complete) break;
-        sets.push(frames);
-      }
-      if (!complete) continue;
-      this.flipFrames[d] = sets;
-      return d;
-    }
-    return -1;
   }
 
   /** 지금 3D 플립북을 쓸 수 있는지(시험·진단용). */
   get flipbookReady(): boolean {
-    return this.atlasReady && this.flipSetIndex() >= 0;
+    return this.particles.flipbookReady;
   }
 
-  /**
-   * 3D 플립북 한 장을 풀에서 띄운다. 같은 입자 풀·품질 상한(vfxParticleCap)을 쓴다. 아틀라스가 없거나 풀이 차면 false.
-   * 화면 깊이는 공중 일반 띠 안에서 y로 조금씩 나눠 아래쪽 폭발이 위쪽 폭발을 덮게 한다.
-   */
-  private spawnFlip(effect: Vfx3dEffect, x: number, y: number, size: number, o: FlipOpts = {}): boolean {
-    if (!this.atlasReady || this.particlePool.length === 0) return false;
-    const set = this.flipSetIndex();
-    if (set < 0) return false;
-    const { bridge, scene } = this.c;
-    const reduced = bridge.reducedMotion;
-    const idx = this.particleIdxPool.allocate(vfxParticleCap(bridge.controller.renderQuality.current, reduced));
-    if (idx < 0) return false;
-    const spec = VFX3D_EFFECTS[effect];
-    const order = VFX3D_INDEX[effect];
-    const frames = this.flipFrames[set]![order]!;
-    const k = (size * this.cellK) / (set === 0 ? VFX3D_TEXEL.hi : VFX3D_TEXEL.lo);
-    const grow = o.grow ?? 1;
-    const delay = o.delay ?? 0;
-    const slot = this.particlePool[idx]!;
-    slot.start = scene.time.now + delay;
-    slot.duration = o.ms ?? spec.ms;
-    slot.x0 = x;
-    slot.y0 = y;
-    slot.vx = o.vx ?? 0;
-    slot.vy = o.vy ?? 0;
-    slot.gravity = o.gravity ?? 0;
-    slot.sx0 = slot.sy0 = k;
-    slot.sx1 = slot.sy1 = k * grow;
-    slot.rot0 = o.rot ?? 0;
-    slot.rotSpeed = 0;
-    slot.alpha0 = o.alpha ?? 1;
-    slot.flip = order;
-    slot.flipSet = set;
-    slot.flipFrame = flipFrameAt(0, spec.frames, reduced, spec.peak);
-    slot.peak = spec.peak;
-    const depth = o.depth ?? DEPTH_AIR_NORMAL + Math.min(1, Math.max(0, y / WORLD_H)) * 0.5;
-    slot.img
-      .setTexture(frames[slot.flipFrame]!.texture.key, frames[slot.flipFrame]!.name)
-      .setOrigin(spec.origin[0], spec.origin[1])
-      .setPosition(x, y)
-      .setScale(k)
-      .setRotation(slot.rot0)
-      .setTint(o.tint ?? 0xffffff)
-      .setAlpha(slot.alpha0)
-      .setBlendMode(o.additive ? BLEND_ADD : BLEND_NORMAL)
-      .setDepth(depth)
-      .setActive(true)
-      .setVisible(delay <= 0);
-    return true;
+  private spawnFlip(effect: Vfx3dEffect, x: number, y: number, size: number, o?: FlipOpts): boolean {
+    return this.particles.spawnFlip(effect, x, y, size, o);
   }
 
   /**
@@ -1034,7 +650,12 @@ export class R6CombatVfx {
       i++;
       if (shapeBudget <= 0) continue;
       const before = this.ground.commandBuffer.length + this.air.commandBuffer.length;
-      this.drawCue(cue, slotIdx, Math.max(0, elapsed), reduced, quality);
+      const mask = drawCueSlot(
+        this.ground, this.air, this.c.projected, this.ptsX, this.ptsY, this.polyPts,
+        cue, slotIdx, Math.max(0, elapsed), reduced, quality, pal,
+      );
+      if (mask & 1) this.groundHasInk = true;
+      if (mask & 2) this.airHasInk = true;
       const after = this.ground.commandBuffer.length + this.air.commandBuffer.length;
       shapeBudget -= Math.max(1, Math.round((after - before) / 4));
     }
@@ -1089,11 +710,11 @@ export class R6CombatVfx {
         // 착탄 예고 링
         if (shapeBudget > 2) {
           const targetR = toWorld(p.splashRadius);
-          this.ellipseCoords(this.ground, to.x, to.y, targetR, pal.amber, 0.34, 1.2);
+          drawEllipseCoords(this.ground, this.c.projected, to.x, to.y, targetR, pal.amber, 0.34, 1.2);
           this.groundHasInk = true;
         }
 
-        if (this.atlasReady) {
+        if (this.particles.atlasReady) {
           let img = this.shellSprites.get(p.id);
           if (!img) {
             const reused = this.freeShellSprites.pop();
@@ -1132,159 +753,34 @@ export class R6CombatVfx {
       }
     }
 
-    this.syncParticles(now, reduced);
-  }
-
-  private syncParticles(now: number, reduced: boolean) {
-    if (!this.atlasReady || this.particlePool.length === 0) return;
-    for (let i = 0; i < this.particleIdxPool.activeCount; ) {
-      const idx = this.particleIdxPool.activeList[i]!;
-      const p = this.particlePool[idx]!;
-      const age = now - p.start;
-      if (age < 0) {
-        if (p.img.visible) p.img.setVisible(false);
-        i++;
-        continue;
-      }
-      if (age >= p.duration) {
-        p.img.setVisible(false).setActive(false);
-        this.particleIdxPool.releaseAt(i);
-        continue;
-      }
-      if (!p.img.visible) p.img.setVisible(true);
-      i++;
-      const t = age / p.duration;
-      const sec = age / 1000;
-      const easeOut = 1 - (1 - t) * (1 - t);
-      const px = reduced ? p.x0 : p.x0 + p.vx * sec;
-      const py = reduced ? p.y0 : p.y0 + p.vy * sec + 0.5 * p.gravity * sec * sec;
-      const sx = p.sx0 + (p.sx1 - p.sx0) * easeOut;
-      const sy = p.sy0 + (p.sy1 - p.sy0) * easeOut;
-      let alpha = p.alpha0 * (1 - t);
-      if (p.flip >= 0) {
-        // 3D 플립북: 수명 비율로 프레임을 고른다(바뀔 때만 프레임 교체). 그림이 스스로 흩어지므로 끝에서만 옅어진다.
-        const frames = this.flipFrames[p.flipSet]?.[p.flip];
-        if (frames) {
-          const fi = flipFrameAt(t, frames.length, reduced, p.peak);
-          if (fi !== p.flipFrame) {
-            p.flipFrame = fi;
-            p.img.setFrame(frames[fi]!);
-          }
-        }
-        alpha = p.alpha0 * flipAlpha(t, reduced);
-      }
-      p.img
-        .setPosition(px, py)
-        .setScale(sx, sy)
-        .setRotation(reduced ? p.rot0 : p.rot0 + p.rotSpeed * sec)
-        .setAlpha(alpha);
-    }
+    this.particles.sync(now, reduced);
   }
 
   private spawnBeamQuad(
-    x0: number,
-    y0: number,
-    x1: number,
-    y1: number,
-    thicknessScale: number,
-    tint: number,
-    durationMs: number,
-    alpha0: number,
-    delayMs = 0,
+    x0: number, y0: number, x1: number, y1: number,
+    thicknessScale: number, tint: number, durationMs: number, alpha0: number, delayMs = 0,
   ) {
-    const dist = Math.hypot(x1 - x0, y1 - y0);
-    if (dist < 2) return;
-    // beam_core 셀(128px) 내부 실질 활성 폭 112px에 맞춰 정확히 시점-종점 정합
-    const sx = dist / 112;
-    const rot = Math.atan2(y1 - y0, x1 - x0);
-    this.spawnParticleSquashed(
-      'beam_core', x0, y0, tint,
-      sx, sx, thicknessScale, thicknessScale * 0.35,
-      durationMs, 0, 0, 0, rot, 0, DEPTH_AIR_ADD, true, alpha0, delayMs, 8 / 128, 0.5,
-    );
+    this.particles.spawnBeamQuad(x0, y0, x1, y1, thicknessScale, tint, durationMs, alpha0, delayMs);
   }
 
   private spawnParticle(
-    frame: VfxFrame,
-    x: number,
-    y: number,
-    tint: number,
-    scale0: number,
-    scale1: number,
-    duration: number,
-    vx: number,
-    vy: number,
-    gravity: number,
-    rot0: number,
-    rotSpeed: number,
-    additive: boolean,
-    originX = 0.5,
-    originY = 0.5,
-    delayMs = 0,
+    frame: VfxFrame, x: number, y: number, tint: number, scale0: number, scale1: number, duration: number,
+    vx: number, vy: number, gravity: number, rot0: number, rotSpeed: number, additive: boolean,
+    originX = 0.5, originY = 0.5, delayMs = 0,
   ) {
-    const depth = additive ? DEPTH_AIR_ADD : DEPTH_AIR_NORMAL;
-    const alpha0 = additive ? 0.92 : 0.78;
-    this.spawnParticleSquashed(
-      frame, x, y, tint, scale0, scale1, scale0, scale1, duration,
-      vx, vy, gravity, rot0, rotSpeed, depth, additive, alpha0, delayMs, originX, originY,
+    this.particles.spawnParticle(
+      frame, x, y, tint, scale0, scale1, duration, vx, vy, gravity, rot0, rotSpeed, additive, originX, originY, delayMs,
     );
   }
 
   private spawnParticleSquashed(
-    frame: VfxFrame,
-    x: number,
-    y: number,
-    tint: number,
-    sx0: number,
-    sx1: number,
-    sy0: number,
-    sy1: number,
-    duration: number,
-    vx: number,
-    vy: number,
-    gravity: number,
-    rot0: number,
-    rotSpeed: number,
-    depth: number,
-    additive: boolean,
-    alpha0: number,
-    delayMs = 0,
-    originX = 0.5,
-    originY = 0.5,
+    frame: VfxFrame, x: number, y: number, tint: number, sx0: number, sx1: number, sy0: number, sy1: number,
+    duration: number, vx: number, vy: number, gravity: number, rot0: number, rotSpeed: number,
+    depth: number, additive: boolean, alpha0: number, delayMs = 0, originX = 0.5, originY = 0.5,
   ) {
-    if (!this.atlasReady) return;
-    const { bridge, scene } = this.c;
-    const cap = vfxParticleCap(bridge.controller.renderQuality.current, bridge.reducedMotion);
-    const idx = this.particleIdxPool.allocate(cap);
-    if (idx < 0) return;
-    const slot = this.particlePool[idx]!;
-    slot.flip = -1;
-    slot.start = scene.time.now + delayMs;
-    slot.duration = duration;
-    slot.x0 = x;
-    slot.y0 = y;
-    slot.vx = vx;
-    slot.vy = vy;
-    slot.gravity = gravity;
-    slot.sx0 = sx0;
-    slot.sx1 = sx1;
-    slot.sy0 = sy0;
-    slot.sy1 = sy1;
-    slot.rot0 = rot0;
-    slot.rotSpeed = rotSpeed;
-    slot.alpha0 = alpha0;
-    slot.img
-      .setTexture(R6_VFX_ATLAS_KEY, frame)
-      .setOrigin(originX, originY)
-      .setPosition(x, y)
-      .setScale(sx0, sy0)
-      .setRotation(rot0)
-      .setTint(tint)
-      .setAlpha(alpha0)
-      .setBlendMode(additive ? BLEND_ADD : BLEND_NORMAL)
-      .setDepth(depth)
-      .setActive(true)
-      .setVisible(delayMs <= 0);
+    this.particles.spawnParticleSquashed(
+      frame, x, y, tint, sx0, sx1, sy0, sy1, duration, vx, vy, gravity, rot0, rotSpeed, depth, additive, alpha0, delayMs, originX, originY,
+    );
   }
 
   /**
@@ -1402,131 +898,10 @@ export class R6CombatVfx {
     cue.b = tint;
   }
 
-  private drawCue(cue: CueSlot, slotIdx: number, age: number, reduced: boolean, quality: number) {
-    const base = slotIdx * PTS_PER_CUE;
-    const pal = this.palette();
-    switch (cue.kind) {
-      case 'rail': {
-        const fx = this.ptsX[base]!, fy = this.ptsY[base]!;
-        const ex = this.ptsX[base + 1]!, ey = this.ptsY[base + 1]!;
-        const dx = ex - fx, dy = ey - fy;
-        const length = Math.hypot(dx, dy) || 1;
-        const nx = -dy / length, ny = dx / length;
-        const alpha = 1 - age / 130;
-        const lanes = cue.a;
-        this.air.lineStyle(2, cue.b, alpha);
-        for (let i = 0; i < lanes; i++) {
-          const n = (i - (lanes - 1) / 2) * 4;
-          this.air.lineBetween(fx + nx * n, fy + ny * n, ex + nx * n, ey + ny * n);
-        }
-        this.air.fillStyle(cue.c, alpha).fillCircle(ex, ey, 3.0);
-        this.airHasInk = true;
-        break;
-      }
-      case 'mortarImpact': {
-        const shell = cue.b > 0;
-        if (shell) {
-          this.ellipseCoords(this.ground, cue.x, cue.y, cue.a * 0.34, pal.carbon, 0.76 * (1 - age / MORTAR_SCORCH_MS), 0);
-          this.groundHasInk = true;
-        }
-        if (age < 240) {
-          const f = age / 240;
-          const reach = reduced ? 1 : 0.25 + 0.75 * (1 - (1 - f) ** 2);
-          // 실제 피해 반경 표시(얇은 선). 불덩이 플립북이 주인공이라 옅게 둔다.
-          this.ellipseCoords(this.ground, cue.x, cue.y, cue.a * reach, pal.amber, (shell ? 0.5 : 0.92) * (1 - f), shell ? 1.4 : 2);
-          if (shell) this.ellipseCoords(this.ground, cue.x, cue.y, cue.a * reach * 0.67, pal.silver, 0.4 * (1 - f), 1);
-          this.groundHasInk = true;
-        }
-        break;
-      }
-      case 'cryo': {
-        const f = age / 350;
-        const reach = cue.a * (reduced ? 1 : 0.16 + 0.84 * (1 - (1 - f) ** 2));
-        this.ellipseCoords(this.ground, cue.x, cue.y, reach, cue.b, 0.9 * (1 - f), 1.8);
-        if (quality === 0) {
-          this.ellipseCoords(this.ground, cue.x, cue.y, reach * 0.68, pal.silver, 0.55 * (1 - f), 1.1);
-        }
-        this.groundHasInk = true;
-        break;
-      }
-      case 'prism': {
-        const segDur = 195;
-        const pts = cue.a;
-        for (let i = 1; i < pts; i++) {
-          const elapsed = age - prismDelay(i - 1, reduced);
-          if (elapsed < 0 || elapsed >= segDur) continue;
-          const x0 = this.ptsX[base + i - 1]!, y0 = this.ptsY[base + i - 1]!;
-          const x1 = this.ptsX[base + i]!, y1 = this.ptsY[base + i]!;
-          this.air.lineStyle(2.2, cue.b, Math.min(1, (segDur - elapsed) / 64)).lineBetween(x0, y0, x1, y1);
-          if (quality === 0) {
-            this.air.lineStyle(1, cue.c, Math.min(1, (segDur - elapsed) / 56)).lineBetween(x0, y0, x1, y1);
-          }
-          this.airHasInk = true;
-        }
-        break;
-      }
-      case 'bastion': {
-        const squash = this.c.projected ? R6_MAP_SQUASH : 1;
-        const heading = cue.a;
-        const radius = cue.b;
-        const fx = cue.x, fy = cue.y;
-        const alpha = 1 - age / 320;
-        const reach = radius * (reduced ? 1 : 0.4 + 0.6 * (1 - alpha * alpha));
-        for (let i = 0; i < 9; i++) {
-          const angle = heading + (i - 4) * Math.PI / 24;
-          const pt = this.polyPts[i]!;
-          pt.x = fx + reach * Math.cos(angle);
-          pt.y = fy + reach * squash * Math.sin(angle);
-        }
-        this.ground.fillStyle(cue.c, 0.22 * alpha).beginPath().moveTo(fx, fy);
-        for (let i = 0; i < 9; i++) this.ground.lineTo(this.polyPts[i]!.x, this.polyPts[i]!.y);
-        this.ground.closePath().fillPath();
-        this.ground.lineStyle(2.8, cue.c, 0.96 * alpha).beginPath().moveTo(this.polyPts[0]!.x, this.polyPts[0]!.y);
-        for (let i = 1; i < 9; i++) this.ground.lineTo(this.polyPts[i]!.x, this.polyPts[i]!.y);
-        this.ground.strokePath();
-
-        // 다중 2차 충격 호(품질 0 전용)
-        if (quality === 0 && !reduced) {
-          const innerReach = reach * 0.68;
-          this.ground.lineStyle(1.4, pal.silver, 0.62 * alpha).beginPath();
-          for (let i = 0; i < 9; i++) {
-            const angle = heading + (i - 4) * Math.PI / 24;
-            const px = fx + innerReach * Math.cos(angle);
-            const py = fy + innerReach * squash * Math.sin(angle);
-            if (i === 0) this.ground.moveTo(px, py); else this.ground.lineTo(px, py);
-          }
-          this.ground.strokePath();
-        }
-
-        this.ground.lineStyle(1, cue.c, 0.62 * alpha);
-        for (let i = 0; i < cue.pointCount; i++) {
-          this.ground.lineBetween(fx, fy, this.ptsX[base + i]!, this.ptsY[base + i]!);
-        }
-        this.groundHasInk = true;
-        break;
-      }
-      case 'fragments': {
-        const f = age / cue.duration;
-        const rail = cue.b === 0;
-        const n = fragmentCount(rail ? 'rail' : 'kill', quality, reduced);
-        for (let i = 0; i < n; i++) {
-          const angle = (i / (rail ? 4 : 5) + cue.a * 0.618) * TAU;
-          const spread = 4 + (reduced ? 0 : f * (rail ? 9 : 16));
-          const px = cue.x + Math.cos(angle) * spread;
-          const py = cue.y + Math.sin(angle) * spread * 0.72 + (reduced || rail ? 0 : f * f * 9);
-          this.air.fillStyle(i % 2 ? pal.silver : rail ? pal.amber : cue.c, 0.9 * (1 - f))
-            .fillTriangle(px - 1.7, py + 1, px + 2, py, px, py - 2.6);
-        }
-        if (n > 0) this.airHasInk = true;
-        break;
-      }
-    }
-  }
-
   private fragments(at: Point, kind: 'rail' | 'kill', seed: number, pal: R6BattlePalette, tint = pal.silver) {
     const { controller, reducedMotion } = this.c.bridge;
     const count = fragmentCount(kind, controller.renderQuality.current, reducedMotion);
-    if (this.atlasReady) {
+    if (this.particles.atlasReady) {
       const frame: VfxFrame = kind === 'rail' ? 'spark_streak' : 'debris_poly';
       const dur = kind === 'rail' ? 150 : 280;
       for (let i = 0; i < count; i++) {
@@ -1550,12 +925,5 @@ export class R6CombatVfx {
       cue.b = kind === 'rail' ? 0 : 1;
       cue.c = tint;
     }
-  }
-
-  private ellipseCoords(g: Graphics, x: number, y: number, radius: number, tint: number, alpha: number, stroke: number) {
-    const r = radius * (this.c.projected ? R6_MAP_SCALE : 1);
-    const h = r * (this.c.projected ? R6_MAP_SQUASH : 1);
-    if (stroke) g.lineStyle(stroke, tint, alpha).strokeEllipse(x, y, r * 2, h * 2, 20);
-    else g.fillStyle(tint, alpha).fillEllipse(x, y, r * 2, h * 2, 16);
   }
 }

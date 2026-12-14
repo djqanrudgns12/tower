@@ -14,316 +14,91 @@ import { MONSTER3D_FALLBACK, monster3dDisplayScale, monster3dKey, monster3dMeta,
 import { monsterPackSchema, r6ManifestSchema, r6TowerPackSchema, towerPackPath, type R6Manifest, type R6Sheet } from './manifest';
 import { pickVfx3dDensity, type Vfx3dDensity } from './vfxTiming';
 
+import {
+  evictSpeciesCaches,
+  fetchModelJob,
+  fitModelAtlas,
+  gateFile,
+  gateLayerMeta,
+  gateSpecOf,
+  HANGAR_FLIGHT,
+  loadAsyncImage,
+  PAD_TIER_DENSITY,
+  padFile,
+  padSpecOf,
+  packTowerSheet,
+  pickPadTier,
+  pickTerrainTier,
+  pickTowerSheetDensity,
+  R6_AURA_KEY,
+  R6_GATE_BACK_KEY,
+  R6_GATE_FRONT_KEY,
+  R6_GROUND_KEY,
+  R6_MAP_FX_KEY,
+  R6_MAP_META_KEY,
+  R6_PAD_KEY,
+  R6_VFX3D_KEYS,
+  R6_VFX_ATLAS_KEY,
+  sheetKey,
+  TERRAIN_TIER_DENSITY,
+  terrainFile,
+  terrainSpec,
+  towerAtlasLayout,
+  type MapForegroundTreeMeta,
+  type MapFxAtlasMeta,
+  type MapV2GateTierMeta,
+  type MapV2LayerMeta,
+  type MapV2Meta,
+  type MapWaterSpotMeta,
+  type ModelJob,
+  type SheetDensity,
+  type SpeciesCacheEntry,
+  type TerrainTier,
+} from './battleAssetSpecs';
+
+export {
+  gateFile,
+  gateLayerMeta,
+  HANGAR_FLIGHT,
+  PAD_TIER_DENSITY,
+  pickPadTier,
+  pickTerrainTier,
+  R6_AURA_KEY,
+  R6_GATE_BACK_KEY,
+  R6_GATE_FRONT_KEY,
+  R6_GROUND_KEY,
+  R6_MAP_FX_KEY,
+  R6_MAP_META_KEY,
+  R6_PAD_KEY,
+  R6_VFX3D_KEYS,
+  R6_VFX_ATLAS_KEY,
+  TERRAIN_TIER_DENSITY,
+  towerAtlasLayout,
+  type MapForegroundTreeMeta,
+  type MapFxAtlasMeta,
+  type MapV2GateTierMeta,
+  type MapV2LayerMeta,
+  type MapV2Meta,
+  type MapWaterSpotMeta,
+  type TerrainTier,
+};
+
 const BASE = 'assets/r6/';
 const MANIFEST_KEY = 'r6.manifest';
-export const R6_GROUND_KEY = 'r6.ground';
 const R6_GROUND_ALT_KEY = 'r6.ground.alt';
-export const R6_PAD_KEY = 'r6.map.pad';
 const R6_PAD_ALT_KEY = 'r6.map.pad.alt';
-export const R6_GATE_BACK_KEY = 'r6.gate.back';
 const R6_GATE_BACK_ALT_KEY = 'r6.gate.back.alt';
-export const R6_GATE_FRONT_KEY = 'r6.gate.front';
 const R6_GATE_FRONT_ALT_KEY = 'r6.gate.front.alt';
-export const R6_AURA_KEY = 'r6.map.aura';
-export const R6_MAP_FX_KEY = 'r6.map.fx';
-export const R6_MAP_META_KEY = 'r6.map.v2meta';
-export const R6_VFX_ATLAS_KEY = 'r6.vfx.atlas';
-/** 3D 프리렌더 이펙트 플립북 아틀라스(tools/r6/vfx3d). 고밀도가 실리면 저밀도 대신 그것을 쓴다. */
-export const R6_VFX3D_KEYS: Readonly<Record<Vfx3dDensity, string>> = { hi: 'r6.vfx3d.hi', lo: 'r6.vfx3d.lo' };
 const MODEL_PIPELINE_SIZE = 4;
 const TOWER_LRU_GRACE_MS = 30_000;
 const TOWER_VRAM_SOFT_CAP_BYTES = 36 * 1024 * 1024;
-
-export interface MapV2LayerMeta {
-  readonly file: string;
-  readonly worldX: number;
-  readonly worldY: number;
-  readonly displayW: number;
-  readonly displayH: number;
-}
-
-export interface MapFxAtlasMeta {
-  readonly file: string;
-  readonly size: readonly [number, number];
-  readonly frames: Readonly<Record<string, readonly [number, number, number, number]>>;
-}
-
-export interface MapWaterSpotMeta {
-  readonly x: number;
-  readonly y: number;
-  readonly kind: 'stream' | 'waterfall';
-}
-
-export interface MapForegroundTreeMeta {
-  readonly x: number;
-  readonly y: number;
-  readonly frame: string;
-  readonly w: number;
-  readonly h: number;
-}
-
-export interface MapV2GateTierMeta {
-  readonly back: MapV2LayerMeta;
-  readonly front: MapV2LayerMeta;
-}
-
-export interface MapV2Meta {
-  readonly version: number;
-  readonly overview: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
-  readonly gatePlaneY: number;
-  readonly portalInteriorCells: readonly [number, number];
-  readonly gateBack: MapV2LayerMeta;
-  readonly gateFront: MapV2LayerMeta;
-  /** 주간/야간 × 1x/2x/3x 성문 앞·뒤판 배치 정보. 없으면 gateBack/gateFront를 폴백으로 쓴다. */
-  readonly gates?: Readonly<Partial<Record<'day' | 'dark', Partial<Record<'1x' | '2x' | '3x', MapV2GateTierMeta>>>>>;
-  readonly aura: { readonly file: string; readonly size: readonly [number, number] };
-  readonly fxAtlas?: MapFxAtlasMeta;
-  readonly biomePads?: Readonly<Record<string, boolean>>;
-  readonly lanternSpots?: ReadonlyArray<readonly [number, number]>;
-  readonly waterSpots?: ReadonlyArray<MapWaterSpotMeta>;
-  readonly foregroundTrees?: ReadonlyArray<MapForegroundTreeMeta>;
-  /** 설치대 시트 파일명 → 크기 정보. 3x 시트가 있는지 확인하는 데 쓴다. */
-  readonly pads?: Readonly<Record<string, unknown>>;
-  /** `<biome>-<day|dark>` → 단계별 지형 파일 정보. `3x` 키가 있을 때만 3x를 쓴다. */
-  readonly terrains?: Readonly<Record<string, Partial<Record<'1x' | '2x' | '3x', unknown>>>>;
-}
-
-/** 지형 원본 단계. 1x=1440×896, 2x=2048×1274, 3x=3072×1911(모두 overview 730×454 world 전체를 덮는다). */
-export type TerrainTier = 1 | 2 | 3;
-/** 단계별 texel/world 밀도(overview 폭 730 기준). 화면의 물리 px/world와 비교해 확대 블러가 없는 가장 작은 단계를 고른다. */
-export const TERRAIN_TIER_DENSITY: Readonly<Record<TerrainTier, number>> = { 1: 1440 / 730, 2: 2048 / 730, 3: 3072 / 730 };
-
-/** 화면 밀도(물리 px/world)에 맞는 지형 단계. 수요를 모르면(0) 고밀도 여부로 1x/2x를 고른다. */
-export function pickTerrainTier(demand: number, high: boolean, has3x: boolean): TerrainTier {
-  if (!(demand > 0)) return high ? 2 : 1;
-  // 3% 여유: 1.03배 이하 확대는 눈에 띄지 않는다.
-  const need = demand / 1.03;
-  if (need <= TERRAIN_TIER_DENSITY[1]) return 1;
-  if (need <= TERRAIN_TIER_DENSITY[2] || !has3x) return 2;
-  return 3;
-}
-
-function terrainFile(biome: MapBiome, lightTheme: boolean, tier: TerrainTier): string {
-  return `map/${biome}-${lightTheme ? 'day' : 'dark'}-${tier}x.webp`;
-}
-
-function terrainSpec(biome: MapBiome, lightTheme: boolean, tier: TerrainTier): string {
-  return `${biome}:${lightTheme ? 'day' : 'dark'}:${tier}x`;
-}
-
-function padPrefix(biome: MapBiome, biomePads?: Readonly<Record<string, boolean>>): string {
-  return biome !== 'meadow' && biomePads?.[biome] ? biome : 'meadow';
-}
-
-/**
- * 설치대 시트 단계별 texel/world 밀도(칸 64 world = 1x 64px). 지형(1x=1.97)과 밀도가 달라 지형 단계를 그대로 따르면
- * DPR1 노트북(물리 1.6 px/world)에서 1x 설치대가 1.6배 확대돼 흐려진다. 그래서 화면 밀도로 따로 고른다.
- */
-export const PAD_TIER_DENSITY: Readonly<Record<TerrainTier, number>> = { 1: 1, 2: 2, 3: 3 };
-
-/** 화면 밀도(물리 px/world)에 맞는 설치대 시트 단계. 수요를 모르면(0) 고밀도 여부로 1x/2x를 고른다. */
-export function pickPadTier(demand: number, high: boolean, has3x: boolean): TerrainTier {
-  if (!(demand > 0)) return high ? 2 : 1;
-  const need = demand / 1.03;
-  if (need <= PAD_TIER_DENSITY[1]) return 1;
-  if (need <= PAD_TIER_DENSITY[2] || !has3x) return 2;
-  return 3;
-}
-
-function padFile(biome: MapBiome, lightTheme: boolean, tier: TerrainTier, biomePads?: Readonly<Record<string, boolean>>): string {
-  const prefix = padPrefix(biome, biomePads);
-  const suffix = tier === 1 ? '' : `-${tier}x`;
-  return lightTheme ? `map/${prefix}-pads${suffix}.webp` : `map/${prefix}-pads-dark${suffix}.webp`;
-}
-
-function padSpecOf(biome: MapBiome, lightTheme: boolean, tier: TerrainTier, biomePads?: Readonly<Record<string, boolean>>): string {
-  return `${padPrefix(biome, biomePads)}:${lightTheme ? 'day' : 'dark'}:${tier}x`;
-}
-
-/** 성문 앞·뒤판 파일 경로(3x는 접미사 없음, 1x/2x는 -1x/-2x, 야간은 -dark). */
-export function gateFile(side: 'back' | 'front', lightTheme: boolean, tier: TerrainTier): string {
-  const tone = lightTheme ? '' : '-dark';
-  const suffix = tier === 3 ? '' : `-${tier}x`;
-  return `map/gate-${side}${tone}${suffix}.webp`;
-}
-
-function gateSpecOf(lightTheme: boolean, tier: TerrainTier): string {
-  return `${lightTheme ? 'day' : 'dark'}:${tier}x`;
-}
-
-/** 메타에 단계·테마별 성문 배치가 있으면 그것을, 없으면 기본 gateBack/gateFront를 돌려준다. */
-export function gateLayerMeta(meta: MapV2Meta, lightTheme: boolean, tier: TerrainTier): MapV2GateTierMeta {
-  const tone = lightTheme ? 'day' : 'dark';
-  const key = `${tier}x` as const;
-  return meta.gates?.[tone]?.[key]
-    ?? meta.gates?.[tone]?.['3x']
-    ?? meta.gates?.day?.[key]
-    ?? { back: meta.gateBack, front: meta.gateFront };
-}
-
-function loadAsyncImage(url: string): Promise<HTMLImageElement> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const img = new Image();
-    timer = setTimeout(() => {
-      img.src = '';
-      reject(new Error(`image timeout: ${url}`));
-    }, 10000);
-    img.decoding = 'async';
-    img.src = url;
-    if (typeof img.decode === 'function') {
-      img.decode().then(() => resolve(img), () => {
-        if (img.complete && img.naturalWidth > 0) resolve(img);
-        else reject(new Error(`image decode failed: ${url}`));
-      });
-      return;
-    }
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`image load failed: ${url}`));
-  }).finally(() => clearTimeout(timer));
-}
-/** 타워 시트 해상도. 1=1x 프레임, 2=2x, 3=3x(픽셀만 배수, 피벗·좌표 계약은 1x 기준). */
-type SheetDensity = 1 | 2 | 3;
-const sheetKeyCache = new Map<string, readonly [string, string, string]>();
-const sheetKey = (id: string, density: SheetDensity | boolean = 1): string => {
-  let triple = sheetKeyCache.get(id);
-  if (!triple) {
-    triple = [`r6.sheet.${id}`, `r6.sheet.${id}.2x`, `r6.sheet.${id}.3x`] as const;
-    sheetKeyCache.set(id, triple);
-  }
-  const d = density === true ? 2 : density === false ? 1 : density;
-  return triple[d - 1]!;
-};
 const SPECIES_SET = new Set<string>(SPECIES);
 const atlasKey = (id: string) => `r6.atlas.${id}`;
 const rigKey = (id: string) => `r6.rig.${id}`;
-export const HANGAR_FLIGHT = 'hangar-flight';
 type SpeciesPack = NonNullable<R6Manifest['species'][Species]>;
 const catalogs = { elf, human, insect, machine, stone };
 const monsterPacks = new Map(SPECIES.map(species => [species, monsterPackSchema.parse(catalogs[species])]));
-
 type EnemyRef = { faction?: string; entityId?: string | undefined };
-
-interface ModelAtlas {
-  frames: Record<string, {
-    frame: { x: number; y: number; w: number; h: number };
-    spriteSourceSize: { x: number; y: number; w: number; h: number };
-    sourceSize: { w: number; h: number };
-  }>;
-}
-
-interface ModelJob {
-  id: string;
-  density: Monster3dDensity;
-  retries: number;
-  retryAt: number;
-  pending?: AbortController;
-  ready?: { image: HTMLImageElement; atlas: ModelAtlas };
-}
-
-/** 최저 밀도도 한도를 넘는 대장은 GPU에 보내기 전에 축소한다. 잘린 프레임과 원래 칸의 피벗을 함께 보정한다. */
-function fitModelAtlas(image: HTMLImageElement, atlas: ModelAtlas, limit: number) {
-  const scale = limit / Math.max(image.width, image.height);
-  if (scale >= 1) return image;
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(image.width * scale);
-  canvas.height = Math.round(image.height * scale);
-  const ctx = canvas.getContext('2d')!;
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-  const px = (n: number) => Math.round(n * scale);
-  for (const { frame, sourceSize, spriteSourceSize } of Object.values(atlas.frames)) {
-    frame.w = spriteSourceSize.w = px(frame.x + frame.w) - px(frame.x);
-    frame.h = spriteSourceSize.h = px(frame.y + frame.h) - px(frame.y);
-    frame.x = px(frame.x);
-    frame.y = px(frame.y);
-    sourceSize.w = px(sourceSize.w);
-    sourceSize.h = px(sourceSize.h);
-    spriteSourceSize.x = px(spriteSourceSize.x);
-    spriteSourceSize.y = px(spriteSourceSize.y);
-  }
-  return canvas;
-}
-
-/**
- * 각 칸에서 알파가 1이라도 있는 픽셀과 선형 필터용 투명 테두리 1px을 보존한다.
- * 높이가 비슷한 것끼리 한 줄에 놓고 GPU 한도 안에서 가장 작은 직사각형을 택한다.
- * 원래 번호·크기·오프셋을 Phaser trim 정보로 돌려주므로 피벗과 방향 계산은 그대로다.
- */
-export function towerAtlasLayout(
-  pixels: ImageData, w: number, h: number, count: number, limit: number,
-) {
-  const { width, height, data } = pixels;
-  const cols = width / w;
-  if (!Number.isInteger(cols) || Math.ceil(count / cols) * h > height) return null;
-  const cells = Array.from({ length: count }, (_, index) => {
-    const sx = (index % cols) * w, sy = Math.floor(index / cols) * h;
-    let left = w, top = h, right = -1, bottom = -1;
-    for (let y = 0; y < h; y++) {
-      const row = ((sy + y) * width + sx) * 4 + 3;
-      let x = 0;
-      while (x < w && !data[row + x * 4]) x++;
-      if (x === w) continue;
-      left = Math.min(left, x);
-      top = Math.min(top, y);
-      bottom = y;
-      x = w - 1;
-      while (!data[row + x * 4]) x--;
-      right = Math.max(right, x);
-    }
-    const x = Math.max(0, left - 1), y = Math.max(0, top - 1);
-    const cw = Math.max(1, Math.min(w, right + 2) - x);
-    const ch = Math.max(1, Math.min(h, bottom + 2) - y);
-    return { index, sx: sx + x, sy: sy + y, x, y, w: cw, h: ch, dx: 0, dy: 0 };
-  }).sort((a, b) => b.h - a.h);
-
-  const arrange = (maxWidth: number) => {
-    let x = 0, y = 0, rowHeight = 0, used = 0;
-    for (const cell of cells) {
-      if (x + cell.w > maxWidth) {
-        x = 0;
-        y += rowHeight;
-      }
-      if (!x) rowHeight = cell.h;
-      cell.dx = x;
-      cell.dy = y;
-      x += cell.w;
-      used = Math.max(used, x);
-    }
-    return { width: used, height: y + rowHeight };
-  };
-  let best = 0, area = width * height;
-  for (let span = Math.max(...cells.map(c => c.w)); span <= Math.min(limit, 4096); span += 16) {
-    const box = arrange(span);
-    if (box.height > limit || box.width * box.height >= area) continue;
-    area = box.width * box.height;
-    best = span;
-  }
-  return best ? { ...arrange(best), cells } : null;
-}
-
-/** WebGL 업로드 전에 한 번만 재배치한다. 원본과 압축본을 GPU에 동시에 올리지 않는다. */
-function packTowerSheet(image: HTMLImageElement, w: number, h: number, count: number, limit: number) {
-  const canvas = document.createElement('canvas');
-  canvas.width = image.width;
-  canvas.height = image.height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return null;
-  ctx.drawImage(image, 0, 0);
-  const layout = towerAtlasLayout(ctx.getImageData(0, 0, image.width, image.height), w, h, count, limit);
-  if (!layout) return null;
-  canvas.width = layout.width;
-  canvas.height = layout.height;
-  const frames: Record<string, ModelAtlas['frames'][string] & { trimmed: true }> = {};
-  for (const cell of layout.cells) {
-    const { index, x, y, dx, dy, sx, sy, w: cw, h: ch } = cell;
-    ctx.drawImage(image, sx, sy, cw, ch, dx, dy, cw, ch);
-    frames[index] = {
-      trimmed: true, frame: { x: dx, y: dy, w: cw, h: ch },
-      sourceSize: { w, h }, spriteSourceSize: { x, y, w: cw, h: ch },
-    };
-  }
-  return { canvas, frames };
-}
 
 export class R6BattleAssets {
   private readonly maxTextureSize: number;
@@ -341,7 +116,7 @@ export class R6BattleAssets {
   private readonly sheetLastUsed = new Map<string, number>();
   private readonly sheetVramBytes = new Map<string, number>();
   private readonly speciesOrder = new Map<Species, number>();
-  private readonly speciesKeys = new Map<Species, { atlases: Set<string>; rigs: Set<string>; m3d: Set<string> }>();
+  private readonly speciesKeys = new Map<Species, SpeciesCacheEntry>();
   private speciesTouchSeq = 0;
   private lastKeepNowMs = 0;
   private currentTerrainKey = R6_GROUND_KEY;
@@ -823,19 +598,8 @@ export class R6BattleAssets {
     return ready;
   }
 
-  /**
-   * 화면 밀도(물리 px/world)를 덮는 가장 작은 시트 해상도. 1x 프레임은 약 1.1 texel/world라
-   * 수요가 1.15 이하면 1x, 2.3 이하면 2x, 그 위는 3x(있을 때)를 쓴다. 수요를 모르면 고밀도 여부로 고른다.
-   */
   private sheetDensity(id: string, spec: R6Sheet): SheetDensity {
-    const demand = this.terrainDemand;
-    const want: SheetDensity = demand > 0 ? (demand <= 1.15 ? 1 : demand <= 2.3 ? 2 : 3) : this.useHighSheets() ? 2 : 1;
-    // 패커의 행·열 수. 구형 몸체는 한 줄, 3x 세트는 6열 2행이다.
-    const columns = id.endsWith('-bodies') ? (spec.file3x ? 6 : spec.count) : id.endsWith('-heads') ? 4 : 8;
-    const side = Math.max(columns * spec.width, Math.ceil(spec.count / columns) * spec.height);
-    if (want === 3 && side * 3 <= this.maxTextureSize && spec.file3x && !this.failedTowerSheets.has(sheetKey(id, 3))) return 3;
-    if (want >= 2 && side * 2 <= this.maxTextureSize && spec.file2x && !this.failedTowerSheets.has(sheetKey(id, 2))) return 2;
-    return 1;
+    return pickTowerSheetDensity(id, spec, this.terrainDemand, this.useHighSheets(), this.maxTextureSize, this.failedTowerSheets);
   }
 
   /** 설치된 단계의 몸체와 모든 방향의 공격 시트를 미리 준비한다. */
@@ -1052,38 +816,8 @@ export class R6BattleAssets {
     this.jobs.clear();
   }
 
-  private async fetchModel(job: ModelJob) {
-    const sheet = monster3dMeta(job.id)![job.density]!;
-    const controller = new AbortController();
-    job.pending = controller;
-    const timer = setTimeout(() => controller.abort(), 10000);
-    const read = async (path: string) => {
-      const response = await fetch(BASE + path, { signal: controller.signal });
-      if (!response.ok) throw Error(path);
-      return response;
-    };
-    try {
-      const [blob, atlas] = await Promise.all([
-        read(sheet.image).then(r => r.blob()),
-        read(sheet.atlas).then(r => r.json() as Promise<ModelAtlas>),
-      ]);
-      if (!atlas.frames?.['walk.s.0']) throw Error(sheet.atlas);
-      const url = URL.createObjectURL(blob);
-      try {
-        const image = await loadAsyncImage(url);
-        if (!controller.signal.aborted) job.ready = { image, atlas };
-      } finally {
-        URL.revokeObjectURL(url);
-      }
-    } catch {
-      controller.abort();
-      // 낮은 밀도부터 다시 시도한다. 최저 밀도도 끊겼으면 표시 중인 대역을 유지하고 간격을 늘린다.
-      if (job.density !== 'lo') job.density = 'lo';
-      else job.retryAt = performance.now() + Math.min(10000, 500 * 2 ** job.retries++);
-    } finally {
-      clearTimeout(timer);
-      delete job.pending;
-    }
+  private fetchModel(job: ModelJob) {
+    return fetchModelJob(BASE, job);
   }
 
   /** 디코딩까지 최대 네 장만 병렬로 준비하고, WebGL 업로드는 update당 한 장만 허용한다. */
@@ -1131,65 +865,10 @@ export class R6BattleAssets {
     maxCached = 3,
     onBeforeEvict?: (species: Species) => void,
   ): Species[] {
-    if (this.speciesOrder.size <= maxCached) return [];
-    const candidates = [...this.speciesOrder.keys()]
-      .filter(sp => !activeSpecies.has(sp))
-      .sort((a, b) => (this.speciesOrder.get(a) ?? 0) - (this.speciesOrder.get(b) ?? 0));
-    const spinePlugin = this.scene.spine as unknown as {
-      atlasCache?: { remove?: (k: string) => void };
-      skeletonDataCache?: { remove?: (k: string) => void };
-    } | undefined;
-    const evicted: Species[] = [];
-    for (const sp of candidates) {
-      if (this.speciesOrder.size <= maxCached) break;
-      onBeforeEvict?.(sp);
-      const keys = this.speciesKeys.get(sp);
-      if (keys) {
-        const usedElsewhere = (kind: 'atlases' | 'rigs', keyStr: string) => {
-          for (const [otherSp, otherKeys] of this.speciesKeys) {
-            if (otherSp !== sp && otherKeys[kind].has(keyStr)) return true;
-          }
-          return false;
-        };
-        for (const aKey of keys.atlases) {
-          if (usedElsewhere('atlases', aKey)) continue;
-          this.requested.delete(aKey);
-          spinePlugin?.atlasCache?.remove?.(aKey);
-          this.scene.cache?.text?.remove?.(aKey);
-          if (this.scene.textures?.getTextureKeys && this.scene.textures?.remove) {
-            for (const texKey of this.scene.textures.getTextureKeys()) {
-              if (texKey.startsWith(`${aKey}!`)) this.scene.textures.remove(texKey);
-            }
-          }
-        }
-        for (const mKey of keys.m3d) {
-          this.jobs.get(mKey)?.pending?.abort();
-          this.jobs.delete(mKey);
-          this.retired.delete(mKey);
-          if (this.scene.textures?.exists?.(mKey)) this.scene.textures.remove(mKey);
-        }
-        const spPrefix = `r6.m3d.${sp}-`;
-        for (const rKey of this.retired) {
-          if (!rKey.startsWith(spPrefix)) continue;
-          this.jobs.get(rKey)?.pending?.abort();
-          this.jobs.delete(rKey);
-          if (this.scene.textures?.exists?.(rKey)) this.scene.textures.remove(rKey);
-          this.retired.delete(rKey);
-        }
-        for (const rKey of keys.rigs) {
-          if (usedElsewhere('rigs', rKey)) continue;
-          this.requested.delete(rKey);
-          this.scene.cache?.json?.remove?.(rKey);
-          for (const aKey of keys.atlases) {
-            spinePlugin?.skeletonDataCache?.remove?.(`${rKey}\0${aKey}`);
-          }
-        }
-      }
-      this.speciesKeys.delete(sp);
-      this.speciesOrder.delete(sp);
-      evicted.push(sp);
-    }
-    return evicted;
+    return evictSpeciesCaches(
+      this.scene, this.speciesOrder, this.speciesKeys, this.requested, this.jobs, this.retired,
+      activeSpecies, maxCached, onBeforeEvict,
+    );
   }
 
   /** 이번 웨이브 개체별 3D 시트 밀도(planWaveMonster3dDensity). 없는 개체는 화면 밀도를 따른다. */
