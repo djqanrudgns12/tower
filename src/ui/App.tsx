@@ -33,7 +33,9 @@ const loadGameScreen = () => {
 const loadResultScreen = () => import('./screens/ResultScreen');
 const loadNoteScreen = () => import('./screens/NoteScreen');
 
-const GameScreen = lazy(() => loadGameScreen().then(m => ({ default: m.GameScreen })));
+// 판을 끝낼 때 쓰는 결과·오답 노트 청크도 전투 화면과 함께 받아 둔다. 판 도중에 새 판이 배포되어 옛 청크가 404가 되어도
+// 종료·결과·노트가 끝까지 열린다(tests/e2e/deploy-cache.spec.ts).
+const GameScreen = lazy(() => Promise.all([loadGameScreen(), loadResultScreen(), loadNoteScreen()]).then(([m]) => ({ default: m.GameScreen })));
 const ResultScreen = lazy(() => loadResultScreen().then(m => ({ default: m.ResultScreen })));
 const NoteScreenRoute = lazy(() =>
   loadNoteScreen().then(m => ({

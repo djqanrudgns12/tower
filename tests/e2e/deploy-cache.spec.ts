@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from './tower-browser';
 import grade3 from '../../src/content/questions/grade3.json' with { type: 'json' };
 import grade3Dev from '../../src/content/questions/grade3.dev.json' with { type: 'json' };
@@ -288,7 +289,8 @@ async function solvePrepInDist(page: Page, missFirstQuestion: boolean) {
 
 test('실제 dist 빌드 A로 판을 연 뒤 B가 배포되어 구 JS 청크가 404가 되어도 명시 종료·오답 노트·자연 패배가 빈 #root 없이 완료된다', async ({ context, page }) => {
   test.setTimeout(150_000);
-  const rootDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+  // URL.pathname은 한글 경로를 퍼센트 인코딩해 돌려주므로 파일 경로로 바꿔 쓴다.
+  const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
   ensureDistBuilt(rootDir);
   const distDir = path.join(rootDir, 'dist');
   const srv = createDistDeployServer(distDir);
