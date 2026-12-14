@@ -15,7 +15,7 @@ import {
   nextGuideChapter,
   type GuideChapterId,
 } from './guide/guideModel';
-import { GuideRowIcon, GuideVisualStage, usePrefersReducedMotion } from './guide/GuideVisualStages';
+import { GuideRowIcon, GuideVisualStage } from './guide/GuideVisualStages';
 
 /** 방향키·Home·End를 스스로 쓰는 입력 칸·위젯. 이 안에서 누른 키는 장 이동으로 가로채지 않는다(고르기 줄·탭 줄 포함). */
 const ARROW_KEY_WIDGETS = [
@@ -74,8 +74,8 @@ export function GuideScreen({
   const [grade, setGrade] = useState<DioramaGrade>(initialGrade);
   const [activeRow, setActiveRow] = useState<number>(0);
   const rowActionRef = useRef<((rowIndex: number) => void) | null>(null);
-  const osReduce = usePrefersReducedMotion();
-  const animate = motionMode === 'full' && !osReduce;
+  // 시연 반복은 게임 환경설정(배경 움직임 '전체')만 따른다. 기기(OS) 움직임 줄이기는 따르지 않는다.
+  const animate = motionMode === 'full';
   const headRef = useRef<HTMLHeadingElement>(null);
 
   const selectChapter = (next: GuideChapterId) => {

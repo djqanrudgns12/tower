@@ -96,12 +96,8 @@ export function AtelierBackdropCanvas({ grade, lightTheme, motionMode, className
     const basePrefix = `${base.endsWith('/') ? base : `${base}/`}assets/r6/`;
     const mapUrl = `${basePrefix}map/${biome}-${tone}-1x.webp`;
 
-    const mq = typeof window.matchMedia === 'function'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)')
-      : null;
-    let osReduced = Boolean(mq?.matches);
     let tabVisible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
-    const canTick = () => !cancelled && motionMode === 'full' && !osReduced && tabVisible;
+    const canTick = () => !cancelled && motionMode === 'full' && tabVisible;
 
     const draw = (nowMs: number) => {
       const ctx = canvas.getContext('2d');
@@ -242,17 +238,6 @@ export function AtelierBackdropCanvas({ grade, lightTheme, motionMode, className
     };
     document.addEventListener('visibilitychange', onVisibility);
 
-    const onMotionChange = () => {
-      osReduced = Boolean(mq?.matches);
-      if (canTick()) {
-        startLoop();
-      } else {
-        stopLoop();
-        draw(2000);
-      }
-    };
-    mq?.addEventListener?.('change', onMotionChange);
-
     startLoop();
 
     return () => {
@@ -260,7 +245,6 @@ export function AtelierBackdropCanvas({ grade, lightTheme, motionMode, className
       stopLoop();
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
-      mq?.removeEventListener?.('change', onMotionChange);
     };
   }, [grade, lightTheme, motionMode]);
 

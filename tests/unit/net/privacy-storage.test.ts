@@ -87,9 +87,11 @@ describe('공개 동의·저장 회귀', () => {
     expect(loadSettings().motionMode).toBe('simple');
   });
 
-  it('신규 설정은 OS의 줄인 움직임을 따른다', () => {
+  it('신규 설정은 기기(OS)의 줄인 움직임과 상관없이 전체 움직임으로 시작한다', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
-    expect(loadSettings().reducedMotion).toBe(true);
+    const settings = loadSettings();
+    expect(settings.reducedMotion).toBe(false);
+    expect(settings.motionMode).toBe('full');
   });
 
   it('VITE_API_BASE가 비어 있으면 fetch를 쓰지 않고 offline 상태를 반환하며, 서버 주소가 있으면 shareRecords:false여도 Always-On으로 호출한다', async () => {

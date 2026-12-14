@@ -476,6 +476,46 @@ test('초원 고원에서 설치·진화·포두 발사·3D 보행을 재생하�
   }
 });
 
+test('3D 몬스터는 진격하는 동안 보행 프레임을 바꿔 가며 걷는다', async ({ page }) => {
+  await page.setViewportSize({ width: 1032, height: 648 });
+  await openField(page, true);
+  expect(await page.evaluate(() => {
+    const { controller } = window.r6Field;
+    const result = controller.dispatch({ type: 'startBattle' });
+    controller.start();
+    return result.ok;
+  })).toBe(true);
+  // 같은 개체를 2.5초 동안 따라가며 위치와 프레임 이름을 모은다. 제자리 자세로 미끄러지면 프레임이 하나뿐이다.
+  const track = await page.evaluate(() => new Promise<{ moved: number; frames: string[]; reduced: boolean }>(resolve => {
+    const scene = window.r6Field.game.scene.getScene('battle');
+    const pick = () => scene.children.getAll().find(object => object.name.startsWith('r6:enemy:')
+      && (object as Phaser.GameObjects.Image).texture?.key?.startsWith('r6.m3d.')) as Phaser.GameObjects.Image | undefined;
+    const frames = new Set<string>();
+    let name = '';
+    let startX = 0;
+    let lastX = 0;
+    const started = performance.now();
+    const step = () => {
+      const unit = name ? scene.children.getByName(name) as Phaser.GameObjects.Image | null : pick();
+      if (unit) {
+        if (!name) { name = unit.name; startX = unit.x; }
+        lastX = unit.x;
+        frames.add(String(unit.frame?.name ?? ''));
+      }
+      if (performance.now() - started < 2500 || !name) requestAnimationFrame(step);
+      else resolve({ moved: Math.abs(lastX - startX), frames: [...frames], reduced: Boolean((window.r6Field as unknown as { bridge?: { reducedMotion?: boolean } }).bridge?.reducedMotion) });
+    };
+    requestAnimationFrame(step);
+  }));
+  try {
+    expect(track.moved).toBeGreaterThan(5);
+    expect(track.frames.every(frame => frame.startsWith('walk.') || frame.startsWith('hit.'))).toBe(true);
+    expect(new Set(track.frames.filter(frame => frame.startsWith('walk.'))).size).toBeGreaterThanOrEqual(3);
+  } finally {
+    await page.evaluate(() => { window.r6Field.controller.stop(); window.r6Field.game.destroy(true); });
+  }
+});
+
 test('R6 새 판에서 레일 포탑 11형태, 웨이브 해금 순서와 종족 예고를 확인한다', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1032, height: 760 });
   const errors: string[] = [];

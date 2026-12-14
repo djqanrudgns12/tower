@@ -626,12 +626,6 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .heroMedallion[data-mood='newBest'] { animation: none; }
-  .line[data-pop] { animation: resultFade 200ms linear both !important; animation-duration: 200ms !important; }
-  .waveNum[data-still] { animation-duration: 200ms !important; }
-  .chevron { transition: none; }
-}
 :global(:root[data-motion='minimal']) .heroMedallion[data-mood='newBest'] { animation: none; }
 :global(:root[data-motion='minimal']) .line[data-pop] {
   animation: resultFade 200ms linear both !important;

@@ -35,8 +35,5 @@
   from, to { opacity: 0; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .x, .y { animation-name: vanish; }
-}
 :global(:root[data-motion='minimal']) .x,
 :global(:root[data-motion='minimal']) .y { animation-name: vanish; }

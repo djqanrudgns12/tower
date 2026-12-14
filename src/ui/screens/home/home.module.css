@@ -3338,23 +3338,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ctaPrimary:active:not(:disabled, [aria-disabled='true']),
-  .themeToggleBtn:active,
-  .studioSocialCard,
-  .ecoToolTileLink {
-    transform: none;
-  }
-  .selectChevron,
-  .stageCanvas,
-  .stageQuizToast,
-  .studioSocialCard,
-  .socialArrow,
-  .ecoToolTileLink,
-  .ecoExternalArrow {
-    transition: none;
-  }
-}
 
 :global(:root[data-motion='minimal']) .ctaPrimary:active:not(:disabled, [aria-disabled='true']),
 :global(:root[data-motion='minimal']) .themeToggleBtn:active,

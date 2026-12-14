@@ -113,10 +113,6 @@
 :global([data-short-landscape]) .emblem { width: 34px; height: 34px; }
 :global([data-short-landscape]) .text { font-size: var(--fs-3); }
 
-@media (prefers-reduced-motion: reduce) {
-  .band { animation: appear 1200ms linear 1 both !important; }
-  .emblem > svg, .reward { animation: none !important; }
-}
 
 :global(:root[data-motion='minimal']) .band { animation: appear 1200ms linear 1 both !important; }
 :global(:root[data-motion='minimal']) :is(.emblem > svg, .reward) { animation: none !important; }

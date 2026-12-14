@@ -78,7 +78,9 @@ const defaults = (): Settings => ({
   fontScale: 'base',
   shareRecords: true,
   shareRecordsAsked: true,
-  reducedMotion: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+  // 움직임은 기본으로 모두 켠다. 기기(OS)의 '애니메이션 효과 끄기'(prefers-reduced-motion)는 따르지 않고
+  // 환경설정의 배경 움직임 단계만 따른다(2026-12-14 사용자 결정: 학교 Windows PC에서 몬스터가 정지 자세로 미끄러짐).
+  reducedMotion: false,
   lastDifficulty: 'Normal',
   lastNickname: '',
   playerId: generateUuidV4(),
@@ -87,7 +89,7 @@ const defaults = (): Settings => ({
   lastGrade: 3,
   bgmVolume: 0.2,
   sfxVolume: 0.4,
-  motionMode: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'minimal' : 'full',
+  motionMode: 'full',
   motionCustomized: false,
   highContrastMap: false,
   colorblindPalette: false,
@@ -101,15 +103,18 @@ const defaults = (): Settings => ({
 
 /** v1 저장본과 부분 패치를 정규화하고 motionMode ↔ reducedMotion을 일치시킨다. */
 export function normalizeSettings(base: Settings, raw: Partial<Settings>): Settings {
+  const motionCustomized =
+    typeof raw.motionCustomized === 'boolean' ? raw.motionCustomized : Boolean(base.motionCustomized);
   let motionMode: MotionMode = base.motionMode;
   if (raw.motionMode === 'full' || raw.motionMode === 'simple' || raw.motionMode === 'minimal') {
     motionMode = raw.motionMode;
   } else if (typeof raw.reducedMotion === 'boolean') {
     motionMode = raw.reducedMotion ? 'minimal' : (base.motionMode === 'minimal' ? 'full' : base.motionMode);
   }
+  // 예전 기본값은 기기의 '애니메이션 효과 끄기'를 따라 '정지'로 저장됐다. 사용자가 환경설정에서 직접 고르지 않은
+  // 저장본의 '정지'는 기본값(전체 움직임)으로 되돌린다. 직접 고른 값(motionCustomized)은 그대로 둔다.
+  if (motionMode === 'minimal' && !motionCustomized) motionMode = 'full';
   const reducedMotion = motionMode === 'minimal';
-  const motionCustomized =
-    typeof raw.motionCustomized === 'boolean' ? raw.motionCustomized : Boolean(base.motionCustomized);
   // 모든 정규 판은 항상 서버 랭킹에 연동한다(이전 로컬 전용 저장본도 자동 전환).
   const shareRecords = true;
   const shareRecordsAsked = true;

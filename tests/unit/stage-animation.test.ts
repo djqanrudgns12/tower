@@ -3,7 +3,7 @@ import { loadSettings } from '../../src/persistence/settings';
 import { sampleStageDemo } from '../../src/ui/screens/home/MiniStageCanvas';
 
 describe('왕국 초원 · 성문 수비전 애니메이션 및 모션 기본값 보존 검증', () => {
-  it('OS prefers-reduced-motion과 저장된 minimal 선택을 유지한다', () => {
+  it('기기(OS) 움직임 줄이기와 상관없이 기본은 전체 움직임이고, 직접 고른 정지만 보존한다', () => {
     const store = new Map<string, string>();
     vi.stubGlobal('localStorage', {
       getItem: (k: string) => store.get(k) ?? null,
@@ -14,12 +14,12 @@ describe('왕국 초원 · 성문 수비전 애니메이션 및 모션 기본값
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
 
     try {
-      // PRD: 신규 진입은 OS 줄인 움직임을 따른다.
+      // 2026-12-14 사용자 결정: Windows '애니메이션 효과 끄기' 같은 기기 설정이 켜져 있어도 새 기기는 전체 움직임으로 시작한다.
       const fresh = loadSettings();
-      expect(fresh.motionMode).toBe('minimal');
-      expect(fresh.reducedMotion).toBe(true);
+      expect(fresh.motionMode).toBe('full');
+      expect(fresh.reducedMotion).toBe(false);
 
-      // 구 저장본의 움직임 선택도 보존한다.
+      // 예전 기본값이 기기 설정을 따라 자동 저장한 '정지'(직접 고른 표시 없음)는 전체 움직임으로 되돌린다. 다른 값은 보존한다.
       store.set('vocabulary-td.settings', JSON.stringify({
         lastNickname: '따뜻한학자',
         lastGrade: 5,
@@ -27,8 +27,8 @@ describe('왕국 초원 · 성문 수비전 애니메이션 및 모션 기본값
         motionMode: 'minimal',
       }));
       const healed = loadSettings();
-      expect(healed.motionMode).toBe('minimal');
-      expect(healed.reducedMotion).toBe(true);
+      expect(healed.motionMode).toBe('full');
+      expect(healed.reducedMotion).toBe(false);
       expect(healed.lastNickname).toBe('따뜻한학자');
       expect(healed.lastGrade).toBe(5);
 

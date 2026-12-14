@@ -339,9 +339,7 @@ export function GuideStageCanvas(props: Props) {
     let lastDraw = -Infinity;
     let inViewport = true;
     let tabVisible = document.visibilityState !== 'hidden';
-    const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    let osReduced = Boolean(mq?.matches);
-    const shouldAnimate = () => animate && !osReduced;
+    const shouldAnimate = () => animate;
     const canTick = () => shouldAnimate() && inViewport && tabVisible;
 
     const renderAt = (now: number) => {
@@ -407,17 +405,6 @@ export function GuideStageCanvas(props: Props) {
     };
     document.addEventListener('visibilitychange', onVisibility);
 
-    const onMotionChange = () => {
-      osReduced = Boolean(mq?.matches);
-      if (osReduced) {
-        stopLoop();
-        renderAt(performance.now());
-      } else {
-        startLoop();
-      }
-    };
-    mq?.addEventListener?.('change', onMotionChange);
-
     startLoop();
 
     return () => {
@@ -425,7 +412,6 @@ export function GuideStageCanvas(props: Props) {
       ro?.disconnect();
       io?.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
-      mq?.removeEventListener?.('change', onMotionChange);
     };
   }, [mode, animate, highContrastMap, pinnedBeat, towerId, rangeMilli, sprites]);
 

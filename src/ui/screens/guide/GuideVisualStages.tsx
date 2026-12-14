@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type FocusEvent, type RefObject } from 'react';
+import { useEffect, useMemo, useState, type FocusEvent, type RefObject } from 'react';
 import { DIFFICULTY_IDS, type Balance, type DifficultyId, type FoeTag, type TowerId } from '../../../contracts/balance';
 import { LineIcon } from '../../icons/LineIcon';
 import { BALANCE } from '../../../content';
@@ -26,20 +26,6 @@ import { R6CommandStage, R6FlowStage, R6QuizStage, R6SpeciesStage, R6TowerStage 
 import type { DioramaGrade } from './GuideDioramaEngine';
 
 // 장 시연(R5 G2~G7, 2db26f4 GuideVisualStages를 kit 위로 옮김). 고르기는 kit Segmented, 판독 판은 kit Card(머리판)로 그린다.
-
-const REDUCE_QUERY = '(prefers-reduced-motion: reduce)';
-const subscribeReduce = (cb: () => void) => {
-  if (typeof window === 'undefined' || !window.matchMedia) return () => {};
-  const mq = window.matchMedia(REDUCE_QUERY);
-  mq.addEventListener('change', cb);
-  return () => mq.removeEventListener('change', cb);
-};
-const readReduce = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(REDUCE_QUERY).matches;
-
-/** OS '동작 줄이기'. 설정의 배경 움직임 단계와 함께 시연 반복을 멈춘다(ui-rules-v4 §7.3). */
-export function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(subscribeReduce, readReduce, () => false);
-}
 
 /** 그림 이름 → 줄 아이콘(장 요약 행, G8). 상태는 원화, 조작은 선 아이콘 한 세트. */
 export function GuideRowIcon({ icon }: { icon: GuideRowIconId }) {

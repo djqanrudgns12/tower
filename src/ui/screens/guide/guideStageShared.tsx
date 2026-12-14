@@ -18,13 +18,7 @@ export const TOWER_LEVEL_STOPS = [1, 6, 12, 18, 20] as const;
 export const MATERIAL_LABELS = ['강철', '합금', '세라믹', '금테 완성'] as const;
 const FRAME_MS = 1000 / 30;
 
-export function isOsReducedMotion(): boolean {
-  return typeof window !== 'undefined'
-    && typeof window.matchMedia === 'function'
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-/** 화면 밖(IntersectionObserver)·탭 숨김(visibilitychange)·OS reduced-motion에서 rAF를 완전히 멈추는 공용 루프 바인더. */
+/** 화면 밖(IntersectionObserver)·탭 숨김(visibilitychange)에서 rAF를 완전히 멈추는 공용 루프 바인더. 기기(OS) 움직임 줄이기는 따르지 않는다. */
 export function bindGuideCanvasLoop(
   canvas: HTMLCanvasElement,
   animate: boolean,
@@ -36,12 +30,8 @@ export function bindGuideCanvasLoop(
   let lastDraw = -Infinity;
   let inViewport = true;
   let tabVisible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
-  const mq = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia('(prefers-reduced-motion: reduce)')
-    : null;
-  let osReduced = Boolean(mq?.matches);
 
-  const activeAnim = () => animate && !osReduced;
+  const activeAnim = () => animate;
   const canTick = () => !cancelled && activeAnim() && inViewport && tabVisible;
 
   const stop = () => {
@@ -93,17 +83,6 @@ export function bindGuideCanvasLoop(
   };
   document.addEventListener('visibilitychange', onVisibility);
 
-  const onMotionChange = () => {
-    osReduced = Boolean(mq?.matches);
-    if (osReduced) {
-      stop();
-      if (!cancelled) draw(performance.now(), false);
-    } else {
-      start();
-    }
-  };
-  mq?.addEventListener?.('change', onMotionChange);
-
   start();
 
   return () => {
@@ -112,7 +91,6 @@ export function bindGuideCanvasLoop(
     ro?.disconnect();
     io?.disconnect();
     document.removeEventListener('visibilitychange', onVisibility);
-    mq?.removeEventListener?.('change', onMotionChange);
   };
 }
 

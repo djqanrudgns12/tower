@@ -35,7 +35,6 @@ import {
 } from './guideModel';
 import {
   bindGuideCanvasLoop,
-  isOsReducedMotion,
   MATERIAL_LABELS,
   TOWER_ICONS,
   TOWER_LEVEL_STOPS,
@@ -105,9 +104,9 @@ export function R6FlowStage({
 
   // 자동 순환 (고정되지 않았고 포커스/호버 밖이며 animate=true일 때)
   useEffect(() => {
-    if (!animate || pinned || hold || isOsReducedMotion()) return undefined;
+    if (!animate || pinned || hold) return undefined;
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'hidden' || isOsReducedMotion()) return;
+      if (document.visibilityState === 'hidden') return;
       setBeat(prev => ((prev + 1) % 4) as GuideWaveBeatId);
     }, 3600);
     return () => window.clearInterval(timer);

@@ -22,7 +22,7 @@ interface Props {
 
 /**
  * 실제 15×9 R6 맵 · 3D 타워 · 3D 몬스터 · 3D VFX 플립북으로 실시간 교전을 그리는 디오라마 캔버스.
- * SSR 안전(`useEffect` 전용) · `prefers-reduced-motion` 및 비가시 탭 자동 정지 · 0% 하드코딩 SSOT.
+ * SSR 안전(`useEffect` 전용) · 비가시 탭·화면 밖 자동 정지(기기 움직임 줄이기는 따르지 않음) · 0% 하드코딩 SSOT.
  */
 export function HomeDioramaCanvas({
   grade,
@@ -53,14 +53,10 @@ export function HomeDioramaCanvas({
     let disposed = false;
     let cleanupInner: (() => void) | null = null;
     const world = getDioramaStaticWorld();
-    const mq = typeof window.matchMedia === 'function'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)')
-      : null;
-    let osReduced = Boolean(mq?.matches);
     let tabVisible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
     let inViewport = true;
 
-    const shouldAnimate = () => motionMode === 'full' && !osReduced && !paused;
+    const shouldAnimate = () => motionMode === 'full' && !paused;
     const canTick = () => !cancelled && !disposed && shouldAnimate() && tabVisible && inViewport;
 
     const pushHud = (gold: number, toastVisible: boolean) => {
@@ -167,17 +163,6 @@ export function HomeDioramaCanvas({
       };
       document.addEventListener('visibilitychange', onVisibility);
 
-      const onMotionChange = () => {
-        osReduced = Boolean(mq?.matches);
-        if (shouldAnimate()) {
-          startLoop();
-        } else {
-          stopLoop();
-          drawAt(STATIC_DIORAMA_TIME_MS);
-        }
-      };
-      mq?.addEventListener?.('change', onMotionChange);
-
       startLoop();
 
       const prevCleanup = cleanupInner;
@@ -189,7 +174,6 @@ export function HomeDioramaCanvas({
         ro?.disconnect();
         io?.disconnect();
         document.removeEventListener('visibilitychange', onVisibility);
-        mq?.removeEventListener?.('change', onMotionChange);
       };
     });
 

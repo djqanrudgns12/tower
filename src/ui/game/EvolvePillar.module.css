@@ -15,7 +15,7 @@
   100% { transform: scaleY(1); opacity: 0; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .pillar { animation: glow 500ms linear 1 both !important; }
-  @keyframes glow { 0%, 100% { opacity: 0; } 40% { opacity: 0.7; } }
-}
+@keyframes glow { 0%, 100% { opacity: 0; } 40% { opacity: 0.7; } }
+
+/* 움직임 줄이기는 기기(OS) 설정이 아니라 게임 환경설정(배경 움직임 '정지')만 따른다. */
+:global(:root[data-motion='minimal']) .pillar { animation: glow 500ms linear 1 both !important; }

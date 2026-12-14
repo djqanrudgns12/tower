@@ -646,9 +646,7 @@ export function MiniStageCanvas({ motionMode, highContrastMap, paused, className
     let lastDraw = -Infinity;
     let inViewport = true;
     let tabVisible = document.visibilityState !== 'hidden';
-    const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    let osReduced = Boolean(mq?.matches);
-    const shouldAnimate = () => motionMode === 'full' && !paused && !osReduced;
+    const shouldAnimate = () => motionMode === 'full' && !paused;
     const canTick = () => shouldAnimate() && inViewport && tabVisible;
 
     const stopLoop = () => {
@@ -733,17 +731,6 @@ export function MiniStageCanvas({ motionMode, highContrastMap, paused, className
     };
     document.addEventListener('visibilitychange', onVisibility);
 
-    const onMotionChange = () => {
-      osReduced = Boolean(mq?.matches);
-      if (osReduced) {
-        stopLoop();
-        drawStageFrame(ctx, cacheRef, width, height, pxScale, sprites, STATIC_TIME_MS, false, highContrastMap);
-      } else {
-        startLoop();
-      }
-    };
-    mq?.addEventListener?.('change', onMotionChange);
-
     startLoop();
 
     return () => {
@@ -752,7 +739,6 @@ export function MiniStageCanvas({ motionMode, highContrastMap, paused, className
       ro?.disconnect();
       io?.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
-      mq?.removeEventListener?.('change', onMotionChange);
     };
   }, [motionMode, highContrastMap, paused, sprites]);
 

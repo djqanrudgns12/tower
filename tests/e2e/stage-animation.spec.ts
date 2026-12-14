@@ -1,12 +1,13 @@
 import { expect, test } from './tower-browser';
 
 test.describe('홈 전장 미리보기 및 움직임 줄이기 설정 검증', () => {
-  test('OS reduced-motion 및 기존 minimal 저장본을 보존하고 직접 전체 연출 선택 시 새로고침 후에도 유지한다', async ({ page }) => {
+  test('기기(OS) 움직임 줄이기가 켜져 있어도 기본은 전체 움직임이고, 직접 고른 정지만 유지한다', async ({ page }) => {
+    // Windows '애니메이션 효과 끄기'·macOS '동작 줄이기'와 같은 상태(2026-12-14 사용자 결정: 기기 설정을 따르지 않는다).
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
 
-    // 과거 저장본의 minimal 선택도 유지한다(PRD §16).
+    // 예전 기본값이 기기 설정을 따라 자동 저장한 '정지'(직접 고른 표시 없음)는 전체 움직임으로 되돌린다.
     await page.evaluate(() => {
       localStorage.setItem('vocabulary-td.settings', JSON.stringify({
         lastNickname: '따뜻한학자',
@@ -25,35 +26,43 @@ test.describe('홈 전장 미리보기 및 움직임 줄이기 설정 검증', (
       return img.complete && img.naturalWidth > 0 ? new URL(img.currentSrc).pathname : '';
     })).toBe('/assets/r6/map/ochre-day-1x.webp');
 
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'full');
+    // 다른 저장값은 그대로 둔다(되돌린 움직임 값은 다음 저장 때 함께 기록된다).
+    expect(await page.evaluate(() => {
+      const saved = JSON.parse(localStorage.getItem('vocabulary-td.settings') ?? '{}');
+      return { lastNickname: saved.lastNickname, lastGrade: saved.lastGrade };
+    })).toEqual({ lastNickname: '따뜻한학자', lastGrade: 5 });
+    // 기기 설정이 '줄이기'여도 CSS 애니메이션 시간을 0으로 만들지 않는다.
+    expect(await page.getByRole('button', { name: '새 게임', exact: true }).evaluate(el => getComputedStyle(el).transitionDuration)).not.toMatch(/^0s(, 0s)*$/);
+
+    // 홈 디오라마 캔버스는 계속 움직인다(같은 캔버스를 0.6초 간격으로 찍으면 화면이 다르다).
+    const stage = page.locator('canvas[data-ready="true"]').first();
+    await expect(stage).toBeVisible();
+    const first = await stage.screenshot();
+    await page.waitForTimeout(600);
+    const second = await stage.screenshot();
+    expect(first.equals(second)).toBe(false);
+
+    // 사용자가 환경설정에서 직접 '정지'를 고르면 새로고침 후에도 유지된다.
+    const choose = async (name: string) => {
+      await page.getByRole('button', { name: '설정' }).click();
+      const settingsDialog = page.getByRole('dialog', { name: '환경설정' });
+      await settingsDialog.getByRole('tab', { name: '화면·조작' }).click();
+      await settingsDialog.getByRole('radiogroup', { name: '배경 움직임 단계' }).getByRole('radio', { name }).click();
+      await settingsDialog.getByRole('button', { name: '닫기' }).click();
+    };
+    await choose('정지');
+    await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'minimal');
     expect(await page.evaluate(() => {
       const saved = JSON.parse(localStorage.getItem('vocabulary-td.settings') ?? '{}');
-      return {
-        lastNickname: saved.lastNickname,
-        lastGrade: saved.lastGrade,
-        motionMode: saved.motionMode,
-        animDur: getComputedStyle(document.body).animationDuration,
-      };
-    })).toEqual({
-      lastNickname: '따뜻한학자',
-      lastGrade: 5,
-      motionMode: 'minimal',
-      animDur: '0s',
-    });
+      return { motionMode: saved.motionMode, motionCustomized: saved.motionCustomized, animDur: getComputedStyle(document.body).animationDuration };
+    })).toEqual({ motionMode: 'minimal', motionCustomized: true, animDur: '0s' });
 
-    // 사용자가 직접 전체 연출을 선택하면 새로고침 후에도 유지된다.
-    await page.getByRole('button', { name: '설정' }).click();
-    const settingsDialog = page.getByRole('dialog', { name: '환경설정' });
-    await settingsDialog.getByRole('tab', { name: '화면·조작' }).click();
-    await settingsDialog.getByRole('radiogroup', { name: '배경 움직임 단계' }).getByRole('radio', { name: '전체 연출' }).click();
-    await settingsDialog.getByRole('button', { name: '닫기' }).click();
-
+    // 다시 전체 연출을 고르면 전체 움직임으로 돌아온다.
+    await choose('전체 연출');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'full');
-    expect(await page.evaluate(() => {
-      const saved = JSON.parse(localStorage.getItem('vocabulary-td.settings') ?? '{}');
-      return { motionMode: saved.motionMode, motionCustomized: saved.motionCustomized };
-    })).toEqual({ motionMode: 'full', motionCustomized: true });
   });
 });
 

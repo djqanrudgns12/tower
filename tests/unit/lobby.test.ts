@@ -85,10 +85,14 @@ describe('랜딩 로비 · 설정 v2 · 비석 학습 · 세분화 랭킹 단위
       lastSchoolCode: '',
     };
 
+    // 2026-12-14: 직접 고른 표시가 없는 예전 '줄이기'는 기기 설정을 따른 자동 기본값이라 전체 움직임으로 되돌린다.
     const migrated = normalizeSettings(base, { reducedMotion: true, lastNickname: '솔방울' });
-    expect(migrated.motionMode).toBe('minimal');
-    expect(migrated.reducedMotion).toBe(true);
+    expect(migrated.motionMode).toBe('full');
+    expect(migrated.reducedMotion).toBe(false);
     expect(migrated.lastNickname).toBe('솔방울');
+    const chosen = normalizeSettings(base, { reducedMotion: true, motionCustomized: true });
+    expect(chosen.motionMode).toBe('minimal');
+    expect(chosen.reducedMotion).toBe(true);
 
     const simple = normalizeSettings(migrated, { motionMode: 'simple' });
     expect(simple.motionMode).toBe('simple');

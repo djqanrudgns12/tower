@@ -109,7 +109,7 @@ export function SettingsModal({ settings, inRun = false, initialTab = 'sound', o
     return dir;
   });
   const [fontChoices] = useState(fontOptions);
-  const [motionChoices] = useState(() => motionOptions(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'minimal' : 'full'));
+  const [motionChoices] = useState(() => motionOptions('full'));
 
   useEffect(() => {
     previewSound.setEnabled(settings.soundOn);

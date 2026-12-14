@@ -63,10 +63,10 @@ function ResultSaveStatus({ controller }: Pick<Props, 'controller'>) {
   );
 }
 
-/** 움직임 줄이기(기기 설정 또는 게임 설정 '정지')인가. 켜져 있으면 숫자 올라가기·팝 대신 투명도만 쓴다(v4 §7.3). */
+/** 움직임 줄이기(게임 설정 '정지')인가. 켜져 있으면 숫자 올라가기·팝 대신 투명도만 쓴다(v4 §7.3). 기기(OS) 설정은 따르지 않는다. */
 function prefersStill(): boolean {
   if (typeof document === 'undefined') return true;
-  return document.documentElement.dataset.motion === 'minimal' || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  return document.documentElement.dataset.motion === 'minimal';
 }
 
 /** 0에서 target까지 한 번 올라가는 숫자(약 0.4초, 끝이 느려지는 곡선). still이면 바로 target이다. */

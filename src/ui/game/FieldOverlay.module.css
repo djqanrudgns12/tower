@@ -17,10 +17,10 @@
   to { opacity: 1; transform: scale(1); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .anchored { animation-name: fade; }
-  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-}
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* 움직임 줄이기는 기기(OS) 설정이 아니라 게임 환경설정(배경 움직임 '정지')만 따른다. */
+:global(:root[data-motion='minimal']) .anchored { animation-name: fade; }
 
 .menu,
 .tools {
