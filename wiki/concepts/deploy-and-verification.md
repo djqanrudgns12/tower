@@ -4,7 +4,7 @@ type: hub
 title: 배포·보존 잠금·검증 예산 운영
 status: active
 updated: 2026-11-25
-verified: { commit: "64c54dac", date: 2026-12-10 }
+verified: { commit: "6d820e81", date: 2026-12-14 }
 sources:
   - path: AGENTS.md
     sha256: "6a114bb3e7c1c01e63f75603742e3aa7811719234dc84c2471b0d045fbb26bf4"
@@ -17,7 +17,7 @@ sources:
   - path: docs/renewal/r6/tech/G5-server.md
     sha256: a4dde2850b32b8b9153902259fd7a54a3d157f08e526b8e4dba0116b2a073036
   - path: docs/renewal/r6/tech/G5-perf.md
-    sha256: "16b0d22d3fe0532d0cfa718fb55e71e4b9fa7b650ca7ea5bdb5549b69914e452"
+    sha256: ad9bea035535323d037c06ea10b7a6d85f1cc9c92d194dda6ab58e8bd07a5c87
   - path: tools/validate-plan.mjs
     sha256: "9335404b1bac48dccf79827a06dfcbf61ee4ba9b00824559507710b93ea192d9"
 ---

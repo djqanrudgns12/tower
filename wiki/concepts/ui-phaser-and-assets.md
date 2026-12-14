@@ -4,7 +4,7 @@ type: hub
 title: 화면(R04 UI)·전장(Phaser/Spine)·제작 공정
 status: active
 updated: 2026-11-26
-verified: { commit: "7b3e5553", date: 2026-12-12 }
+verified: { commit: "6d820e81", date: 2026-12-14 }
 sources:
   - path: src/game/bridge.ts
     sha256: "44d2808164217bbb79317d174e00ca8ec923854e168cf1f4afb3a245254fd55d"
@@ -17,7 +17,7 @@ sources:
   - path: docs/renewal/r6/tech/monster-pipeline.md
     sha256: "396d2baba30c2f7ebab6041e70dc2589c630417bdfe5b37b78c6c45af8c07a0f"
   - path: docs/renewal/r6/tech/G5-perf.md
-    sha256: "16b0d22d3fe0532d0cfa718fb55e71e4b9fa7b650ca7ea5bdb5549b69914e452"
+    sha256: ad9bea035535323d037c06ea10b7a6d85f1cc9c92d194dda6ab58e8bd07a5c87
   - path: docs/renewal/r6/ui/system.md
     sha256: ec6f8ab15b65cf07cb475170c52201b190ba9c4d10258ce19191324ef0e4d7ab
   - path: public/assets/manifest.json

@@ -4,12 +4,12 @@ type: hub
 title: "3~6학년 문제은행 및 CR-1000 공동검수"
 status: active
 updated: 2026-11-25
-verified: { commit: "64c54dac", date: 2026-12-10 }
+verified: { commit: "6d820e81", date: 2026-12-14 }
 sources:
   - path: src/content/questions/manifest.json
     sha256: cfaecad2ebb057bbd22479ca773dfe137975bcb943624983a1c0902322f64472
   - path: src/content/gradeLoader.ts
-    sha256: ab0efaee2bf225d5d7304754c38e7b215bcec3f1c7274c575b2507c0d59746dd
+    sha256: "3c74250818710258445f5582f0d053b6312a3a897a1e9174550346e0691c7729"
   - path: tools/build-bank.mjs
     sha256: "2d93c6ccc2c6de30eb4d90a9d64c22d6574618cc01e4b2d584916fde3d61e5fb"
   - path: tools/build-question-keys.mjs

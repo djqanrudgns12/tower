@@ -23,17 +23,17 @@ generated_by: tools/wiki/gen.mjs
 
 | 영역 | 파일 수 | 총 줄 수 | 책임 |
 | --- | ---: | ---: | --- |
-| `src/domain` | 21 | 3,960 | 30Hz 고정 틱 전투·경제·징집·보물·퀴즈·시드 PRNG 순수 도메인 |
-| `src/contracts` | 9 | 1,584 | 밸런스·맵·문제은행·초안·로비·원화 manifest Zod 런타임 계약 |
-| `src/content` | 4 | 643 | 학년별 문제은행 지연 로더·의미 검사·철회 목록 적용 |
-| `src/application` | 13 | 2,164 | RunController(유일한 상태 작성자)·세션·로비·NEIS·QA 장면 상태 |
+| `src/domain` | 22 | 3,967 | 30Hz 고정 틱 전투·경제·징집·보물·퀴즈·시드 PRNG 순수 도메인 |
+| `src/contracts` | 10 | 1,670 | 밸런스·맵·문제은행·초안·로비·원화 manifest Zod 런타임 계약 |
+| `src/content` | 9 | 759 | 학년별 문제은행 지연 로더·의미 검사·철회 목록 적용 |
+| `src/application` | 13 | 2,166 | RunController(유일한 상태 작성자)·세션·로비·NEIS·QA 장면 상태 |
 | `src/persistence` | 6 | 1,779 | IndexedDB 로컬 기록·오답 노트·기기 인증·서버 동기화 큐 |
-| `src/game` | 36 | 11,626 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
-| `src/ui` | 99 | 25,927 | React 19 화면(홈·새 게임·전투 HUD/카드·오답 노트·설명서·결과) 및 오디오 |
+| `src/game` | 42 | 13,103 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
+| `src/ui` | 105 | 26,517 | React 19 화면(홈·새 게임·전투 HUD/카드·오답 노트·설명서·결과) 및 오디오 |
 | `server/src` | 15 | 1,891 | Cloudflare Workers + D1 기기 발급·판 재채점·통합 랭킹·일일 정리 서버 |
 | `tools/content & orchestrate` | 20 | 4,980 | 공개 은행 컴파일러·학년 띠 공유·CR-1000 다중 모델 공동검수 및 commit-lock |
 | `tools/sim, qa & assets` | 14 | 3,621 | 밸런스 봇 시뮬레이터·관문 평가기·성능/장면 QA·WebP 알파 보존 변환기 |
-| `tests/unit & e2e` | 175 | 31,743 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
+| `tests/unit & e2e` | 175 | 32,368 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
 
 ## 3. 영역별 대표 진입 모듈
 
@@ -42,7 +42,7 @@ generated_by: tools/wiki/gen.mjs
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
 | [src/domain/combat.ts](../src/domain/combat.ts) | 1072 | `battleTick`, `burningSpeedBP`, `burningBonusBP`, `towerSpeedBonusBP`, `chainDamage` | - |
-| [src/domain/run.ts](../src/domain/run.ts) | 479 | `Command`, `CommandError`, `CommandResult`, `NewRunInput`, `correctGoldAt` | - |
+| [src/domain/run.ts](../src/domain/run.ts) | 473 | `Command`, `CommandError`, `CommandResult`, `NewRunInput`, `streakBonusGold` | - |
 | [src/domain/types.ts](../src/domain/types.ts) | 407 | `RUN_STATE_VERSION`, `RULES_VERSION`, `RunEndReason`, `Phase`, `PauseReason` | - |
 | [src/domain/towers.ts](../src/domain/towers.ts) | 357 | `TowerStats`, `Effects`, `formTier`, `formBranch`, `formConfig` | - |
 | [src/domain/quiz.ts](../src/domain/quiz.ts) | 254 | `RECENT_QUESTIONS`, `RECENT_SENSES`, `HELP_WINDOW`, `READING_BAND_RATIO`, `REVIEW_EVERY` | - |
@@ -54,23 +54,27 @@ generated_by: tools/wiki/gen.mjs
 
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
-| [src/contracts/balance.ts](../src/contracts/balance.ts) | 551 | `DIFFICULTY_IDS`, `ENEMY_KINDS`, `REGULAR_KINDS`, `BASE_ROLES`, `BOSS_TIERS` | - |
+| [src/contracts/balance.ts](../src/contracts/balance.ts) | 581 | `EFFECT_KEYS`, `balanceSchema`, `difficultyRulesSchema`, `relicEffectSchema`, `Balance` | - |
 | [src/contracts/balanceV2.ts](../src/contracts/balanceV2.ts) | 251 | `R6_TOWERS`, `SPECIES`, `FAMILIES`, `RELICS`, `R6TowerId` | - |
 | [src/contracts/lobby.ts](../src/contracts/lobby.ts) | 247 | `TelemetryStatus`, `TelemetrySnapshot`, `RANKING_TAB_IDS`, `RankingTabId`, `HOME_RANKING_TAB_IDS` | - |
 | [src/contracts/questions.ts](../src/contracts/questions.ts) | 209 | `OPTION_IDS`, `OptionId`, `QUESTION_TYPES`, `QuestionType`, `DIFFICULTY_TIERS` | - |
 | [src/contracts/questionDraft.ts](../src/contracts/questionDraft.ts) | 126 | `questionDraftSchema`, `draftBatchSchema`, `draftSidecarSchema`, `blindReviewSchema`, `explanationReviewSchema` | - |
 | [src/contracts/levels.ts](../src/contracts/levels.ts) | 100 | `LEVEL_RUBRIC_VERSION`, `levelJudgeSchema`, `levelPrecomputedSchema`, `LEVEL_FLAGS`, `levelMergedSchema` | - |
+| [src/contracts/balanceIds.ts](../src/contracts/balanceIds.ts) | 56 | `DIFFICULTY_IDS`, `ENEMY_KINDS`, `REGULAR_KINDS`, `BASE_ROLES`, `BOSS_TIERS` | 밸런스 계약의 순수 상수 ID 및 타입(zod 의존성 없음). |
 | [src/contracts/assetManifest.ts](../src/contracts/assetManifest.ts) | 45 | `ASSET_STATUS`, `assetEntrySchema`, `assetManifestSchema`, `AssetEntry`, `AssetManifest` | - |
-| [src/contracts/maps.ts](../src/contracts/maps.ts) | 29 | `mapSchema`, `mapsFileSchema`, `MapConfig`, `MapSlot` | - |
 
 ### src/content
 
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
 | [src/content/lint.ts](../src/content/lint.ts) | 284 | `LintInput`, `lintQuestion`, `lintBatchStrict`, `loadOf`, `lintBatchForGrade` | - |
-| [src/content/index.ts](../src/content/index.ts) | 155 | `BALANCE`, `MAPS`, `DEFAULTS`, `PILOT_TOWERS`, `RETRACTIONS` | - |
 | [src/content/gradeLoader.ts](../src/content/gradeLoader.ts) | 150 | `GradeLoadState`, `BankLoader`, `BankValidationMode`, `GradeLoaderOptions`, `createGradeLoader` | - |
+| [src/content/banks.ts](../src/content/banks.ts) | 126 | `DEFAULTS`, `PILOT_TOWERS`, `getDifficultyGate`, `DIFFICULTY_GATE`, `getRetractions` | - |
+| [src/content/context.ts](../src/content/context.ts) | 73 | `PRACTICE`, `getPracticeBank`, `practiceContext`, `PRACTICE_BANK`, `contextFor` | - |
 | [src/content/theme/index.ts](../src/content/theme/index.ts) | 54 | `loadR6Theme` | - |
+| [src/content/index.ts](../src/content/index.ts) | 31 | - | 계약·문제은행·지도·전투 컨텍스트 재내보내기 배럴. |
+| [src/content/balance.ts](../src/content/balance.ts) | 14 | `getBalance`, `BALANCE` | - |
+| [src/content/maps.ts](../src/content/maps.ts) | 14 | `getMaps`, `MAPS` | - |
 
 ### src/application
 
@@ -83,7 +87,7 @@ generated_by: tools/wiki/gen.mjs
 | [src/application/entryUrl.ts](../src/application/entryUrl.ts) | 144 | `ParsedEntryUrl`, `parseEntrySearchParams`, `consumeEntryUrlPatch`, `buildClassroomShareUrl`, `detectInAppBrowser` | - |
 | [src/application/session.ts](../src/application/session.ts) | 115 | `StartResult`, `startNewRun`, `bestWaveOf`, `bestWaveFor`, `reviewNoteItems` | - |
 | [src/application/mapPreview.ts](../src/application/mapPreview.ts) | 112 | `PREVIEW_PARAM`, `SAMPLE_TOWERS`, `MapPreviewRequest`, `parseMapPreview`, `startMapPreview` | - |
-| [src/application/balanceSession.ts](../src/application/balanceSession.ts) | 64 | `LocalBalanceVersion`, `getR6Battle`, `localBalanceContext`, `localBalanceSession` | - |
+| [src/application/balanceSession.ts](../src/application/balanceSession.ts) | 66 | `LocalBalanceVersion`, `getR6Battle`, `localBalanceContext`, `localBalanceSession` | - |
 
 ### src/persistence
 
@@ -100,27 +104,27 @@ generated_by: tools/wiki/gen.mjs
 
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
-| [src/game/r6/CombatVfx.ts](../src/game/r6/CombatVfx.ts) | 1516 | `VFX_POOL_SIZE`, `VFX_FRAMES`, `VfxFrame`, `IndexPool`, `ensureVfxAtlas` | - |
-| [src/game/layers/EnemyLayer.ts](../src/game/layers/EnemyLayer.ts) | 1257 | `EnemyLayer` | - |
-| [src/game/r6/BattleAssets.ts](../src/game/r6/BattleAssets.ts) | 1206 | `R6_GROUND_KEY`, `R6_PAD_KEY`, `R6_GATE_BACK_KEY`, `R6_GATE_FRONT_KEY`, `R6_AURA_KEY` | - |
-| [src/game/layers/GroundLayer.ts](../src/game/layers/GroundLayer.ts) | 724 | `GroundLayer` | - |
-| [src/game/layers/EffectLayer.ts](../src/game/layers/EffectLayer.ts) | 677 | `EffectLayer` | - |
-| [src/game/r6/enemyDisplay.ts](../src/game/r6/enemyDisplay.ts) | 573 | `OutlineStyle`, `r6OutlineStyle`, `r6EnemyStridePx`, `r6WalkTimeScale`, `TurnStepResult` | - |
-| [src/game/r6/TowerPlayback.ts](../src/game/r6/TowerPlayback.ts) | 553 | `towerIdleSpec`, `EnemyPosLookup`, `R6TowerPlayback` | - |
-| [src/game/layers/TowerLayer.ts](../src/game/layers/TowerLayer.ts) | 496 | `TowerLayer` | - |
+| [src/game/layers/EnemyLayer.ts](../src/game/layers/EnemyLayer.ts) | 996 | `EnemyLayer` | - |
+| [src/game/r6/BattleAssets.ts](../src/game/r6/BattleAssets.ts) | 973 | `R6BattleAssets` | - |
+| [src/game/r6/CombatVfx.ts](../src/game/r6/CombatVfx.ts) | 929 | `R6CombatVfx` | - |
+| [src/game/layers/GroundLayer.ts](../src/game/layers/GroundLayer.ts) | 750 | `GroundLayer` | - |
+| [src/game/layers/EffectLayer.ts](../src/game/layers/EffectLayer.ts) | 688 | `EffectLayer` | - |
+| [src/game/r6/TowerPlayback.ts](../src/game/r6/TowerPlayback.ts) | 673 | `TowerIdleSpec`, `towerIdleSpec`, `EnemyPosLookup`, `R6TowerPlayback` | - |
+| [src/game/r6/enemyDisplay.ts](../src/game/r6/enemyDisplay.ts) | 626 | `OutlineStyle`, `r6OutlineStyle`, `r6EnemyStridePx`, `r6WalkTimeScale`, `TurnStepResult` | - |
+| [src/game/layers/TowerLayer.ts](../src/game/layers/TowerLayer.ts) | 567 | `TowerLayer` | - |
 
 ### src/ui
 
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
-| [src/ui/screens/guide/GuideDioramaEngine.ts](../src/ui/screens/guide/GuideDioramaEngine.ts) | 1551 | `GuideSlotInfo`, `GuidePathCellInfo`, `GuideAssets`, `GuidePlacedTower`, `GuideFlowRenderOpts` | - |
-| [src/ui/screens/guide/R6GuideStages.tsx](../src/ui/screens/guide/R6GuideStages.tsx) | 1406 | `R6StageCommonProps`, `R6FlowStage`, `R6QuizStage`, `R6TowerStage`, `R6CommandStage` | - |
-| [src/ui/audio/sound.ts](../src/ui/audio/sound.ts) | 1383 | `AudioConfig`, `UiSfx`, `Sfx`, `Voice`, `admit` | - |
-| [src/ui/game/GameScreen.tsx](../src/ui/game/GameScreen.tsx) | 1253 | `GameScreen` | - |
-| [src/ui/screens/home/HomeDioramaEngine.ts](../src/ui/screens/home/HomeDioramaEngine.ts) | 982 | `DioramaGrade`, `DioramaTowerSpec`, `PathSegment`, `DioramaStaticWorld`, `MonsterAtlasFrame` | - |
-| [src/ui/game/Hud.tsx](../src/ui/game/Hud.tsx) | 767 | `HudLayoutVariant`, `streakGems`, `Hud` | - |
-| [src/ui/screens/home/MiniStageCanvas.tsx](../src/ui/screens/home/MiniStageCanvas.tsx) | 718 | `DemoEnemy`, `DemoProjectile`, `StageDemoSnapshot`, `sampleStageDemo`, `MiniStageCanvas` | - |
-| [src/ui/screens/guide/guideModel.ts](../src/ui/screens/guide/guideModel.ts) | 660 | `GUIDE_CHAPTER_IDS`, `GuideChapterId`, `GuideRowIconId`, `GuideSummaryRow`, `GuideChapterSpec` | - |
+| [src/ui/screens/home/HomeDioramaEngine.ts](../src/ui/screens/home/HomeDioramaEngine.ts) | 1068 | `DioramaGrade`, `DioramaTowerSpec`, `PathSegment`, `DioramaStaticWorld`, `MonsterAtlasFrame` | - |
+| [src/ui/game/GameScreen.tsx](../src/ui/game/GameScreen.tsx) | 984 | `GameScreen` | - |
+| [src/ui/screens/guide/guideDioramaCore.ts](../src/ui/screens/guide/guideDioramaCore.ts) | 872 | `GuideSlotInfo`, `GuidePathCellInfo`, `GuideAssets`, `GuidePlacedTower`, `GuideFlowRenderOpts` | - |
+| [src/ui/audio/sound.ts](../src/ui/audio/sound.ts) | 856 | `SoundDirector` | - |
+| [src/ui/screens/guide/R6GuideStages.tsx](../src/ui/screens/guide/R6GuideStages.tsx) | 845 | `R6FlowStage`, `R6QuizStage`, `R6TowerStage` | - |
+| [src/ui/game/Hud.tsx](../src/ui/game/Hud.tsx) | 812 | `HudLayoutVariant`, `streakGems`, `Hud` | - |
+| [src/ui/screens/guide/GuideDioramaEngine.ts](../src/ui/screens/guide/GuideDioramaEngine.ts) | 771 | `renderGuideFlowStage`, `renderGuideQuizMiniStage`, `renderGuideTowerSandbox`, `renderGuideSpeciesShowcase`, `ALL_R6_TOWER_IDS` | - |
+| [src/ui/screens/home/MiniStageCanvas.tsx](../src/ui/screens/home/MiniStageCanvas.tsx) | 760 | `DemoEnemy`, `DemoProjectile`, `StageDemoSnapshot`, `sampleStageDemo`, `MiniStageCanvas` | - |
 
 ### server/src
 

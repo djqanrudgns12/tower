@@ -4,14 +4,14 @@ type: hub
 title: 아키텍처 및 7계층 경계
 status: active
 updated: 2026-11-25
-verified: { commit: "64c54dac", date: 2026-12-10 }
+verified: { commit: "6d820e81", date: 2026-12-14 }
 sources:
   - path: eslint.config.js
     sha256: c31e0b81c328afa95f60c55519946283ed1101feb66424f0009d0a19a87cf4aa
   - path: src/application/RunController.ts
     sha256: "838b8c899049a4ebd681f0bf46376e7269e063134d13f95a12e074cc3d738c2a"
   - path: src/application/balanceSession.ts
-    sha256: "51e2b3b59418037e0efd6b360a6cd455050b42eac715528db50b4f09cb10a6b7"
+    sha256: "40e878e343632527eaff578bc22efa3cccb6ebec995562db0a8b114ae5cede51"
   - path: src/application/renderQuality.ts
     sha256: "8b57ff280c4744f750ce900edb6eb4834fed1e2b0b995c3a27b8e8a74d8ac8be"
   - path: src/domain/rng.ts
@@ -19,7 +19,7 @@ sources:
   - path: src/domain/num.ts
     sha256: "2104511d7ae25266ebd661df10625f2314f49576be4c98a9e2adc1e5d940185f"
   - path: src/domain/run.ts
-    sha256: "8307e9c92ad18c72bbb5f5d5a121a0c72a14125e8d08ede8debfed646c7d9951"
+    sha256: e247afec9fca6c665942702efd45dd651f7edd2d1ead823b2edd017f861df95c
 ---
 
 # 아키텍처 및 7계층 경계 (`architecture-and-layers`)
