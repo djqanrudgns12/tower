@@ -479,8 +479,9 @@ test('전체 랭킹 창 탭: 방향키·Home·End가 선택과 포커스를 함�
   const dialog = page.getByRole('dialog', { name: /전체 랭킹/ });
   const tablist = dialog.getByRole('tablist', { name: '랭킹 분류' });
   const tabs = tablist.getByRole('tab');
+  // 랭킹 창은 지연 적재(WP-A4)라 탭이 그려질 때까지 기다린다.
+  await expect(tabs).toHaveCount(3);
   const count = await tabs.count();
-  expect(count).toBe(3);
   await expect(tabs).toHaveText(['최고 점수', '최고 웨이브', '내 기록']);
 
   await expect(tablist.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);

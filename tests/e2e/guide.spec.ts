@@ -40,8 +40,9 @@ function styleIssues(dialog: Locator) {
   });
 }
 
-/** 창 안 넘침·13px·44px 하한: 세로·가로 스크롤 여부, 13px 미만 글, 44px 미만 누름 칸. */
-function fitAudit(dialog: Locator) {
+/** 창 안 넘침·13px·44px 하한: 세로·가로 스크롤 여부, 13px 미만 글, 44px 미만 누름 칸. 등장 애니메이션이 끝난 뒤의 크기를 잰다. */
+async function fitAudit(dialog: Locator) {
+  await dialog.page().waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
   return dialog.evaluate(root => {
     const visible = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden'; };
     const small: string[] = [];
@@ -325,8 +326,12 @@ test('기본 설명서(R6) 대형 풀인터랙티브 5장 — 실전 4대 바이
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // 크기·대비를 전환 도중이 아닌 정지 상태에서 잰다. 기기(OS) 줄이기는 따르지 않으므로(2026-12-14) 설정 '정지'로 고정한다.
   await page.goto('/');
+  await page.evaluate(() => {
+    localStorage.setItem('vocabulary-td.settings', JSON.stringify({ motionMode: 'minimal', reducedMotion: true, motionCustomized: true }));
+  });
+  await page.reload();
   const dialog = await openGuide(page);
 
   // 대형 모달 크기 확인 (기존 860×580 대비 대폭 확장)

@@ -351,6 +351,27 @@ function tabbables(root: HTMLElement): HTMLElement[] {
 /** 열린 창 차례. 창이 겹치면(진화 창 위 자동 정지) 맨 위 창만 Esc·Tab 가둠을 처리한다. */
 const openModals: object[] = [];
 
+/**
+ * 갈 곳 없이 포커스를 잃은 마지막 요소(예: 모달을 열 때 배경에 inert가 붙어 연 단추가 흐려짐).
+ * 모달을 지연 적재하면 모달이 그려질 때 이미 포커스가 body라서, 연 단추를 여기서 되찾는다.
+ */
+let lostFocus: { el: HTMLElement; at: number } | null = null;
+if (typeof document !== 'undefined') {
+  document.addEventListener('focusout', e => {
+    if (e.relatedTarget === null && e.target instanceof HTMLElement) lostFocus = { el: e.target, at: performance.now() };
+  }, true);
+  document.addEventListener('focusin', () => { lostFocus = null; }, true);
+}
+const LOST_FOCUS_MS = 10_000;
+
+function currentOpener(): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
+  const active = document.activeElement as HTMLElement | null;
+  if (active && active !== document.body) return active;
+  if (lostFocus && lostFocus.el.isConnected && performance.now() - lostFocus.at < LOST_FOCUS_MS) return lostFocus.el;
+  return active;
+}
+
 interface ModalProps {
   titleId: string;
   title: ReactNode;
@@ -385,7 +406,7 @@ interface ModalProps {
 /** 모달을 닫으면 연 버튼으로 포커스를 돌린다. 겹친 창에서는 맨 위 창이 키 입력을 받는다. */
 export function Modal({ titleId, title, onClose, size = 'md', fixed = false, icon, badge, scroll, footer, dismissable = true, initialFocus = 'content', scrimClassName, dialogClassName, hideHeader = false, backdrop, onDialogKeyDown, children }: ModalProps) {
   const boxRef = useRef<HTMLDivElement>(null);
-  const [opener] = useState<HTMLElement | null>(() => (typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null)));
+  const [opener] = useState<HTMLElement | null>(currentOpener);
   const close = useEffectEvent(() => { if (dismissable) onClose(); });
   // 첫 포커스 자리는 열 때 한 번만 정한다(열린 뒤 바뀌어도 포커스를 옮기지 않는다).
   const [startAtClose] = useState(initialFocus === 'close');
