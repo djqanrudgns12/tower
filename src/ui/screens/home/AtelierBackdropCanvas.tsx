@@ -21,12 +21,66 @@ const BACKDROP_GLOW_RGB: Readonly<Record<'meadow' | 'river' | 'ochre' | 'snow', 
   snow: { day: '118, 162, 214', dark: '130, 172, 222' },
 };
 
+interface EdgeMaskCache {
+  left: HTMLCanvasElement;
+  right: HTMLCanvasElement;
+  key: string;
+}
+
+const EDGE_MASK_W = 240;
+const EDGE_MASK_H = 410;
+
+function renderEdgeMaskCanvas(
+  off: HTMLCanvasElement,
+  mapImg: HTMLImageElement,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+): void {
+  if (off.width !== EDGE_MASK_W || off.height !== EDGE_MASK_H) {
+    off.width = EDGE_MASK_W;
+    off.height = EDGE_MASK_H;
+  }
+  const octx = off.getContext('2d');
+  if (!octx) return;
+  octx.globalCompositeOperation = 'source-over';
+  octx.clearRect(0, 0, EDGE_MASK_W, EDGE_MASK_H);
+  octx.drawImage(mapImg, sx, sy, sw, sh, 0, 0, EDGE_MASK_W, EDGE_MASK_H);
+  octx.globalCompositeOperation = 'destination-in';
+  const rg = octx.createRadialGradient(
+    EDGE_MASK_W * 0.5,
+    EDGE_MASK_H * 0.5,
+    EDGE_MASK_W * 0.08,
+    EDGE_MASK_W * 0.5,
+    EDGE_MASK_H * 0.5,
+    Math.max(EDGE_MASK_W, EDGE_MASK_H) * 0.56,
+  );
+  rg.addColorStop(0, 'rgba(0,0,0,1)');
+  rg.addColorStop(0.62, 'rgba(0,0,0,0.42)');
+  rg.addColorStop(1, 'rgba(0,0,0,0)');
+  octx.fillStyle = rg;
+  octx.fillRect(0, 0, EDGE_MASK_W, EDGE_MASK_H);
+}
+
 /**
  * 데스크톱 좌우 바깥 여백에만 은은한 바이옴 맵 실루엣과 등고선·먼지 입자를 투영하는 고정 배경 캔버스.
  * 선택된 학년(grade)의 맵 이미지만 요청하며 중앙 1280px 카드 열 영역은 깨끗하게 비워 둔다.
  */
 export function AtelierBackdropCanvas({ grade, lightTheme, motionMode, className }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const edgeMaskRef = useRef<EdgeMaskCache | null>(null);
+
+  useEffect(() => () => {
+    const cache = edgeMaskRef.current;
+    if (cache) {
+      cache.left.width = 0;
+      cache.left.height = 0;
+      cache.right.width = 0;
+      cache.right.height = 0;
+      edgeMaskRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -42,9 +96,12 @@ export function AtelierBackdropCanvas({ grade, lightTheme, motionMode, className
     const basePrefix = `${base.endsWith('/') ? base : `${base}/`}assets/r6/`;
     const mapUrl = `${basePrefix}map/${biome}-${tone}-1x.webp`;
 
-    const osReduced = typeof window.matchMedia === 'function'
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const animate = motionMode === 'full' && !osReduced;
+    const mq = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
+    let osReduced = Boolean(mq?.matches);
+    let tabVisible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
+    const canTick = () => !cancelled && motionMode === 'full' && !osReduced && tabVisible;
 
     const draw = (nowMs: number) => {
       const ctx = canvas.getContext('2d');
@@ -98,34 +155,32 @@ export function AtelierBackdropCanvas({ grade, lightTheme, motionMode, className
       }
       ctx.restore();
 
-      // 와이드 데스크톱 좌우 여백에만 현재 학년 바이옴 맵 실루엣을 은은하게 마스킹
+      // 와이드 데스크톱 좌우 여백에만 현재 학년 바이옴 맵 실루엣을 은은하게 마스킹(오프스크린 캔버스 2개 재사용)
       const mapImg = getLoadedDioramaImage(mapUrl);
       if (mapImg && mapImg.naturalWidth > 0 && w >= 1220) {
-        const edgeMaskDraw = (sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number) => {
-          const off = document.createElement('canvas');
-          off.width = Math.round(dw);
-          off.height = Math.round(dh);
-          const octx = off.getContext('2d');
-          if (!octx) return;
-          octx.drawImage(mapImg, sx, sy, sw, sh, 0, 0, dw, dh);
-          octx.globalCompositeOperation = 'destination-in';
-          const rg = octx.createRadialGradient(dw * 0.5, dh * 0.5, dw * 0.08, dw * 0.5, dh * 0.5, Math.max(dw, dh) * 0.56);
-          rg.addColorStop(0, 'rgba(0,0,0,1)');
-          rg.addColorStop(0.62, 'rgba(0,0,0,0.42)');
-          rg.addColorStop(1, 'rgba(0,0,0,0)');
-          octx.fillStyle = rg;
-          octx.fillRect(0, 0, dw, dh);
-          ctx.save();
-          ctx.globalAlpha = lightTheme ? 0.16 : 0.15;
-          ctx.drawImage(off, dx, dy, dw, dh);
-          ctx.restore();
-        };
-
         const cw = Math.min(440, Math.round(mapImg.naturalWidth * 0.35));
         const ch = Math.min(720, Math.round(mapImg.naturalHeight * 0.8));
         const sy = Math.max(0, Math.round((mapImg.naturalHeight - ch) * 0.3));
-        edgeMaskDraw(0, sy, cw, ch, -56, h * 0.12, 240, 410);
-        edgeMaskDraw(Math.max(0, mapImg.naturalWidth - cw), sy, cw, ch, w - 184, h * 0.24, 240, 410);
+        const maskKey = `${mapUrl}:${mapImg.naturalWidth}x${mapImg.naturalHeight}:${cw}x${ch}:${sy}`;
+        let cache = edgeMaskRef.current;
+        if (!cache) {
+          cache = {
+            left: document.createElement('canvas'),
+            right: document.createElement('canvas'),
+            key: '',
+          };
+          edgeMaskRef.current = cache;
+        }
+        if (cache.key !== maskKey) {
+          renderEdgeMaskCanvas(cache.left, mapImg, 0, sy, cw, ch);
+          renderEdgeMaskCanvas(cache.right, mapImg, Math.max(0, mapImg.naturalWidth - cw), sy, cw, ch);
+          cache.key = maskKey;
+        }
+        ctx.save();
+        ctx.globalAlpha = lightTheme ? 0.16 : 0.15;
+        ctx.drawImage(cache.left, -56, h * 0.12, EDGE_MASK_W, EDGE_MASK_H);
+        ctx.drawImage(cache.right, w - 184, h * 0.24, EDGE_MASK_W, EDGE_MASK_H);
+        ctx.restore();
       }
 
       // 결정론적 미세 부유 입자 (중앙 카드 열 회피)
@@ -157,22 +212,55 @@ export function AtelierBackdropCanvas({ grade, lightTheme, motionMode, className
     };
     window.addEventListener('resize', onResize);
 
+    const stopLoop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const tick = (now: number) => {
-      if (cancelled) return;
+      rafId = 0;
+      if (!canTick()) return;
       rafId = window.requestAnimationFrame(tick);
-      if (document.visibilityState === 'hidden') return;
       if (now - lastDrawMs < 50) return;
       lastDrawMs = now;
       draw(now);
     };
-    if (animate) {
-      rafId = window.requestAnimationFrame(tick);
-    }
+
+    const startLoop = () => {
+      if (!rafId && canTick()) {
+        lastDrawMs = 0;
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const onVisibility = () => {
+      tabVisible = document.visibilityState !== 'hidden';
+      if (tabVisible) startLoop();
+      else stopLoop();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    const onMotionChange = () => {
+      osReduced = Boolean(mq?.matches);
+      if (canTick()) {
+        startLoop();
+      } else {
+        stopLoop();
+        draw(2000);
+      }
+    };
+    mq?.addEventListener?.('change', onMotionChange);
+
+    startLoop();
 
     return () => {
       cancelled = true;
+      stopLoop();
       window.removeEventListener('resize', onResize);
-      if (rafId) window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibility);
+      mq?.removeEventListener?.('change', onMotionChange);
     };
   }, [grade, lightTheme, motionMode]);
 

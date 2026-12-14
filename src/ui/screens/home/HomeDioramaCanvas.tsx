@@ -53,9 +53,15 @@ export function HomeDioramaCanvas({
     let disposed = false;
     let cleanupInner: (() => void) | null = null;
     const world = getDioramaStaticWorld();
-    const osReduced = typeof window.matchMedia === 'function'
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const animate = motionMode === 'full' && !osReduced && !paused;
+    const mq = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
+    let osReduced = Boolean(mq?.matches);
+    let tabVisible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
+    let inViewport = true;
+
+    const shouldAnimate = () => motionMode === 'full' && !osReduced && !paused;
+    const canTick = () => !cancelled && !disposed && shouldAnimate() && tabVisible && inViewport;
 
     const pushHud = (gold: number, toastVisible: boolean) => {
       const prev = lastHudRef.current;
@@ -76,7 +82,10 @@ export function HomeDioramaCanvas({
         pushHud(res.sim.gold, res.sim.toastVisible);
       };
 
-      drawAt(animate ? INITIAL_DIORAMA_PHASE_MS : STATIC_DIORAMA_TIME_MS);
+      const currentElapsed = () =>
+        shouldAnimate() ? performance.now() - startTime + INITIAL_DIORAMA_PHASE_MS : STATIC_DIORAMA_TIME_MS;
+
+      drawAt(shouldAnimate() ? INITIAL_DIORAMA_PHASE_MS : STATIC_DIORAMA_TIME_MS);
       setReady(true);
 
       const handlePointerMove = (e: MouseEvent) => {
@@ -98,16 +107,14 @@ export function HomeDioramaCanvas({
         }
         if (hoveredSlotRef.current !== hit) {
           hoveredSlotRef.current = hit;
-          const elapsed = animate ? performance.now() - startTime + INITIAL_DIORAMA_PHASE_MS : STATIC_DIORAMA_TIME_MS;
-          drawAt(elapsed);
+          drawAt(currentElapsed());
         }
       };
 
       const handlePointerLeave = () => {
         if (!hoveredSlotRef.current) return;
         hoveredSlotRef.current = null;
-        const elapsed = animate ? performance.now() - startTime + INITIAL_DIORAMA_PHASE_MS : STATIC_DIORAMA_TIME_MS;
-        drawAt(elapsed);
+        drawAt(currentElapsed());
       };
 
       canvas.addEventListener('mousemove', handlePointerMove);
@@ -116,31 +123,73 @@ export function HomeDioramaCanvas({
       const ro = typeof ResizeObserver === 'function'
         ? new ResizeObserver(() => {
             if (cancelled) return;
-            const elapsed = animate ? performance.now() - startTime + INITIAL_DIORAMA_PHASE_MS : STATIC_DIORAMA_TIME_MS;
-            drawAt(elapsed);
+            drawAt(currentElapsed());
           })
         : null;
       ro?.observe(canvas);
 
+      const stopLoop = () => {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      };
+
       const tick = (now: number) => {
-        if (cancelled || disposed) return;
+        rafId = 0;
+        if (!canTick()) return;
         rafId = window.requestAnimationFrame(tick);
-        if (document.visibilityState === 'hidden') return;
         if (now - lastDrawMs < 33) return;
         lastDrawMs = now;
         drawAt(now - startTime + INITIAL_DIORAMA_PHASE_MS);
       };
 
-      if (animate) {
-        rafId = window.requestAnimationFrame(tick);
-      }
+      const startLoop = () => {
+        if (!rafId && canTick()) {
+          lastDrawMs = 0;
+          rafId = window.requestAnimationFrame(tick);
+        }
+      };
+
+      const io = typeof IntersectionObserver === 'function'
+        ? new IntersectionObserver(entries => {
+            inViewport = entries.some(entry => entry.isIntersecting);
+            if (inViewport) startLoop();
+            else stopLoop();
+          }, { threshold: 0 })
+        : null;
+      io?.observe(canvas);
+
+      const onVisibility = () => {
+        tabVisible = document.visibilityState !== 'hidden';
+        if (tabVisible) startLoop();
+        else stopLoop();
+      };
+      document.addEventListener('visibilitychange', onVisibility);
+
+      const onMotionChange = () => {
+        osReduced = Boolean(mq?.matches);
+        if (shouldAnimate()) {
+          startLoop();
+        } else {
+          stopLoop();
+          drawAt(STATIC_DIORAMA_TIME_MS);
+        }
+      };
+      mq?.addEventListener?.('change', onMotionChange);
+
+      startLoop();
 
       const prevCleanup = cleanupInner;
       cleanupInner = () => {
         prevCleanup?.();
+        stopLoop();
         canvas.removeEventListener('mousemove', handlePointerMove);
         canvas.removeEventListener('mouseleave', handlePointerLeave);
         ro?.disconnect();
+        io?.disconnect();
+        document.removeEventListener('visibilitychange', onVisibility);
+        mq?.removeEventListener?.('change', onMotionChange);
       };
     });
 
