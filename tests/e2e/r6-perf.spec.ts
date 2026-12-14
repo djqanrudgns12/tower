@@ -90,7 +90,10 @@ async function openRun(page: Page, tower = false) {
 }
 
 test.describe('가벼운 화면', () => {
-  test.use({ deviceScaleFactor: 2 });
+  // 05d1dee3(V8 타이트 크롭 rail-bodies 1x=89)·ef2c7d59(화질 단계 대신 화면 밀도로 시트 선택)·5e0e78ad/e8032bc4(3x 패킹):
+  // 1440×900 DPR2에서 가벼운 화면(Q3, 캔버스 1.5x)은 2x(178px), 일반(Q0, 캔버스 2.0x)은 3x(267px)를 쓰고
+  // 다시 가벼운 화면으로 내리면 쓰지 않는 .3x 텍스처를 회수한다.
+  test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   test('설정을 저장하고 타워와 캔버스의 해상도를 낮춘다', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: '설정', exact: true }).click();
@@ -107,25 +110,35 @@ test.describe('가벼운 화면', () => {
       const body = scene.children.getByName(`r6:tower:${controller.state.towers[0]!.id}:body`) as Phaser.GameObjects.Image | undefined;
       return {
         level: controller.renderQuality.current,
-        frame: body?.frame.width, size: body?.displayWidth,
+        // 5352282d: 3x 타워 시트는 투명 여백을 잘라낸 아틀라스이므로 원본 프레임 폭은 realWidth로 확인한다.
+        frame: body?.frame.realWidth, sheet: body?.texture.key, size: body?.displayWidth,
         width: canvas.width, cssWidth: canvas.getBoundingClientRect().width,
       };
     });
-    await expect.poll(async () => (await readField()).frame).toBe(192);
+    await expect.poll(async () => (await readField()).frame).toBe(178);
     const light = await readField();
     expect(light.level).toBe(3);
+    expect(light.sheet).toBe('r6.sheet.rail-bodies.2x');
     expect(light.width / light.cssWidth).toBeCloseTo(1.5, 2);
     await page.evaluate(() => window.qaPerf.controller.renderQuality.setLight(false));
-    await expect.poll(async () => (await readField()).frame).toBe(384);
+    await expect.poll(async () => (await readField()).frame).toBe(267);
     const full = await readField();
+    expect(full.sheet).toBe('r6.sheet.rail-bodies.3x');
     expect(full.size).toBeCloseTo(light.size!, 3);
     expect(full.cssWidth).toBeCloseTo(light.cssWidth, 0);
     expect(full.width / full.cssWidth).toBeCloseTo(2, 2);
-    // 고해상도에서 낮은 해상도로 전환하면 쓰지 않는 2배 텍스처를 회수한다.
+    // 고해상도에서 낮은 해상도로 전환하면 즉시 2x로 내려가고, 05d1dee3 30초 LRU 유예 만료 시 쓰지 않는 3배 텍스처를 회수한다.
     await page.evaluate(() => window.qaPerf.controller.renderQuality.setLight(true));
-    await expect.poll(async () => (await readField()).frame).toBe(192);
+    await expect.poll(async () => (await readField()).frame).toBe(178);
+    expect((await readField()).sheet).toBe('r6.sheet.rail-bodies.2x');
+    await page.evaluate(() => {
+      const scene = window.qaPerf.scene as unknown as {
+        r6Assets?: { keepTowerSheets(keys: ReadonlySet<string>, nowMs?: number): void };
+      };
+      scene.r6Assets?.keepTowerSheets(new Set(['r6.sheet.rail-bodies.2x']), performance.now() + 31_000);
+    });
     await expect.poll(() => page.evaluate(() => window.qaPerf.scene.textures.getTextureKeys().some(key =>
-      key.startsWith('r6.sheet.') && key.endsWith('.2x')))).toBe(false);
+      key.startsWith('r6.sheet.') && key.endsWith('.3x')))).toBe(false);
   });
 });
 
@@ -140,7 +153,13 @@ async function runPerfPass(
   test.setTimeout(targetWave === 20 ? 45 * 60_000 : 25 * 60_000);
   await page.setViewportSize({ width: 844, height: 390 });
   const errors: string[] = [];
+  const httpErrors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
+  page.on('response', response => {
+    if (response.status() >= 400) {
+      httpErrors.push(`${response.status()} ${response.url()}`);
+    }
+  });
   page.on('console', message => {
     if (message.type() === 'error') errors.push(message.text());
     if (message.text().startsWith('통주 · ')) console.log(message.text());
@@ -328,7 +347,7 @@ async function runPerfPass(
   const minWindowFps = reading.minWindow?.fps ?? null;
   const path = testInfo.outputPath('run.json');
   writeFileSync(path, JSON.stringify({
-    cpuRate, targetWave, fps, minWindowFps, ...reading, errors,
+    cpuRate, targetWave, fps, minWindowFps, ...reading, errors, httpErrors,
   }, null, 2));
   await testInfo.attach('통주 측정', { path, contentType: 'application/json' });
   console.log(`통주 · CPU ${cpuRate}배 · W${reading.completedWave}/${targetWave} · 평균 ${fps}fps · 최저(1초) ${minWindowFps ?? '-'}fps · 자동 정지 ${reading.pauses.length}회`);
@@ -336,7 +355,7 @@ async function runPerfPass(
   expect(reading.failure).toBeNull();
   expect(reading.completedWave).toBe(targetWave);
   expect(reading.pauses, '자동 정지 횟수').toEqual([]);
-  expect(errors).toEqual([]);
+  expect(errors, httpErrors.length ? `HTTP 오류: ${httpErrors.join(', ')}` : undefined).toEqual([]);
   if (targetWave === 20) {
     expect(fps, '평균 50fps 이상').toBeGreaterThanOrEqual(50);
     expect(reading.waves[15]?.bosses.length ?? 0, 'W15 보스 등장').toBeGreaterThanOrEqual(1);

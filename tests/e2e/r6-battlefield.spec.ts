@@ -1,6 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import type Phaser from 'phaser';
-import type { SpineGameObject } from '@esotericsoftware/spine-phaser-v4';
 import type { RunController } from '../../src/application/RunController';
 import type * as Content from '../../src/content';
 import type * as Run from '../../src/domain/run';
@@ -11,8 +10,11 @@ import type * as Controller from '../../src/application/RunController';
 import type * as Bridge from '../../src/game/bridge';
 import type * as QaGold from '../../src/application/qaGold';
 import type { RunState } from '../../src/domain/types';
-import { projectField } from '../../src/game/r6/mapProjection';
+import { topFit } from '../../src/game/layers/cues';
+import { projectField, R6_MAP_SCALE, r6Overview } from '../../src/game/r6/mapProjection';
 import type { R6Manifest } from '../../src/game/r6/manifest';
+import { r6TowerScale } from '../../src/game/r6/towerScale';
+import { CELL_PX } from '../../src/game/assets';
 import type { BattleScene } from '../../src/game/BattleScene';
 import { expect, test, type Page } from './tower-browser';
 
@@ -316,7 +318,7 @@ test('홈 미리보기는 초원 고원 3/4 전장 렌더를 표시한다', asyn
   })).toMatch(/\/assets\/r6\/(map\/meadow-plateau|home\/hero-meadow-daylight)\.webp$/);
 });
 
-test('초원 고원에서 설치·진화·포두 발사·Spine 보행을 재생하고 4배 감속을 측정한다', async ({ page, browser }, testInfo) => {
+test('초원 고원에서 설치·진화·포두 발사·3D 보행을 재생하고 4배 감속을 측정한다', async ({ page, browser }, testInfo) => {
   await page.setViewportSize({ width: 1032, height: 648 });
   const errors: string[] = [];
   const requests: string[] = [];
@@ -325,18 +327,25 @@ test('초원 고원에서 설치·진화·포두 발사·Spine 보행을 재생�
   await openField(page, true);
   const canvas = page.locator('#field canvas');
   await expect(canvas).toHaveCount(1);
-  await expect.poll(() => page.evaluate(() => window.r6Field.game.textures.exists('r6.atlas.g2-walker!walker.webp'))).toBe(true);
+  // 23922abc: 전 종족 3D 프리렌더 전환 뒤 웨이브 개체가 모두 3D이면 옛 Spine 아틀라스(walker.atlas)를 내려받지 않는다.
+  await expect.poll(() => page.evaluate(() =>
+    window.r6Field.game.textures.getTextureKeys().some(key => key.startsWith('r6.m3d.'))),
+  ).toBe(true);
   await expect.poll(() => page.evaluate(() => {
     const scene = window.r6Field.game.scene.getScene('battle');
-    return scene.children.getAll().some(object => 'texture' in object && (object as Phaser.GameObjects.Image).texture.key === 'r6.ground');
+    return scene.children.getAll().some(object => 'texture' in object
+      && ((object as Phaser.GameObjects.Image).texture.key === 'r6.ground'
+        || (object as Phaser.GameObjects.Image).texture.key === 'r6.ground.alt'));
   })).toBe(true);
-  expect(requests.filter(url => url.endsWith('/walker.atlas'))).toHaveLength(1);
+  expect(requests.filter(url => url.endsWith('/walker.atlas'))).toHaveLength(0);
   expect(requests.some(url => url.includes('/inactive/'))).toBe(false);
   expect(requests.some(url => url.endsWith('/assets/manifest.json'))).toBe(false);
 
   const firstPad = projectField(32, 32);
   await canvas.click({ position: await canvasPoint(page, firstPad) });
-  await expect.poll(() => railBody(page)).toEqual({ slot: 'garden_u-s01', level: 1, sheet: 'r6.sheet.rail-bodies', frame: 0 });
+  // 5e0e78ad: 화면 밀도(demand > 1.15)에 따라 2x/3x 타워 시트를 자동 선택한다.
+  await expect.poll(() => railBody(page)).toMatchObject({ slot: 'garden_u-s01', level: 1, frame: 0 });
+  expect((await railBody(page))?.sheet).toMatch(/^r6\.sheet\.rail-bodies(?:\.[23]x)?$/);
   expect(await page.evaluate(() => {
     const { controller } = window.r6Field;
     return controller.dispatch({ type: 'upgrade', towerId: controller.state.towers[0]!.id }).ok;
@@ -371,7 +380,16 @@ test('초원 고원에서 설치·진화·포두 발사·Spine 보행을 재생�
   });
   expect(placement.pads).toBe(20);
   expect(placement.first).toEqual({ ...firstPad, frame: 0 });
-  expect(placement.foot).toEqual(firstPad);
+  // 2463127a 체급 정규화 뒤 맨 윗줄(s01)은 topFit으로 화면 위쪽 경계(r6Overview.y) 잘림을 막는 drop을 더한다.
+  const manifestData = JSON.parse(readFileSync('public/assets/r6/manifest-v2.json', 'utf8')) as R6Manifest;
+  const lv2Form = manifestData.towers.rail![1]!;
+  const lv2Body = manifestData.sheets[lv2Form.body]!;
+  const lv2Head = manifestData.sheets[lv2Form.head]!;
+  const lv2Scale = r6TowerScale('rail', 1, lv2Form.scale);
+  const lv2Above = Math.max(lv2Body.pivot[1], lv2Body.pivot[1] - lv2Form.mount[1] + lv2Head.pivot[1]) * lv2Scale;
+  const lv2Fit = topFit(firstPad.y, lv2Above, CELL_PX * R6_MAP_SCALE, r6Overview.y);
+  expect(placement.foot.x).toBeCloseTo(firstPad.x, 4);
+  expect(placement.foot.y).toBeCloseTo(firstPad.y + lv2Fit.drop, 4);
   const selectedFrame = () => page.evaluate(() => {
     const pad = window.r6Field.game.scene.getScene('battle').children.getByName('r6:pad:garden_u-s12') as Phaser.GameObjects.Image;
     return Number(pad.frame.name);
@@ -401,15 +419,19 @@ test('초원 고원에서 설치·진화·포두 발사·Spine 보행을 재생�
     })).toBe(true);
     const readWalker = () => page.evaluate(() => {
       const scene = window.r6Field.game.scene.getScene('battle');
-      const unit = scene.children.getAll().find(object => object.name.startsWith('r6:enemy:')) as SpineGameObject | undefined;
-      const track = unit?.animationState.getTrack(0);
-      return unit && track ? { name: unit.name, x: unit.x, renderer: unit.rendererType, time: track.trackTime } : null;
+      const unit = scene.children.getAll().find(object => object.name.startsWith('r6:enemy:')) as Phaser.GameObjects.Image | undefined;
+      return unit && unit.texture?.key?.startsWith('r6.m3d.')
+        ? { name: unit.name, x: unit.x, texture: unit.texture.key, frame: String(unit.frame?.name ?? '') }
+        : null;
     });
-    await expect.poll(readWalker).toMatchObject({ renderer: 'phaser' });
+    await expect.poll(async () => {
+      const w = await readWalker();
+      return Boolean(w && w.texture.startsWith('r6.m3d.') && w.frame.startsWith('walk.'));
+    }).toBe(true);
     const first = (await readWalker())!;
     await expect.poll(async () => {
       const next = await readWalker();
-      return next?.name === first.name && next.x > first.x + 5 && next.time > first.time;
+      return Boolean(next && next.name === first.name && next.x > first.x + 5 && next.frame.startsWith('walk.'));
     }).toBe(true);
     await expect.poll(() => page.evaluate(() => window.r6Field.controller.state.towers[0]!.attacks)).toBeGreaterThan(0);
     await expect.poll(headFrame).not.toBe(restingDirection);
@@ -473,7 +495,7 @@ test('R6 새 판에서 레일 포탑 11형태, 웨이브 해금 순서와 종족
   const owned = ['rail', 'mortar', 'cryo'];
   expect(await readRun()).toEqual({ owned, version: '2.0.0', wave: 1, completed: 0 });
   const position = projectField(5.5 * 64, 4.5 * 64);
-  const padEdge = () => page.evaluate(({ x, y }) => new Promise<number[]>(resolve => {
+  const padEdge = () => page.evaluate(({ x, y }) => new Promise<Array<{ r: number; g: number; b: number; sum: number }>>(resolve => {
     const { game } = window.r6Field;
     game.events.once('postrender', () => {
       const { gl } = game.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
@@ -483,15 +505,33 @@ test('R6 새 판에서 레일 포탑 11형태, 웨이브 해금 순서와 종족
       // 확대 시 선이 픽셀 경계에 걸릴 수 있으므로 중심 주변의 같은 픽셀끼리 비교한다.
       const rgba = new Uint8Array(3 * 3 * 4);
       gl.readPixels(Math.round(px) - 1, game.canvas.height - 2 - Math.round(py), 3, 3, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
-      resolve(Array.from({ length: 9 }, (_, i) => rgba[i * 4]! + rgba[i * 4 + 1]! + rgba[i * 4 + 2]!));
+      resolve(Array.from({ length: 9 }, (_, i) => {
+        const r = rgba[i * 4]!, g = rgba[i * 4 + 1]!, b = rgba[i * 4 + 2]!;
+        return { r, g, b, sum: r + g + b };
+      }));
     });
   }), position);
-  await expect.poll(async () => Math.max(...await padEdge())).toBeGreaterThan(50);
+  // 5b489c76: 빈 설치 칸에 금빛 테두리(0xffcf5a)와 PadBeacons 빛이 기본 표시되므로,
+  // 호버(0xffffff 백색 테두리)는 금빛 대비 밝기·파랑 채널 상승 및 백색 픽셀 출현/복귀로 검증한다.
+  await expect.poll(async () => Math.max(...(await padEdge()).map(p => p.sum))).toBeGreaterThan(50);
   const idle = await padEdge();
+  const hasWhite = (pixels: Array<{ r: number; g: number; b: number }>) =>
+    pixels.some(p => p.r >= 220 && p.g >= 220 && p.b >= 220);
+  expect(hasWhite(idle)).toBe(false);
   await canvas.hover({ position: await canvasPoint(page, position) });
-  await expect.poll(async () => Math.max(...(await padEdge()).map((value, i) => value - idle[i]!))).toBeGreaterThan(200);
+  await expect.poll(async () => {
+    const cur = await padEdge();
+    const maxSumDiff = Math.max(...cur.map((p, i) => p.sum - idle[i]!.sum));
+    const maxBlueDiff = Math.max(...cur.map((p, i) => p.b - idle[i]!.b));
+    return hasWhite(cur) && maxSumDiff >= 60 && maxBlueDiff >= 60;
+  }).toBe(true);
   await page.mouse.move(1020, 300);
-  await expect.poll(padEdge).toEqual(idle);
+  await expect.poll(async () => {
+    const cur = await padEdge();
+    const maxBlue = Math.max(...cur.map(p => p.b));
+    const idleMaxBlue = Math.max(...idle.map(p => p.b));
+    return !hasWhite(cur) && Math.abs(maxBlue - idleMaxBlue) <= 25;
+  }).toBe(true);
   await canvas.click({ position: await canvasPoint(page, position) });
   const pathFrames = [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10];
   for (const [index, frame] of pathFrames.entries()) {
@@ -500,7 +540,8 @@ test('R6 새 판에서 레일 포탑 11형태, 웨이브 해금 순서와 종족
       const { controller } = window.r6Field;
       return controller.dispatch({ type: 'upgrade', towerId: controller.state.towers[0]!.id }).ok;
     })).toBe(true);
-    await expect.poll(() => railBody(page), { message: `Lv${level} 몸체` }).toMatchObject({ level, frame, sheet: 'r6.sheet.rail-bodies' });
+    await expect.poll(() => railBody(page), { message: `Lv${level} 몸체` }).toMatchObject({ level, frame });
+    expect((await railBody(page))?.sheet, `Lv${level} 시트`).toMatch(/^r6\.sheet\.rail-bodies(?:\.[23]x)?$/);
   }
   expect(await page.evaluate(() => {
     const { controller } = window.r6Field;

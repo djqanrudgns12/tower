@@ -413,8 +413,8 @@ test('정답을 채점하면 문제판에 300ms 앰버 테두리가 붙는다', 
   await expect(pulse).toHaveCount(1);
   await expect(pulse).toHaveCSS('animation-duration', '0.3s');
   // 문제판은 종이 토큰으로 --accent-amber를 --quiz-amber로 바꿔 쓴다(QuestionPanel.module.css .panel).
-  // 2026-12-10 세라믹 토큰 개편 뒤 --quiz-amber는 #854E05(밝은 종이 위 5.24:1)이므로 정답 테두리도 그 앰버다.
-  await expect(pulse).toHaveCSS('border-top-color', 'rgb(133, 78, 5)');
+  // 5583ccea V9.2(스모크드 월넛·샴페인 브라스) 개편에서 --quiz-amber는 #8A5307(rgb(138, 83, 7))이다.
+  await expect(pulse).toHaveCSS('border-top-color', 'rgb(138, 83, 7)');
 });
 
 test('CPU 4배 감속으로 밀집 W15의 실제 전장 렌더 속도를 기록한다', async ({ page, context }) => {
