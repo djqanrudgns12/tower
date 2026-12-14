@@ -10,15 +10,15 @@ generated_by: tools/wiki/gen.mjs
 
 > 이 파일은 `npm run wiki:sync` (`tools/wiki/gen.mjs`)가 코드·계약 JSON·SQL에서 결정적으로 자동 생성합니다. 직접 수정하지 마세요.
 
-- 스캔된 마크다운 총계: **248개 파일** · **2,452,312자** · 추정 **약 1,594,123 토큰**
+- 스캔된 마크다운 총계: **250개 파일** · **2,466,017자** · 추정 **약 1,603,032 토큰**
 - **경고**: `해시 고정(validate-plan)` 문서는 1바이트도 수정·이동하면 안 되며, `링크·참조 검사(validate-plan)` 및 `코드·시험 경로 참조` 문서도 기존 경로를 그대로 유지해야 합니다.
 
 ## 분류별 요약
 
 | 분류 | 파일 수 | 글자 수 | 추정 토큰 |
 | --- | ---: | ---: | ---: |
-| 01. 진입·규약 및 LLM Wiki | 37 | 175,483 | 114,082 |
-| 02. 리뉴얼 현행 기준 (PRD보다 우선) | 107 | 1,134,543 | 737,505 |
+| 01. 진입·규약 및 LLM Wiki | 38 | 176,669 | 114,853 |
+| 02. 리뉴얼 현행 기준 (PRD보다 우선) | 108 | 1,147,062 | 745,643 |
 | 03. 호스팅·배포·운영 기준 | 3 | 36,412 | 23,669 |
 | 04. 문제은행 CR-1000 공동검수 | 6 | 201,954 | 131,272 |
 | 05. 제작 PRD v0.5 및 계약 기준 | 6 | 143,424 | 93,229 |
@@ -44,7 +44,8 @@ generated_by: tools/wiki/gen.mjs
 | [wiki/_inbox/2026-11-30-agent-r6-공용-지형에서-ctxmapgrade-대신-resolv-eb9206.md](../wiki/_inbox/2026-11-30-agent-r6-공용-지형에서-ctxmapgrade-대신-resolv-eb9206.md) | 현행 활성 | Reference / Navigation | - | 1 | 779 |
 | [wiki/_inbox/2026-12-12-agent-phaser-카메라-흔들림을-css-px로-맞추는-계산-543662.md](../wiki/_inbox/2026-12-12-agent-phaser-카메라-흔들림을-css-px로-맞추는-계산-543662.md) | 현행 활성 | Reference / Navigation | - | 1 | 760 |
 | [wiki/_inbox/2026-12-12-claude-전투-ui-깊이채점-연출은-그라데이션보기-상자-이동-없이-7cf43b.md](../wiki/_inbox/2026-12-12-claude-전투-ui-깊이채점-연출은-그라데이션보기-상자-이동-없이-7cf43b.md) | 현행 활성 | Reference / Navigation | - | 1 | 883 |
-| [wiki/codemap.md](../wiki/codemap.md) | 현행 활성 | Reference / Navigation | - | 15 | 14,394 |
+| [wiki/_inbox/2026-12-14-claude-검색-안내-페이지는-public-정적-html-서비스워커는-ca5dd8.md](../wiki/_inbox/2026-12-14-claude-검색-안내-페이지는-public-정적-html-서비스워커는-ca5dd8.md) | 현행 활성 | Reference / Navigation | - | 1 | 799 |
+| [wiki/codemap.md](../wiki/codemap.md) | 현행 활성 | Reference / Navigation | - | 15 | 14,448 |
 | [wiki/commands.md](../wiki/commands.md) | 현행 활성 | Reference / Navigation | - | 3 | 6,614 |
 | [wiki/concepts/architecture-and-layers.md](../wiki/concepts/architecture-and-layers.md) | 현행 활성 | Explanation | - | 5 | 4,586 |
 | [wiki/concepts/combat-towers-and-balance.md](../wiki/concepts/combat-towers-and-balance.md) | 현행 활성 | Explanation | - | 6 | 4,449 |
@@ -54,7 +55,7 @@ generated_by: tools/wiki/gen.mjs
 | [wiki/concepts/ui-phaser-and-assets.md](../wiki/concepts/ui-phaser-and-assets.md) | 현행 활성 | Explanation | - | 6 | 6,348 |
 | [wiki/contracts.md](../wiki/contracts.md) | 현행 활성 | Reference / Navigation | - | 11 | 8,340 |
 | [wiki/decisions-index.md](../wiki/decisions-index.md) | 현행 활성 | Reference / Navigation | - | 1 | 2,901 |
-| [wiki/docs-catalog.md](../wiki/docs-catalog.md) | 현행 활성 | Reference / Navigation | - | 10 | 34,268 |
+| [wiki/docs-catalog.md](../wiki/docs-catalog.md) | 현행 활성 | Reference / Navigation | - | 10 | 34,601 |
 | [wiki/entities/tech-stack.md](../wiki/entities/tech-stack.md) | 현행 활성 | Reference / Navigation | - | 4 | 3,794 |
 | [wiki/entities/vocabulary-td.md](../wiki/entities/vocabulary-td.md) | 현행 활성 | Reference / Navigation | - | 5 | 3,523 |
 | [wiki/glossary.md](../wiki/glossary.md) | 현행 활성 | Reference / Navigation | - | 1 | 5,403 |
@@ -112,6 +113,7 @@ generated_by: tools/wiki/gen.mjs
 | [docs/renewal/r6/PRD-r6-v8-tower-vfx-craft.md](../docs/renewal/r6/PRD-r6-v8-tower-vfx-craft.md) | 현행 우선 기준 | Explanation / Spec | - | 34 | 36,163 |
 | [docs/renewal/r6/PRD-r6-v9-battle-hud-renewal.md](../docs/renewal/r6/PRD-r6-v9-battle-hud-renewal.md) | 현행 우선 기준 | Explanation / Spec | - | 39 | 35,542 |
 | [docs/renewal/r6/PRD-r6.md](../docs/renewal/r6/PRD-r6.md) | 현행 우선 기준 | Explanation / Spec | - | 21 | 9,906 |
+| [docs/renewal/r6/PRD-tutorial-v2.md](../docs/renewal/r6/PRD-tutorial-v2.md) | 현행 우선 기준 | Explanation / Spec | - | 15 | 12,519 |
 | [docs/renewal/r6/R6_QUALITY_UPGRADE_PLAN.md](../docs/renewal/r6/R6_QUALITY_UPGRADE_PLAN.md) | 현행 우선 기준 | Explanation / Spec | - | 21 | 13,425 |
 | [docs/renewal/r6/README.md](../docs/renewal/r6/README.md) | 현행 우선 기준 | Explanation / Spec | - | 9 | 4,398 |
 | [docs/renewal/r6/research.md](../docs/renewal/r6/research.md) | 현행 우선 기준 | Explanation / Spec | - | 8 | 4,924 |

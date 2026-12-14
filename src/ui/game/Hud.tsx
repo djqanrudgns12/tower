@@ -282,6 +282,7 @@ export function Hud({
     const gateSocket = (
       <div
         className={`${css.socket} ${css.gateSocket}`}
+        data-tutorial-metric="gate"
         role="meter"
         aria-label="성문"
         aria-valuemin={0}
@@ -311,6 +312,7 @@ export function Hud({
     const waveSocket = (
       <div
         className={`${css.socket} ${css.waveSocket}`}
+        data-tutorial-metric="wave"
         data-boss={view.milestoneWave || undefined}
         role="img"
         aria-label={`웨이브 ${waveNo}${view.milestoneWave ? ', 보스 웨이브' : ''}`}
@@ -347,6 +349,7 @@ export function Hud({
     const goldSocket = (
       <div
         className={`${css.socket} ${css.goldSocket}`}
+        data-tutorial-metric="gold"
         role="img"
         aria-label={`골드 ${view.gold}`}
         {...goldHandlers.props}
@@ -366,6 +369,7 @@ export function Hud({
     const scoreSocket = (
       <div
         className={`${css.socket} ${css.scoreSocket}`}
+        data-tutorial-metric="score"
         role="img"
         aria-label={`점수 ${view.pt}점, 문제 ${view.stats.ptFromQuestions} · 처치 ${view.stats.ptFromKills}`}
         {...scoreHandlers.props}
@@ -450,6 +454,7 @@ export function Hud({
     return (
       <section
         className={css.plaque}
+        data-tutorial-target="hud-metrics"
         data-variant={variant}
         data-compact={isCompact || undefined}
         data-gate-low={low || undefined}

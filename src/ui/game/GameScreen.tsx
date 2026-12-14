@@ -6,6 +6,7 @@ import { DEFAULTS } from '../../content';
 import type { TowerId } from '../../contracts/balance';
 import type { R6TowerId } from '../../contracts/balanceV2';
 import type { OptionId } from '../../contracts/questions';
+import type { TutorialFinishAction, TutorialMode, TutorialStepId } from '../../contracts/tutorial';
 import { relicBalance } from '../../domain/relics';
 import { isR6Tower } from '../../domain/r6Towers';
 import { buildCost } from '../../domain/towers';
@@ -36,8 +37,9 @@ import { NEXT_FOES } from './gameCopy';
 import css from './GameScreen.module.css';
 import { Hud, type HudLayoutVariant } from './Hud';
 import { PauseOverlay } from './PauseOverlay';
-import { practiceCoach } from './practiceCoach';
 import { QuestionPanel, type PhaseTag } from './QuestionPanel';
+import { TutorialFieldGuides } from '../tutorial/TutorialFieldGuides';
+import { TutorialSessionLayer } from '../tutorial/TutorialSessionLayer';
 import { nextTowerUnlock, battleTowerName, battleTowerRole } from './r6Display';
 import { r6Forecast } from './r6Forecast';
 import { recruitCardInfo, recruitCommand, recruitOffer, relicCommand, showRecruit, showRelic } from './recruit';
@@ -70,7 +72,7 @@ interface Props {
   onBgmVolume?(volume: VolumeStepBgm): void;
   onSfxVolume?(volume: VolumeStepSfx): void;
   onExit(reason: 'over' | 'abandon'): void;
-  practice?: { onFinish(next: 'new' | 'again' | 'home'): void };
+  practice?: { mode: TutorialMode; onFinish(action: TutorialFinishAction): void };
 }
 
 const EMPTY: FieldSelection = { slotId: null, towerId: null, previewType: null, previewBranch: null };
@@ -240,6 +242,14 @@ export function GameScreen({
   const [fieldFocused, setFieldFocused] = useState(false);
   const [lastBuilt, setLastBuilt] = useState<number | null>(null);
   const [pathPreview, setPathPreview] = useState(false);
+  const tutorialMode = practice?.mode ?? null;
+  const isGuidedTutorial = tutorialMode === 'guided';
+  const [tutorialStep, setTutorialStep] = useState<TutorialStepId | null>(isGuidedTutorial ? 'welcome-field' : null);
+  const [tutorialDone, setTutorialDone] = useState(false);
+  const handleTutorialStepChange = useCallback((step: TutorialStepId | null, done: boolean) => {
+    setTutorialStep(step);
+    setTutorialDone(done);
+  }, []);
   const paused = view.pause.length > 0;
   const recruitChoices = showRecruit(view) ? recruitOffer(view) : null;
   const relicChoices = !unlocked && showRelic(view) ? view.relicOffer!.offers : null;
@@ -346,12 +356,12 @@ export function GameScreen({
       reducedMotion,
       highContrastMap,
       lightTheme,
-      pathPreview,
+      pathPreview: pathPreview || tutorialStep === 'battle-start',
       onTap,
       onIcons: setIcons,
       onCamera,
     });
-  }, [bridge, selection, magnify, keyboardSlotId, reducedMotion, highContrastMap, lightTheme, pathPreview, onTap, onCamera]);
+  }, [bridge, selection, magnify, keyboardSlotId, reducedMotion, highContrastMap, lightTheme, pathPreview, tutorialStep, onTap, onCamera]);
 
   const blockReason = useCallback((type: TowerId) => {
     if (!trading) return lock ?? '지금은 할 수 없어요';
@@ -470,25 +480,18 @@ export function GameScreen({
   }, [activeBiome]);
   useEffect(() => {
     if (view.phase === 'GAME_OVER') {
+      if (isGuidedTutorial) return undefined;
       const t = setTimeout(() => onExit('over'), 900);
       return () => clearTimeout(t);
     }
     return undefined;
-  }, [view.phase, onExit]);
+  }, [view.phase, onExit, isGuidedTutorial]);
 
-  const practiceDone = !!practice && view.completedWave >= 1;
+  const practiceDone = isGuidedTutorial && tutorialDone;
   useEffect(() => {
     if (practiceDone) controller.stop();
   }, [practiceDone, controller]);
-  const coach = practice ? practiceCoach(view, selection) : null;
-  const coachLine = (at: NonNullable<typeof coach>['at']) =>
-    coach?.at === at ? <p className={css.coach} role="status">{coach.text}</p> : null;
   const mark = practice ? null : currentCoach(view, coachDone);
-  const skip = practice && !practiceDone ? (
-    <Button variant="ghost" className={css.skipPractice} onClick={() => practice.onFinish('home')}>
-      연습 건너뛰기
-    </Button>
-  ) : null;
 
   const onAnswer = useCallback((choice: OptionId) => {
     if (!view.question) return;
@@ -563,6 +566,12 @@ export function GameScreen({
         return;
       }
       if (view.phase === 'BUILD') {
+        const blockBuildHotkeys = isGuidedTutorial && (
+          tutorialStep === 'welcome-field' ||
+          tutorialStep === 'hud-metrics' ||
+          tutorialStep === 'armory-showcase'
+        );
+        if (blockBuildHotkeys) return;
         const idx = ['1', '2', '3', '4', '5', '6'].indexOf(e.key);
         if (idx >= 0 && towers[idx] && !target?.closest('[data-keyscope="field"]')) {
           e.preventDefault();
@@ -580,7 +589,7 @@ export function GameScreen({
     };
     window.addEventListener('keydown', down);
     return () => window.removeEventListener('keydown', down);
-  }, [paused, evolveOpen, recruitOpen, view.phase, view.towers, towers, lastBuilt, onArm, onUndo, fullscreen]);
+  }, [paused, evolveOpen, recruitOpen, view.phase, view.towers, towers, lastBuilt, onArm, onUndo, fullscreen, isGuidedTutorial, tutorialStep]);
 
   const onSell = () => {
     if (!selectedTower) return;
@@ -699,7 +708,7 @@ export function GameScreen({
       : view.milestoneWave ? { text: '보스', tone: 'boss' } : { text: '전투', tone: 'battle' };
   const placeNote = mark === 'place' && !hasSelection && !armed && !dragging;
   const buildHint = practice
-    ? (coach?.at === 'start' ? coach.text : null)
+    ? null
     : mark === 'place' ? null : mark ? COACH_TEXT[mark] : view.wave <= HINT_WAVES ? (view.towers.length === 0 ? COACH_TEXT.place : READY_HINT) : null;
   const nextFoes: PreviewFoe[] = forecast ? [...(forecast.bossFoe ? [forecast.bossFoe] : []), ...forecast.kinds] : [];
 
@@ -715,18 +724,7 @@ export function GameScreen({
     : (!legacyShortLandscape && layout.mode !== 'R' && !layout.wideQuestion);
   const qForceCols: 1 | undefined = isV9 && battleFit.desktopSplit ? 1 : undefined;
 
-  const bottom = practiceDone ? (
-    <Card as="section" float className={`${css.build} ${seamClass}`} data-r6={isV9 || undefined} aria-label="연습 끝">
-      <div className={css.buildMain}>
-        <h2 className={css.buildTitle}>연습을 마쳤어요</h2>
-        <p className={css.buildHint}>성문이 다시 가득 찼어요. 이제 새 게임에서 성문을 지켜요.</p>
-      </div>
-      <div className={css.buildSide}>
-        <Button variant="primary" size="lg" block onClick={() => practice.onFinish('new')}>새 게임 시작</Button>
-        <Button variant="secondary" block onClick={() => practice.onFinish('again')}>연습 다시 하기</Button>
-      </div>
-    </Card>
-  ) : view.phase === 'BUILD' ? (
+  const bottom = practiceDone ? null : view.phase === 'BUILD' ? (
     <Card as="section" float className={`${css.build} ${seamClass}`} data-r6={isV9 || undefined} aria-label="전투 준비">
       <div className={css.buildMain}>
         <h2 className={css.buildTitle} data-boss={view.milestoneWave || undefined}>
@@ -777,7 +775,7 @@ export function GameScreen({
             </div>
           </div>
         ) : (
-          <Button variant="primary" size="lg" block onClick={onStart}>
+          <Button variant="primary" size="lg" block data-tutorial-target="battle-start" onClick={onStart}>
             <BattleIcon name="play" size={18} />
             전투 시작
           </Button>
@@ -786,7 +784,6 @@ export function GameScreen({
     </Card>
   ) : view.question && !paused ? (
     <div className={css.questionWrap}>
-      {coachLine('question')}
       <QuestionPanel
         question={view.question}
         phase={phase}
@@ -802,7 +799,8 @@ export function GameScreen({
         burningSeconds={view.burningSecondsLeft}
         twoByTwoMinPx={isV9 && (battleFit.mobileLandscape || battleFit.arrangement === 'M-P-compact') ? 124 : DEFAULTS.layout.optionGrid.twoByTwoMinCellWidthPx}
         showKeyHints={showKeyHints}
-        hotkeyActive={!fieldFocused && !paused && !evolveOpen && !recruitOpen}
+        hotkeyActive={!fieldFocused && !paused && !evolveOpen && !recruitOpen && (!isGuidedTutorial || tutorialStep === 'quiz-try' || tutorialStep === 'battle-live')}
+        disableHotkeys={isGuidedTutorial && tutorialStep !== 'quiz-try' && tutorialStep !== 'battle-live'}
         lastCorrectReview={view.lastCorrectReview}
         onAnswer={onAnswer}
         onSkip={onSkip}
@@ -838,6 +836,7 @@ export function GameScreen({
   const field = (
     <div
       ref={fieldRef}
+      data-tutorial-target="battlefield"
       className={`${css.field} ${!isV9 && layout.fieldBleed ? css.bleed : ''}`}
       style={{ width: mapW, height: mapH, ...(!isV9 && layout.fieldBleed ? { marginInline: -layout.pad } : {}) }}
     >
@@ -880,7 +879,7 @@ export function GameScreen({
           pillar={pillar}
           onPillarDone={id => setPillar(p => (p?.id === id ? null : p))}
           avoidTopLeft={magnify}
-          avoidBottom={coach?.at === 'field'}
+          avoidBottom={false}
           onBuild={(slotId, type) => build(slotId, type, false)}
           onPreview={type => setSelection(s => (s.slotId ? { ...s, previewType: type } : s))}
           onUpgrade={onUpgrade}
@@ -894,6 +893,17 @@ export function GameScreen({
           }}
         />
       </div>
+      {isGuidedTutorial && tutorialStep && !tutorialDone && !paused && (
+        <TutorialFieldGuides
+          step={tutorialStep}
+          dragging={dragging}
+          map={map}
+          camera={camera}
+          boxW={mapW}
+          boxH={mapH}
+          builtSlotId={selectedTower?.slotId ?? view.towers[0]?.slotId ?? null}
+        />
+      )}
       {band && (
         <WaveBand key={band.id} wave={band.wave} boss={band.boss} kind={band.kind} gold={band.gold} bossArt={bossArt} onDone={() => setBand(x => (x?.id === band.id ? null : x))} />
       )}
@@ -908,7 +918,6 @@ export function GameScreen({
           전체 지도
         </Button>
       )}
-      {coach?.at === 'field' && <div className={css.coachField}>{coachLine('field')}</div>}
       {placeNote && (
         <div className={sideDock ? css.noteNearRail : css.coachField}>
           <p className={css.coach} role="status">{COACH_TEXT.place}</p>
@@ -1031,7 +1040,7 @@ export function GameScreen({
         data-arrangement={isV9 ? battleFit.arrangement : undefined}
         data-fit-battle={fitBattle || undefined}
         data-short-landscape={(isV9 ? battleFit.mobileLandscape : legacyShortLandscape) || undefined}
-        inert={paused || evolveOpen || recruitOpen}
+        inert={paused || evolveOpen || recruitOpen || practiceDone}
       >
         <h1 className="sr-only">어휘력 타워 디펜스 · {runGrade}학년 · {Math.max(1, view.wave)}웨이브</h1>
 
@@ -1047,12 +1056,10 @@ export function GameScreen({
                 {!practiceDone && (
                   <div className={css.sockets}>
                     {renderArmory('rail', 'grid-2x3')}
-                    {coachLine('panel')}
                   </div>
                 )}
                 {!practiceDone && <div className={css.slotDock}>{slotList}</div>}
-                <div className={css.v9PillarContext} tabIndex={0} data-context data-forecast={!detail || undefined}>
-                  {skip}
+                <div className={css.v9PillarContext} tabIndex={0} data-context data-tutorial-target="tower-context" data-forecast={!detail || undefined}>
                   {!practiceDone && (detail ? <>{detail}{tools}</> : r6ForecastNode('pillar', battleFit.compactRail))}
                 </div>
                 {!practiceDone && (
@@ -1095,7 +1102,6 @@ export function GameScreen({
                   </div>
                 )}
                 {!practiceDone && <div className={css.slotDock}>{slotList}</div>}
-                {skip && <div className={css.phoneExtras}>{skip}</div>}
               </aside>
             </div>
           ) : battleFit.arrangement === 'M-L' ? (
@@ -1114,7 +1120,6 @@ export function GameScreen({
               <aside aria-label="타워 관리" className={css.v9MlRight}>
                 {renderHud('ml-compact')}
                 <div className={css.v9SplitQuiz}>{bottom}</div>
-                {skip && <div className={css.phoneExtras}>{skip}</div>}
               </aside>
             </div>
           ) : (
@@ -1131,11 +1136,9 @@ export function GameScreen({
               {!practiceDone && (
                 <div className={css.v9StackArmory}>
                   {renderArmory('strip', isTP ? 'strip-6' : battleFit.towerGridCols === 3 ? 'grid-3x2' : 'dock')}
-                  {coachLine('panel')}
                 </div>
               )}
               <div className={css.v9StackBottom}>{bottom}</div>
-              {!practiceDone && skip && <div className={css.phoneExtras}>{skip}</div>}
             </div>
           )
         ) : sideDock ? (
@@ -1146,12 +1149,10 @@ export function GameScreen({
               {!practiceDone && (
                 <div className={css.sockets}>
                   {renderArmory('rail')}
-                  {coachLine('panel')}
                 </div>
               )}
               {!practiceDone && <div className={css.slotDock}>{slotList}</div>}
               <Card className={css.context} tabIndex={0} data-context>
-                {skip}
                 {practiceDone ? null : legacyContextBody}
               </Card>
             </Card>
@@ -1165,14 +1166,12 @@ export function GameScreen({
             {!practiceDone && (
               <div className={css.stripRow}>
                 {renderArmory('strip')}
-                {coachLine('panel')}
               </div>
             )}
             {bottom}
             {mobileLegacyContext}
             {!practiceDone && (
               <div className={css.phoneExtras}>
-                {skip}
                 {slotList}
               </div>
             )}
@@ -1221,7 +1220,7 @@ export function GameScreen({
           soundOn={soundOn}
           biome={r6 ? biomeForGrade(runGrade) : undefined}
           biomeLabel={r6 ? themeLabel?.biomeShort : undefined}
-          difficultyLabel={practice ? '연습' : DIFFICULTY_COPY[controller.state.config.difficulty].label}
+          difficultyLabel={tutorialMode === 'free-practice' ? '자유 연습' : practice ? '튜토리얼' : DIFFICULTY_COPY[controller.state.config.difficulty].label}
           summary={{
             wave: Math.max(1, view.wave),
             totalWaves: r6 && view.wave <= 20 ? 20 : undefined,
@@ -1245,6 +1244,28 @@ export function GameScreen({
           }}
           onLeave={() => onExit('abandon')}
           restoreFocus={() => document.querySelector<HTMLElement>('main button[aria-label="일시정지"]')?.focus()}
+        />
+      )}
+      {practice && (
+        <TutorialSessionLayer
+          mode={practice.mode}
+          runGrade={runGrade}
+          view={view}
+          balance={b}
+          map={map}
+          icons={icons}
+          remaining={remaining}
+          selection={selection}
+          armed={armed}
+          selectedTower={selectedTower}
+          dragging={dragging}
+          paused={paused}
+          reducedMotion={reducedMotion}
+          lightGraphics={lightGraphics}
+          fieldRef={fieldRef}
+          camera={camera}
+          onStepChange={handleTutorialStepChange}
+          onFinish={practice.onFinish}
         />
       )}
       </GameTooltipProvider>

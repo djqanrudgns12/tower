@@ -324,31 +324,43 @@ test('사용 설명서 완독 후 새 게임 시작: 목차에서 1장을 열어
   await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible();
 });
 
-test('첫 연습 판: 문제 1개 → 레일 포탑 설치 → 적 3마리 → 회복, 안내는 조작 옆 한 문장(PRD §12.2)', async ({ page }) => {
+test('첫 연습 판: 풀인터랙티브 8단계 튜토리얼(스포트라이트·문제·타워·강화·전투) 완료 후 랜딩 인계 및 기록 미저장', async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await page.evaluate(() => { indexedDB.deleteDatabase('vocabulary-td'); localStorage.clear(); });
   await page.reload();
   await page.getByRole('button', { name: '튜토리얼 추천' }).click();
-  await expect(page.getByText('문제를 풀면 골드를 받아요. 알맞은 답을 눌러 보세요.')).toBeVisible();
+  const coach = page.getByRole('region', { name: '튜토리얼 안내' });
+  await expect(coach).toHaveAttribute('data-tutorial-step', 'welcome-field');
+  await coach.getByRole('button', { name: '튜토리얼 시작' }).click();
+  await expect(coach).toHaveAttribute('data-tutorial-step', 'quiz-try');
   await expect(page.getByRole('img', { name: '준비 1/1' })).toBeVisible();
   await shot(page, 'practice-question');
   await finishPrep(page);
-  // 새 화면(ui-rules-v2 §4): 끌어 놓기/키보드 배치 안내 → 빈 받침을 누르면 받침 옆 메뉴 안내 → 고르면 바로 설치.
-  await expect(page.getByText('타워를 끌어 놓거나 고른 뒤 빈 돌 받침에서 엔터로 놓아요.')).toBeVisible();
+  await expect(coach).toHaveAttribute('data-tutorial-step', 'hud-metrics', { timeout: 8000 });
+  await coach.getByRole('button', { name: '다음으로' }).click();
+  await expect(coach).toHaveAttribute('data-tutorial-step', 'armory-showcase');
+  await coach.getByRole('button', { name: '타워 세워 보기' }).click();
+  await expect(coach).toHaveAttribute('data-tutorial-step', 'build-select');
+  await page.locator('[data-tutorial-target="armory-rail"]').click();
+  await expect(coach).toHaveAttribute('data-tutorial-step', 'build-place');
   await tapCell(page, 8, 2);
-  await expect(page.getByText('받침 옆 작은 메뉴에서 타워를 골라요. 처음에는 레일 포탑이 좋아요.')).toBeVisible();
-  await page.getByRole('group', { name: '이 자리에 놓을 타워' }).getByRole('button', { name: /레일 포탑/ }).click();
   await towerCount(page, 1);
-  await expect(page.getByText('‘전투 시작’을 누르면 적 3마리가 길을 따라와요.')).toBeVisible();
+  await expect(coach).toHaveAttribute('data-tutorial-step', 'upgrade-select');
+  await tapCell(page, 8, 2);
+  await expect(coach).toHaveAttribute('data-tutorial-step', 'upgrade-action');
+  await page.locator('[data-tower-tools] button[aria-label^="강화"]').click();
+  await expect(coach).toHaveAttribute('data-tutorial-step', 'battle-start');
   await shot(page, 'practice-start');
   await page.getByRole('button', { name: '전투 시작' }).click();
-  await expect(page.getByText('연습을 마쳤어요')).toBeVisible({ timeout: 90_000 });
+  const complete = page.getByRole('dialog', { name: '튜토리얼을 모두 마쳤어요' });
+  await expect(complete).toBeVisible({ timeout: 90_000 });
   await shot(page, 'practice-done');
-  await page.getByRole('button', { name: '새 게임 시작' }).click();
-  // 닉네임이 없으면 홈의 닉네임 칸으로 안내한다.
+  await complete.getByRole('button', { name: /실제 플레이 하러 가기/ }).click();
+  // 닉네임이 없으면 홈의 닉네임 칸으로 안내하고 학년·난이도 선택 영역을 강조한다.
   await expect(page.getByRole('textbox', { name: '닉네임' })).toBeFocused();
+  await expect(page.locator('[data-tutorial-handoff-banner]')).toBeVisible();
   // 다시 홈에 오면 추천 배지 대신 ‘튜토리얼’이 보인다. 연습은 기록에 남지 않는다.
   await expect(page.getByRole('button', { name: '튜토리얼', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '튜토리얼 추천' })).toHaveCount(0);

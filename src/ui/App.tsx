@@ -11,8 +11,9 @@ import {
   normalizeSettings,
   reviewNoteItems,
   saveSettings,
+  startFreePracticeRun,
   startNewRun,
-  startPractice,
+  startTutorialSession,
   type FontScale,
   type ReviewDelta,
   type Settings,
@@ -20,6 +21,7 @@ import {
   type VolumeStepSfx,
 } from '../application/session';
 import type { DifficultyId } from '../contracts/balance';
+import type { TutorialFinishAction, TutorialLaunchOptions, TutorialMode } from '../contracts/tutorial';
 import { PILOT_TOWERS, prefetchGradeContent, reviewQuestions } from '../content';
 import type { RunState } from '../domain/types';
 import { cleanNickname } from './copy';
@@ -34,9 +36,9 @@ import { useGradeContent } from './useGradeContent';
 const GameScreen = lazy(() => import('./game/GameScreen').then(m => ({ default: m.GameScreen })));
 
 type Screen =
-  | { name: 'home'; initialModal?: 'new' | null; focusNickname?: boolean }
+  | { name: 'home'; initialModal?: 'new' | null; focusNickname?: boolean; fromTutorial?: boolean }
   // bestWave: 판을 열 때 읽은 이 기기의 최고 기록(그 판 전까지, 판 안에서 바뀌지 않는다). 연습·기록 없음은 null.
-  | { name: 'game'; controller: RunController; practice?: boolean; bestWave?: number | null }
+  | { name: 'game'; controller: RunController; practice?: TutorialMode; tutorialGrade?: 3 | 4 | 5 | 6; bestWave?: number | null }
   | { name: 'result'; state: RunState; controller: RunController; reviewDelta: ReviewDelta | null; previousBest: number | null }
   | { name: 'note'; back: Exclude<Screen, { name: 'note' | 'game' }> };
 
@@ -152,29 +154,42 @@ export function App() {
     setScreen({ name: 'game', controller: result.controller, bestWave });
   };
 
-  const startPracticeRun = () => {
+  const startPracticeRun = (options?: TutorialLaunchOptions) => {
     if (settings.autoFullscreen !== false && supportsFullscreen() && !isAutomatedBrowser() && !isFullscreen()) {
       void enterFullscreen();
     }
+    const grade: 3 | 4 | 5 | 6 = options?.grade ?? settings.lastGrade;
+    // 튜토리얼 완료 후 ‘이어서 연습하기’를 바로 열 수 있도록 선택 학년 문제은행을 백그라운드에서 미리 데운다.
+    prefetchGradeContent(grade);
     setMessage(null);
-    setScreen({ name: 'game', controller: startPractice(settings.playerId), practice: true });
+    setScreen({
+      name: 'game',
+      controller: startTutorialSession(settings.playerId, options ?? { grade, nickname: settings.lastNickname }),
+      practice: 'guided',
+      tutorialGrade: grade,
+    });
   };
 
-  /** 연습은 기록·결과 화면 없이 끝난다. 마치거나 건너뛰면 홈의 연습 권유를 그만 보인다. */
-  const finishPractice = (controller: RunController, next: 'new' | 'again' | 'home') => {
+  /** 튜토리얼·자유 연습은 기록·결과 화면 없이 끝난다. 완료 시 실제 플레이(랜딩 학년·난이도 선택) 또는 자유 연습으로 분기한다. */
+  const finishPractice = (controller: RunController, action: TutorialFinishAction, tutorialGrade?: 3 | 4 | 5 | 6) => {
     controller.dispose();
     update({ practiceSeen: true });
-    if (next === 'again') {
+    const grade: 3 | 4 | 5 | 6 = tutorialGrade ?? settings.lastGrade;
+    if (action === 'restart') {
       startPracticeRun();
       return;
     }
-    if (next === 'new') {
-      if (cleanNickname(settings.lastNickname).error === null) {
-        setScreen({ name: 'home', initialModal: 'new' });
-      } else {
-        setMessage('연습을 잘 마쳤어요. 닉네임을 적고 새 게임을 눌러 보세요.');
-        setScreen({ name: 'home', focusNickname: true });
-      }
+    if (action === 'continue-practice') {
+      void startFreePracticeRun({ playerId: settings.playerId, grade, nickname: settings.lastNickname }).then(freeCtrl => {
+        setMessage(null);
+        setScreen({ name: 'game', controller: freeCtrl, practice: 'free-practice', tutorialGrade: grade });
+      });
+      return;
+    }
+    if (action === 'play') {
+      const needsNick = cleanNickname(settings.lastNickname).error !== null;
+      setMessage(null);
+      setScreen({ name: 'home', fromTutorial: true, focusNickname: needsNick });
       return;
     }
     setScreen({ name: 'home' });
@@ -245,6 +260,7 @@ export function App() {
             settings={settings}
             initialModal={screen.initialModal ?? null}
             focusNicknameOnMount={screen.focusNickname ?? false}
+            fromTutorial={screen.fromTutorial ?? false}
             onOpenNote={() => setScreen({ name: 'note', back: { name: 'home' } })}
             noteCount={noteItems.length}
             onHistoryCleared={() => setNoteTick(t => t + 1)}
@@ -276,8 +292,8 @@ export function App() {
               onToggleTheme={() => update({ lightTheme: settings.lightTheme === false })}
               onBgmVolume={(bgmVolume: VolumeStepBgm) => update({ bgmVolume })}
               onSfxVolume={(sfxVolume: VolumeStepSfx) => update({ sfxVolume })}
-              onExit={reason => (screen.practice ? finishPractice(screen.controller, 'home') : exitGame(screen.controller, reason, screen.bestWave ?? null))}
-              {...(screen.practice ? { practice: { onFinish: (next: 'new' | 'again' | 'home') => finishPractice(screen.controller, next) } } : {})}
+              onExit={reason => (screen.practice ? finishPractice(screen.controller, 'home', screen.tutorialGrade) : exitGame(screen.controller, reason, screen.bestWave ?? null))}
+              {...(screen.practice ? { practice: { mode: screen.practice, onFinish: (action: TutorialFinishAction) => finishPractice(screen.controller, action, screen.tutorialGrade) } } : {})}
             />
           </Suspense>
         );

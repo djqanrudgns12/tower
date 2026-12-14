@@ -135,6 +135,8 @@ function OwnedTowerCard({
       data-short={short || undefined}
       data-fresh={fresh || undefined}
       data-role={type}
+      data-tutorial-tower={type}
+      data-tutorial-target={type === 'rail' ? 'armory-rail' : undefined}
       onPointerDown={onPress}
       onClick={e => {
         if (takeClick()) {
@@ -227,7 +229,7 @@ function LockedShelfChip({
   const { props: tipProps } = useGameTooltipHandlers(tip, { allowTap: true });
 
   return (
-    <div className={css.unlockChip} aria-hidden="true" {...tipProps}>
+    <div className={css.unlockChip} data-tutorial-tower={type} aria-hidden="true" {...tipProps}>
       <span className={css.unlockTopRow}>
         <span className={css.unlockSocket}>
           <span className={css.silhouetteWrap}>
@@ -326,6 +328,7 @@ export function Armory({
     return (
       <section
         className={css.v9Dock}
+        data-tutorial-target="armory"
         data-layout={layoutMode}
         aria-labelledby={`armory-title-${variant}`}
       >
@@ -366,6 +369,7 @@ export function Armory({
                   key={type}
                   className={css.lockedCard}
                   data-layout={layoutMode}
+                  data-tutorial-tower={type}
                   aria-hidden="true"
                 >
                   <span className={css.jewelSocket} data-locked="true">

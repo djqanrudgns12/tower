@@ -1,7 +1,8 @@
 import type { DifficultyId } from '../contracts/balance';
 import { R6_TOWERS } from '../contracts/balanceV2';
 import { cleanPublicSchoolCode, cleanPublicSchoolName } from '../contracts/lobby';
-import { ContentUnavailableError, contextFor, gradeContent, gradeLoadState, PRACTICE, PRACTICE_BANK, practiceContext, reviewQuestions } from '../content';
+import type { TutorialLaunchOptions } from '../contracts/tutorial';
+import { ContentUnavailableError, contextFor, freePracticeContext, gradeContent, gradeLoadState, loadGradeContent, PRACTICE, PRACTICE_BANK, practiceContext, reviewQuestions } from '../content';
 import type { GameContext } from '../domain/context';
 import { createRun } from '../domain/run';
 import type { RunState } from '../domain/types';
@@ -105,11 +106,63 @@ export function reviewNoteItems(grade: number): ReviewNoteItem[] {
  * 첫 연습 판(PRD §12.2). 기록을 남기지 않는다. 고정 seed라 정규 판의 seed·점수·첫 5문항에 영향이 없다.
  */
 export function startPractice(playerId: string): RunController {
+  return startTutorialSession(playerId);
+}
+
+/**
+ * 튜토리얼 전용 세션(PRD-tutorial-v2). 검수 완료된 4문항 연습 은행과 R6 전장을 0ms로 즉시 시작하며
+ * 개인 기록·오답 노트·서버 랭킹에 일절 반영하지 않는다.
+ */
+export function startTutorialSession(playerId: string, options?: Partial<TutorialLaunchOptions>): RunController {
   const ctx = practiceContext();
   const state = createRun(ctx, {
-    runId: `practice-${generateUuidV4()}`, playerId, nickname: '연습', grade: PRACTICE.grade, difficulty: PRACTICE.difficulty,
-    mapId: ctx.map.id, seed: PRACTICE.seed, bankId: PRACTICE_BANK.bankId, bankVersion: PRACTICE_BANK.bankVersion,
-    contentMode: 'development', availableTowers: [...R6_TOWERS], rankingEligibility: 'personal', createdAt: new Date().toISOString(),
+    runId: `practice-${generateUuidV4()}`,
+    playerId,
+    nickname: options?.nickname?.trim() ? options.nickname.trim() : '연습',
+    grade: PRACTICE.grade,
+    difficulty: PRACTICE.difficulty,
+    mapId: ctx.map.id,
+    seed: PRACTICE.seed,
+    bankId: PRACTICE_BANK.bankId,
+    bankVersion: PRACTICE_BANK.bankVersion,
+    contentMode: 'development',
+    availableTowers: [...R6_TOWERS],
+    rankingEligibility: 'personal',
+    createdAt: new Date().toISOString(),
+  });
+  return new RunController(ctx, state as RunState, { recordOnFinish: false });
+}
+
+/**
+ * 튜토리얼 완료 후 ‘이어서 자유 연습하기’ 전용 샌드박스 세션.
+ * 선택 학년의 실제 공개 문제은행(미로딩 시 연습 은행 폴백)과 넉넉한 골드(240G)를 주며 기록·랭킹에 남기지 않는다.
+ */
+export async function startFreePracticeRun(input: {
+  playerId: string;
+  grade: number;
+  nickname?: string;
+}): Promise<RunController> {
+  try {
+    await loadGradeContent(input.grade);
+  } catch {
+    // 오프라인 등으로 학년 은행을 못 불러오면 아래 freePracticeContext가 연습 은행으로 안전하게 폴백한다.
+  }
+  const { ctx, bankId, bankVersion, grade } = freePracticeContext(input.grade);
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
+  const state = createRun(ctx, {
+    runId: `free-practice-${generateUuidV4()}`,
+    playerId: input.playerId,
+    nickname: input.nickname?.trim() ? input.nickname.trim() : '자유 연습',
+    grade,
+    difficulty: 'Easy',
+    mapId: ctx.map.id,
+    seed,
+    bankId,
+    bankVersion,
+    contentMode: 'development',
+    availableTowers: [...R6_TOWERS],
+    rankingEligibility: 'personal',
+    createdAt: new Date().toISOString(),
   });
   return new RunController(ctx, state as RunState, { recordOnFinish: false });
 }

@@ -124,6 +124,41 @@ export function practiceContext(): GameContext {
 
 export const PRACTICE_BANK = { bankId: practiceBank.bankId, bankVersion: practiceBank.bankVersion };
 
+/**
+ * 튜토리얼 완료 후 ‘이어서 자유 연습하기’ 전용 문맥.
+ * 정규 밸런스 싱글톤을 건드리지 않고, 선택 학년의 공개 문제은행(미로딩 시 연습 은행)과 넉넉한 시작 골드(240G)를 제공한다.
+ */
+export const FREE_PRACTICE = { startGold: 240, prepFirstWave: 2, prepLaterWaves: 2, waveBase: 10, waveStep: 2, waveMax: 24 } as const;
+
+export function freePracticeContext(grade: number): { ctx: GameContext; bankId: string; bankVersion: string; grade: number } {
+  const rules = structuredClone(balanceV2Schema.parse(balanceV2Json));
+  rules.run.startGold = FREE_PRACTICE.startGold;
+  rules.run.prepAttempts = { firstWave: FREE_PRACTICE.prepFirstWave, laterWaves: FREE_PRACTICE.prepLaterWaves };
+  rules.waves.count = { ...rules.waves.count, base: FREE_PRACTICE.waveBase, step: FREE_PRACTICE.waveStep, max: FREE_PRACTICE.waveMax };
+  const balance = compileR6Balance(BALANCE, rules);
+  balance.balanceVersion = `${rules.balanceVersion}+practice`;
+  const map = MAPS.find(m => m.id === rules.prototypeMap);
+  if (!map) throw new Error('자유 연습 맵이 없다');
+  const { bank } = gradeContent(grade);
+  const active = bank ? toRuntime(bank, RETRACTIONS) : [];
+  const eligible = active.filter(q => isQuestionEligibleForDifficulty(q, 'Easy', DIFFICULTY_GATE));
+  if (bank && eligible.length >= 10) {
+    const caps = defaultsJson.questionSelection.battleReadingLoadMaxSyllables as Record<string, number>;
+    const schedules = defaultsJson.questionSelection.difficultyTierSchedule as Record<DifficultyId, DifficultyTier[]>;
+    const ctx = createContext({
+      balance,
+      difficulty: 'Easy',
+      map,
+      questions: eligible,
+      battleReadingLoadMax: caps[String(grade)] ?? 70,
+      tierSchedule: schedules.Easy,
+    });
+    return { ctx: { ...ctx, questionGrade: grade }, bankId: bank.bankId, bankVersion: bank.bankVersion, grade };
+  }
+  const ctx = createContext({ balance, difficulty: 'Easy', map, questions: toRuntime(practiceBank), battleReadingLoadMax: 70 });
+  return { ctx, bankId: PRACTICE_BANK.bankId, bankVersion: PRACTICE_BANK.bankVersion, grade: PRACTICE.grade };
+}
+
 export class ContentUnavailableError extends Error {
   constructor(message: string) { super(message); this.name = 'ContentUnavailableError'; }
 }
