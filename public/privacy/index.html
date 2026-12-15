@@ -22,7 +22,9 @@
   .policy-toc ol { columns: 2; column-gap: 28px; padding-left: 1.4em; margin: 8px 0 0; }
   .policy-toc li { break-inside: avoid; margin: 2px 0; }
   .kid-box { border: 2px solid #c9a86a; border-radius: 14px; padding: 14px 18px; background: #fbf6ea; }
-  .kid-box h2 { margin-top: 0; }
+  .kid-box h2 { margin-top: 0; padding-top: 0; border-top: 0; }
+  .transfer-table th[scope="row"] { width: 20%; white-space: nowrap; }
+  .transfer-table td { width: 40%; }
   .kid-box ul { margin-bottom: 0; }
   .article { scroll-margin-top: 16px; }
   .article ol.paras { list-style: none; padding-left: 0; }
@@ -223,11 +225,15 @@
       <li>① 운영자는 「개인정보 보호법」 제28조의8 제1항 제3호에 따라, 서비스 제공(제7조의 위탁)을 위하여 다음과 같이 개인정보를 국외로 이전합니다.</li>
     </ol>
     <div class="table-scroll">
-      <table>
-        <thead><tr><th scope="col">이전받는 자(연락처)</th><th scope="col">이전 국가</th><th scope="col">이전 항목</th><th scope="col">목적</th><th scope="col">시기·방법</th><th scope="col">보유·이용 기간</th></tr></thead>
+      <table class="transfer-table">
+        <thead><tr><th scope="col">구분</th><th scope="col">Cloudflare, Inc.</th><th scope="col">GitHub, Inc.</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Cloudflare, Inc.<br>(privacyquestions@cloudflare.com)</th><td>미국(본사). 데이터베이스는 아시아·태평양 지역 데이터센터에 두며, 요청은 이용자와 가까운 Cloudflare 거점에서 처리됩니다. Cloudflare가 한국 이용자에게 공개한 처리 국가: 미국·영국·싱가포르·호주·독일·포르투갈·프랑스·일본·캐나다·네덜란드·아랍에미리트·인도·멕시코·말레이시아·스웨덴</td><td>제7조 표의 Cloudflare 처리 항목</td><td>기록·순위 서버 실행, 데이터 보관, 접속 보안</td><td>서비스를 이용할 때마다 암호화된 통신(HTTPS)으로 전송</td><td>제3조의 기간(접속 보안 기록은 Cloudflare의 보관 기준)</td></tr>
-          <tr><th scope="row">GitHub, Inc.<br>(privacy@github.com)</th><td>미국</td><td>접속 IP 주소 등 접속 기록</td><td>서비스 화면 파일 제공</td><td>화면을 열 때마다 암호화된 통신(HTTPS)으로 전송</td><td>GitHub의 보관 기준</td></tr>
+          <tr><th scope="row">연락처(개인정보 문의)</th><td>privacyquestions@cloudflare.com</td><td>privacy@github.com</td></tr>
+          <tr><th scope="row">이전 국가</th><td>미국(본사). 데이터베이스는 아시아·태평양 지역 데이터센터에 두며, 요청은 이용자와 가까운 Cloudflare 거점에서 처리됩니다.<br>Cloudflare가 한국 이용자에게 공개한 처리 국가: 미국·영국·싱가포르·호주·독일·포르투갈·프랑스·일본·캐나다·네덜란드·아랍에미리트·인도·멕시코·말레이시아·스웨덴</td><td>미국</td></tr>
+          <tr><th scope="row">이전 항목</th><td>제7조 표의 Cloudflare 처리 항목</td><td>접속 IP 주소 등 접속 기록</td></tr>
+          <tr><th scope="row">이전 목적</th><td>기록·순위 서버 실행, 데이터 보관, 접속 보안</td><td>서비스 화면 파일 제공</td></tr>
+          <tr><th scope="row">이전 시기·방법</th><td>서비스를 이용할 때마다 암호화된 통신(HTTPS)으로 전송</td><td>화면을 열 때마다 암호화된 통신(HTTPS)으로 전송</td></tr>
+          <tr><th scope="row">보유·이용 기간</th><td>제3조의 기간(접속 보안 기록은 Cloudflare의 보관 기준)</td><td>GitHub의 보관 기준</td></tr>
         </tbody>
       </table>
     </div>
