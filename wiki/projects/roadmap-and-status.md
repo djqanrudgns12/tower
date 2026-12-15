@@ -4,7 +4,7 @@ type: project
 title: 프로젝트 계보 및 현행 코드 실체 판정
 status: active
 updated: 2026-11-26
-verified: { commit: "2a81e33b", date: 2026-12-16 }
+verified: { commit: "87314c5d", date: 2026-12-16 }
 sources:
   - path: package.json
     sha256: "727cae4b4923b8a979bad7156a2619fab64b782405b4dc04a92f4e5311c82f2f"
@@ -27,7 +27,7 @@ sources:
   - path: docs/renewal/r6/tech/G5-readiness.md
     sha256: "907a680f8b779f86d5d56f7a97fd2a3ad3de0820d1a62c80b78e17fc3995c9f9"
   - path: docs/DEPLOY.md
-    sha256: ddaf762fa130c340599cddb9a93d3d32e40f81ff5e4a76f96ebe4cec54bfc66f
+    sha256: "9115d5832f8d6e8a0fd5575412f59a43f6c983201b3f5bd9b3b4c84c55e8c5a6"
   - path: docs/CR1000_HANDOFF.md
     sha256: c3c01581eceead622afc236790d68ce0c3f6f600317b819d9f549176dbb1707c
 ---

@@ -155,6 +155,12 @@ export function AtelierFooter({
               <h2 className={css.footerColTitle}>정책·권리</h2>
               <ul className={css.footerLinkList}>
                 <li>
+                  {/* 법정 명칭 「개인정보 처리방침」 전문(public/privacy/index.html). 다른 항목과 구별되게 굵게 둔다. */}
+                  <a href={`${import.meta.env.BASE_URL}privacy/`} className={css.footerLink}>
+                    <strong>개인정보 처리방침</strong>
+                  </a>
+                </li>
+                <li>
                   <button type="button" className={css.footerLink} onClick={() => onOpenPolicy('privacy')}>
                     개인정보 처리 안내
                   </button>

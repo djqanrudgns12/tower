@@ -53,9 +53,18 @@ export function StudioPolicyModal({ initialTab, onClose }: Props) {
               <Card pad="sm">
                 <strong className={css.policyCardTitle}>브라우저 내부 저장과 랭킹 등록</strong>
                 <p className={css.policyBody}>
-                  화면 테마, 음량, 오답 노트 복습 기록은 사용 중인 브라우저 내부 저장소에만 보관되며
-                  언제든 설정의 기록 관리에서 비울 수 있습니다. 정규 학습을 끝까지 마쳤을 때만 닉네임과 점수·웨이브가
-                  공개 순위에 등록됩니다.
+                  화면 테마, 음량, 오답 노트 복습 기록은 사용 중인 브라우저 내부 저장소에 보관됩니다. 오답 노트와
+                  지난 판 기록은 설정의 기록 관리에서 비울 수 있고, 나머지는 브라우저의 사이트 데이터 삭제로 지울 수
+                  있습니다. 정규 학습을 1웨이브 이상 진행하고 끝내면 닉네임·학년·난이도·점수가 공개 순위에 등록되며,
+                  서버 기록은 1년이 지나면 자동으로 지워집니다.
+                </p>
+              </Card>
+              <Card pad="sm">
+                <strong className={css.policyCardTitle}>개인정보 처리방침 전문과 삭제 요청</strong>
+                <p className={css.policyBody}>
+                  처리 항목, 보유 기간, 만 14세 미만 학생의 보호자 동의, 열람·삭제 요청 방법은{' '}
+                  <a href={`${import.meta.env.BASE_URL}privacy/`}>개인정보 처리방침</a>에 모두 적었습니다. 기록 삭제
+                  요청과 문의는 개인정보 보호책임자 이메일(dhrcjswh29@gmail.com)로 보내 주세요.
                 </p>
               </Card>
             </div>

@@ -317,7 +317,7 @@ export function LaunchDeck({
               value={draft}
               maxLength={24}
               autoComplete="off"
-              placeholder="닉네임 (2~12자)"
+              placeholder="실명 말고 닉네임 (2~12자)"
               onCompositionStart={() => {
                 composingRef.current = true;
               }}
