@@ -4,7 +4,7 @@ type: hub
 title: 로컬 저장(IndexedDB) 및 기록·랭킹 서버(Workers/D1)
 status: active
 updated: 2026-11-25
-verified: { commit: "2a81e33b", date: 2026-12-16 }
+verified: { commit: "87314c5d", date: 2026-12-16 }
 sources:
   - path: src/persistence/reviewNote.ts
     sha256: "729abb95daffa0b758340070f97fd326647b7e00f7d23f1e0eb34734e6fcad41"
@@ -17,7 +17,7 @@ sources:
   - path: docs/renewal/r6/tech/G5-server.md
     sha256: a4dde2850b32b8b9153902259fd7a54a3d157f08e526b8e4dba0116b2a073036
   - path: docs/DEPLOY.md
-    sha256: ddaf762fa130c340599cddb9a93d3d32e40f81ff5e4a76f96ebe4cec54bfc66f
+    sha256: "9115d5832f8d6e8a0fd5575412f59a43f6c983201b3f5bd9b3b4c84c55e8c5a6"
   - path: docs/HOSTING_IMPL_PLAN.md
     sha256: "79f1f85a62652e420cf36b3a1a0f058656fb8685fb5f179d825f5570caed6701"
 ---
@@ -39,7 +39,7 @@ sources:
   - 유일한 비밀값 `PLAYER_SALT`는 기기 토큰 HMAC 서명에만 쓰며 저장소·대화·시험 코드에 절대 적지 않는다(로컬은 `server/.dev.vars`).
 - **HTTP 엔드포인트 8종** ([app.ts](../../server/src/app.ts)):
   1. `GET /v1/health` (무인증, 상태 확인) · 2. `GET /v1/schools` (무인증, NEIS 학교 검색) · 3. `POST /v1/device` (익명 기기 ID·`Bearer` 토큰 발급) · 4. `POST /v1/lobby-visit` (로비 방문·접속 수) · 5. `POST /v1/runs/start` (판 시작 티켓 발급) · 6. `POST /v1/runs/submit` (`question_keys` 대조 **서버 재채점 `question_regraded_combat_bounded`**) · 7. `GET /v1/leaderboard` (랭킹 조회, 거점 캐시 20초 및 제출 직후 `fresh` 우회) · 8. `GET /v1/my-runs` (내 기기 서버 제출 판 조회).
-- **D1 SQLite 스키마 (12개 테이블)**: [0001_init.sql](../../server/migrations/0001_init.sql)의 `completed_runs`, `standings`, `question_keys`, `approved_run_conditions`, `run_verification_rules` 등에 `0003_school_honor.sql`, [0004_ranking_seasons.sql](../../server/migrations/0004_ranking_seasons.sql)(`ranking_seasons`), `0005_include_abandoned_runs.sql`, `0006_exclude_abandoned_runs.sql`(비정상 이탈 `ABANDON`·0웨이브 미완 판 공개 순위 제외)이 추가되었다. 매일 `19:00 UTC` Cron이 만료 행을 정리한다.
+- **D1 SQLite 스키마 (12개 테이블)**: [0001_init.sql](../../server/migrations/0001_init.sql)의 `completed_runs`, `standings`, `question_keys`, `approved_run_conditions`, `run_verification_rules` 등에 `0003_school_honor.sql`, [0004_ranking_seasons.sql](../../server/migrations/0004_ranking_seasons.sql)(`ranking_seasons`), `0005_include_abandoned_runs.sql`, `0006_exclude_abandoned_runs.sql`(비정상 이탈 `ABANDON`·0웨이브 미완 판 공개 순위 제외)이 추가되었다. 매일 `19:00 UTC` Cron이 만료 행을 정리한다. 2026-12-16부터 받은 지 365일 지난 `completed_runs`도 지우고 `standings`를 다시 만든다(개인정보 처리방침 [public/privacy/index.html](../../public/privacy/index.html) 제3조, `COMPLETED_RUN_RETENTION_DAYS`, Worker 배포 뒤 적용).
 
 ## 3. 통합 랭킹 서버 및 승인 규칙
 

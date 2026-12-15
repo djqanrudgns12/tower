@@ -278,6 +278,61 @@ export function myRunsStatement(
   );
 }
 
+/**
+ * 완주 기록(닉네임·점수)과 그 순위 집계의 보관 기간. 서버가 받은 시각(received_at)부터 1년(365일).
+ * 공개 개인정보 처리방침(public/privacy/index.html 제3조)과 같은 값이어야 한다.
+ */
+export const COMPLETED_RUN_RETENTION_DAYS = 365;
+
+export function completedRunCutoffMs(nowMs: number): number {
+  return nowMs - COMPLETED_RUN_RETENTION_DAYS * DAY_MS;
+}
+
+/** 보관 기간이 지난 완주 기록이 하나라도 있는지 본다. 있을 때만 지우고 순위를 다시 만든다. */
+export function expiredRunProbe(cutoffMs: number): SqlStatement {
+  return sql('SELECT 1 AS hit FROM completed_runs WHERE received_at < ?1 LIMIT 1', cutoffMs);
+}
+
+/**
+ * server/sql/rebuild-standings.sql과 같은 문장(시험이 대조한다). 트리거는 새 기록만 반영하므로,
+ * 지난 기록을 지운 뒤에는 남은 기록으로 순위 집계를 처음부터 다시 만든다.
+ */
+export const REBUILD_STANDINGS_SQL: readonly string[] = [
+  'DELETE FROM standings',
+  `WITH expanded AS (
+  SELECT CASE w.weekly WHEN 0 THEN 'all' ELSE 'week:' || r.week_key END AS period, r.*
+    FROM completed_runs r CROSS JOIN (SELECT 0 AS weekly UNION ALL SELECT 1) w
+   WHERE r.verification_level = 'question_regraded_combat_bounded'
+     AND r.completed_wave >= 1
+     AND r.end_reason <> 'ABANDON'
+), candidates AS (
+  SELECT k.kind, e.period, e.grade, e.difficulty, e.bank_version, e.balance_version, e.map_id, e.player_hash, e.nickname,
+         CASE k.kind WHEN 'single_score' THEN e.pt ELSE e.completed_wave END AS val,
+         CASE k.kind WHEN 'single_score' THEN e.completed_wave ELSE e.pt END AS secondary,
+         e.correct, e.received_at AS achieved_at, e.run_id, e.school_code, e.school_name
+    FROM expanded e CROSS JOIN (SELECT 'single_score' AS kind UNION ALL SELECT 'best_wave') k
+), ranked AS (
+  SELECT *, row_number() OVER (
+           PARTITION BY kind, period, grade, difficulty, bank_version, balance_version, map_id, player_hash
+           ORDER BY val DESC, secondary DESC, correct DESC, achieved_at ASC) AS pick
+    FROM candidates
+)
+INSERT INTO standings (kind, period, grade, difficulty, bank_version, balance_version, map_id, player_hash, nickname, val, secondary, correct, achieved_at, run_id, school_code, school_name)
+SELECT kind, period, grade, difficulty, bank_version, balance_version, map_id, player_hash, nickname, val, secondary, correct, achieved_at, run_id, school_code, school_name
+  FROM ranked WHERE pick = 1`,
+  `INSERT INTO standings (kind, period, grade, difficulty, bank_version, balance_version, map_id, player_hash,
+                       nickname, val, secondary, correct, achieved_at, run_id, school_code, school_name, school_bucket)
+SELECT * FROM honor_standings_from_runs`,
+];
+
+/** 보관 기간이 지난 완주 기록을 지우고 순위 집계를 남은 기록으로 다시 만든다(한 트랜잭션). */
+export function expiredRunPurgeStatements(cutoffMs: number): SqlStatement[] {
+  return [
+    sql('DELETE FROM completed_runs WHERE received_at < ?1', cutoffMs),
+    ...REBUILD_STANDINGS_SQL.map(text => sql(text)),
+  ];
+}
+
 /** Postgres cleanup_ephemeral_lobby_hashes를 옮긴 하루 한 번 정리(scheduled). */
 export function cleanupStatements(nowMs: number): SqlStatement[] {
   const weekAgo = kstDateKeyDaysAgo(nowMs, 7);

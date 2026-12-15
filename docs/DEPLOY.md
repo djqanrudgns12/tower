@@ -184,7 +184,10 @@ Worker 안에도 기기·IP별 한도가 있지만, 그 판단도 D1 쓰기 행�
 - 랭킹·서버 검증은 `balance_version = 1.0.0`으로 나뉜다. 예전 후보 버전 기록은 승인 조건에서 빠진다.
 - 오답 노트는 이 기기(localStorage)에만 있다. 설정의 "이 기기 기록 지우기"로 함께 지워진다.
 - 홈의 "최근 접속"은 최근 5분 안에 홈을 연 기기 수다(실시간 연결이 아니다).
-- 랭킹은 서버 거점마다 최대 60초 늦을 수 있다(`RANKING_CACHE_SECONDS`). 자기 제출은 바로 보인다.
+- 랭킹은 서버 거점마다 최대 20초 늦을 수 있다(`RANKING_CACHE_SECONDS`). 자기 제출은 바로 보인다.
+- **보관 기간**(2026-12-16, 개인정보 처리방침 `public/privacy/index.html` 제3조와 같은 값): 하루 정리(cron `0 19 * * *` = 04:00 KST)가 받은 지 365일 지난 `completed_runs`를 지우고, 지운 행이 있을 때만 `standings`를 `server/sql/rebuild-standings.sql`과 같은 문장으로 다시 만든다(`server/src/store.ts`의 `COMPLETED_RUN_RETENTION_DAYS`). 방문·판 시작 해시는 7일, 접속 기록은 24~48시간, 속도 제한은 약 2일.
+  - 이 정리는 **Worker를 배포해야** 운영에 걸린다(`npm run server:deploy`, Pages 배포와 별개). 가장 오래된 운영 기록이 1년이 되는 2027-11 전에 배포한다.
+  - 처리방침의 보관 기간·항목을 바꾸면 이 값과 `public/privacy/index.html`을 함께 고친다. 삭제 요청은 운영자가 `wrangler d1 execute`로 해당 행을 지우고 위 순위 다시 만들기를 돌린다.
 - 3~6학년 문제은행이 모두 공개되어 정원·강가·궁궐 뜰·설원 맵을 학생이 선택할 수 있다.
 
 ---

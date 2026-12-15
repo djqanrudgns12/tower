@@ -4,7 +4,7 @@ import { d1Database, type D1DatabaseLike, type SqlStats } from './db';
 import { getLeaderboard, getMyRuns, healthCheck, issueDevice, recordLobbyVisit, recordRunStart, searchSchools, submitCompletedRun, type Context } from './handlers';
 import { bearerToken, errorResponse, HttpError, parseAllowedOrigins, preflight, withCors } from './http';
 import { cacheSeconds, RankingCache, type CacheLike } from './ranking-cache';
-import { cleanupStatements } from './store';
+import { cleanupStatements, completedRunCutoffMs, expiredRunProbe, expiredRunPurgeStatements } from './store';
 
 export interface Env {
   DB: D1DatabaseLike;
@@ -100,7 +100,14 @@ export async function handleRequest(request: Request, env: Env, deps: Deps): Pro
   return withCors(response, origin);
 }
 
-/** 하루 한 번(wrangler.toml [triggers]) 지난 방문 해시·시작 기록·속도 제한·접속 기록을 지운다. */
+/**
+ * 하루 한 번(wrangler.toml [triggers]) 지난 방문 해시·시작 기록·속도 제한·접속 기록을 지우고,
+ * 보관 기간(1년)이 지난 완주 기록이 있으면 지운 뒤 순위 집계를 다시 만든다.
+ */
 export async function runScheduledCleanup(env: Env, nowMs: number, stats?: SqlStats): Promise<void> {
-  await d1Database(env.DB, stats).batch(cleanupStatements(nowMs));
+  const db = d1Database(env.DB, stats);
+  await db.batch(cleanupStatements(nowMs));
+  const cutoff = completedRunCutoffMs(nowMs);
+  const [probe] = await db.batch([expiredRunProbe(cutoff)]);
+  if (probe && probe.length > 0) await db.batch(expiredRunPurgeStatements(cutoff));
 }

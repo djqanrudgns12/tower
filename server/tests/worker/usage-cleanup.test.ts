@@ -100,3 +100,68 @@ describe('하루 한 번 정리(cleanup_ephemeral_lobby_hashes)', () => {
     expect(await rows(t.db, 'SELECT * FROM lobby_presence')).toHaveLength(1);
   });
 });
+
+describe('완주 기록 보관 기간(개인정보 처리방침 제3조: 1년)', () => {
+  it('받은 지 365일 지난 완주 기록을 지우고 순위 집계를 남은 기록으로 다시 만든다', async () => {
+    const now = Date.now();
+    const issued = await t.direct('/v1/device', { body: {}, now });
+    const device = issued.body as unknown as Device;
+    const recent = crypto.randomUUID();
+    await t.direct('/v1/runs/start', { token: device.token, body: { p_run_id: recent }, now });
+    const submitted = await t.direct('/v1/runs/submit', { token: device.token, body: submitBody(recent, { p_ended_at: new Date(now).toISOString() }), now: now + 2 * MINUTE });
+    expect(submitted.status).toBe(200);
+    const [mine] = await rows(t.db, 'SELECT player_hash FROM completed_runs WHERE run_id = ?1', recent);
+    const playerHashOfDevice = String(mine!.player_hash);
+
+    // 같은 기기의 더 높은 옛 기록(366일 전)과 364일 전 기록, 다른 기기의 옛 기록만 있는 경우
+    const copy = (runId: string, hash: string, pt: number, receivedAt: number) => t.db.prepare(
+      `INSERT INTO completed_runs (run_id, player_hash, public_tag, nickname, grade, difficulty, pt, honor_pt, completed_wave, correct, wrong, skipped,
+         content_mode, balance_version, bank_version, map_id, season_id, week_key, kst_date, local_ended_at, ended_at, received_at, verification_level, payload_hash, school_code, school_name, end_reason)
+       SELECT ?1, ?2, substr(?2, 1, 16), nickname, grade, difficulty, ?3, honor_pt, completed_wave, correct, wrong, skipped,
+         content_mode, balance_version, bank_version, map_id, season_id, week_key, kst_date, ?4, ?4, ?4, verification_level, payload_hash, school_code, school_name, end_reason
+       FROM completed_runs WHERE run_id = ?5`,
+    ).bind(runId, hash, pt, receivedAt, recent);
+    const expiredBest = crypto.randomUUID();
+    const keptOld = crypto.randomUUID();
+    const otherOnly = crypto.randomUUID();
+    const otherHash = 'f'.repeat(64);
+    await t.db.batch([
+      copy(expiredBest, playerHashOfDevice, 99_999, now - 366 * DAY),
+      copy(keptOld, playerHashOfDevice, 1, now - 364 * DAY),
+      copy(otherOnly, otherHash, 50_000, now - 400 * DAY),
+    ]);
+    const before = await rows(t.db, "SELECT run_id FROM standings WHERE kind = 'single_score' AND period = 'all' AND player_hash = ?1", playerHashOfDevice);
+    expect(before.map(r => r.run_id)).toEqual([expiredBest]);
+
+    await t.scheduled(now + 3 * MINUTE);
+
+    const left = (await rows(t.db, 'SELECT run_id FROM completed_runs WHERE run_id IN (?1, ?2, ?3, ?4)', recent, expiredBest, keptOld, otherOnly)).map(r => r.run_id).sort();
+    expect(left).toEqual([recent, keptOld].sort());
+    expect(await rows(t.db, 'SELECT 1 FROM standings WHERE player_hash = ?1', otherHash)).toHaveLength(0);
+    expect(await rows(t.db, 'SELECT 1 FROM standings WHERE run_id IN (?1, ?2)', expiredBest, otherOnly)).toHaveLength(0);
+    const after = await rows(t.db, "SELECT run_id FROM standings WHERE kind = 'single_score' AND period = 'all' AND player_hash = ?1", playerHashOfDevice);
+    expect(after.map(r => r.run_id)).toEqual([recent]);
+    const honor = await rows(t.db, "SELECT val, secondary FROM standings WHERE kind = 'honor_points' AND period = 'all' AND player_hash = ?1", playerHashOfDevice);
+    expect(honor).toHaveLength(1);
+    expect(Number(honor[0]!.secondary)).toBe(2);
+  });
+
+  it('지울 기록이 없으면 순위 집계를 건드리지 않는다', async () => {
+    const now = Date.now();
+    const before = await rows(t.db, 'SELECT kind, period, player_hash, run_id, val FROM standings ORDER BY kind, period, player_hash, grade, difficulty');
+    await t.scheduled(now);
+    expect(await rows(t.db, 'SELECT kind, period, player_hash, run_id, val FROM standings ORDER BY kind, period, player_hash, grade, difficulty')).toEqual(before);
+  });
+});
+
+describe('순위 다시 만들기 문장', () => {
+  it('정리 작업이 쓰는 문장이 server/sql/rebuild-standings.sql과 같다', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const { REBUILD_STANDINGS_SQL } = await import('../../src/store');
+    const file = await readFile(new URL('../../sql/rebuild-standings.sql', import.meta.url), 'utf8');
+    const normalize = (text: string) => text.replace(/\s+/g, ' ').trim();
+    const fromFile = file.split('\n').filter(line => !line.trimStart().startsWith('--')).join('\n')
+      .split(';').map(normalize).filter(Boolean);
+    expect(REBUILD_STANDINGS_SQL.map(normalize)).toEqual(fromFile);
+  });
+});
