@@ -106,6 +106,8 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/v1/') || url.pathname.startsWith('/__')) return;
+  // /check/ 학교망 점검은 늘 망에서 받아야 한다(캐시가 대신 답하면 막힌 연결을 '됨'으로 잘못 보인다).
+  if (url.searchParams.has('voca-check')) return;
 
   if (request.mode === 'navigate') {
     const shellUrl = getShellUrl();

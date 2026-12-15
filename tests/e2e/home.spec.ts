@@ -68,14 +68,14 @@ test.describe('v3 홈 화면 통합 검증', () => {
 
     // 처음 온 학생에게는 '튜토리얼 추천'을 보이고, 학교 입력/검색·중복 '내 기록' 헤더 버튼은 없다.
     await expect(page.getByRole('button', { name: '튜토리얼 추천' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '새 게임' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '새로 시작' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: '학교 이름' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '학교 검색' })).toHaveCount(0);
     await expect(page.locator('#recordsBtn')).toHaveCount(0);
 
     // 닉네임 미입력 상태에서 '새 게임' 클릭 시 전투로 들어가지 않고 입력칸에 포커스가 간다.
     const nickInput = page.getByRole('textbox', { name: '닉네임' });
-    await page.getByRole('button', { name: '새 게임' }).click();
+    await page.getByRole('button', { name: '새로 시작' }).click();
     await expect(page.getByRole('img', { name: '준비 1/5' })).toHaveCount(0);
     await expect(nickInput).toBeFocused();
     await expect(page.locator('#landingNickStatus')).toContainText(/닉네임|별명/);
@@ -105,8 +105,8 @@ test.describe('v3 홈 화면 통합 검증', () => {
     await expect(diffTrigger).toHaveAttribute('aria-expanded', 'false');
     await expect(diffTrigger).toHaveAttribute('data-value', 'Normal');
     await selectHomeOption(page, '난이도', 'Hard');
-    await expect(page.getByRole('region', { name: '새 게임 준비' })).toContainText('성문');
-    await page.getByRole('button', { name: '새 게임' }).click();
+    await expect(page.getByRole('region', { name: '새로 시작 준비' })).toContainText('성문');
+    await page.getByRole('button', { name: '새로 시작' }).click();
     await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -209,7 +209,7 @@ test.describe('v3 홈 화면 통합 검증', () => {
     await settingsDialog.getByRole('button', { name: '닫기' }).click();
 
     await page.getByRole('textbox', { name: '닉네임' }).fill('단축키검증');
-    await page.getByRole('button', { name: '새 게임' }).click();
+    await page.getByRole('button', { name: '새로 시작' }).click();
     const firstOption = page.getByRole('region', { name: '어휘 문제' }).getByRole('group', { name: '보기' }).getByRole('button').first();
     await expect(firstOption).toBeVisible();
     await expect(firstOption.locator('[aria-hidden="true"]')).toHaveCount(0);
@@ -330,7 +330,7 @@ test.describe('v3 홈 화면 통합 검증', () => {
 
     // 1366×650 크롬북 저높이 뷰포트에서 스크롤 없이 '새 게임' CTA와 좌우 패널이 온전히 들어오는지 검증
     await page.setViewportSize({ width: 1366, height: 650 });
-    const newBtnBox = await page.getByRole('button', { name: '새 게임' }).boundingBox();
+    const newBtnBox = await page.getByRole('button', { name: '새로 시작' }).boundingBox();
     expect(newBtnBox).not.toBeNull();
     expect(newBtnBox!.y + newBtnBox!.height).toBeLessThanOrEqual(650);
     await page.screenshot({ path: 'test-results/shots/v4-chromebook.png' });

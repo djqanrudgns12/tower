@@ -47,7 +47,7 @@ async function startGame(page: Page, width: number, height: number, extraSetting
   }, extraSettings);
   await page.reload();
   await page.getByRole('textbox', { name: '닉네임' }).fill('수직선검사');
-  await page.getByRole('button', { name: '새 게임', exact: true }).click();
+  await page.getByRole('button', { name: '새로 시작', exact: true }).click();
   await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -610,7 +610,7 @@ async function newGame(page: Page) {
   });
   await page.reload();
   await page.getByRole('textbox', { name: '닉네임' }).fill('하늘바람');
-  await page.getByRole('button', { name: '새 게임', exact: true }).click();
+  await page.getByRole('button', { name: '새로 시작', exact: true }).click();
   await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }

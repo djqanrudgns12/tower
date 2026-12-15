@@ -314,7 +314,7 @@ test('실제 dist 빌드 A로 판을 연 뒤 B가 배포되어 구 JS 청크가 
     expect(await page.evaluate(() => document.documentElement.dataset.buildId)).toBe('aaaa1111aaaa');
 
     await page.getByRole('textbox', { name: '닉네임' }).fill('배포보호');
-    await page.getByRole('button', { name: '새 게임', exact: true }).click();
+    await page.getByRole('button', { name: '새로 시작', exact: true }).click();
     await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible({ timeout: 15_000 });
     await solvePrepInDist(page, true);
 
@@ -343,7 +343,7 @@ test('실제 dist 빌드 A로 판을 연 뒤 B가 배포되어 구 JS 청크가 
     await tab2.getByRole('combobox', { name: '난이도', exact: true }).click();
     await tab2.locator('[role="listbox"][aria-label="난이도"] [role="option"][data-value="Crazy"]').click();
     await tab2.getByRole('textbox', { name: '닉네임' }).fill('자연패배');
-    await tab2.getByRole('button', { name: '새 게임', exact: true }).click();
+    await tab2.getByRole('button', { name: '새로 시작', exact: true }).click();
     await expect(tab2.getByRole('img', { name: '준비 1/5' })).toBeVisible({ timeout: 15_000 });
     await solvePrepInDist(tab2, false);
 

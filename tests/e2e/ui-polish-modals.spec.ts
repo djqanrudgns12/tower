@@ -160,7 +160,7 @@ async function startRunWithGrade5(page: Page, nickname = '하하호호') {
   await page.getByRole('textbox', { name: '닉네임' }).fill(nickname);
   await page.getByRole('combobox', { name: '학년', exact: true }).click();
   await page.locator('[role="listbox"][aria-label="학년"] [role="option"][data-value="5"]').click();
-  await page.getByRole('button', { name: '새 게임' }).click();
+  await page.getByRole('button', { name: '새로 시작' }).click();
   await expect(page.getByRole('region', { name: '어휘 문제' })).toBeVisible({ timeout: 15_000 });
 }
 

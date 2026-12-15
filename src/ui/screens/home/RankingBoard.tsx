@@ -383,7 +383,7 @@ export function RankingBoard({
             ) : data.entries.length === 0 ? (
               <div className={css.emptyShowcase}>
                 <strong>{tab === 'local_device' ? '아직 기록이 없어요' : '아직 이 부문 기록이 없어요'}</strong>
-                <p>새 게임을 시작해 첫 기록을 남겨 보세요.</p>
+                <p>새로 시작해 첫 기록을 남겨 보세요.</p>
               </div>
             ) : (
               // 안에서 스크롤하므로 키보드로 닿도록 포커스 가능한 이름 있는 영역으로 감싼다(WCAG 2.1.1).
@@ -496,7 +496,7 @@ export function RankingBoard({
                   <p className={css.rankListFooterHint}>
                     {tab === 'local_device'
                       ? '이 기기에서 완주한 판이 순서대로 기록돼요.'
-                      : '새 게임을 마칠 때마다 순위가 실시간으로 반영돼요.'}
+                      : '한 번 마칠 때마다 순위가 실시간으로 반영돼요.'}
                   </p>
                 )}
                 {showSparseInvite && (
@@ -508,7 +508,7 @@ export function RankingBoard({
                       </div>
                     ))}
                     <p className={css.sparseHint}>
-                      지금 새 게임을 완주하면 상위 3위 포디움에 바로 오를 수 있어요.
+                      지금 새로 시작해 끝까지 마치면 상위 3위 포디움에 바로 오를 수 있어요.
                     </p>
                   </div>
                 )}

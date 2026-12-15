@@ -120,7 +120,7 @@ test('WP-C2-07: 오프라인 폴백 시 캐시 응답을 돌려주고 clients �
   expect(postMessage).toHaveBeenCalledWith({ type: 'vocabulary-td.offlineFallback' });
 });
 
-test.each(['/guide/', '/vocabulary-game/', '/classroom/', '/404.html'])(
+test.each(['/guide/', '/vocabulary/', '/vocabulary-game/', '/classroom/', '/check/', '/404.html'])(
   '정적 안내 페이지 %s 진입은 가로채지 않아 게임 셸 캐시를 덮어쓰지 않는다',
   pathname => {
     const listeners = new Map<string, (event: unknown) => void>();
@@ -144,6 +144,35 @@ test.each(['/guide/', '/vocabulary-game/', '/classroom/', '/404.html'])(
     listeners.get('fetch')!({ request: { method: 'GET', mode: 'navigate', url: `${origin}${pathname}` }, respondWith });
     expect(respondWith).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  },
+);
+
+test.each(['/', '/assets/r6/home/brand-crest.webp', '/assets/audio/sfx-sprite.m4a'])(
+  '/check/ 학교망 점검 요청(%s?voca-check=…)은 캐시로 대신 답하지 않고 그대로 망에 맡긴다',
+  pathname => {
+    const listeners = new Map<string, (event: unknown) => void>();
+    const fetch = vi.fn();
+    const match = vi.fn();
+    const put = vi.fn();
+    runInNewContext(worker, {
+      self: {
+        location: { origin },
+        registration: { scope: `${origin}/` },
+        addEventListener: (type: string, listener: (event: unknown) => void) => listeners.set(type, listener),
+      },
+      caches: { match, open: async () => ({ match, put }) },
+      fetch,
+      URL,
+      AbortController,
+      setTimeout,
+      clearTimeout,
+    });
+
+    const respondWith = vi.fn();
+    listeners.get('fetch')!({ request: { method: 'GET', mode: 'cors', url: `${origin}${pathname}?voca-check=1` }, respondWith });
+    expect(respondWith).not.toHaveBeenCalled();
+    expect(match).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
   },
 );

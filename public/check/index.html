@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EFE9DC">
+<title>학교망 점검 | 학생 기기에서 쌤유니버스 보카 어휘 학습이 열리지 않을 때</title>
+<meta name="description" content="학교 태블릿·학생 기기에서 초등 국어 어휘 학습 도구 ‘쌤유니버스 보카’가 열리지 않거나 일부가 비어 보일 때, 학습 화면·그림·소리·기록 서버 연결을 한 번에 점검하고 정보 담당 선생님께 보낼 허용 요청문을 복사해요.">
+<link rel="canonical" href="https://voca.ssamuniverse.com/check/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="쌤유니버스 보카 · Ssamuniverse Voca">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="학교망 점검 — 쌤유니버스 보카 어휘 학습 연결 확인">
+<meta property="og:description" content="학생 기기에서 학습 화면·그림·소리·기록 서버에 닿는지 점검하고 허용 요청문을 복사해요.">
+<meta property="og:url" content="https://voca.ssamuniverse.com/check/">
+<meta property="og:image" content="https://voca.ssamuniverse.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="쌤유니버스 보카 안내" href="/feed.xml">
+<link rel="stylesheet" href="/seo/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://voca.ssamuniverse.com/check/#page",
+      "url": "https://voca.ssamuniverse.com/check/",
+      "name": "학교망 점검 — 쌤유니버스 보카 어휘 학습 연결 확인",
+      "description": "학생 기기에서 쌤유니버스 보카의 학습 화면·그림·소리·기록 서버 연결을 점검하고 허용 요청문을 복사하는 쪽.",
+      "inLanguage": "ko-KR",
+      "datePublished": "2026-12-16",
+      "dateModified": "2026-12-16",
+      "isPartOf": { "@id": "https://voca.ssamuniverse.com/#website" },
+      "about": { "@id": "https://voca.ssamuniverse.com/#app" },
+      "author": { "@type": "Person", "name": "초등교사 찰떡쌤" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "쌤유니버스 보카", "item": "https://voca.ssamuniverse.com/" },
+        { "@type": "ListItem", "position": 2, "name": "학교망 점검", "item": "https://voca.ssamuniverse.com/check/" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/r6/home/brand-crest.webp" width="32" height="32" alt=""><span>쌤유니버스 보카<small>Ssamuniverse Voca</small></span></a>
+    <nav class="site-nav" aria-label="안내 페이지">
+      <a href="/guide/">쓰는 법</a>
+      <a href="/vocabulary/">초등 국어 어휘 학습</a>
+      <a href="/classroom/">교실 수업 활용</a>
+      <a href="/check/" aria-current="page">학교망 점검</a>
+      <a href="/">학습 열기</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="crumbs" aria-label="현재 위치">
+    <ol>
+      <li><a href="/">쌤유니버스 보카</a></li>
+      <li aria-current="page">학교망 점검</li>
+    </ol>
+  </nav>
+
+  <div class="hero">
+    <h1>학교망 점검 — 어휘 학습 연결 확인</h1>
+    <p class="lead">학생 태블릿에서 학습 화면이 하얗게 멈추거나, 그림·소리·순위가 비어 보이면 이 기기에서 아래 점검을 눌러 보세요. 어느 연결이 막혔는지 알려 주고, 정보 담당 선생님께 보낼 허용 요청문을 만들어 줘요. 점검 결과는 이 기기 안에만 있고 어디에도 보내지 않아요.</p>
+    <div class="cta-row">
+      <button class="cta" type="button" id="run">점검 시작</button>
+      <span class="cta-note" id="status" role="status" aria-live="polite">점검 전이에요.</span>
+    </div>
+  </div>
+
+  <section aria-labelledby="steps">
+    <h2 id="steps">점검 항목</h2>
+    <div class="table-scroll">
+      <table class="check-table">
+        <thead><tr><th scope="col">항목</th><th scope="col">주소</th><th scope="col">결과</th></tr></thead>
+        <tbody id="rows">
+          <tr data-id="shell"><th scope="row">학습 화면 첫 쪽</th><td>voca.ssamuniverse.com</td><td class="check-state">기다리는 중</td></tr>
+          <tr data-id="script"><th scope="row">학습 화면 프로그램</th><td>voca.ssamuniverse.com</td><td class="check-state">기다리는 중</td></tr>
+          <tr data-id="image"><th scope="row">그림 파일(WebP)</th><td>voca.ssamuniverse.com</td><td class="check-state">기다리는 중</td></tr>
+          <tr data-id="list"><th scope="row">그림 목록</th><td>voca.ssamuniverse.com</td><td class="check-state">기다리는 중</td></tr>
+          <tr data-id="sound"><th scope="row">효과음 파일</th><td>voca.ssamuniverse.com</td><td class="check-state">기다리는 중</td></tr>
+          <tr data-id="api"><th scope="row">기록·순위·배경 음악 서버</th><td>voca-api.ssamuniverse.com</td><td class="check-state">기다리는 중</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note" id="summary" hidden></p>
+  </section>
+
+  <section aria-labelledby="request">
+    <h2 id="request">정보 담당 선생님께 보낼 허용 요청문</h2>
+    <p>막힌 항목이 있으면 아래 글을 복사해 학교 정보 담당 선생님(또는 교육청 유해 사이트 차단 담당)께 보내 주세요. 허용이 필요한 주소는 <strong>voca.ssamuniverse.com</strong>과 <strong>voca-api.ssamuniverse.com</strong> 두 곳이에요.</p>
+    <textarea id="request-text" class="check-text" rows="14" readonly aria-label="허용 요청문"></textarea>
+    <div class="cta-row">
+      <button class="cta" type="button" id="copy">요청문 복사</button>
+      <span class="cta-note" id="copy-status" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <section aria-labelledby="tips">
+    <h2 id="tips">결과 읽는 법</h2>
+    <ul>
+      <li><strong>됨</strong>: 이 기기에서 그 연결은 막히지 않았어요.</li>
+      <li><strong>느림</strong>: 열리지만 5초 넘게 걸렸어요. 쉬는 시간처럼 여러 기기가 한꺼번에 받을 때 더 느려질 수 있어요.</li>
+      <li><strong>막힘</strong>: 닿지 않았거나, 기대한 파일 대신 다른 쪽(차단 안내 쪽 등)이 왔어요. 요청문에 적힌 주소를 허용 목록에 넣어 달라고 부탁해 주세요.</li>
+      <li>기록·순위 서버만 막혀도 문제 풀이와 오답 노트는 이 기기 저장으로 계속 돌아가요. 순위와 배경 음악만 빠져요.</li>
+      <li>이 쪽 자체가 열리지 않는다면 voca.ssamuniverse.com 주소 전체가 막힌 것이에요. 교사 컴퓨터에서 이 쪽을 열어 요청문을 복사해 보내 주세요.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="more">
+    <h2 id="more">더 알아보기</h2>
+    <ul class="related">
+      <li><a href="/guide/"><strong>쓰는 법</strong>학습 흐름, 문제와 점수, 난이도, 단축키, 기록 방법</a></li>
+      <li><a href="/vocabulary/"><strong>초등 국어 어휘 학습</strong>3~6학년 문제은행 5,547문항과 문제 유형 5가지, 검수 기준</a></li>
+      <li><a href="/classroom/"><strong>교실 수업 활용법</strong>QR 입장, 아침 활동·국어 시간·쉬는 시간 활용, 개인정보 원칙</a></li>
+    </ul>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <nav aria-label="바닥 안내">
+      <a href="/">학습 홈</a>
+      <a href="/guide/">쓰는 법</a>
+      <a href="/vocabulary/">초등 국어 어휘 학습</a>
+      <a href="/classroom/">교실 수업 활용</a>
+      <a href="/check/">학교망 점검</a>
+    </nav>
+    <p>쌤유니버스 보카 · 초등교사 찰떡쌤 제작 · 학교·교실 비상업적 수업 활용 자유 · 쿠키·광고·트래커 미사용</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  // 학교망 점검: 앱이 실제로 받는 파일과 같은 종류를 하나씩 받아 보고, 기대한 모양인지 확인한다.
+  // 학교 필터는 막을 때 200 + 차단 안내 HTML을 주기도 해서 상태 코드만으로는 판단하지 않는다.
+  // 결과는 이 기기 화면과 복사용 글에만 쓰고 어디에도 보내지 않는다.
+  var API = 'https://voca-api.ssamuniverse.com';
+  var LIMIT_MS = 15000;
+  var SLOW_MS = 5000;
+  var NAMES = {
+    shell: '학습 화면 첫 쪽', script: '학습 화면 프로그램', image: '그림 파일(WebP)',
+    list: '그림 목록', sound: '효과음 파일', api: '기록·순위·배경 음악 서버'
+  };
+  var STATE_TEXT = { ok: '됨', slow: '느림', fail: '막힘', skip: '건너뜀', running: '확인 중' };
+  var results = [];
+  var running = false;
+
+  function stamp() {
+    var d = new Date();
+    function p(n) { return String(n).padStart(2, '0'); }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function device() {
+    var ua = navigator.userAgent || '';
+    var touch = navigator.maxTouchPoints || 0;
+    var shortSide = Math.min(screen.width || 0, screen.height || 0);
+    var os = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch > 1) ? 'iOS'
+      : /Android/.test(ua) ? 'Android'
+      : /CrOS/.test(ua) ? 'ChromeOS'
+      : /Windows NT/.test(ua) ? 'Windows'
+      : /Macintosh/.test(ua) ? 'macOS' : '기타';
+    var kind = touch === 0 ? '데스크톱' : shortSide >= 600 ? '태블릿' : '휴대폰';
+    if (os === 'Windows' || os === 'macOS' || os === 'ChromeOS') kind = touch > 0 && shortSide >= 600 && os !== 'macOS' ? '터치 노트북·태블릿' : '데스크톱';
+    return os + ' ' + kind;
+  }
+
+  function bytesText(n) { return n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+
+  function hasBytes(body, at, text) {
+    if (body.length < at + text.length) return false;
+    for (var i = 0; i < text.length; i++) if (body[at + i] !== text.charCodeAt(i)) return false;
+    return true;
+  }
+
+  function shapeOk(shape, type, body, text) {
+    switch (shape) {
+      case 'html': return type.indexOf('text/html') >= 0 && text.indexOf('id="root"') >= 0;
+      case 'js': return type.indexOf('javascript') >= 0;
+      case 'webp': return hasBytes(body, 0, 'RIFF') && hasBytes(body, 8, 'WEBP');
+      case 'm4a': return hasBytes(body, 4, 'ftyp');
+      case 'json':
+        if (type.indexOf('json') < 0) return false;
+        try { JSON.parse(text); return true; } catch (e) { return false; }
+    }
+    return false;
+  }
+
+  // 서비스워커 캐시를 거치지 않게 voca-check 표시를 붙여 늘 망에서 받는다(sw.js가 이 표시를 건너뛴다).
+  function withMark(url) { return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'voca-check=' + Date.now(); }
+
+  function probe(url, shape) {
+    var ctrl = new AbortController();
+    var start = performance.now();
+    var timer = setTimeout(function () { ctrl.abort(); }, LIMIT_MS);
+    var target = withMark(url);
+    return fetch(target, { cache: 'no-store', credentials: 'omit', signal: ctrl.signal, redirect: 'follow' })
+      .then(function (res) {
+        return res.arrayBuffer().then(function (buf) {
+          clearTimeout(timer);
+          var ms = Math.round(performance.now() - start);
+          var body = new Uint8Array(buf);
+          var type = (res.headers.get('content-type') || '').toLowerCase();
+          var text = shape === 'html' || shape === 'json' ? new TextDecoder().decode(body) : '';
+          var moved = res.redirected && new URL(res.url).origin !== new URL(target, location.href).origin;
+          var detail = 'HTTP ' + res.status + ' · ' + (type.split(';')[0] || '형식 없음') + ' · ' + bytesText(body.length);
+          if (moved) return { state: 'fail', ms: ms, detail: detail + ' · 다른 주소로 넘겨짐(' + new URL(res.url).host + ')', text: text };
+          if (!res.ok || !shapeOk(shape, type, body, text)) return { state: 'fail', ms: ms, detail: detail + ' · 기대한 파일이 아님', text: text };
+          return { state: ms > SLOW_MS ? 'slow' : 'ok', ms: ms, detail: detail, text: text };
+        });
+      })
+      .catch(function (err) {
+        clearTimeout(timer);
+        var ms = Math.round(performance.now() - start);
+        var why = err && err.name === 'AbortError' ? (LIMIT_MS / 1000) + '초 안에 닿지 않음' : '연결 실패(' + ((err && err.name) || '오류') + ')';
+        return { state: 'fail', ms: ms, detail: why, text: '' };
+      });
+  }
+
+  function show(id, r) {
+    var row = document.querySelector('#rows tr[data-id="' + id + '"] .check-state');
+    if (!row) return;
+    row.textContent = STATE_TEXT[r.state] + (r.ms == null ? '' : ' (' + (r.ms / 1000).toFixed(1) + '초)') + (r.detail ? ' — ' + r.detail : '');
+    row.setAttribute('data-state', r.state);
+  }
+
+  function record(id, r) {
+    results.push({ id: id, state: r.state, ms: r.ms, detail: r.detail });
+    show(id, r);
+  }
+
+  function entryScriptOf(html) {
+    var found = null;
+    var re = /<script\b[^>]*>/gi, m;
+    while ((m = re.exec(html))) {
+      var tag = m[0];
+      if (!/\btype\s*=\s*["']?module/i.test(tag)) continue;
+      var src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(tag);
+      if (src && src[1].charAt(0) === '/' && src[1].charAt(1) !== '/') found = src[1];
+    }
+    return found;
+  }
+
+  function requestText() {
+    var lines = results.map(function (r, i) {
+      return (i + 1) + '. ' + NAMES[r.id] + ': ' + STATE_TEXT[r.state] + (r.ms == null ? '' : ' (' + (r.ms / 1000).toFixed(1) + '초)') + (r.detail ? ' | ' + r.detail : '');
+    });
+    return [
+      '[쌤유니버스 보카 학교망 허용 요청]',
+      '',
+      '안녕하세요. 초등 3~6학년 국어 어휘 학습 도구 「쌤유니버스 보카」를 수업에 쓰려고 하는데, 학생 기기에서 일부 연결이 열리지 않습니다.',
+      '아래 두 주소를 학생망 허용 목록에 넣어 주실 수 있을까요?',
+      '',
+      '- 허용할 주소: voca.ssamuniverse.com, voca-api.ssamuniverse.com (HTTPS 443)',
+      '- 용도: 초등 국어 어휘 학습(교육용 · 무료 · 회원 가입·광고·추적 쿠키 없음)',
+      '- 만든 사람: 초등교사 찰떡쌤 · 안내: https://voca.ssamuniverse.com/classroom/',
+      '- 점검 시각: ' + stamp(),
+      '- 점검 기기: ' + device(),
+      '- 점검 결과:',
+      lines.length ? lines.join('\n') : '(점검 전)',
+      '',
+      '감사합니다.'
+    ].join('\n');
+  }
+
+  function refreshRequest() { document.getElementById('request-text').value = requestText(); }
+
+  function summarize() {
+    var el = document.getElementById('summary');
+    var failed = results.filter(function (r) { return r.state === 'fail'; });
+    var slow = results.some(function (r) { return r.state === 'slow'; });
+    var apiOnly = failed.length === 1 && failed[0].id === 'api';
+    el.hidden = false;
+    el.textContent = failed.length === 0
+      ? (slow ? '모두 열리지만 느린 연결이 있어요. 여러 기기가 함께 쓰면 더 느려질 수 있어요.' : '모든 연결이 열려요. 이 기기에서는 막힌 곳이 없어요.')
+      : apiOnly
+        ? '기록·순위·배경 음악 서버만 막혔어요. 문제 풀이와 오답 노트는 쓸 수 있고, 순위와 배경 음악만 빠져요. 요청문을 보내 주세요.'
+        : '막힌 연결이 ' + failed.length + '곳 있어요. 아래 요청문을 복사해 정보 담당 선생님께 보내 주세요.';
+    document.getElementById('status').textContent = failed.length === 0 ? '점검을 마쳤어요.' : '막힌 곳이 있어요.';
+  }
+
+  function run() {
+    if (running) return;
+    running = true;
+    results = [];
+    var btn = document.getElementById('run');
+    btn.disabled = true;
+    document.getElementById('status').textContent = '점검하는 중이에요…';
+    document.querySelectorAll('#rows .check-state').forEach(function (td) { td.textContent = '기다리는 중'; td.removeAttribute('data-state'); });
+
+    var entry = null;
+    probe('/', 'html')
+      .then(function (r) {
+        record('shell', r);
+        entry = r.state === 'fail' ? null : entryScriptOf(r.text);
+        if (!entry) return { state: r.state === 'fail' ? 'skip' : 'fail', ms: null, detail: r.state === 'fail' ? '첫 쪽이 막혀 건너뜀' : '프로그램 주소를 찾지 못함' };
+        return probe(entry, 'js');
+      })
+      .then(function (r) { record('script', r); return probe('/assets/r6/home/brand-crest.webp', 'webp'); })
+      .then(function (r) { record('image', r); return probe('/assets/manifest.json', 'json'); })
+      .then(function (r) { record('list', r); return probe('/assets/audio/sfx-sprite.m4a', 'm4a'); })
+      .then(function (r) { record('sound', r); return probe(API + '/v1/health', 'json'); })
+      .then(function (r) { record('api', r); })
+      .then(function () { summarize(); refreshRequest(); })
+      .finally(function () { running = false; btn.disabled = false; btn.textContent = '다시 점검'; });
+  }
+
+  function copyRequest() {
+    var area = document.getElementById('request-text');
+    var done = function () { document.getElementById('copy-status').textContent = '복사했어요. 메신저나 메일에 붙여 넣어 보내 주세요.'; };
+    var fallback = function () {
+      area.focus();
+      area.select();
+      try { document.execCommand('copy'); done(); } catch (e) { document.getElementById('copy-status').textContent = '글을 길게 눌러 직접 복사해 주세요.'; }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(area.value).then(done, fallback);
+    else fallback();
+  }
+
+  document.getElementById('run').addEventListener('click', run);
+  document.getElementById('copy').addEventListener('click', copyRequest);
+  refreshRequest();
+})();
+</script>
+</body>
+</html>

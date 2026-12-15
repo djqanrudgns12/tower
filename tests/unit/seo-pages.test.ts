@@ -102,7 +102,7 @@ describe('검색 노출 정적 파일', () => {
     expect(root).toContain('<h1>');
     for (const loc of locs.slice(1)) expect(root).toContain(`href="${new URL(loc).pathname}"`);
     expect(html).not.toMatch(/display:\s*none|visibility:\s*hidden/);
-    const game = graphOf(html).find(n => n['@id'] === `${ORIGIN}/#game`)!;
-    expect((game['offers'] as Node)['price']).toBe('0');
+    const app = graphOf(html).find(n => n['@id'] === `${ORIGIN}/#app`)!;
+    expect((app['offers'] as Node)['price']).toBe('0');
   });
 });

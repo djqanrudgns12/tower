@@ -43,7 +43,7 @@ test.describe('키보드 배치·되돌리기 및 연습/정규 조작 안내 �
     await page.reload();
 
     await page.getByRole('textbox', { name: '닉네임' }).fill('키보드수비');
-    await page.getByRole('button', { name: '새 게임', exact: true }).click();
+    await page.getByRole('button', { name: '새로 시작', exact: true }).click();
     await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible({ timeout: 15_000 });
     await answerAllPrep(page);
 
@@ -174,7 +174,7 @@ test.describe('키보드 배치·되돌리기 및 연습/정규 조작 안내 �
     // 정규 전투 중: 전장 초점에서는 1이 타워 선택(문항 음영), 문항으로 초점을 옮기면 1이 답안 제출
     await page.goto('/');
     await page.getByRole('textbox', { name: '닉네임' }).fill('키구분');
-    await page.getByRole('button', { name: '새 게임', exact: true }).click();
+    await page.getByRole('button', { name: '새로 시작', exact: true }).click();
     await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible({ timeout: 15_000 });
     await answerAllPrep(page);
     await page.getByRole('button', { name: '전투 시작' }).click();

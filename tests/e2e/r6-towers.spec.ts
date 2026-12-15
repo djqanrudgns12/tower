@@ -267,7 +267,7 @@ test('R6 타워 여섯 종을 해금하고 진화·조준·공격 그림을 전�
     if (path.includes('/assets/r6/towers/')) requested.push(path);
   });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: '새 게임', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '새로 시작', exact: true })).toBeVisible();
   expect(requested).toEqual([]);
   await openField(page);
   await expect.poll(async () => (await textures(page)).filter(key => key.startsWith('r6.sheet.')).length).toBe(6);

@@ -33,7 +33,7 @@ test.describe('홈 전장 미리보기 및 움직임 줄이기 설정 검증', (
       return { lastNickname: saved.lastNickname, lastGrade: saved.lastGrade };
     })).toEqual({ lastNickname: '따뜻한학자', lastGrade: 5 });
     // 기기 설정이 '줄이기'여도 CSS 애니메이션 시간을 0으로 만들지 않는다.
-    expect(await page.getByRole('button', { name: '새 게임', exact: true }).evaluate(el => getComputedStyle(el).transitionDuration)).not.toMatch(/^0s(, 0s)*$/);
+    expect(await page.getByRole('button', { name: '새로 시작', exact: true }).evaluate(el => getComputedStyle(el).transitionDuration)).not.toMatch(/^0s(, 0s)*$/);
 
     // 홈 디오라마 캔버스는 계속 움직인다(같은 캔버스를 0.6초 간격으로 찍으면 화면이 다르다).
     const stage = page.locator('canvas[data-ready="true"]').first();

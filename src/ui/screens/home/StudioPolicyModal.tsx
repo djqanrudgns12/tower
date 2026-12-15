@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { APP_VERSION } from '../../../appMeta';
+import { APP_NAME_KO, APP_VERSION } from '../../../appMeta';
 import { LineIcon } from '../../icons/LineIcon';
 import { Card, Modal, ModalTabPanel, ModalTabs, ModalTabShell, type ModalTabOption } from '../../kit';
 import css from './home.module.css';
@@ -46,7 +46,7 @@ export function StudioPolicyModal({ initialTab, onClose }: Props) {
               <Card sunk pad="sm">
                 <strong className={css.policyCardTitle}>수집하지 않는 정보</strong>
                 <p className={css.policyBody}>
-                  어휘력 타워 디펜스는 회원 가입, 로그인, 이름·학교·이메일 입력을 받지 않으며 광고 SDK나
+                  {APP_NAME_KO}는 회원 가입, 로그인, 이름·학교·이메일 입력을 받지 않으며 광고 SDK나
                   방문자 추적 쿠키를 사용하지 않습니다.
                 </p>
               </Card>
@@ -54,7 +54,7 @@ export function StudioPolicyModal({ initialTab, onClose }: Props) {
                 <strong className={css.policyCardTitle}>브라우저 내부 저장과 랭킹 등록</strong>
                 <p className={css.policyBody}>
                   화면 테마, 음량, 오답 노트 복습 기록은 사용 중인 브라우저 내부 저장소에만 보관되며
-                  언제든 설정의 기록 관리에서 비울 수 있습니다. 정규 게임 완주 시에만 닉네임과 점수·웨이브가
+                  언제든 설정의 기록 관리에서 비울 수 있습니다. 정규 학습을 끝까지 마쳤을 때만 닉네임과 점수·웨이브가
                   공개 순위에 등록됩니다.
                 </p>
               </Card>
@@ -66,7 +66,7 @@ export function StudioPolicyModal({ initialTab, onClose }: Props) {
               <Card sunk pad="sm">
                 <strong className={css.policyCardTitle}>저작권 표기 (Copyright © 2026 초등교사 찰떡쌤)</strong>
                 <p className={css.policyBody}>
-                  {`어휘력 타워 디펜스 v${APP_VERSION}의 프로그램 코드, UI 설계, 게임 밸런스 및 전장 시각 리소스에 대한 권리는 원작자인 초등교사 찰떡쌤에게 있습니다.`}
+                  {`${APP_NAME_KO} v${APP_VERSION}의 프로그램 코드, UI 설계, 난이도 설계 및 시각 리소스에 대한 권리는 원작자인 초등교사 찰떡쌤에게 있습니다.`}
                 </p>
               </Card>
               <Card pad="sm">

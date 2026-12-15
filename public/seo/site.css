@@ -1,5 +1,5 @@
-/* 검색 안내 페이지(/guide/, /vocabulary-game/, /classroom/, 404) 공용 정적 스타일.
- * 게임 홈의 밝은 화면 토큰(src/ui/styles/tokens.css :root[data-theme="light"])과 같은 색을 쓴다. */
+/* 검색 안내 페이지(/guide/, /vocabulary/, /classroom/, /check/, 404) 공용 정적 스타일.
+ * 학습 홈의 밝은 화면 토큰(src/ui/styles/tokens.css :root[data-theme="light"])과 같은 색을 쓴다. */
 :root {
   --bg-canvas: #efe9dc;
   --bg-panel: #f6f0e4;
@@ -120,6 +120,15 @@ tfoot td, tfoot th { background: var(--bg-panel); font-weight: 700; color: var(-
 .related a { display: block; height: 100%; background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: var(--radius); padding: 14px 16px; text-decoration: none; color: var(--text-body); }
 .related a strong { display: block; color: var(--accent-teal); }
 .related a:hover { border-color: var(--accent-teal); }
+
+/* /check/ 학교망 점검 */
+button.cta { border: 0; font-family: inherit; cursor: pointer; }
+button.cta:disabled { opacity: .6; cursor: progress; }
+.check-table td.check-state { font-variant-numeric: tabular-nums; }
+.check-state[data-state="ok"] { color: var(--accent-teal); font-weight: 700; }
+.check-state[data-state="slow"] { color: var(--accent-amber); font-weight: 700; }
+.check-state[data-state="fail"] { color: #a12a1d; font-weight: 700; }
+.check-text { width: 100%; font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-body); background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: var(--radius); padding: 12px 14px; resize: vertical; }
 
 /* 바닥글 */
 .site-foot { margin-top: 56px; background: var(--bg-panel); border-top: 1px solid var(--border-hairline); font-size: 13px; color: var(--text-muted); }

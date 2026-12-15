@@ -271,7 +271,7 @@ export function SettingsModal({ settings, inRun = false, initialTab = 'sound', o
               <SwitchRow
                 label="전투 시작 시 전체화면"
                 checked={settings.autoFullscreen !== false}
-                hint="새 게임을 시작할 때 화면을 꽉 채워 열어요. 전투 중 F키나 상단 버튼으로 언제든 바꿀 수 있어요."
+                hint="새로 시작할 때 화면을 꽉 채워 열어요. 전투 중 F키나 상단 버튼으로 언제든 바꿀 수 있어요."
                 onChange={autoFullscreen => onUpdate({ autoFullscreen })}
               />
 

@@ -75,7 +75,7 @@ export function NewGameScreen({ balanceVersion, settings, onBack, onEditNickname
   return (
     <Modal
       titleId="newGameModalTitle"
-      title="새 게임"
+      title="새로 시작"
       icon={<LineIcon name="hud/play" size={18} />}
       size="md"
       scroll="inner"

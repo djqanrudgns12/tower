@@ -793,7 +793,7 @@ test.describe('WP-B 성능 계측 및 픽셀 동일성', () => {
 
     // 1. 홈 화면
     await page.goto('/');
-    await expect(page.getByRole('button', { name: '새 게임' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: '새로 시작' })).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1000);
     await page.screenshot({ path: join(captureDir, 'home.png') });
 

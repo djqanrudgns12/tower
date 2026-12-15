@@ -1,3 +1,4 @@
+import { APP_NAME_KO } from '../../../appMeta';
 import { R6_HOME_CREATOR } from '../r6Map';
 import css from './home.module.css';
 
@@ -19,7 +20,7 @@ interface SocialChannelItem {
 }
 
 const CLASSROOM_ECOSYSTEM: readonly EcoToolItem[] = [
-  { name: '어휘력 타워 디펜스', desc: '초등 어휘 전략 게임', active: true },
+  { name: APP_NAME_KO, desc: '초등 국어 어휘 학습', active: true },
   { name: '슉쇽 ShookShok', desc: '화면 판서 · 캡처', href: 'https://shookshok.link' },
   { name: '롤린썬더', desc: '학급 구슬 추첨', href: 'https://rollinthunder.net' },
   { name: '우리들의 아트 갤러리', desc: '갤러리워크 · 작품 전시', href: 'https://gallery.ssamuniverse.com' },
@@ -172,7 +173,7 @@ export function StudioGovernanceBand() {
             <h2 className={css.creatorName}>초등교사 찰떡쌤</h2>
             <p className={css.creatorBio}>
               선생님들을 위한 AI 디지털 도구와 수업 자료를 개발하는 찰떡쌤입니다.
-              학생들의 즐거운 어휘 학습을 위해 어휘력 타워 디펜스를 만들었습니다.
+              학생들의 즐거운 어휘 학습을 위해 {APP_NAME_KO}를 만들었습니다.
             </p>
           </div>
         </div>

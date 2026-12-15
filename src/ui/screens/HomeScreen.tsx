@@ -243,8 +243,8 @@ export function HomeScreen({
                 <img src={R6_HOME_CREST} width={34} height={34} alt="" className={css.crestImg} />
               </div>
               <div className={css.brandText}>
-                <h1 className={css.brandTitle}>어휘력 타워 디펜스</h1>
-                <span className={css.brandSub}>초등 3~6학년 어휘 전략 디펜스</span>
+                <h1 className={css.brandTitle}>{APP_NAME_KO}</h1>
+                <span className={css.brandSub}>초등 3~6학년 국어 어휘 학습</span>
               </div>
             </div>
 

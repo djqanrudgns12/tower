@@ -144,7 +144,7 @@ export function LaunchDeck({
   const showError = touched && check.error !== null;
   const nickErrorText = showError
     ? isEmpty
-      ? '새 게임 전에 닉네임(2~12자)을 먼저 적어 주세요.'
+      ? '시작 전에 닉네임(2~12자)을 먼저 적어 주세요.'
       : check.error!
     : null;
 
@@ -201,7 +201,7 @@ export function LaunchDeck({
   const showRecommendTag = tutorialRecommended || Boolean(practiceLabel?.includes('추천'));
 
   return (
-    <section className={`${css.ceramicCard} ${css.launchCard}`} aria-label="새 게임 준비">
+    <section className={`${css.ceramicCard} ${css.launchCard}`} aria-label="새로 시작 준비">
       <div className={css.stageBezel}>
         <div className={css.stageViewport} data-biome={preview.biome} data-tone={lightTheme ? 'day' : 'dark'}>
           <img
@@ -286,8 +286,8 @@ export function LaunchDeck({
             <span className={css.handoffTag}>튜토리얼 완료</span>
             <p className={css.handoffText}>
               {isEmpty
-                ? '닉네임을 적고 학년과 난이도를 고른 뒤 ‘새 게임’을 눌러 실전을 시작하세요.'
-                : '학년과 난이도를 고른 뒤 ‘새 게임’을 눌러 실전을 시작하세요.'}
+                ? '닉네임을 적고 학년과 난이도를 고른 뒤 ‘새로 시작’을 눌러 학습을 시작하세요.'
+                : '학년과 난이도를 고른 뒤 ‘새로 시작’을 눌러 학습을 시작하세요.'}
             </p>
             <button
               type="button"
@@ -414,7 +414,7 @@ export function LaunchDeck({
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M4.2 2.9a.7.7 0 0 1 1.06-.6l8.2 4.9a.7.7 0 0 1 0 1.2l-8.2 4.9a.7.7 0 0 1-1.06-.6V2.9Z" fill="currentColor" />
             </svg>
-            <span>{starting ? '준비 중…' : '새 게임'}</span>
+            <span>{starting ? '준비 중…' : '새로 시작'}</span>
           </button>
           {onPractice && (
             <button

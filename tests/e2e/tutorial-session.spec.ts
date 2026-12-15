@@ -156,7 +156,7 @@ test.describe('풀인터랙티브 튜토리얼 전용 세션 (PRD-tutorial-v2)',
 
     // ‘실제 플레이 하러 가기’ → 구식 모달이 아니라 랜딩 페이지의 학년·난이도 선택 영역으로 인계
     await completeDialog.getByRole('button', { name: /실제 플레이 하러 가기/ }).click();
-    await expect(page.getByRole('dialog', { name: '새 게임' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: '새로 시작' })).toHaveCount(0);
     await expect(page.locator('[data-tutorial-handoff-banner]')).toBeVisible();
     await expect(page.locator('[data-tutorial-handoff="true"]').first()).toBeVisible();
     await expect(page.getByRole('textbox', { name: '닉네임' })).toBeFocused();
@@ -169,7 +169,7 @@ test.describe('풀인터랙티브 튜토리얼 전용 세션 (PRD-tutorial-v2)',
     await page.locator('[role="listbox"][aria-label="학년"] [role="option"][data-value="4"]').click();
     await page.getByRole('combobox', { name: '난이도', exact: true }).click();
     await page.locator('[role="listbox"][aria-label="난이도"] [role="option"][data-value="Hard"]').click();
-    await page.getByRole('button', { name: '새 게임', exact: true }).click();
+    await page.getByRole('button', { name: '새로 시작', exact: true }).click();
     await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible({ timeout: 15_000 });
 
     // 튜토리얼은 개인 기록(IndexedDB)에 0건이어야 한다
@@ -271,7 +271,7 @@ test.describe('풀인터랙티브 튜토리얼 전용 세션 (PRD-tutorial-v2)',
 
       // 언제든 상단 ‘연습 건너뛰기’로 안전하게 탈출
       await page.getByRole('button', { name: '연습 건너뛰기' }).click();
-      await expect(page.getByRole('button', { name: '새 게임', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: '새로 시작', exact: true })).toBeVisible();
     }
     expect(errors).toEqual([]);
   });

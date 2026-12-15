@@ -14,7 +14,7 @@ test.describe('항상 서버 랭킹 연동 (동의 모달 제거)', () => {
     await page.reload();
 
     await page.getByRole('textbox', { name: '닉네임' }).fill('수호자테스트');
-    await page.getByRole('button', { name: '새 게임', exact: true }).click();
+    await page.getByRole('button', { name: '새로 시작', exact: true }).click();
 
     await expect(page.getByRole('dialog', { name: '순위표에 기록을 올릴까요?' })).toHaveCount(0);
     await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible();

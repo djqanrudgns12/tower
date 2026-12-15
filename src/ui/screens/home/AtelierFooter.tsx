@@ -5,9 +5,10 @@ import css from './home.module.css';
 
 /** 정적 안내 페이지(검색 노출용). 경로는 public/ 아래 폴더와 같다. */
 const GUIDE_PAGES = [
-  { path: 'guide/', label: '게임 방법' },
-  { path: 'vocabulary-game/', label: '초등 어휘력 게임' },
+  { path: 'guide/', label: '쓰는 법' },
+  { path: 'vocabulary/', label: '초등 국어 어휘 학습' },
   { path: 'classroom/', label: '교실 수업 활용' },
+  { path: 'check/', label: '학교망 점검' },
 ] as const;
 
 interface Props {
@@ -64,7 +65,7 @@ export function AtelierFooter({
                 </div>
               </div>
               <p className={css.footerBrandDesc}>
-                초등 3~6학년 한국어 어휘 문제를 풀어 골드를 모으고 타워를 지어 성문을 지키는 웹 전략 학습 게임
+                초등 3~6학년 국어 낱말 문제로 뜻·쓰임·비슷한 말·반대말을 익히고, 맞힌 만큼 성문을 지키는 어휘 학습
               </p>
               <div className={css.footerMetaPills}>
                 <span className={css.footerMetaPill}>{`v${APP_VERSION}`}</span>
@@ -80,8 +81,8 @@ export function AtelierFooter({
               </nav>
             </div>
 
-            <nav className={css.footerNavCol} aria-label="게임 바로가기">
-              <h2 className={css.footerColTitle}>게임 안내</h2>
+            <nav className={css.footerNavCol} aria-label="학습 바로가기">
+              <h2 className={css.footerColTitle}>학습 안내</h2>
               <ul className={css.footerLinkList}>
                 <li>
                   <a
@@ -92,13 +93,13 @@ export function AtelierFooter({
                       onFocusPlay();
                     }}
                   >
-                    플레이 준비로 이동
+                    학습 준비로 이동
                   </a>
                 </li>
                 {onStartTutorial && (
                   <li>
                     <button type="button" className={css.footerLink} onClick={onStartTutorial}>
-                      입문 가이드 플레이
+                      입문 가이드 따라 하기
                     </button>
                   </li>
                 )}
@@ -134,7 +135,7 @@ export function AtelierFooter({
                 )}
                 <li>
                   <button type="button" className={css.footerLink} onClick={onOpenGuide}>
-                    게임 안내서
+                    사용 설명서
                   </button>
                 </li>
                 <li>

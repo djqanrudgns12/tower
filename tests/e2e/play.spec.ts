@@ -32,7 +32,7 @@ async function newGame(page: Page) {
   });
   await page.reload();
   await page.getByRole('textbox', { name: '닉네임' }).fill('하늘바람');
-  await page.getByRole('button', { name: '새 게임', exact: true }).click();
+  await page.getByRole('button', { name: '새로 시작', exact: true }).click();
   await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible();
 }
 
@@ -182,7 +182,7 @@ test('이어하기 없음: 정지 메뉴에 저장이 없고, 새로고침하면
   await pause.getByRole('button', { name: '취소' }).click();
   await expect(quitBtn).toBeFocused();
   await page.reload();
-  await expect(page.getByRole('button', { name: '새 게임', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '새로 시작', exact: true })).toBeVisible();
   await expect(page.getByText(/이어하기|저장된 판/)).toHaveCount(0);
   // 진행 중 판을 담던 옛 저장소(run)는 없고, 끝내지 않은 판은 기록되지 않는다.
   const stored = await page.evaluate(() => new Promise<{ stores: string[]; records: number }>((resolve, reject) => {
@@ -320,7 +320,7 @@ test('사용 설명서 완독 후 새 게임 시작: 목차에서 1장을 열어
   await page.evaluate(() => localStorage.setItem('vocabulary-td.settings', JSON.stringify({ shareRecordsAsked: true })));
   await page.reload();
   await page.getByRole('textbox', { name: '닉네임' }).fill('작전교범수호자');
-  await page.getByRole('button', { name: '새 게임', exact: true }).click();
+  await page.getByRole('button', { name: '새로 시작', exact: true }).click();
   await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible();
 });
 
@@ -378,7 +378,7 @@ test('첫 연습 판: 풀인터랙티브 8단계 튜토리얼(스포트라이트
   // 연습은 언제든 건너뛸 수 있다.
   await page.getByRole('button', { name: '튜토리얼', exact: true }).click();
   await page.getByRole('button', { name: '연습 건너뛰기' }).click();
-  await expect(page.getByRole('button', { name: '새 게임', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '새로 시작', exact: true })).toBeVisible();
 });
 
 test('키보드: 설치·판매로 단추가 사라져도 포커스가 body로 떨어지지 않고, Enter가 전투를 몰래 시작하지 않는다(PRD §12.4)', async ({ page }) => {
@@ -533,7 +533,7 @@ test('학년 단추는 공동검수를 통과한 공개 은행만 시작할 수 
   const newGameA11y = await new AxeBuilder({ page }).analyze();
   expect(newGameA11y.violations.map(v => `${v.id}: ${v.nodes.length}`)).toEqual([]);
 
-  await page.getByRole('button', { name: '새 게임', exact: true }).click();
+  await page.getByRole('button', { name: '새로 시작', exact: true }).click();
   await expect(page.getByRole('img', { name: '준비 1/5' })).toBeVisible();
   await expect(page.getByRole('region', { name: '어휘 문제' })).toBeVisible();
 

@@ -74,7 +74,7 @@ test.describe('모바일 오답 진행 레이아웃 및 포커스 복원', () =>
       });
       await page.goto('/');
       await page.getByRole('textbox', { name: '닉네임' }).fill('모바일시험');
-      await page.getByRole('button', { name: '새 게임', exact: true }).click();
+      await page.getByRole('button', { name: '새로 시작', exact: true }).click();
       const panel = page.getByRole('region', { name: '어휘 문제' });
       await expect(panel).toBeVisible({ timeout: 15_000 });
 

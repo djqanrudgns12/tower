@@ -64,7 +64,7 @@ test.describe('새 서버 연결 모드', () => {
       await page.locator(`[role="listbox"][aria-label="학년"] [role="option"][data-value="${grade}"]`).click();
       await page.getByRole('combobox', { name: '난이도', exact: true }).click();
       await page.locator('[role="listbox"][aria-label="난이도"] [role="option"][data-value="Normal"]').click();
-      const start = page.getByRole('button', { name: '새 게임', exact: true });
+      const start = page.getByRole('button', { name: '새로 시작', exact: true });
       await expect(start).not.toHaveAttribute('aria-disabled', 'true');
       const started = page.waitForResponse(r => r.url() === `${apiBase}/v1/runs/start` && r.request().method() === 'POST');
       await start.click();
@@ -231,7 +231,7 @@ test.describe('새 서버 연결 모드', () => {
     await page.getByRole('textbox', { name: '닉네임' }).fill('중단차단');
     await page.getByRole('combobox', { name: '학년', exact: true }).click();
     await page.locator('[role="listbox"][aria-label="학년"] [role="option"][data-value="3"]').click();
-    const startBtn = page.getByRole('button', { name: '새 게임', exact: true });
+    const startBtn = page.getByRole('button', { name: '새로 시작', exact: true });
     await expect(startBtn).not.toHaveAttribute('aria-disabled', 'true');
 
     // 1) 일반 새로고침: 준비 5문항 풀고 1웨이브 시작 후 '이번 판 끝내기' 없이 새로고침 → 저장/제출 없음
@@ -243,7 +243,7 @@ test.describe('새 서버 연결 모드', () => {
     await page.getByRole('button', { name: '전투 시작' }).click();
     await page.waitForTimeout(300);
     await page.reload();
-    await expect(page.getByRole('button', { name: '새 게임', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '새로 시작', exact: true })).toBeVisible();
     expect(submitUrls).toHaveLength(0);
 
     // 2) 탭 닫기: 새 탭에서 준비 1문항 풀이 후 page.close() → 저장/제출 없음
@@ -251,9 +251,9 @@ test.describe('새 서버 연결 모드', () => {
     trackSubmits(tab2);
     await tab2.setViewportSize({ width: 1440, height: 900 });
     await tab2.goto('/');
-    await expect(tab2.getByRole('button', { name: '새 게임', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(tab2.getByRole('button', { name: '새로 시작', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
     const startClose = tab2.waitForResponse(r => r.url() === `${apiBase}/v1/runs/start`);
-    await tab2.getByRole('button', { name: '새 게임', exact: true }).click();
+    await tab2.getByRole('button', { name: '새로 시작', exact: true }).click();
     expect((await startClose).status()).toBe(200);
     await answerPrepQuestions(tab2, 1);
     await tab2.close();
@@ -275,7 +275,7 @@ test.describe('새 서버 연결 모드', () => {
 
     // 3) 0웨이브 명시적 종료(이번 판 끝내기): 개인 기록에만 남고 서버 랭킹에는 올리지 않는다.
     const startQuit0 = page.waitForResponse(r => r.url() === `${apiBase}/v1/runs/start`);
-    await page.getByRole('button', { name: '새 게임', exact: true }).click();
+    await page.getByRole('button', { name: '새로 시작', exact: true }).click();
     expect((await startQuit0).status()).toBe(200);
     await answerPrepQuestions(page, 1);
     await page.getByRole('button', { name: '일시정지' }).first().click();

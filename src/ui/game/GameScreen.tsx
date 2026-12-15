@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { APP_NAME_KO } from '../../appMeta';
 import type { RunController } from '../../application/RunController';
 import { remainingEnemies } from '../../application/view';
 import type { FontScale, VolumeStepBgm, VolumeStepSfx } from '../../application/session';
@@ -888,7 +889,7 @@ export function GameScreen({
         data-short-landscape={(isV9 ? battleFit.mobileLandscape : legacyShortLandscape) || undefined}
         inert={paused || evolveOpen || recruitOpen || practiceDone}
       >
-        <h1 className="sr-only">어휘력 타워 디펜스 · {runGrade}학년 · {Math.max(1, view.wave)}웨이브</h1>
+        <h1 className="sr-only">{APP_NAME_KO} · {runGrade}학년 · {Math.max(1, view.wave)}웨이브</h1>
 
         <GameScreenShell
           isV9={isV9}
