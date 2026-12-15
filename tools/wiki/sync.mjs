@@ -67,7 +67,7 @@ export function runSync(
   return { ok: true, changed: res.changed, skipped: res.skipped };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.filename === process.argv[1]) {
   const args = new Set(process.argv.slice(2));
   const result = runSync(REPO_ROOT, {
     checkOnly: args.has('--check'),

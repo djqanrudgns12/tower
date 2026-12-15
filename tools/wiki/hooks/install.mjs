@@ -46,7 +46,7 @@ export function installGitHooks(root = REPO_ROOT) {
   return { installed };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.filename === process.argv[1]) {
   const res = installGitHooks(REPO_ROOT);
   console.log(`[wiki:hooks] Git 훅 설치 완료: ${res.installed.join(', ')}`);
 }

@@ -74,7 +74,7 @@ export function stampWikiSources(root = REPO_ROOT, targetFiles = []) {
   return { updatedFiles, commit, date };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.filename === process.argv[1]) {
   const targets = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   const res = stampWikiSources(REPO_ROOT, targets);
   console.log(

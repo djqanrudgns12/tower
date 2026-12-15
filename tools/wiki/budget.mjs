@@ -66,7 +66,7 @@ export function measureBudget(root = REPO_ROOT) {
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.filename === process.argv[1]) {
   const b = measureBudget(REPO_ROOT);
   const lines = [
     '# LLM Wiki 컨텍스트 예산 측정 리포트',

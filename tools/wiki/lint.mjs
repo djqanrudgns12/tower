@@ -418,7 +418,7 @@ export function runLint(root = REPO_ROOT, { strict = false } = {}) {
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.filename === process.argv[1]) {
   const args = new Set(process.argv.slice(2));
   const strict = args.has('--strict');
   const quiet = args.has('--quiet');

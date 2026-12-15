@@ -286,7 +286,7 @@ export function runQuery(argv, root = REPO_ROOT) {
   return { code: 1, output: `알 수 없는 옵션: ${flag}\n\n${USAGE}` };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.filename === process.argv[1]) {
   const res = runQuery(process.argv.slice(2), REPO_ROOT);
   if (res.code !== 0) {
     console.error(res.output);

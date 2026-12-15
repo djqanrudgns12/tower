@@ -164,7 +164,7 @@ export function applyDelta(flags, root = REPO_ROOT) {
   return { action: 'created_lesson', id: newId, ledger: ledgerRel, moved };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.filename === process.argv[1]) {
   const flags = parseFlags(process.argv.slice(2));
   try {
     if (flags.apply) {

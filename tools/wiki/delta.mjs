@@ -181,7 +181,7 @@ export function createLessonDelta(flags, root = REPO_ROOT) {
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.filename === process.argv[1]) {
   try {
     const flags = parseFlags(process.argv.slice(2));
     const res = createLessonDelta(flags, REPO_ROOT);

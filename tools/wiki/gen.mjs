@@ -495,7 +495,7 @@ export function generateAll(root = REPO_ROOT, { checkOnly = false, skipRelSet = 
   return { changed: [...touchedSet].sort(), skipped };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.filename === process.argv[1]) {
   const checkOnly = process.argv.includes('--check');
   const res = generateAll(REPO_ROOT, { checkOnly });
   if (checkOnly) {
