@@ -4,10 +4,10 @@ type: project
 title: 프로젝트 계보 및 현행 코드 실체 판정
 status: active
 updated: 2026-11-26
-verified: { commit: "6d820e81", date: 2026-12-14 }
+verified: { commit: "2a81e33b", date: 2026-12-16 }
 sources:
   - path: package.json
-    sha256: abc2ab0c544edbd17036de027cb2cbf44b432af1fa4d2450fcde4126b144f6a2
+    sha256: "727cae4b4923b8a979bad7156a2619fab64b782405b4dc04a92f4e5311c82f2f"
   - path: AGENTS.md
     sha256: "6a114bb3e7c1c01e63f75603742e3aa7811719234dc84c2471b0d045fbb26bf4"
   - path: docs/renewal/r6/PRD-r6.md

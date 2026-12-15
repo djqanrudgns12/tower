@@ -29,6 +29,7 @@
     "simulate:towers": "node tools/tower-efficiency.mjs",
     "simulate:gate": "node tools/sim-gate.mjs",
     "build:bank": "node tools/build-bank.mjs",
+    "seo:pages": "node tools/seo/build-vocab-pages.mjs",
     "fetch-evidence": "node --use-system-ca tools/fetch-evidence.mjs",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run validate:plan && npm run validate:content && npm run wiki:lint",
     "blind-input": "node tools/make-blind-input.mjs",

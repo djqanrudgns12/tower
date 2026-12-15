@@ -36,6 +36,7 @@ generated_by: tools/wiki/gen.mjs
 | `npm run simulate:towers` | 밸런스 시뮬레이션 | - | `node tools/tower-efficiency.mjs` | 타워별 효율·역할 시뮬레이션 |
 | `npm run simulate:gate` | 밸런스 시뮬레이션 | `--profile test` | `node tools/sim-gate.mjs` | 전체 밸런스 관문 평가 (4맵·1,952판, 부분 실행은 -- --bots core4) |
 | `npm run build:bank` | 문제은행·콘텐츠 도구 | - | `node tools/build-bank.mjs` | 공동검수 승인 레지스트리 조인 및 학년별 공개 은행(grade3~6.json) 컴파일 |
+| `npm run seo:pages` | 문제은행·콘텐츠 도구 | - | `node tools/seo/build-vocab-pages.mjs` | - |
 | `npm run fetch-evidence` | 문제은행·콘텐츠 도구 | - | `node --use-system-ca tools/fetch-evidence.mjs` | 표준국어대사전 API 근거 수집 |
 | `npm run verify` | 검증·정적검사 | `--profile test` | `npm run typecheck && npm run lint && npm run test && npm run validate:plan && npm run validate:content && npm run wiki:lint` | 타입·린트·단위시험·PRD검산·문항검사·위키린트 통합 검증 |
 | `npm run blind-input` | 문제은행·콘텐츠 도구 | - | `node tools/make-blind-input.mjs` | 독립 검수용 정답 제거 블라인드 입력 생성 |

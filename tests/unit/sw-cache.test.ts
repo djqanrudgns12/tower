@@ -120,7 +120,7 @@ test('WP-C2-07: 오프라인 폴백 시 캐시 응답을 돌려주고 clients �
   expect(postMessage).toHaveBeenCalledWith({ type: 'vocabulary-td.offlineFallback' });
 });
 
-test.each(['/guide/', '/vocabulary/', '/vocabulary-game/', '/classroom/', '/check/', '/404.html'])(
+test.each(['/guide/', '/vocabulary/', '/vocabulary/grade-3/', '/vocabulary/proverbs/', '/vocabulary-game/', '/classroom/', '/check/', '/404.html'])(
   '정적 안내 페이지 %s 진입은 가로채지 않아 게임 셸 캐시를 덮어쓰지 않는다',
   pathname => {
     const listeners = new Map<string, (event: unknown) => void>();

@@ -10,16 +10,16 @@ generated_by: tools/wiki/gen.mjs
 
 > 이 파일은 `npm run wiki:sync` (`tools/wiki/gen.mjs`)가 코드·계약 JSON·SQL에서 결정적으로 자동 생성합니다. 직접 수정하지 마세요.
 
-- 스캔된 마크다운 총계: **259개 파일** · **2,543,812자** · 추정 **약 1,653,604 토큰**
+- 스캔된 마크다운 총계: **259개 파일** · **2,544,832자** · 추정 **약 1,654,268 토큰**
 - **경고**: `해시 고정(validate-plan)` 문서는 1바이트도 수정·이동하면 안 되며, `링크·참조 검사(validate-plan)` 및 `코드·시험 경로 참조` 문서도 기존 경로를 그대로 유지해야 합니다.
 
 ## 분류별 요약
 
 | 분류 | 파일 수 | 글자 수 | 추정 토큰 |
 | --- | ---: | ---: | ---: |
-| 01. 진입·규약 및 LLM Wiki | 41 | 180,528 | 117,364 |
+| 01. 진입·규약 및 LLM Wiki | 41 | 180,623 | 117,426 |
 | 02. 리뉴얼 현행 기준 (PRD보다 우선) | 108 | 1,147,141 | 745,695 |
-| 03. 호스팅·배포·운영 기준 | 4 | 49,524 | 32,192 |
+| 03. 호스팅·배포·운영 기준 | 4 | 50,449 | 32,794 |
 | 04. 문제은행 CR-1000 공동검수 | 6 | 201,954 | 131,272 |
 | 05. 제작 PRD v0.5 및 계약 기준 | 6 | 143,424 | 93,229 |
 | 06. 밸런스 시뮬레이션 실험 기록 | 8 | 106,819 | 69,436 |
@@ -49,7 +49,7 @@ generated_by: tools/wiki/gen.mjs
 | [wiki/_inbox/2026-12-16-claude-검색-노출용-게임-문구가-학교-필터-분류를-바꾼다-ba7226.md](../wiki/_inbox/2026-12-16-claude-검색-노출용-게임-문구가-학교-필터-분류를-바꾼다-ba7226.md) | 현행 활성 | Reference / Navigation | - | 1 | 635 |
 | [wiki/_inbox/2026-12-16-claude-한글-경로-작업-폴더에서-위키-도구가-조용히-건너뜀-9e8e64.md](../wiki/_inbox/2026-12-16-claude-한글-경로-작업-폴더에서-위키-도구가-조용히-건너뜀-9e8e64.md) | 현행 활성 | Reference / Navigation | - | 1 | 691 |
 | [wiki/codemap.md](../wiki/codemap.md) | 현행 활성 | Reference / Navigation | - | 15 | 14,816 |
-| [wiki/commands.md](../wiki/commands.md) | 현행 활성 | Reference / Navigation | - | 3 | 6,614 |
+| [wiki/commands.md](../wiki/commands.md) | 현행 활성 | Reference / Navigation | - | 3 | 6,701 |
 | [wiki/concepts/architecture-and-layers.md](../wiki/concepts/architecture-and-layers.md) | 현행 활성 | Explanation | - | 5 | 4,584 |
 | [wiki/concepts/combat-towers-and-balance.md](../wiki/concepts/combat-towers-and-balance.md) | 현행 활성 | Explanation | - | 6 | 4,449 |
 | [wiki/concepts/deploy-and-verification.md](../wiki/concepts/deploy-and-verification.md) | 현행 활성 | Explanation | - | 4 | 3,865 |
@@ -59,15 +59,15 @@ generated_by: tools/wiki/gen.mjs
 | [wiki/contracts.md](../wiki/contracts.md) | 현행 활성 | Reference / Navigation | - | 11 | 8,340 |
 | [wiki/decisions-index.md](../wiki/decisions-index.md) | 현행 활성 | Reference / Navigation | - | 1 | 2,901 |
 | [wiki/docs-catalog.md](../wiki/docs-catalog.md) | 현행 활성 | Reference / Navigation | - | 10 | 35,857 |
-| [wiki/entities/tech-stack.md](../wiki/entities/tech-stack.md) | 현행 활성 | Reference / Navigation | - | 4 | 3,794 |
-| [wiki/entities/vocabulary-td.md](../wiki/entities/vocabulary-td.md) | 현행 활성 | Reference / Navigation | - | 5 | 3,523 |
+| [wiki/entities/tech-stack.md](../wiki/entities/tech-stack.md) | 현행 활성 | Reference / Navigation | - | 4 | 3,796 |
+| [wiki/entities/vocabulary-td.md](../wiki/entities/vocabulary-td.md) | 현행 활성 | Reference / Navigation | - | 5 | 3,525 |
 | [wiki/glossary.md](../wiki/glossary.md) | 현행 활성 | Reference / Navigation | - | 1 | 5,401 |
-| [wiki/index.md](../wiki/index.md) | 현행 활성 | Reference / Navigation | - | 5 | 3,363 |
+| [wiki/index.md](../wiki/index.md) | 현행 활성 | Reference / Navigation | - | 5 | 3,365 |
 | [wiki/lessons/engineering-and-content.md](../wiki/lessons/engineering-and-content.md) | 현행 활성 | Reference / Navigation | - | 6 | 2,950 |
 | [wiki/lessons/ops-and-workflow.md](../wiki/lessons/ops-and-workflow.md) | 현행 활성 | Reference / Navigation | - | 5 | 2,627 |
 | [wiki/lessons/ui-art-and-balance.md](../wiki/lessons/ui-art-and-balance.md) | 현행 활성 | Reference / Navigation | - | 5 | 2,487 |
 | [wiki/log.md](../wiki/log.md) | 현행 활성 | Reference / Navigation | - | 3 | 2,012 |
-| [wiki/projects/roadmap-and-status.md](../wiki/projects/roadmap-and-status.md) | 현행 활성 | Reference / Navigation | - | 4 | 6,358 |
+| [wiki/projects/roadmap-and-status.md](../wiki/projects/roadmap-and-status.md) | 현행 활성 | Reference / Navigation | - | 4 | 6,360 |
 | [wiki/SCHEMA.md](../wiki/SCHEMA.md) | 현행 활성 | Reference / Navigation | - | 6 | 5,453 |
 | [wiki/templates/hub.md](../wiki/templates/hub.md) | 현행 활성 | Reference / Navigation | - | 5 | 666 |
 | [wiki/templates/lesson.md](../wiki/templates/lesson.md) | 현행 활성 | Reference / Navigation | - | 2 | 957 |
@@ -192,7 +192,7 @@ generated_by: tools/wiki/gen.mjs
 | [docs/DEPLOY.md](../docs/DEPLOY.md) | 현행 운영 기준 | How-to | 코드·시험 경로 참조 | 16 | 10,435 |
 | [docs/HOSTING_IMPL_PLAN.md](../docs/HOSTING_IMPL_PLAN.md) | 현행 운영 기준 | Explanation / Plan | 코드·시험 경로 참조 | 19 | 10,475 |
 | [docs/HOSTING_PLAN.md](../docs/HOSTING_PLAN.md) | 현행 운영 기준 | Explanation / Plan | - | 31 | 15,502 |
-| [docs/SCHOOL_ACCESS_PLAN.md](../docs/SCHOOL_ACCESS_PLAN.md) | 현행 운영 기준 | Explanation / Plan | - | 23 | 13,112 |
+| [docs/SCHOOL_ACCESS_PLAN.md](../docs/SCHOOL_ACCESS_PLAN.md) | 현행 운영 기준 | Explanation / Plan | - | 24 | 14,037 |
 
 ## 04. 문제은행 CR-1000 공동검수
 

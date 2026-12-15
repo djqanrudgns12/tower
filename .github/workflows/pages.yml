@@ -72,3 +72,24 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # 배포가 끝난 뒤 바뀐 안내 쪽 주소를 IndexNow(Bing 등·네이버)에 알린다. 실패해도 배포 결과에는 영향이 없다.
+  indexnow:
+    name: 검색엔진 알림(IndexNow)
+    needs: deploy
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: node tools/seo/indexnow.mjs --before "$BEFORE" --after "$AFTER"
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}

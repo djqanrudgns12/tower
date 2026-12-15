@@ -4,7 +4,7 @@ type: hub
 title: "3~6학년 문제은행 및 CR-1000 공동검수"
 status: active
 updated: 2026-11-25
-verified: { commit: "6d820e81", date: 2026-12-14 }
+verified: { commit: "2a81e33b", date: 2026-12-16 }
 sources:
   - path: src/content/questions/manifest.json
     sha256: cfaecad2ebb057bbd22479ca773dfe137975bcb943624983a1c0902322f64472
