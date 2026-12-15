@@ -64,7 +64,8 @@ if (!urls.length) {
 console.log(`[indexnow] ${urls.length}개 주소:\n  ${urls.join('\n  ')}`);
 if (dryRun) process.exit(0);
 
-const body = JSON.stringify({ host: HOST, key, keyLocation: `${SITE}/${keyFile}`, urlList: urls });
+// 키 파일이 사이트 루트에 있어 keyLocation은 보내지 않는다(기본 위치). 네이버는 홈 주소와 keyLocation을 함께 받으면 422 "Invalid urls"를 돌려준다(2026-12-16 재현).
+const body = JSON.stringify({ host: HOST, key, urlList: urls });
 for (const endpoint of ENDPOINTS) {
   try {
     const res = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json; charset=utf-8' }, body });
