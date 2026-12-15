@@ -696,7 +696,7 @@ function classifyDoc(rel) {
       lifecycle: '현행 우선 기준',
     };
   }
-  if (rel === 'docs/DEPLOY.md' || rel.startsWith('docs/HOSTING_')) {
+  if (rel === 'docs/DEPLOY.md' || rel === 'docs/SCHOOL_ACCESS_PLAN.md' || rel.startsWith('docs/HOSTING_')) {
     return {
       group: '03. 호스팅·배포·운영 기준',
       diataxis: rel === 'docs/DEPLOY.md' ? 'How-to' : 'Explanation / Plan',
