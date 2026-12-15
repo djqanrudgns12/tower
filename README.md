@@ -1,6 +1,6 @@
-# tower — 어휘력 타워 디펜스
+# tower — 쌤유니버스 보카 (Ssamuniverse Voca)
 
-초등 3~6학년이 한국어 어휘 문제를 풀어 골드를 모으고, 20종의 타워를 설치·진화시켜 성문을 지키는 웹게임입니다.
+초등 3~6학년 국어 어휘 학습 웹앱입니다(옛 이름: 어휘력 타워 디펜스). 학년별로 검수한 낱말 문제를 풀어 골드를 모으고, 20종의 타워를 설치·진화시켜 성문을 지키는 놀이 방식으로 어휘를 익힙니다. 무료·설치 없음·회원 가입 없음: [voca.ssamuniverse.com](https://voca.ssamuniverse.com/) · 학년별 어휘 안내: [3학년](https://voca.ssamuniverse.com/vocabulary/grade-3/) · [4학년](https://voca.ssamuniverse.com/vocabulary/grade-4/) · [5학년](https://voca.ssamuniverse.com/vocabulary/grade-5/) · [6학년](https://voca.ssamuniverse.com/vocabulary/grade-6/) · [속담·관용구](https://voca.ssamuniverse.com/vocabulary/proverbs/)
 현재 운영 버전(`v1.0.0`)은 리뉴얼(R1~R5), WebP 원화 전환, GitHub Pages 정적 호스팅(`https://voca.ssamuniverse.com`)과 Cloudflare Workers + D1 기록·랭킹 서버(`https://voca-api.ssamuniverse.com`), 그리고 3~6학년 CR-1000 공동검수 공개 문제은행까지 개통된 상태입니다. 에이전트와 기여자는 **[LLM Wiki 색인](wiki/index.md)** · **[문서 허브](docs/README.md)** · **[llms.txt](llms.txt)**에서 최신 구조와 실시간 계약을 바로 확인할 수 있습니다.
 
 <!-- WIKI-AUTO:START:repo-stats -->
