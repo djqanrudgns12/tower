@@ -10,21 +10,21 @@ generated_by: tools/wiki/gen.mjs
 
 > 이 파일은 `npm run wiki:sync` (`tools/wiki/gen.mjs`)가 코드·계약 JSON·SQL에서 결정적으로 자동 생성합니다. 직접 수정하지 마세요.
 
-- 스캔된 마크다운 총계: **259개 파일** · **2,547,141자** · 추정 **약 1,655,767 토큰**
+- 스캔된 마크다운 총계: **260개 파일** · **2,551,310자** · 추정 **약 1,658,476 토큰**
 - **경고**: `해시 고정(validate-plan)` 문서는 1바이트도 수정·이동하면 안 되며, `링크·참조 검사(validate-plan)` 및 `코드·시험 경로 참조` 문서도 기존 경로를 그대로 유지해야 합니다.
 
 ## 분류별 요약
 
 | 분류 | 파일 수 | 글자 수 | 추정 토큰 |
 | --- | ---: | ---: | ---: |
-| 01. 진입·규약 및 LLM Wiki | 41 | 181,279 | 117,851 |
+| 01. 진입·규약 및 LLM Wiki | 41 | 181,368 | 117,908 |
 | 02. 리뉴얼 현행 기준 (PRD보다 우선) | 108 | 1,147,141 | 745,695 |
 | 03. 호스팅·배포·운영 기준 | 4 | 52,102 | 33,868 |
 | 04. 문제은행 CR-1000 공동검수 | 6 | 201,954 | 131,272 |
 | 05. 제작 PRD v0.5 및 계약 기준 | 6 | 143,424 | 93,229 |
 | 06. 밸런스 시뮬레이션 실험 기록 | 8 | 106,819 | 69,436 |
 | 07. 구판 PRD·초기 인계·아카이브 | 22 | 332,532 | 216,158 |
-| 08. 과거 작업 패키지 및 원화·배치 검수 이력 | 64 | 381,890 | 248,258 |
+| 08. 과거 작업 패키지 및 원화·배치 검수 이력 | 65 | 385,970 | 250,910 |
 
 ## 01. 진입·규약 및 LLM Wiki
 
@@ -58,7 +58,7 @@ generated_by: tools/wiki/gen.mjs
 | [wiki/concepts/ui-phaser-and-assets.md](../wiki/concepts/ui-phaser-and-assets.md) | 현행 활성 | Explanation | - | 6 | 6,459 |
 | [wiki/contracts.md](../wiki/contracts.md) | 현행 활성 | Reference / Navigation | - | 11 | 8,340 |
 | [wiki/decisions-index.md](../wiki/decisions-index.md) | 현행 활성 | Reference / Navigation | - | 1 | 2,901 |
-| [wiki/docs-catalog.md](../wiki/docs-catalog.md) | 현행 활성 | Reference / Navigation | - | 10 | 35,857 |
+| [wiki/docs-catalog.md](../wiki/docs-catalog.md) | 현행 활성 | Reference / Navigation | - | 10 | 35,946 |
 | [wiki/entities/tech-stack.md](../wiki/entities/tech-stack.md) | 현행 활성 | Reference / Navigation | - | 4 | 3,796 |
 | [wiki/entities/vocabulary-td.md](../wiki/entities/vocabulary-td.md) | 현행 활성 | Reference / Navigation | - | 5 | 3,527 |
 | [wiki/glossary.md](../wiki/glossary.md) | 현행 활성 | Reference / Navigation | - | 1 | 5,403 |
@@ -324,3 +324,4 @@ generated_by: tools/wiki/gen.mjs
 | [docs/work-packages/WP-SAVE/RETURN.md](../docs/work-packages/WP-SAVE/RETURN.md) | 이력 보존 | Archive / Record | - | 12 | 9,295 |
 | [docs/work-packages/WP-UI/REQUEST.md](../docs/work-packages/WP-UI/REQUEST.md) | 이력 보존 | Archive / Record | - | 5 | 3,275 |
 | [docs/work-packages/WP-UI/RETURN.md](../docs/work-packages/WP-UI/RETURN.md) | 이력 보존 | Archive / Record | - | 16 | 9,832 |
+| [docs/에듀집-등록-기록.md](../docs/에듀집-등록-기록.md) | 이력 보존 | Archive / Record | - | 7 | 4,080 |
