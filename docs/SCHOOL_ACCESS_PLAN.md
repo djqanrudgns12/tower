@@ -227,6 +227,7 @@
 | IndexNow | 배포 뒤 자동 알림 | `api.indexnow.org` 202, 네이버 200 |
 | 다음 웹마스터도구 | PIN 발급·인증(사용자), `robots.txt` 끝에 `#DaumWebMasterTool:` 인증키 줄 추가, 사이트맵·RSS 수집 Seed 등록, 문서 수집 요청 10건 | 인증 완료(응답 200·수집 가능), 요청 12건 모두 접수 |
 | GitHub 저장소 | 소개·홈페이지·주제(education 등) 채움, README 첫머리 새 이름 | 완료 |
+| 네이버 사이트 연관채널 | 보카 홈·루트 대문에 `Organization`+`sameAs`(유튜브·인스타그램·네이버 블로그·스레드) 구조화 데이터, 보카 홈 `author`에도 `sameAs` | 반영(검색 노출은 네이버 판단, 보장 없음) |
 
 ## 9. 단계·완료 기준
 

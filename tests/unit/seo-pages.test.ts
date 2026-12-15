@@ -92,6 +92,18 @@ describe('검색 노출 정적 파일', () => {
     }
   });
 
+  it('홈에는 네이버 사이트 연관채널 형식(Organization·name·url·sameAs)의 구조화 데이터가 있다', () => {
+    const html = read('index.html');
+    const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]!) as Record<string, unknown>);
+    const channels = blocks.find(b => b['@id'] === 'https://voca.ssamuniverse.com/#channels')!;
+    expect(channels['@type']).toBe('Organization');
+    expect(channels['name']).toBe('쌤유니버스 보카');
+    expect(channels['url']).toBe('https://voca.ssamuniverse.com/');
+    const sameAs = channels['sameAs'] as string[];
+    expect(sameAs.length).toBeGreaterThanOrEqual(1);
+    for (const u of sameAs) expect(u).toMatch(/^https:\/\/(www\.youtube\.com|www\.instagram\.com|blog\.naver\.com|www\.threads\.com)\//);
+  });
+
   it('404 페이지는 색인되지 않는다', () => {
     expect(read('public/404.html')).toContain('<meta name="robots" content="noindex">');
   });
