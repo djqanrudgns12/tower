@@ -11,7 +11,7 @@
 | 필터가 읽는 모든 겉면 | 이름·제목·설명·구조화 데이터·안내 페이지를 학습 중심으로 다시 쓴다 | 에이전트 (1단계) |
 | 회귀 방지 | 겉면 낱말 예산을 자동 검사로 막는다 | 에이전트 (1단계) |
 | 학교 스스로 허용 요청 | `/check/` 학교망 점검·허용 요청문 복사 페이지 | 에이전트 (1단계) |
-| 루트 도메인 `ssamuniverse.com` | 출시 전 정적 대문으로 오류 화면을 없앤다 | 사용자 확인 뒤 (2단계) |
+| 루트 도메인 `ssamuniverse.com` | 출시 전 정적 대문으로 오류 화면을 없앤다 | **완료** (2단계, 2026-12-16 게시) |
 | 호스팅 이전(조건부) | 보카 정적 파일을 갤러리와 같은 CDN 앞단으로 옮긴다(1-2절 가설 H2) | 사용자 승인 뒤 (2b단계) |
 | 분류 정정 | 검색 재수집·필터 업체 재분류 | 사용자 확인 뒤 (3단계) |
 | 노출 확대 | 교육 사이트 링크·소개글 | 분류 정리 뒤 (4단계) |
@@ -120,7 +120,7 @@
 | # | 파일 | 바꿀 것 |
 |---|---|---|
 | A1 | `index.html` 머리 | `<title>`, `description`, `application-name`, `og:site_name`·`og:title`·`og:description`, `twitter:*`, RSS 제목 |
-| A2 | `index.html` 구조화 데이터 | `WebSite.name`·`alternateName`을 바꾼다. `VideoGame`은 `LearningResource` + `WebApplication`(`applicationCategory: EducationalApplication`)으로 바꾼다. `genre`·`applicationSubCategory`·`gamePlatform`은 뺀다. `learningResourceType`(낱말 연습 문제), `educationalUse`, `teaches`, `educationalLevel`, `audience`, `isAccessibleForFree`를 넣는다. `educationalAlignment`는 국가교육과정정보센터 원문에서 2022 개정 국어과 성취기준 번호를 확인한 뒤에만 넣는다(번호를 지어내지 않는다). `publisher`(쌤유니버스, `https://ssamuniverse.com/`)는 2단계 루트 대문이 열린 뒤에 넣는다 |
+| A2 | `index.html` 구조화 데이터 | `WebSite.name`·`alternateName`을 바꾼다. `VideoGame`은 `LearningResource` + `WebApplication`(`applicationCategory: EducationalApplication`)으로 바꾼다. `genre`·`applicationSubCategory`·`gamePlatform`은 뺀다. `learningResourceType`(낱말 연습 문제), `educationalUse`, `teaches`, `educationalLevel`, `audience`, `isAccessibleForFree`를 넣는다. `educationalAlignment`는 국가교육과정정보센터 원문에서 2022 개정 국어과 성취기준 번호를 확인한 뒤에만 넣는다(번호를 지어내지 않는다). `publisher`(쌤유니버스, `https://ssamuniverse.com/`)는 2단계 루트 대문이 열린 뒤 넣었다(2026-12-16, `Organization` `#org`) |
 | A3 | `index.html` 정적 소개(`seo-intro`) | `h1`은 "쌤유니버스 보카", 부제, 학습 중심 본문 2문단, 영문 한 줄 소개, 이전 이름 한 번, 바로가기 이름(쓰는 법·어휘 학습·교실 수업 활용·학교망 점검) |
 | A4 | `public/guide/index.html` | 제목은 "쌤유니버스 보카 쓰는 법 — 초등 국어 어휘 학습 방법". 규칙 설명은 학습 흐름(문제 풀기 → 점수 → 성 지키기 → 오답 노트)으로 다시 쓰고, 적·공격·전투를 뺀다. FAQ 구조화 데이터와 화면 문장을 같은 원천으로 맞춘다 |
 | A5 | `public/vocabulary-game/` → `public/vocabulary/` | 새 쪽 "초등 3~6학년 국어 어휘 학습 — 문항 5,547개". 옛 주소는 안내 쪽으로 남긴다(`noindex`, `canonical`→새 주소, `meta refresh`와 `location.replace`). 사이트맵·RSS에서 옛 주소를 뺀다 |
@@ -191,6 +191,7 @@
 
 - 공식 문서상 원본이 400 이상 오류를 내면 응답 단계 함수가 돌지 않는다. 그래서 "오류 뒤에 고쳐 주기"가 아니라 "요청 단계에서 대문을 바로 응답"해야 한다.
 - 2026-12-16 사용자 승인. 본 서비스 저장소에 요청 단계 함수의 출시 전 스위치와 대문 HTML을 구현했다(로컬 시험: `/` 200 대문, `/robots.txt` 200, 그 밖의 경로는 `/`로 302). CDN 게시는 AWS 로그인 뒤 함수 시험 → 게시 순서로 한다. 출시 때는 스위치를 끄고 다시 게시하면 된다.
+- **2026-12-16 게시 완료.** 게시 전 콘솔의 개발·라이브 코드가 저장소의 이전 판과 같음을 대조했고, 함수 시험 5건(`/` 200 대문, `/x` 302, `www` 308, `/robots.txt` 200, `/favicon.ico` 204)이 기대대로 나온 뒤 게시했다. 게시 직후 `https://ssamuniverse.com/`이 200·대문 제목을 돌려주고 응답 머리글이 앞단 함수 생성 응답임을 확인했다. 대문 단계에서는 `/` 밖의 모든 경로가 `/`로 이동하므로, 출시 때 스위치를 끄는 것을 잊지 않는다.
 
 ## 7. 분류 정정과 허용 요청 (3단계, 바깥 제출은 사용자 확인 뒤)
 

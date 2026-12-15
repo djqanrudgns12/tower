@@ -90,6 +90,11 @@ describe('학교 필터 겉면 낱말 예산', () => {
     expect(app['@type']).toContain('LearningResource');
     expect(app['applicationCategory']).toBe('EducationalApplication');
     for (const key of ['genre', 'applicationSubCategory', 'gamePlatform']) expect(app).not.toHaveProperty(key);
+    // 발행자는 열려 있는 쌤유니버스 루트 대문(교육 도구 모음)을 가리킨다.
+    const org = nodes.find(n => n['@id'] === 'https://ssamuniverse.com/#org')!;
+    expect(org['@type']).toBe('Organization');
+    expect(org['url']).toBe('https://ssamuniverse.com/');
+    expect(app['publisher']).toEqual({ '@id': 'https://ssamuniverse.com/#org' });
   });
 
   it('앱 정보 파일 갈래는 교육 하나뿐이다', () => {
