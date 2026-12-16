@@ -301,7 +301,8 @@ test('사용 설명서 완독 후 새 게임 시작: 목차에서 1장을 열어
   await page.evaluate(() => { indexedDB.deleteDatabase('vocabulary-td'); localStorage.clear(); });
   await page.reload();
 
-  await page.getByRole('button', { name: '사용 설명서', exact: true }).click();
+  // 바닥글에도 '사용 설명서' 글자 단추가 있어 상단 단추를 id로 고른다.
+  await page.locator('#guideBtn').click();
   const guide = page.getByRole('dialog', { name: '사용 설명서' });
   await expect(guide).toBeVisible();
   await expect(guide.getByRole('button', { name: '연습 판 해 보기' })).toHaveCount(0);
@@ -450,7 +451,7 @@ test('1366×650 크롬북: R 모드와 칸 크기', async ({ page }) => {
   expect(docOverflow.x).toBeLessThanOrEqual(0);
   expect(docOverflow.y).toBeLessThanOrEqual(0);
   await shot(page, 'chromebook-prep');
-  // R6 레일: 타워 칸(시작 3종 + 잠긴 칸 1, 1열 배치)과 고른 타워 상세(역할·Lv1/20·능력치 3막대·무기 단계 I~IV)가 표시된다.
+  // R6 레일: 타워 칸(시작 3종 + 잠긴 칸 1; ③ 스플릿은 이름·가격 2열 타일, 그 밖은 1열)과 고른 타워 상세(역할·Lv1/20·능력치 3막대·무기 단계 I~IV)가 표시된다.
   await finishPrep(page);
   const rail = page.getByRole('complementary', { name: '타워 관리' });
   await rail.getByRole('listbox', { name: '타워 칸' }).getByRole('option', { name: /냉각 중계탑/ }).click();
@@ -476,8 +477,10 @@ test('1366×650 크롬북: R 모드와 칸 크기', async ({ page }) => {
   });
   await shot(page, 'chromebook-detail');
   expect(fit.cells).toBe(4);
-  if (fit.isSplit) expect(fit.rows).toBe(1);
-  else expect(fit.cols).toBe(1);
+  if (fit.isSplit) {
+    expect(fit.cols).toBe(2);
+    expect(fit.rows).toBe(2);
+  } else expect(fit.cols).toBe(1);
   expect(fit.minBtnH).toBeGreaterThanOrEqual(44);
   expect(fit.sameW).toBe(true);
   expect(fit.railHOverflow).toBeLessThanOrEqual(0);

@@ -2,7 +2,7 @@ import type { HTMLAttributes, ReactNode } from 'react';
 import type { Balance, TowerId } from '../../contracts/balance';
 import type { R6TowerId } from '../../contracts/balanceV2';
 import { speciesPortraitUrl } from '../../game/r6/mapPhase';
-import type { BattleFit } from '../battleFit';
+import { ML_DOCK_TWO_ROWS_PX, type BattleFit } from '../battleFit';
 import { Button, Card } from '../kit';
 import type { Layout } from '../useLayout';
 import type { ArmoryR6Layout } from './Armory';
@@ -38,7 +38,7 @@ export interface GameScreenShellProps {
   legacyContextBody: ReactNode;
   mobileLegacyContext: ReactNode;
   renderHud: (variant?: HudLayoutVariant) => ReactNode;
-  renderArmory: (variant: 'rail' | 'strip', r6Layout?: ArmoryR6Layout) => ReactNode;
+  renderArmory: (variant: 'rail' | 'strip', r6Layout?: ArmoryR6Layout, tiles?: boolean) => ReactNode;
   r6ForecastNode: (variant: ForecastVariant, compactPreview?: boolean) => ReactNode;
 }
 
@@ -113,24 +113,28 @@ export function GameScreenShell({
           <div className={css.fieldTrack}>
             <div className={css.fieldFrame}>{field}</div>
           </div>
-          <aside aria-label="타워 관리" className={css.v9SplitCol}>
+          {/* 우측 열: 명판 → 타워 2열 타일(번호·이름·가격) → 남는 높이(한 줄 예고 / 준비 중 고른 타워 상세) → 문제판. */}
+          <aside aria-label="타워 관리" className={css.v9SplitCol} data-phase={phase === 'BUILD' ? 'build' : undefined}>
             {renderHud('compact-col')}
-            <div className={css.v9SplitQuiz}>
-              {phase === 'BUILD' && !practiceDone && detail ? (
-                <div className={css.v9SplitBuildStack}>
-                  {detail}
-                  {tools}
-                  {bottom}
-                </div>
-              ) : bottom}
-            </div>
             {!practiceDone && (
-              <div className={css.v9SplitDock}>
-                {renderArmory('strip', 'dock')}
-                {r6ForecastNode('micro', true)}
+              <div className={css.sockets}>
+                {renderArmory('rail', 'grid-2x3', true)}
               </div>
             )}
             {!practiceDone && <div className={css.slotDock}>{slotList}</div>}
+            {!practiceDone && (
+              <div className={css.v9SplitContextSlot}>
+                {/* 고른 타워 상세(어느 단계든)나 준비 단계의 자세한 예고를 자리가 넉넉할 때 보이고, 모자라면 한 줄 예고로 바꾼다
+                    (CSS 컨테이너 조건이 둘 중 하나만 보인다). 문제 단계에 고른 타워가 없으면 한 줄 예고만 쓴다. */}
+                {(detail || phase === 'BUILD') && (
+                  <div className={css.v9PillarContext} tabIndex={0} data-context data-tutorial-target="tower-context" data-forecast={!detail || undefined}>
+                    {detail ? <>{detail}{tools}</> : r6ForecastNode('pillar', true)}
+                  </div>
+                )}
+                <div className={css.v9SplitWave}>{r6ForecastNode('strip', true)}</div>
+              </div>
+            )}
+            <div className={css.v9SplitQuiz}>{bottom}</div>
           </aside>
         </div>
       );
@@ -143,7 +147,7 @@ export function GameScreenShell({
               <div className={css.fieldFrame}>{field}</div>
             </div>
             {!practiceDone && (
-              <div className={css.v9MlDock}>
+              <div className={css.v9MlDock} data-dock-rows={battleFit.armoryH >= ML_DOCK_TWO_ROWS_PX ? 2 : undefined}>
                 {renderArmory('strip', 'dock')}
                 {r6ForecastNode('micro', true)}
               </div>

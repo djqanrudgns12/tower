@@ -67,7 +67,21 @@ const DESK_QUIZ_WIDE_FROM_PX = 840;
 /** 전장이 폭에 막혀 세로가 남을 때 문제판이 넓어질 수 있는 상한(넘는 몫은 위아래 가운데 정렬 여백). */
 const DESK_QUIZ_CAP_PX = 236;
 const DESK_QUIZ_NARROW_CAP_PX = 320;
-/** ③ 스플릿 우측 열 최소 높이: 명판 102 + 머리줄·지문·보기 1열 4줄(약 320) + 타워 독 58 + 간격. */
+/**
+ * ③ 스플릿은 표준 배치(①-A·②)의 전장이 이 높이보다 낮을 때만 쓴다(이전이 ③이면 +20px까지 유지).
+ * 1920×910처럼 브라우저 막대로 세로만 조금 준 넓은 창이 ③으로 넘어가 문제판이 열 전체를 차지하고
+ * 타워 칸이 아이콘만 남던 문제(2026-12-16)를 막는다. 전체 화면과 같은 배치를 지킨다.
+ */
+const SPLIT_STD_MAP_MAX_PX = 540;
+/** ③ 우측 열 타워 2열 타일 예산: 머리줄 + 타일 3줄(타워 5~6종, 44px × 3) ≈ 188. 3~4종(2줄)이면 남는 50px에 한 줄 예고가 들어간다. */
+const SPLIT_TOWERS_H_PX = 190;
+/** ③ 문제판 상한: 1열 보기 4줄이 한 줄 60px 안팎까지만 커진다(그 이상은 보기만 부풀려 타워를 밀어낸다). 모자라면 2×2 최소. */
+const SPLIT_QUIZ_MAX_PX = 380;
+const SPLIT_QUIZ_MIN_PX = 236;
+/**
+ * ③ 스플릿 우측 열 최소 높이. 이보다 낮은 창은 표준 배치가 전장을 절반(약 450×280)으로 줄이므로 ③을 지킨다.
+ * 타워가 5~6종(타일 3줄)이면 문제판(--q-h)이 CSS에서 180px까지 줄어 열에 맞춘다(GameScreen.module.css .v9SplitQuiz).
+ */
 const SPLIT_MIN_COLUMN_H_PX = 500;
 /** 남는 세로가 이보다 작으면 문제판을 늘리지 않는다(글자 확대 단계별 예산 차이를 지킨다). */
 const DESK_SPARE_MIN_PX = 32;
@@ -162,6 +176,11 @@ interface FitInput {
   readonly insets: SafeAreaInsets;
 }
 
+/** M-L 타워 독이 남는 세로를 받아 커질 수 있는 상한(2줄 독: 44px 두 줄 + 간격 + 여유). */
+const ML_DOCK_MAX_PX = 104;
+/** M-L 독이 이 높이 이상이면 3열 2줄로 나눈다. */
+export const ML_DOCK_TWO_ROWS_PX = 96;
+
 /** 모바일 가로 & 초저높이 소형 태블릿 가로 (M-L): 왼쪽 전장+타워 독, 오른쪽 명판+문제판. */
 function mobileLandscapeFit({ W, H, aspect, insets }: FitInput): BattleFit {
   const pad = 6;
@@ -179,6 +198,9 @@ function mobileLandscapeFit({ W, H, aspect, insets }: FitInput): BattleFit {
   const colW = clamp(innerW - (canvas.w + 2 * framePx) - gap, baseColW, 404);
   const hudColH = 56;
   const qH = Math.max(150, innerH - hudColH - 6);
+  // 전장이 폭에 막혀 남는 세로(667×375에서 83px)는 비워 두지 않고 타워 독에 준다. 독이 높으면 아이콘이 커지고,
+  // 96px 이상이면 3열 2줄로 나눠 타워 6종이 웨이브 예고 칸에 가려지지 않는다(GameScreen.module.css .v9MlDock).
+  const dockH = clamp(innerH - (canvas.h + 2 * framePx) - gap, armoryH, ML_DOCK_MAX_PX);
   return {
     arrangement: 'M-L',
     fitW: canvas.w,
@@ -188,7 +210,7 @@ function mobileLandscapeFit({ W, H, aspect, insets }: FitInput): BattleFit {
     colW,
     hudH: 0,
     qH,
-    armoryH,
+    armoryH: dockH,
     waveStripH: 0,
     pad,
     padTop,
@@ -350,7 +372,10 @@ function mobilePortraitFit({ W, H, fontExtra, aspect, insets }: FitInput): Battl
   const maxMapH = innerH - cHudH - cWaveH - cArmoryH - cMinQ - 4 * gap - 2 * framePx;
   // 320x568 같은 초소형 폰: 전장을 104px까지 줄여서라도 문제판 최소 높이(지문 3줄 + 보기 2×2)를 지킨다.
   const canvas = fitByAspect(fullW, Math.max(104, maxMapH), aspect);
-  const qH = Math.min(290 + fontExtra, Math.max(204, innerH - cHudH - (canvas.h + 2 * framePx) - cWaveH - cArmoryH - 4 * gap));
+  // 문제판이 보기 2×2에 넉넉한 높이(252px)를 넘으면 그 몫(최대 20px)을 타워 독에 줘서 아이콘을 키운다(360×740: 독 80px).
+  const room = innerH - cHudH - (canvas.h + 2 * framePx) - cWaveH - 4 * gap;
+  const armoryH = cArmoryH + clamp(room - cArmoryH - (252 + fontExtra), 0, 20);
+  const qH = Math.min(290 + fontExtra, Math.max(204, room - armoryH));
   return {
     arrangement: 'M-P-compact',
     fitW: canvas.w,
@@ -360,7 +385,7 @@ function mobilePortraitFit({ W, H, fontExtra, aspect, insets }: FitInput): Battl
     colW: innerW,
     hudH: cHudH,
     qH,
-    armoryH: cArmoryH,
+    armoryH,
     waveStripH: cWaveH,
     pad,
     padTop,
@@ -422,17 +447,18 @@ function desktopFit({ W, H, fontExtra, aspect, insets }: FitInput, prevArrangeme
   const stdArea = stdCanvas.w * stdCanvas.h;
 
   // 후보 B: ③ (크롬북 · 낮은 와이드 2열 스플릿)
-  if (W >= 960 && W > H) {
+  if (W >= 960 && W > H && stdCanvas.h < SPLIT_STD_MAP_MAX_PX + (prevArrangement === '3' ? 20 : 0)) {
     const colWSplit = clamp(Math.round(innerW * 0.285), 348, 404);
     const splitCanvas = fitByAspect(innerW - gap - colWSplit - 2 * framePx, innerH - 2 * framePx, aspect);
     const splitArea = splitCanvas.w * splitCanvas.h;
     const threshold = prevArrangement === '3' ? 1.15 : 1.25;
-    // 우측 열(명판 102 + 문제판 1열 + 타워 독 58)이 다 들어갈 만큼 전장이 높을 때만 스플릿을 쓴다.
+    // 우측 열(명판 + 타워 타일 3줄 + 문제판 2×2 최소)이 다 들어갈 만큼 전장이 높을 때만 스플릿을 쓴다.
     if (splitCanvas.h + 2 * framePx >= SPLIT_MIN_COLUMN_H_PX && splitArea >= stdArea * threshold) {
       const finalColW = clamp(innerW - (splitCanvas.w + 2 * framePx) - gap, colWSplit, 430);
-      const armoryH = 58;
+      const armoryH = SPLIT_TOWERS_H_PX;
       const hudColH = 102;
-      const qHSplit = Math.max(240, innerH - hudColH - armoryH - 16);
+      const colH = splitCanvas.h + 2 * framePx;
+      const qHSplit = clamp(colH - hudColH - armoryH - 3 * 8, SPLIT_QUIZ_MIN_PX + fontExtra, SPLIT_QUIZ_MAX_PX + fontExtra);
       return {
         arrangement: '3',
         fitW: splitCanvas.w,

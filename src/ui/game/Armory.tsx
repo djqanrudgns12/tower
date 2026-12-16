@@ -26,6 +26,8 @@ interface Props {
   r6Layout?: ArmoryR6Layout | undefined;
   /** 낮은 화면(압축 레일): 여백을 줄인다. */
   compact?: boolean;
+  /** ③ 스플릿 우측 열: 보유 수와 상관없이 번호·아이콘·이름·가격 2열 타일로 두고, 해금 선반 대신 다음 해금 1칸만 보인다. */
+  tiles?: boolean;
   /** 막 살 수 있게 된 타워(황동/호박색 링). */
   fresh?: ReadonlySet<TowerId>;
   /** 다음 새 타워를 받는 때(잠긴 칸 안내, 화면 읽기). */
@@ -283,6 +285,8 @@ function DockLockedChip({
       {lockedWave !== null && (
         <span className={css.lockedDockWave}>{lockedWave}W</span>
       )}
+      {/* 좁은 독은 자물쇠·웨이브만, ③ 2열 타일에서는 다음에 열리는 타워 이름까지 보인다. */}
+      <span className={css.lockedDockName}>{name}</span>
     </span>
   );
 }
@@ -313,6 +317,7 @@ export const Armory = memo(function Armory({
   variant,
   r6Layout,
   compact = false,
+  tiles = false,
   fresh,
   locked = null,
   lockedWave = null,
@@ -334,7 +339,7 @@ export const Armory = memo(function Armory({
     const lockedR6 = R6_TOWERS.filter(t => !towers.includes(asTower(t)));
     const itemsToShow: readonly R6TowerId[] = isPillarCabinet || isDock ? ownedR6 : R6_TOWERS;
     const deckMode: 'rows' | 'grid' | undefined = isPillarCabinet
-      ? (ownedR6.length <= 4 ? 'rows' : 'grid')
+      ? (tiles || ownedR6.length <= 4 ? 'rows' : 'grid')
       : undefined;
     const showHeader = layoutMode === 'grid-2x3' || layoutMode === 'grid-3x2' || layoutMode === 'strip-6';
     const denseLabel = layoutMode === 'grid-3x2' || layoutMode === 'strip-6' || layoutMode === 'dock';
@@ -358,6 +363,7 @@ export const Armory = memo(function Armory({
           className={css.v9Grid}
           data-layout={layoutMode}
           data-deck={deckMode}
+          data-tiles={tiles || undefined}
           role="listbox"
           aria-label="타워 칸"
           aria-orientation={isPillarCabinet ? 'vertical' : 'horizontal'}
@@ -431,7 +437,7 @@ export const Armory = memo(function Armory({
             );
           })}
 
-          {isDock && locked && (
+          {(isDock || tiles) && locked && (
             <DockLockedChip
               locked={locked}
               lockedWave={lockedWave}
@@ -441,7 +447,7 @@ export const Armory = memo(function Armory({
           )}
         </div>
 
-        {isPillarCabinet && lockedR6.length > 0 && (
+        {isPillarCabinet && !tiles && lockedR6.length > 0 && (
           <div className={css.unlockShelf}>
             <div className={css.unlockHead}>
               <span className={css.unlockLine} aria-hidden="true" />
@@ -550,6 +556,7 @@ export const Armory = memo(function Armory({
   && prev.variant === next.variant
   && prev.r6Layout === next.r6Layout
   && prev.compact === next.compact
+  && prev.tiles === next.tiles
   && prev.fresh === next.fresh
   && prev.locked === next.locked
   && prev.lockedWave === next.lockedWave

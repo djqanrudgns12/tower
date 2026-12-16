@@ -567,7 +567,7 @@ export function GameScreen({
   const canGrow = towers.length < b.draft.maxOwned && st.config.availableTowers.some(t => !towers.includes(t));
   const locked = canGrow && nextDraft !== undefined && !view.draft ? `${nextDraft}웨이브를 마치면 새 타워` : null;
 
-  const renderArmory = (variant: 'rail' | 'strip', r6Layout?: ArmoryR6Layout) => (
+  const renderArmory = (variant: 'rail' | 'strip', r6Layout?: ArmoryR6Layout, tiles = false) => (
     <DevProfiler id="Armory">
       <Armory
         balance={b}
@@ -578,6 +578,7 @@ export function GameScreen({
         variant={variant}
         r6Layout={r6Layout}
         compact={variant === 'rail' && compact}
+        tiles={tiles}
         fresh={freshTowers}
         locked={locked}
         lockedWave={locked ? nextDraft ?? null : null}
@@ -641,7 +642,6 @@ export function GameScreen({
   const qStackedHeader = isV9
     ? battleFit.quizVariant === 'narrow'
     : (!legacyShortLandscape && layout.mode !== 'R' && !layout.wideQuestion);
-  const qForceCols: 1 | undefined = isV9 && battleFit.desktopSplit ? 1 : undefined;
 
   const bottom = practiceDone ? null : view.phase === 'BUILD' ? (
     <BuildPrepCard
@@ -673,7 +673,7 @@ export function GameScreen({
           variant={qVariant}
           stackedHeader={qStackedHeader}
           keepTwoColumns={isV9 && battleFit.mobileLandscape}
-          forceCols={qForceCols}
+          preferOneColumn={isV9 && battleFit.desktopSplit}
           r6={r6}
           streak={view.battleStreak}
           streakMax={b.burning.streak}

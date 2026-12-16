@@ -606,12 +606,22 @@
   padding: 2px 4px;
   gap: 1px;
   border-radius: 8px;
+  /* 독 칸 크기는 독 높이·칸 수로 정해진다(내용과 무관). 넓고 높은 칸에서만 이름을 드러내려고 칸을 크기 기준으로 삼는다. */
+  container-type: size;
 }
 
 .jewelCard[data-layout='dock'] .jewelSocket {
-  width: 22px;
-  height: 22px;
+  width: var(--dock-icon, 22px);
+  height: var(--dock-icon, 22px);
   border-width: 1.5px;
+}
+
+/* 가로 휴대폰 2줄 독(GameScreen.module.css .v9MlDock[data-dock-rows='2']): 3열 격자로 나눈다. */
+:global([data-dock-rows='2']) .v9Grid[data-layout='dock'] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  overflow: visible;
 }
 
 .jewelCard[data-layout='dock'] .jewelPrice {
@@ -625,6 +635,19 @@
   font: 700 13px/1.1 var(--font-display, 'GyeonggiTitle', sans-serif);
   color: var(--v9-ink-hi);
   white-space: nowrap;
+}
+
+/* 타워가 적어 독 칸 안쪽이 넓고(72px+) 높을(64px+) 때(가로 휴대폰·세로 압축형의 3~4종): 아이콘 아래에 이름을 보인다.
+   이름 한 줄(15px)만큼 아이콘을 줄여 가격까지 칸 안에 들어가게 한다. */
+@container (min-width: 72px) and (min-height: 64px) {
+  .dockName {
+    display: block;
+  }
+
+  .jewelCard[data-layout='dock'] .jewelSocket {
+    width: clamp(22px, calc(100cqh - 40px), var(--dock-icon, 22px));
+    height: clamp(22px, calc(100cqh - 40px), var(--dock-icon, 22px));
+  }
 }
 
 .lockedDock {
@@ -650,6 +673,75 @@
 .lockedDockWave {
   font: 700 13px/1 var(--font-num, 'GmarketSans', sans-serif);
   white-space: nowrap;
+}
+
+.lockedDockName {
+  display: none;
+}
+
+/* ── ③ 스플릿 우측 열: 2열 타일(번호·아이콘 | 이름 위 · 가격 아래) ──
+   열 폭 348~430px에서 타일 한 칸 160~200px. 타워 3~4종은 2줄, 5~6종은 3줄로 높이를 아끼면서 이름을 다 보인다. */
+.v9Grid[data-tiles][data-deck='rows'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.v9Grid[data-tiles] .jewelCard[data-deck='rows'] {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    'key icon name'
+    'key icon price';
+  column-gap: 6px;
+  row-gap: 1px;
+  min-height: 44px;
+  padding: 2px 6px 2px 5px;
+}
+
+.v9Grid[data-tiles] .jewelCard[data-deck='rows'] .rowHotkey { grid-area: key; }
+.v9Grid[data-tiles] .jewelCard[data-deck='rows'] .jewelSocket { grid-area: icon; }
+
+.v9Grid[data-tiles] .jewelCard[data-deck='rows'] .rowMeta {
+  grid-area: name;
+  align-self: end;
+}
+
+.v9Grid[data-tiles] .jewelCard[data-deck='rows'] .jewelName {
+  line-height: 1.2;
+  white-space: nowrap;
+  word-break: keep-all;
+}
+
+.v9Grid[data-tiles] .jewelCard[data-deck='rows'] .priceBar {
+  line-height: 1.1;
+}
+
+.v9Grid[data-tiles] .jewelCard[data-deck='rows'] .priceBar {
+  grid-area: price;
+  align-self: start;
+  justify-self: start;
+  min-width: 0;
+  padding: 0 6px;
+}
+
+.v9Grid[data-tiles] .lockedDock {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  column-gap: 6px;
+  min-height: 44px;
+  padding: 3px 8px;
+  border-radius: 10px;
+}
+
+.v9Grid[data-tiles] .lockedDockName {
+  display: block;
+  min-width: 0;
+  color: var(--v9-ink-lo);
+  font: 700 13px/1.2 var(--font-display, 'GyeonggiTitle', sans-serif);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ==========================================================================

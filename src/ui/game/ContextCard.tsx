@@ -299,7 +299,15 @@ export const R6WaveForecast = memo(function R6WaveForecast({
       >
         <div className={css.v9StripLead}>
           <BattleIcon name={preview.boss ? 'boss' : 'wave'} size={compact ? 15 : 17} />
-          <h2 className={css.v9StripTitle}>{wave ? `${wave}웨이브 예고` : '웨이브 예고'}</h2>
+          {/* 좁은 띠(440px 미만)에서는 '10W 예고'로 줄여 적 칸 자리를 넓힌다(잠긴 타워 칸의 '3W'와 같은 표기). */}
+          <h2 className={css.v9StripTitle}>
+            {wave ? (
+              <>
+                <span className="sr-only">{wave}웨이브 예고</span>
+                <span aria-hidden="true">{wave}<span className={css.v9StripLong}>웨이브</span><span className={css.v9StripShort}>W</span> 예고</span>
+              </>
+            ) : '웨이브 예고'}
+          </h2>
           {preview.boss && <span className={css.v9BossTag}>보스</span>}
           <span className={`${css.v9StripTotal} num`}>총 {preview.total}마리</span>
         </div>

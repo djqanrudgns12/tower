@@ -4,6 +4,7 @@ import {
   BATTLE_FRAME_MAX_PX,
   BATTLE_HUD_HEIGHT_PX,
   computeBattleFit,
+  ML_DOCK_TWO_ROWS_PX,
   type BattleArrangement,
 } from '../../src/ui/battleFit';
 
@@ -163,5 +164,36 @@ describe('R6 V9.2 5모드 유니버설 레이아웃 (computeBattleFit)', () => {
     expect(tiny.arrangement).toBe('M-P-compact');
     expect(tiny.qH).toBeGreaterThanOrEqual(216);
     expect(tiny.padTop + tiny.outerH + tiny.padBottom).toBeLessThanOrEqual(568);
+  });
+
+  it('전체 화면이 아닌 넓은 창은 표준 배치를 지키고, ③ 스플릿 문제판은 타워 타일 자리를 남기며, 휴대폰 독은 남는 높이로 커진다', () => {
+    // 1920×910(브라우저 막대로 세로만 준 창)이 ③으로 넘어가 문제판이 열 전체(702px)를 차지하고 타워가 아이콘만 남던 문제(2026-12-16).
+    for (const [W, H] of [[1920, 910], [1920, 1080], [1680, 920], [1600, 760], [1440, 780], [1280, 720]] as const) {
+      expect(computeBattleFit(W, H).arrangement, `${W}x${H}`).toBe('1A');
+    }
+    // 낮은 크롬북 창은 ③을 쓰되, 문제판은 상한(380px) 안에서 명판·타워 타일(190px)·간격 뒤 남는 높이만 쓴다.
+    for (const [W, H] of [[1536, 730], [1366, 715], [1366, 650], [1366, 600], [1280, 600]] as const) {
+      const f = computeBattleFit(W, H);
+      expect(f.arrangement, `${W}x${H}`).toBe('3');
+      expect(f.armoryH, `${W}x${H} armoryH`).toBe(190);
+      expect(f.qH, `${W}x${H} qH`).toBeGreaterThanOrEqual(236);
+      expect(f.qH, `${W}x${H} qH`).toBeLessThanOrEqual(380);
+      expect(f.qH + 102 + f.armoryH + 24, `${W}x${H} 열 합계`).toBeLessThanOrEqual(f.fitH + 2 * f.framePx);
+    }
+    // 가로 휴대폰: 전장이 폭에 막혀 남는 세로를 독이 받는다. 667×375는 96px 이상(3열 2줄 독).
+    const se = computeBattleFit(667, 375);
+    expect(se.arrangement).toBe('M-L');
+    expect(se.armoryH).toBeGreaterThanOrEqual(ML_DOCK_TWO_ROWS_PX);
+    for (const [W, H] of [[667, 375], [740, 360], [844, 390], [932, 430]] as const) {
+      const f = computeBattleFit(W, H);
+      expect(f.arrangement, `${W}x${H}`).toBe('M-L');
+      expect(f.padTop + (f.fitH + 2 * f.framePx) + f.gap + f.armoryH + f.padBottom, `${W}x${H} 왼쪽 열`).toBeLessThanOrEqual(H);
+    }
+    // 세로 압축형: 문제판이 252px을 넘는 몫(최대 20px)을 독에 준다.
+    const mpc = computeBattleFit(360, 740);
+    expect(mpc.arrangement).toBe('M-P-compact');
+    expect(mpc.armoryH).toBe(80);
+    expect(mpc.qH).toBeGreaterThanOrEqual(252);
+    expect(computeBattleFit(320, 568).armoryH).toBe(60);
   });
 });

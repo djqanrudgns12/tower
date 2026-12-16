@@ -28,6 +28,8 @@ interface Props {
   keepTwoColumns?: boolean;
   /** V9.2: 강제 열 수(예: ③ 크롬북 스플릿 및 M-L 모바일 가로 = 1). */
   forceCols?: 1 | 2 | undefined;
+  /** 좁고 높은 열(③ 스플릿): 보기를 한 줄씩(1열) 먼저 보이고, 문제판 높이를 넘을 때만 2×2로 바꾼다. */
+  preferOneColumn?: boolean;
   r6?: boolean | undefined;
   /** V9.2: 상단 명판에서 단어책으로 이관한 연속 정답 불씨. */
   streak?: number | undefined;
@@ -61,6 +63,7 @@ export const QuestionPanel = memo(function QuestionPanel({
   stackedHeader = false,
   keepTwoColumns = false,
   forceCols,
+  preferOneColumn = false,
   r6 = false,
   streak = 0,
   streakMax = 3,
@@ -87,6 +90,9 @@ export const QuestionPanel = memo(function QuestionPanel({
   const prevCanNextRef = useRef(false);
   /** checked=false: 1열로 바꾼 직후, 문제판 높이에 네 줄이 다 들어가는지 한 번 더 잰다. */
   const [columns, setColumns] = useState<{ key: string; cols: 1 | 2; checked: boolean; denseOk: boolean }>({ key: '', cols: 2, checked: true, denseOk: false });
+  /** 높이가 계산값으로 고정된 R6 문제판의 실제 높이. 창 크기를 바꾼 뒤 새 높이로 보기 열 수를 다시 재는 기준이다. */
+  const [panelH, setPanelH] = useState(0);
+  const trackPanelH = r6 && (preferOneColumn || variant === 'narrow');
   const [reviewOpenFor, setReviewOpenFor] = useState<number | null>(null);
   const armed = useRef<string | null>(null);
   const heldKeysRef = useRef<Set<string>>(new Set());
@@ -127,8 +133,22 @@ export const QuestionPanel = memo(function QuestionPanel({
     battleFit.fitW,
     battleFit.colW,
     layout.font,
+    trackPanelH ? panelH : 0,
   ].join(':');
   const cols: 1 | 2 = forceCols ?? (!keepTwoColumns && columns.key === measureKey ? columns.cols : 2);
+
+  // 창 크기를 바꾸면 문제판 높이(--q-h)가 측정보다 늦게 반영될 수 있다. 실제 높이가 바뀌면 열 수를 다시 잰다.
+  useEffect(() => {
+    if (!trackPanelH || typeof ResizeObserver === 'undefined') return;
+    const panelEl = optionsRef.current?.closest('section');
+    if (!panelEl) return;
+    const ro = new ResizeObserver(entries => {
+      const h = Math.round(entries[0]?.contentRect.height ?? 0);
+      setPanelH(prev => (prev === h ? prev : h));
+    });
+    ro.observe(panelEl);
+    return () => ro.disconnect();
+  }, [trackPanelH]);
 
   useLayoutEffect(() => {
     if (forceCols || keepTwoColumns) return;
@@ -149,10 +169,10 @@ export const QuestionPanel = memo(function QuestionPanel({
     // 모바일에서도 3줄 이상 과도한 줄바꿈을 막기 위해 2줄(narrow 긴 보기면 1열 전환) 기준을 적용한다.
     const maxLines = r6 ? GRID.twoByTwoMaxLines : (variant === 'narrow' ? GRID.twoByTwoMaxLinesNarrow : GRID.twoByTwoMaxLines);
     const linesWithin = (lines: number) => texts.every(t => t.scrollHeight <= lineHeight * lines + 2);
-    const fits = cellWidth >= twoByTwoMinPx && linesWithin(maxLines);
+    const fits = !preferOneColumn && cellWidth >= twoByTwoMinPx && linesWithin(maxLines);
     const denseOk = !fits && cellWidth >= Math.min(twoByTwoMinPx, 124) && linesWithin(maxLines + 1);
     setColumns({ key: measureKey, cols: fits ? 2 : 1, checked: fits, denseOk });
-  }, [measureKey, columns, forceCols, keepTwoColumns, twoByTwoMinPx, variant, r6]);
+  }, [measureKey, columns, forceCols, keepTwoColumns, preferOneColumn, twoByTwoMinPx, variant, r6]);
 
   useEffect(() => {
     const onFocusIn = (e: FocusEvent) => {

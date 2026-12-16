@@ -228,6 +228,7 @@
   border: 1px solid rgb(217 183 116 / 26%);
   color: var(--v9-ink-hi);
   overflow: hidden;
+  container-type: inline-size;
 }
 
 .v9Strip[data-boss] {
@@ -258,6 +259,20 @@
   font-size: 13px;
 }
 
+.v9StripShort {
+  display: none;
+}
+
+@container (max-width: 439px) {
+  .v9StripLong {
+    display: none;
+  }
+
+  .v9StripShort {
+    display: inline;
+  }
+}
+
 .v9StripTotal {
   padding: 1px 6px;
   border-radius: 999px;
@@ -269,20 +284,20 @@
   white-space: nowrap;
 }
 
+/* 적 칸은 한 줄만 보인다. 폭이 모자라면 들어가지 않는 칸을 반쯤 자르지 않고 통째로 다음 줄(가려진 줄)로 넘긴다.
+   전체 수는 '총 N마리'가, 모든 적 이름은 화면 읽기 프로그램이 그대로 읽는다. */
 .v9StripSpecies {
   display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
   align-items: center;
-  gap: 5px;
+  gap: 0 5px;
+  height: 28px;
   margin: 0;
   padding: 0;
   list-style: none;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.v9StripSpecies::-webkit-scrollbar {
-  display: none;
+  overflow: hidden;
 }
 
 .v9StripChip {
@@ -290,6 +305,8 @@
   align-items: center;
   gap: 4px;
   flex: none;
+  box-sizing: border-box;
+  height: 28px;
   padding: 2px 7px 2px 3px;
   border-radius: 7px;
   background: var(--v9-socket-face);
