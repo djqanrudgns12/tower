@@ -4,7 +4,7 @@ type: entity
 title: 기술스택 및 고정 의존성
 status: active
 updated: 2026-11-25
-verified: { commit: cfa01163, date: 2026-12-16 }
+verified: { commit: ac1b92c9, date: 2026-12-16 }
 sources:
   - path: package.json
     sha256: "727cae4b4923b8a979bad7156a2619fab64b782405b4dc04a92f4e5311c82f2f"

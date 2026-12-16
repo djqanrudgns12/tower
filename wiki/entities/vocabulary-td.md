@@ -4,12 +4,12 @@ type: entity
 title: 어휘력 타워 디펜스 제품 정의
 status: active
 updated: 2026-11-25
-verified: { commit: cfa01163, date: 2026-12-16 }
+verified: { commit: ac1b92c9, date: 2026-12-16 }
 sources:
   - path: package.json
     sha256: "727cae4b4923b8a979bad7156a2619fab64b782405b4dc04a92f4e5311c82f2f"
   - path: docs/DEPLOY.md
-    sha256: "9047e141c779a1546908c7834d366b0742f72b34716851366291286c42361bbc"
+    sha256: "61f127c8849cd0de66ce4023d5afba14165562228cdeabc138793ed5f0133f9b"
   - path: docs/contracts/product.defaults.v0.5.json
     sha256: c06bd5dc1132a2cf2b401bcbf8ea25d4b0dfa29f67614ffab7bc7dde214a8cdf
   - path: docs/contracts/balance.v2.json

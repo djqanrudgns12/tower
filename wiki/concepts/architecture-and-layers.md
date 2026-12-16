@@ -4,12 +4,12 @@ type: hub
 title: 아키텍처 및 7계층 경계
 status: active
 updated: 2026-11-25
-verified: { commit: cfa01163, date: 2026-12-16 }
+verified: { commit: ac1b92c9, date: 2026-12-16 }
 sources:
   - path: eslint.config.js
     sha256: c31e0b81c328afa95f60c55519946283ed1101feb66424f0009d0a19a87cf4aa
   - path: src/application/RunController.ts
-    sha256: "838b8c899049a4ebd681f0bf46376e7269e063134d13f95a12e074cc3d738c2a"
+    sha256: "81e9b294356be58281d53c2c8da1599a91b1cc8b5131e2a395dc34aa14b06f72"
   - path: src/application/balanceSession.ts
     sha256: "40e878e343632527eaff578bc22efa3cccb6ebec995562db0a8b114ae5cede51"
   - path: src/application/renderQuality.ts
@@ -54,8 +54,8 @@ sources:
    - R6은 [renderQuality.ts](../../src/application/renderQuality.ts)로 5초 평균 FPS를 측정해 30fps 미만이면 화질 단계를 `0 → 1 → 2 → 3`으로 낮추고, 45fps 이상을 20초 유지하면 올린다. 3단계에서 15fps 미만이 10초 연속되면 `PERFORMANCE` 정지한다(이전 판 v1은 250ms 초과 5초 내 3회 끊김 시 정지).
 3. **`Math.random` 전면 금지 및 시드 PRNG 전용**:
    - ESLint `no-restricted-syntax`가 `Math.random` 호출을 차단하며, 출제·전투·R6 웨이브 혼합 모두 시드 PRNG([rng.ts](../../src/domain/rng.ts))로 재현한다.
-4. **진행 중 이어하기 없음 · 중단 판 공개 랭킹 제외**:
-   - 판 도중 새로고침·탭 닫기(`ABANDON`) 시 이어하기나 기록·서버 제출 없이 폐기하며, 명시적 종료(`이번 판 끝내기`)·패배라도 `1웨이브` 이상 지켜야 공개 순위 집계에 반영된다(0웨이브 조기 종료는 1문항+ 양수 점수 시 로컬 개인 기록만 저장).
+4. **진행 중 이어하기 없음 · 중간에 나간 판도 기록(2026-12-16)**:
+   - 판 도중 새로고침·탭 닫기·앱 안 이탈 시 이어하기는 없지만, 그 순간 `이번 판 끝내기`를 누른 것과 같은 기록(`QUIT`)을 남긴다(기기 백업 `vocabulary-td.leftRuns.v2` → 창 닫힘 keepalive → 다음 동기화 때 대기열). 명시적 종료·패배·이탈 모두 `1웨이브` 이상 지켜야 공개 순위 집계에 반영된다(0웨이브 조기 종료는 1문항+ 양수 점수 시 로컬 개인 기록만 저장). 같은 판이 다른 탭에서 진행 중이면(Web Locks) 백업을 보내지 않는다. 상세: [docs/DEPLOY.md](../../docs/DEPLOY.md).
 
 ## 4. 자주 쓰는 탐색 · 검증 명령
 

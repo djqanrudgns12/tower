@@ -4,7 +4,7 @@ type: hub
 title: 로컬 저장(IndexedDB) 및 기록·랭킹 서버(Workers/D1)
 status: active
 updated: 2026-11-25
-verified: { commit: cfa01163, date: 2026-12-16 }
+verified: { commit: ac1b92c9, date: 2026-12-16 }
 sources:
   - path: src/persistence/reviewNote.ts
     sha256: "729abb95daffa0b758340070f97fd326647b7e00f7d23f1e0eb34734e6fcad41"
@@ -17,7 +17,7 @@ sources:
   - path: docs/renewal/r6/tech/G5-server.md
     sha256: a4dde2850b32b8b9153902259fd7a54a3d157f08e526b8e4dba0116b2a073036
   - path: docs/DEPLOY.md
-    sha256: "9047e141c779a1546908c7834d366b0742f72b34716851366291286c42361bbc"
+    sha256: "61f127c8849cd0de66ce4023d5afba14165562228cdeabc138793ed5f0133f9b"
   - path: docs/HOSTING_IMPL_PLAN.md
     sha256: "79f1f85a62652e420cf36b3a1a0f058656fb8685fb5f179d825f5570caed6701"
 ---

@@ -609,7 +609,7 @@ export function extractDecisions(root) {
       title: '30Hz 고정 틱 · 시드 PRNG 전용 · 이어하기 없음',
       status: '확정',
       summary:
-        '`RunController`가 유일한 상태 작성자이며 `Math.random`을 금지한다. 진행 중 창을 닫으면 기록 없이 폐기하고 완주/패배만 기록한다.',
+        '`RunController`가 유일한 상태 작성자이며 `Math.random`을 금지한다. 진행 중인 판은 이어 할 수 없지만, 창 닫기·새로고침으로 나가도 그때 끝내기를 누른 것과 같은 기록으로 남긴다(2026-12-16, 1웨이브 이상).',
       sourceFile: 'src/application/RunController.ts',
       needle: '도메인 상태의 유일한 작성자',
     },
