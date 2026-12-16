@@ -97,7 +97,10 @@
 :global([data-fit-battle]:not([data-short-landscape])) .panel.seam {
   height: 100%;
   min-height: 0;
-  overflow: hidden;
+  /* 마지막 안전장치: 긴 지문·보기가 예산을 넘으면 잘라 버리지 않고 문제판 안에서 스크롤한다. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 /* 태블릿 세로 (T-P): 2×2 보기 + 우측 사이드카 */
@@ -107,7 +110,9 @@
   padding: 12px 14px;
   height: 100%;
   min-height: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 /* 휴대폰 (M-P / M-P-compact / M-L) & 크롬북 스플릿 (③) */
@@ -148,16 +153,17 @@
 :global(:root[data-font='large']) .panel.narrow,
 :global(:root[data-font='xlarge']) .panel.narrow { --opt-font: var(--fs-3); }
 
+/* 문제판이 높아지면(정사각 창·4:3 모니터·태블릿 세로) 지문과 보기가 남는 높이를 1 : 1.25로 나눠 보기도 커진다. */
 .main {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) minmax(auto, 1.25fr);
   gap: 6px;
   min-width: 0;
   min-height: 0;
 }
 
 :global([data-fit-battle]:not([data-short-landscape])) .seam .main {
-  grid-template-rows: minmax(42px, 1fr) auto;
+  grid-template-rows: minmax(42px, 1fr) minmax(auto, 1.25fr);
   gap: 5px;
 }
 

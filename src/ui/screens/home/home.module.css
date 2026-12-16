@@ -496,9 +496,10 @@
   font-weight: 700;
   line-height: 1.2;
   max-width: calc(100% - 140px);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* 좁은 무대에서는 말줄임 대신 낱말 묶음 단위로 다음 줄로 넘긴다. */
+  flex-wrap: wrap;
+  row-gap: 2px;
+  white-space: normal;
   pointer-events: none;
   opacity: 0;
   transform: translateY(4px);
@@ -508,6 +509,10 @@
 .stageQuizToast[data-visible='true'] {
   opacity: 1;
   transform: translateY(0);
+}
+
+.stageQuizToast > span {
+  white-space: nowrap;
 }
 
 .quizBadge {
@@ -2336,9 +2341,8 @@
   font-weight: 600;
   line-height: 1.25;
   color: var(--home-text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* 카드가 좁아도 계정 이름을 말줄임으로 자르지 않고 줄을 바꿔 다 보여 준다. */
+  overflow-wrap: anywhere;
 }
 
 .studioRightCard {

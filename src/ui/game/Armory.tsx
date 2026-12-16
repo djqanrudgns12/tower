@@ -188,7 +188,11 @@ function OwnedTowerCard({
           {layoutMode !== 'dock' ? (
             <span className={css.jewelName}>{label}</span>
           ) : (
-            <span className="sr-only">{`${label} `}</span>
+            <>
+              <span className="sr-only">{`${label} `}</span>
+              {/* 독은 평소 아이콘·가격만 보이고, 넓은 독(태블릿 세로 압축형)에서만 화면이 이 이름을 드러낸다. */}
+              <span className={css.dockName} data-dock-name aria-hidden="true">{label}</span>
+            </>
           )}{' '}
           <span className={`${css.jewelPrice} ${layoutMode !== 'dock' && layoutMode !== 'grid-3x2' ? css.priceBar : ''}`}>
             <span aria-hidden="true"><BattleIcon name="gold" size={layoutMode === 'dock' ? 12 : 13} /></span>

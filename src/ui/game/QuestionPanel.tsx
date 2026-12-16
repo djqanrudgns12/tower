@@ -85,7 +85,8 @@ export const QuestionPanel = memo(function QuestionPanel({
   const prevEncounterIdRef = useRef<number | null>(null);
   const prevMissedRef = useRef(false);
   const prevCanNextRef = useRef(false);
-  const [columns, setColumns] = useState<{ key: string; cols: 1 | 2 }>({ key: '', cols: 2 });
+  /** checked=false: 1열로 바꾼 직후, 문제판 높이에 네 줄이 다 들어가는지 한 번 더 잰다. */
+  const [columns, setColumns] = useState<{ key: string; cols: 1 | 2; checked: boolean; denseOk: boolean }>({ key: '', cols: 2, checked: true, denseOk: false });
   const [reviewOpenFor, setReviewOpenFor] = useState<number | null>(null);
   const armed = useRef<string | null>(null);
   const heldKeysRef = useRef<Set<string>>(new Set());
@@ -130,18 +131,28 @@ export const QuestionPanel = memo(function QuestionPanel({
   const cols: 1 | 2 = forceCols ?? (!keepTwoColumns && columns.key === measureKey ? columns.cols : 2);
 
   useLayoutEffect(() => {
-    if (forceCols || keepTwoColumns || columns.key === measureKey) return;
+    if (forceCols || keepTwoColumns) return;
     const box = optionsRef.current;
     if (!box) return;
+    if (columns.key === measureKey) {
+      // 1열 네 줄이 문제판 높이를 넘으면(보기 3·4번이 잘림) 한 줄 더 허용한 2×2로 되돌린다. 줄 하나 더가 잘림보다 낫다.
+      if (columns.checked) return;
+      const panelEl = box.closest('section');
+      const overflowing = Boolean(panelEl && panelEl.scrollHeight > panelEl.clientHeight + 1);
+      setColumns({ ...columns, cols: overflowing && columns.denseOk ? 2 : 1, checked: true });
+      return;
+    }
     const texts = [...box.querySelectorAll<HTMLElement>('[data-option-text]')];
     const lineHeight = Number.parseFloat(getComputedStyle(texts[0] ?? box).lineHeight) || 22;
     const gap = Number.parseFloat(getComputedStyle(box).columnGap) || 0;
     const cellWidth = (box.clientWidth - gap) / 2;
     // 모바일에서도 3줄 이상 과도한 줄바꿈을 막기 위해 2줄(narrow 긴 보기면 1열 전환) 기준을 적용한다.
     const maxLines = r6 ? GRID.twoByTwoMaxLines : (variant === 'narrow' ? GRID.twoByTwoMaxLinesNarrow : GRID.twoByTwoMaxLines);
-    const fits = cellWidth >= twoByTwoMinPx && texts.every(t => t.scrollHeight <= lineHeight * maxLines + 2);
-    setColumns({ key: measureKey, cols: fits ? 2 : 1 });
-  }, [measureKey, columns.key, forceCols, keepTwoColumns, twoByTwoMinPx, variant, r6]);
+    const linesWithin = (lines: number) => texts.every(t => t.scrollHeight <= lineHeight * lines + 2);
+    const fits = cellWidth >= twoByTwoMinPx && linesWithin(maxLines);
+    const denseOk = !fits && cellWidth >= Math.min(twoByTwoMinPx, 124) && linesWithin(maxLines + 1);
+    setColumns({ key: measureKey, cols: fits ? 2 : 1, checked: fits, denseOk });
+  }, [measureKey, columns, forceCols, keepTwoColumns, twoByTwoMinPx, variant, r6]);
 
   useEffect(() => {
     const onFocusIn = (e: FocusEvent) => {

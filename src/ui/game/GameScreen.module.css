@@ -50,8 +50,12 @@
   width: 100%;
   min-height: 100dvh;
   height: 100dvh;
+  /* 필러 안 화면 밖 보조 요소(설치 목록 등 absolute)가 문서 높이를 늘려 화면이 밀리지 않도록 여기서 가둔다. */
+  position: relative;
   overflow: hidden;
   display: grid;
+  /* 전장이 폭에 막혀 세로가 남는 창(4:3 모니터·폴드 가로)은 남는 몫을 위아래로 나눠 가운데에 둔다. */
+  align-content: center;
   align-items: center;
   justify-items: center;
   background-color: var(--v9-walnut-bg);
@@ -258,6 +262,18 @@
   text-overflow: ellipsis;
 }
 
+/* 좁은 필러(②·정사각 창, 216~262px): 해금 안내를 말줄임으로 자르지 않고 두 줄까지 감싼다. */
+@media (max-width: 1159px) {
+  .milestoneLeft { align-items: flex-start; }
+  .milestoneDot { margin-top: 5px; }
+  .milestoneText {
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
+}
+
 .milestoneBoss {
   flex: none;
   padding: 2px 7px;
@@ -424,7 +440,8 @@
   gap: var(--v9-gap, 8px);
   height: var(--outer-h, 100%);
   max-height: 100%;
-  align-content: center;
+  /* 전장이 폭에 막혀 세로가 남으면(844×390 등) 전장 위는 명판 위에, 타워 독 아래는 문제판 아래에 맞춘다. */
+  align-content: space-between;
   min-width: 0;
 }
 
@@ -488,6 +505,11 @@
 .v9StackArmory {
   display: grid;
   align-content: stretch;
+}
+
+/* 태블릿 세로 압축형(T-P 독, 폴드 펼침·정사각 창): 카드가 넓으니(최소 106px) 아이콘·가격 사이에 타워 이름을 보인다. */
+.v9StackWrap[data-arrangement='T-P'] :global([data-dock-name]) {
+  display: block;
 }
 
 /* ── R6 전투 준비 카드 (Alabaster 고서 + 스모크드 월넛 베젤) ── */

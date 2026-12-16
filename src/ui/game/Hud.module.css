@@ -266,6 +266,18 @@
   background: var(--v9-brass-bright);
 }
 
+/* 좁은 필러(216px 안팎): 국면 배지를 말줄임으로 자르지 않도록 썸네일과 "1~5 ·" 구간을 접고 이름만 남긴다(전체는 툴팁). */
+.stageCrest {
+  container-type: inline-size;
+}
+
+@container (max-width: 232px) {
+  .thumbFrame,
+  .phaseRange {
+    display: none;
+  }
+}
+
 @media (max-width: 1180px) {
   .stageCrest {
     gap: 4px;

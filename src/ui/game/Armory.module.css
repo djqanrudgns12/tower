@@ -209,6 +209,15 @@
   font-size: 13.5px;
 }
 
+/* 좁은 필러(216~262px)에서는 타워 이름·역할을 말줄임으로 자르지 않고 낱말 단위로 감싼다. */
+.jewelCard[data-deck='rows'] .jewelName,
+.jewelCard[data-deck='rows'] .jewelRole {
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+
 .jewelCard[data-deck='rows'] .jewelSocket {
   width: 42px;
   height: 42px;
@@ -608,6 +617,14 @@
 .jewelCard[data-layout='dock'] .jewelPrice {
   font-size: 13px;
   line-height: 1;
+}
+
+.dockName {
+  display: none;
+  max-width: 100%;
+  font: 700 13px/1.1 var(--font-display, 'GyeonggiTitle', sans-serif);
+  color: var(--v9-ink-hi);
+  white-space: nowrap;
 }
 
 .lockedDock {

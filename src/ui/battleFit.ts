@@ -40,12 +40,45 @@ export interface BattleFit {
   readonly mode: 'R' | 'S';
   readonly quizCols: 1 | 2;
   readonly towerGridCols: 2 | 3 | 6 | 0;
+  /**
+   * 문제판 형태. seam: 데스크톱 하단(보기 2×2 + 오른쪽 보상 열), wide: 태블릿 세로 전폭,
+   * narrow: 머리줄을 위에 올린 좁은 문제판(휴대폰·크롬북 스플릿·좁은 데스크톱 하단).
+   */
+  readonly quizVariant: QuizVariant;
   readonly cell: number;
   readonly outerW: number;
   readonly outerH: number;
 }
 
+export type QuizVariant = 'seam' | 'wide' | 'narrow';
+
 const L = DEFAULTS.layout;
+
+/**
+ * 데스크톱 하단 문제판이 이 폭보다 좁으면 보상 열을 옆에 두지 않고 머리줄을 위로 올린다.
+ * 옆 열(최소 192px)이 보기 칸을 1열로 무너뜨려 3·4번 보기가 잘리던 정사각 창·폴드 펼침 화면의 원인이었다(2026-12-16).
+ */
+export const DESK_QUIZ_NARROW_BELOW_PX = 600;
+/** 좁은 하단 문제판(머리줄 44 + 지문 3줄 + 보기 2×2)의 최소 높이. */
+export const DESK_QUIZ_NARROW_MIN_PX = 236;
+/** 문제판 폭이 600~840px이면 지문 2줄 + 보기 2×2가 스크롤 없이 들어가도록 확보하는 최소 높이. */
+const DESK_QUIZ_MID_MIN_PX = 180;
+const DESK_QUIZ_WIDE_FROM_PX = 840;
+/** 전장이 폭에 막혀 세로가 남을 때 문제판이 넓어질 수 있는 상한(넘는 몫은 위아래 가운데 정렬 여백). */
+const DESK_QUIZ_CAP_PX = 236;
+const DESK_QUIZ_NARROW_CAP_PX = 320;
+/** ③ 스플릿 우측 열 최소 높이: 명판 102 + 머리줄·지문·보기 1열 4줄(약 320) + 타워 독 58 + 간격. */
+const SPLIT_MIN_COLUMN_H_PX = 500;
+/** 남는 세로가 이보다 작으면 문제판을 늘리지 않는다(글자 확대 단계별 예산 차이를 지킨다). */
+const DESK_SPARE_MIN_PX = 32;
+/** 정사각에 가까운 창(가로/세로 비율 0.8~1.25): 세로 쌓기·데스크톱 두 배치를 모두 재고 전장이 큰 쪽을 고른다. */
+const NEAR_SQUARE_MIN_RATIO = 0.8;
+const NEAR_SQUARE_MAX_RATIO = 1.25;
+const NEAR_SQUARE_MIN_W = 560;
+/** 기본 방향의 배치보다 전장 넓이가 이만큼 커야 다른 배치로 바꾼다(경계에서 깜빡임 방지). */
+const NEAR_SQUARE_SWITCH_GAIN = 1.1;
+/** 태블릿 세로: 6열 카드 대신 타워 독을 쓸 때 전장 넓이가 이만큼 커야 압축 배치로 간다. */
+const TABLET_COMPACT_GAIN = 1.25;
 
 /** V9.3 R6 전투 화면 전용 최대 프레임 폭 (product.defaults v0.5는 변경하지 않음). */
 export const BATTLE_FRAME_MAX_PX = 2560;
@@ -121,108 +154,173 @@ export function readSafeAreaInsets(): SafeAreaInsets {
   };
 }
 
+interface FitInput {
+  readonly W: number;
+  readonly H: number;
+  readonly fontExtra: number;
+  readonly aspect: number;
+  readonly insets: SafeAreaInsets;
+}
+
+/** 모바일 가로 & 초저높이 소형 태블릿 가로 (M-L): 왼쪽 전장+타워 독, 오른쪽 명판+문제판. */
+function mobileLandscapeFit({ W, H, aspect, insets }: FitInput): BattleFit {
+  const pad = 6;
+  const padTop = Math.max(6, Math.round(insets.top));
+  const padRight = Math.max(pad, Math.round(insets.right));
+  const padBottom = Math.max(6, Math.round(insets.bottom));
+  const padLeft = Math.max(pad, Math.round(insets.left));
+  const gap = 8;
+  const framePx = 3;
+  const innerW = Math.max(240, W - padLeft - padRight);
+  const innerH = Math.max(200, H - padTop - padBottom);
+  const armoryH = innerH < 330 ? 44 : 50;
+  const baseColW = clamp(Math.round(innerW * 0.45), Math.min(276, Math.round(innerW * 0.48)), 376);
+  const canvas = fitByAspect(innerW - gap - baseColW - 2 * framePx, innerH - gap - armoryH - 2 * framePx, aspect);
+  const colW = clamp(innerW - (canvas.w + 2 * framePx) - gap, baseColW, 404);
+  const hudColH = 56;
+  const qH = Math.max(150, innerH - hudColH - 6);
+  return {
+    arrangement: 'M-L',
+    fitW: canvas.w,
+    fitH: canvas.h,
+    framePx,
+    railW: colW,
+    colW,
+    hudH: 0,
+    qH,
+    armoryH,
+    waveStripH: 0,
+    pad,
+    padTop,
+    padRight,
+    padBottom,
+    padLeft,
+    gap,
+    short: true,
+    compactRail: true,
+    desktopSplit: false,
+    mobileLandscape: true,
+    tabletPortrait: false,
+    mobilePortrait: false,
+    mode: 'R',
+    quizCols: 2,
+    towerGridCols: 0,
+    quizVariant: 'narrow',
+    cell: canvas.w / 15,
+    outerW: canvas.w + 2 * framePx + gap + colW,
+    outerH: innerH,
+  };
+}
+
 /**
- * R6 V9.3 5모드 유니버설 레이아웃 순수 치수 계산기 (iOS/Android Safe-Area 완벽 반영).
- * DOM ResizeObserver 측정을 배제해(양의 되먹임 고리 0) 뷰포트 크기·Safe-Area·글자 크기·이전 배치(히스테리시스)만으로
- * ①-A(데스크톱 필러), ②(좁은 데스크톱/태블릿 가로), ③(크롬북 2열 스플릿), M-L(모바일 가로), M-P/M-P-compact(모바일 세로), T-P(태블릿 세로)를 결정한다.
+ * 태블릿 세로 (T-P): 명판 / 전장 / 예보 띠 / 타워 칸 / 문제판 세로 쌓기.
+ * 6열 타워 카드(156px)와 예보 띠(54px)가 전장 높이를 깎는 정사각에 가까운 화면(폴드 펼침·낮은 창)에서는
+ * 타워 독(64px)·얇은 예보 띠(34px) 압축형으로 바꿔 전장을 키우고 세로 넘침을 0으로 만든다.
  */
-export function computeBattleFit(
-  W: number,
-  H: number,
-  font: FontScaleKey = 'base',
-  aspectOrPrev: number | BattleArrangement = BATTLE_BOARD_ASPECT,
-  prevArg?: BattleArrangement,
-  insets: SafeAreaInsets = ZERO_INSETS,
-): BattleFit {
-  const aspect = typeof aspectOrPrev === 'number' ? aspectOrPrev : BATTLE_BOARD_ASPECT;
-  const prevArrangement = typeof aspectOrPrev === 'string' ? aspectOrPrev : prevArg;
-  const fontExtra = BATTLE_FONT_EXTRA_PX[font];
+function tabletPortraitFit({ W, H, fontExtra, aspect, insets }: FitInput): BattleFit {
+  const pad = 12;
+  const padTop = Math.max(pad, Math.round(insets.top));
+  const padRight = Math.max(pad, Math.round(insets.right));
+  const padBottom = Math.max(pad, Math.round(insets.bottom));
+  const padLeft = Math.max(pad, Math.round(insets.left));
+  const gap = 10;
+  const framePx = 4;
+  const effW = Math.min(W, 1080);
+  const innerW = Math.max(300, effW - padLeft - padRight);
+  const innerH = Math.max(300, H - padTop - padBottom);
+  const fullW = innerW - 2 * framePx;
+  const hudH = 60;
 
-  const mPadTop = Math.max(6, Math.round(insets.top));
-  const mPadBottom = Math.max(6, Math.round(insets.bottom));
+  const stdWaveH = 54;
+  const stdArmoryH = 156;
+  const stdFixed = hudH + stdWaveH + stdArmoryH + 4 * gap + 2 * framePx;
+  let stdQ = Math.min(286 + fontExtra, Math.max(220, Math.round(innerH * 0.23) + fontExtra));
+  const stdCanvas = fitByAspect(fullW, Math.max(180, innerH - stdFixed - stdQ), aspect);
+  const stdSpare = innerH - stdFixed - stdCanvas.h - stdQ;
 
-  // 1. 모바일 가로 & 초저높이 소형 태블릿 가로 (M-L)
-  if (W > H && (H < 520 || (H - mPadTop - mPadBottom < 510 && W < 1000))) {
-    const pad = 6;
-    const padTop = mPadTop;
-    const padRight = Math.max(pad, Math.round(insets.right));
-    const padBottom = mPadBottom;
-    const padLeft = Math.max(pad, Math.round(insets.left));
-    const gap = 8;
-    const framePx = 3;
-    const innerW = Math.max(240, W - padLeft - padRight);
-    const innerH = Math.max(200, H - padTop - padBottom);
-    const armoryH = innerH < 330 ? 44 : 50;
-    const baseColW = clamp(Math.round(innerW * 0.45), Math.min(276, Math.round(innerW * 0.48)), 376);
-    const canvas = fitByAspect(innerW - gap - baseColW - 2 * framePx, innerH - gap - armoryH - 2 * framePx, aspect);
-    const colW = clamp(innerW - (canvas.w + 2 * framePx) - gap, baseColW, 404);
-    const hudColH = 56;
-    const qH = Math.max(150, innerH - hudColH - 6);
-    return {
-      arrangement: 'M-L',
-      fitW: canvas.w,
-      fitH: canvas.h,
-      framePx,
-      railW: colW,
-      colW,
-      hudH: 0,
-      qH,
-      armoryH,
-      waveStripH: 0,
-      pad,
-      padTop,
-      padRight,
-      padBottom,
-      padLeft,
-      gap,
-      short: true,
-      compactRail: true,
-      desktopSplit: false,
-      mobileLandscape: true,
-      tabletPortrait: false,
-      mobilePortrait: false,
-      mode: 'R',
-      quizCols: 2,
-      towerGridCols: 0,
-      cell: canvas.w / 15,
-      outerW: canvas.w + 2 * framePx + gap + colW,
-      outerH: innerH,
-    };
+  const cWaveH = 34;
+  const cArmoryH = 64;
+  const cFixed = hudH + cWaveH + cArmoryH + 4 * gap + 2 * framePx;
+  const cMinQ = 220 + fontExtra;
+  const cCanvas = fitByAspect(fullW, Math.max(120, innerH - cFixed - cMinQ), aspect);
+  const compact = stdSpare < 0 || cCanvas.w * cCanvas.h > stdCanvas.w * stdCanvas.h * TABLET_COMPACT_GAIN;
+
+  let canvas = stdCanvas;
+  let qH = stdQ;
+  if (compact) {
+    canvas = cCanvas;
+    const spare = innerH - cFixed - cCanvas.h - cMinQ;
+    qH = cMinQ + clamp(spare, 0, 80);
+  } else if (stdSpare > 0) {
+    stdQ = Math.min(312 + fontExtra, stdQ + Math.min(30, stdSpare));
+    qH = stdQ;
   }
+  return {
+    arrangement: 'T-P',
+    fitW: canvas.w,
+    fitH: canvas.h,
+    framePx,
+    railW: innerW,
+    colW: innerW,
+    hudH,
+    qH,
+    armoryH: compact ? cArmoryH : stdArmoryH,
+    waveStripH: compact ? cWaveH : stdWaveH,
+    pad,
+    padTop,
+    padRight,
+    padBottom,
+    padLeft,
+    gap,
+    short: false,
+    compactRail: false,
+    desktopSplit: false,
+    mobileLandscape: false,
+    tabletPortrait: true,
+    mobilePortrait: false,
+    mode: 'S',
+    quizCols: 2,
+    towerGridCols: compact ? 0 : 6,
+    quizVariant: 'wide',
+    cell: canvas.w / 15,
+    outerW: innerW,
+    outerH: innerH,
+  };
+}
 
-  // 2. 태블릿 세로 (T-P): W >= 680 && H >= W
-  if (W >= 680 && H >= W) {
-    const pad = 12;
-    const padTop = Math.max(pad, Math.round(insets.top));
-    const padRight = Math.max(pad, Math.round(insets.right));
-    const padBottom = Math.max(pad, Math.round(insets.bottom));
-    const padLeft = Math.max(pad, Math.round(insets.left));
-    const gap = 10;
-    const framePx = 4;
-    const effW = Math.min(W, 1080);
-    const innerW = Math.max(300, effW - padLeft - padRight);
-    const innerH = Math.max(460, H - padTop - padBottom);
-    const hudH = 60;
-    const waveStripH = 54;
-    const armoryH = 156;
-    let qH = Math.min(286 + fontExtra, Math.max(220, Math.round(innerH * 0.23) + fontExtra));
-    const fixedH = hudH + waveStripH + armoryH + 4 * gap + 2 * framePx;
-    const canvas = fitByAspect(innerW - 2 * framePx, Math.max(180, innerH - fixedH - qH), aspect);
-    const spareH = innerH - fixedH - canvas.h - qH;
-    if (spareH > 0) {
-      qH = Math.min(312 + fontExtra, qH + Math.min(30, spareH));
-    }
+/** 모바일 세로 (M-P / M-P-compact): iPhone SE(375×667)·소형 Android(360×640)·폴드 겉화면까지 세로 넘침 0px. */
+function mobilePortraitFit({ W, H, fontExtra, aspect, insets }: FitInput): BattleFit {
+  const pad = 8;
+  const padTop = Math.max(pad, Math.round(insets.top));
+  const padRight = Math.max(pad, Math.round(insets.right));
+  const padBottom = Math.max(pad, Math.round(insets.bottom));
+  const padLeft = Math.max(pad, Math.round(insets.left));
+  const gap = 6;
+  const framePx = 3;
+  const innerW = Math.max(240, W - padLeft - padRight);
+  const innerH = Math.max(400, H - padTop - padBottom);
+  const fullW = innerW - 2 * framePx;
+  const fullH = Math.round(fullW / aspect);
+
+  const mpHudH = 104;
+  const mpWaveH = 42;
+  const mpArmoryH = 152;
+  const mpMinQ = 224 + fontExtra;
+  const mpNeed = mpHudH + (fullH + 2 * framePx) + mpWaveH + mpArmoryH + mpMinQ + 4 * gap;
+
+  if (mpNeed <= innerH) {
+    const qH = Math.min(286 + fontExtra, innerH - (mpHudH + (fullH + 2 * framePx) + mpWaveH + mpArmoryH + 4 * gap));
     return {
-      arrangement: 'T-P',
-      fitW: canvas.w,
-      fitH: canvas.h,
+      arrangement: 'M-P',
+      fitW: fullW,
+      fitH: fullH,
       framePx,
       railW: innerW,
       colW: innerW,
-      hudH,
+      hudH: mpHudH,
       qH,
-      armoryH,
-      waveStripH,
+      armoryH: mpArmoryH,
+      waveStripH: mpWaveH,
       pad,
       padTop,
       padRight,
@@ -233,112 +331,64 @@ export function computeBattleFit(
       compactRail: false,
       desktopSplit: false,
       mobileLandscape: false,
-      tabletPortrait: true,
-      mobilePortrait: false,
-      mode: 'S',
-      quizCols: 2,
-      towerGridCols: 6,
-      cell: canvas.w / 15,
-      outerW: innerW,
-      outerH: innerH,
-    };
-  }
-
-  // 3. 모바일 세로 (M-P / M-P-compact): W < 680 && H >= W
-  if (H >= W) {
-    const pad = 8;
-    const padTop = Math.max(pad, Math.round(insets.top));
-    const padRight = Math.max(pad, Math.round(insets.right));
-    const padBottom = Math.max(pad, Math.round(insets.bottom));
-    const padLeft = Math.max(pad, Math.round(insets.left));
-    const gap = 6;
-    const framePx = 3;
-    const innerW = Math.max(240, W - padLeft - padRight);
-    const innerH = Math.max(400, H - padTop - padBottom);
-    const fullW = innerW - 2 * framePx;
-    const fullH = Math.round(fullW / aspect);
-
-    const mpHudH = 104;
-    const mpWaveH = 42;
-    const mpArmoryH = 152;
-    const mpMinQ = 224 + fontExtra;
-    const mpNeed = mpHudH + (fullH + 2 * framePx) + mpWaveH + mpArmoryH + mpMinQ + 4 * gap;
-
-    if (mpNeed <= innerH) {
-      const qH = Math.min(286 + fontExtra, innerH - (mpHudH + (fullH + 2 * framePx) + mpWaveH + mpArmoryH + 4 * gap));
-      return {
-        arrangement: 'M-P',
-        fitW: fullW,
-        fitH: fullH,
-        framePx,
-        railW: innerW,
-        colW: innerW,
-        hudH: mpHudH,
-        qH,
-        armoryH: mpArmoryH,
-        waveStripH: mpWaveH,
-        pad,
-        padTop,
-        padRight,
-        padBottom,
-        padLeft,
-        gap,
-        short: false,
-        compactRail: false,
-        desktopSplit: false,
-        mobileLandscape: false,
-        tabletPortrait: false,
-        mobilePortrait: true,
-        mode: 'S',
-        quizCols: 2,
-        towerGridCols: 3,
-        cell: fullW / 15,
-        outerW: innerW,
-        outerH: innerH,
-      };
-    }
-
-    // M-P-compact: iPhone SE (375×667), 소형 Android (360×740 / 360×640), Dynamic Island 브라우저바 등 세로 넘침 0px 보장
-    const cHudH = 104;
-    const cWaveH = 34;
-    const cArmoryH = 60;
-    const cMinQ = 216 + fontExtra;
-    const maxMapH = innerH - cHudH - cWaveH - cArmoryH - cMinQ - 4 * gap - 2 * framePx;
-    const canvas = fitByAspect(fullW, Math.max(120, maxMapH), aspect);
-    const qH = Math.min(290 + fontExtra, Math.max(204, innerH - cHudH - (canvas.h + 2 * framePx) - cWaveH - cArmoryH - 4 * gap));
-    return {
-      arrangement: 'M-P-compact',
-      fitW: canvas.w,
-      fitH: canvas.h,
-      framePx,
-      railW: innerW,
-      colW: innerW,
-      hudH: cHudH,
-      qH,
-      armoryH: cArmoryH,
-      waveStripH: cWaveH,
-      pad,
-      padTop,
-      padRight,
-      padBottom,
-      padLeft,
-      gap,
-      short: false,
-      compactRail: true,
-      desktopSplit: false,
-      mobileLandscape: false,
       tabletPortrait: false,
       mobilePortrait: true,
       mode: 'S',
       quizCols: 2,
-      towerGridCols: 0,
-      cell: canvas.w / 15,
+      towerGridCols: 3,
+      quizVariant: 'narrow',
+      cell: fullW / 15,
       outerW: innerW,
       outerH: innerH,
     };
   }
 
-  // 4. 데스크톱 · 크롬북 · 태블릿 가로 (W > H && H >= 520)
+  const cHudH = 104;
+  const cWaveH = 34;
+  const cArmoryH = 60;
+  const cMinQ = 216 + fontExtra;
+  const maxMapH = innerH - cHudH - cWaveH - cArmoryH - cMinQ - 4 * gap - 2 * framePx;
+  // 320x568 같은 초소형 폰: 전장을 104px까지 줄여서라도 문제판 최소 높이(지문 3줄 + 보기 2×2)를 지킨다.
+  const canvas = fitByAspect(fullW, Math.max(104, maxMapH), aspect);
+  const qH = Math.min(290 + fontExtra, Math.max(204, innerH - cHudH - (canvas.h + 2 * framePx) - cWaveH - cArmoryH - 4 * gap));
+  return {
+    arrangement: 'M-P-compact',
+    fitW: canvas.w,
+    fitH: canvas.h,
+    framePx,
+    railW: innerW,
+    colW: innerW,
+    hudH: cHudH,
+    qH,
+    armoryH: cArmoryH,
+    waveStripH: cWaveH,
+    pad,
+    padTop,
+    padRight,
+    padBottom,
+    padLeft,
+    gap,
+    short: false,
+    compactRail: true,
+    desktopSplit: false,
+    mobileLandscape: false,
+    tabletPortrait: false,
+    mobilePortrait: true,
+    mode: 'S',
+    quizCols: 2,
+    towerGridCols: 0,
+    quizVariant: 'narrow',
+    cell: canvas.w / 15,
+    outerW: innerW,
+    outerH: innerH,
+  };
+}
+
+/**
+ * 데스크톱 · 크롬북 · 태블릿 가로: ①-A/② [전장 | 필러] / [문제판 | 필러], ③ [전장 | 스플릿 우측열].
+ * 문제판 높이는 문제판 폭에 따라 최소치를 먼저 잡고(좁을수록 높게), 전장이 폭에 막혀 세로가 남으면 남는 몫을 문제판에 준다.
+ */
+function desktopFit({ W, H, fontExtra, aspect, insets }: FitInput, prevArrangement: BattleArrangement | undefined): BattleFit {
   const effW = Math.min(W, BATTLE_FRAME_MAX_PX);
   const pad = W >= 1100 ? 12 : 8;
   const padTop = Math.max(pad, Math.round(insets.top));
@@ -351,21 +401,34 @@ export function computeBattleFit(
   const innerW = Math.max(200, effW - padLeft - padRight);
   const innerH = Math.max(200, H - padTop - padBottom);
 
-  // 후보 A: ①-A (표준 우측 필러 + 하단 전폭 단어책) / ② (좁은 데스크톱·태블릿 가로)
-  const qHStd = clamp(Math.round(innerH * 0.168), 162, 172) + fontExtra;
+  // 후보 A: ①-A (표준 우측 필러 + 하단 전폭 단어책) / ② (좁은 데스크톱·태블릿 가로·정사각 창)
   const minPillarW = innerW >= 1160 ? 312 : innerW >= 960 ? 262 : 216;
   const maxPillarW = innerW >= 1460 ? Math.min(460, Math.round(innerW * 0.25)) : innerW >= 1240 ? 376 : 336;
-  const stdCanvas = fitByAspect(innerW - gap - minPillarW - 2 * framePx, innerH - vGap - qHStd - 2 * framePx, aspect);
+  const canvasFor = (q: number) => fitByAspect(innerW - gap - minPillarW - 2 * framePx, innerH - vGap - q - 2 * framePx, aspect);
+  let qHStd = clamp(Math.round(innerH * 0.168), 162, 172) + fontExtra;
+  let stdCanvas = canvasFor(qHStd);
+  // 문제판 형태는 첫 계산의 폭으로 한 번만 정한다(최소 높이를 올려 전장이 줄면 다시 좁아지는 연쇄를 막는다).
+  const firstQuizW = stdCanvas.w + 2 * framePx;
+  const quizNarrow = firstQuizW < DESK_QUIZ_NARROW_BELOW_PX;
+  const qNeed = quizNarrow ? DESK_QUIZ_NARROW_MIN_PX + fontExtra : firstQuizW < DESK_QUIZ_WIDE_FROM_PX ? DESK_QUIZ_MID_MIN_PX + fontExtra : 0;
+  if (qNeed > qHStd) {
+    qHStd = qNeed;
+    stdCanvas = canvasFor(qHStd);
+  }
+  const spareH = innerH - (stdCanvas.h + 2 * framePx + vGap + qHStd);
+  const qCap = (quizNarrow ? DESK_QUIZ_NARROW_CAP_PX : DESK_QUIZ_CAP_PX) + fontExtra;
+  if (spareH >= DESK_SPARE_MIN_PX && qHStd < qCap) qHStd += Math.min(spareH, qCap - qHStd);
   const colWStd = clamp(innerW - (stdCanvas.w + 2 * framePx) - gap, minPillarW, maxPillarW);
   const stdArea = stdCanvas.w * stdCanvas.h;
 
   // 후보 B: ③ (크롬북 · 낮은 와이드 2열 스플릿)
-  if (W >= 960) {
+  if (W >= 960 && W > H) {
     const colWSplit = clamp(Math.round(innerW * 0.285), 348, 404);
     const splitCanvas = fitByAspect(innerW - gap - colWSplit - 2 * framePx, innerH - 2 * framePx, aspect);
     const splitArea = splitCanvas.w * splitCanvas.h;
     const threshold = prevArrangement === '3' ? 1.15 : 1.25;
-    if (splitArea >= stdArea * threshold) {
+    // 우측 열(명판 102 + 문제판 1열 + 타워 독 58)이 다 들어갈 만큼 전장이 높을 때만 스플릿을 쓴다.
+    if (splitCanvas.h + 2 * framePx >= SPLIT_MIN_COLUMN_H_PX && splitArea >= stdArea * threshold) {
       const finalColW = clamp(innerW - (splitCanvas.w + 2 * framePx) - gap, colWSplit, 430);
       const armoryH = 58;
       const hudColH = 102;
@@ -396,6 +459,7 @@ export function computeBattleFit(
         mode: 'R',
         quizCols: 1,
         towerGridCols: 0,
+        quizVariant: 'narrow',
         cell: splitCanvas.w / 15,
         outerW: splitCanvas.w + 2 * framePx + gap + finalColW,
         outerH: innerH,
@@ -430,10 +494,49 @@ export function computeBattleFit(
     mode: 'R',
     quizCols: 2,
     towerGridCols: 2,
+    quizVariant: quizNarrow ? 'narrow' : 'seam',
     cell: stdCanvas.w / 15,
     outerW: stdCanvas.w + 2 * framePx + gap + colWStd,
     outerH: stdCanvas.h + 2 * framePx + vGap + qHStd,
   };
+}
+
+function stackedFit(input: FitInput): BattleFit {
+  return input.W >= 680 ? tabletPortraitFit(input) : mobilePortraitFit(input);
+}
+
+/**
+ * R6 V9.3 5모드 유니버설 레이아웃 순수 치수 계산기 (iOS/Android Safe-Area 완벽 반영).
+ * DOM ResizeObserver 측정을 배제해(양의 되먹임 고리 0) 뷰포트 크기·Safe-Area·글자 크기·이전 배치(히스테리시스)만으로
+ * ①-A(데스크톱 필러), ②(좁은 데스크톱/태블릿 가로), ③(크롬북 2열 스플릿), M-L(모바일 가로), M-P/M-P-compact(모바일 세로), T-P(태블릿 세로)를 결정한다.
+ * 가로/세로 비율이 0.8~1.25인 정사각에 가까운 창(갤럭시 폴드 펼침·정사각 창)은 세로 쌓기와 데스크톱 배치를 모두 재고
+ * 전장이 10% 이상 큰 쪽을 고른다. 어느 배치든 문제판·보기 4개가 화면 안에 다 들어간다.
+ */
+export function computeBattleFit(
+  W: number,
+  H: number,
+  font: FontScaleKey = 'base',
+  aspectOrPrev: number | BattleArrangement = BATTLE_BOARD_ASPECT,
+  prevArg?: BattleArrangement,
+  insets: SafeAreaInsets = ZERO_INSETS,
+): BattleFit {
+  const aspect = typeof aspectOrPrev === 'number' ? aspectOrPrev : BATTLE_BOARD_ASPECT;
+  const prevArrangement = typeof aspectOrPrev === 'string' ? aspectOrPrev : prevArg;
+  const input: FitInput = { W, H, fontExtra: BATTLE_FONT_EXTRA_PX[font], aspect, insets };
+
+  const mPadTop = Math.max(6, Math.round(insets.top));
+  const mPadBottom = Math.max(6, Math.round(insets.bottom));
+  if (W > H && (H < 520 || (H - mPadTop - mPadBottom < 510 && W < 1000))) return mobileLandscapeFit(input);
+
+  const ratio = W / H;
+  const nearSquare = W >= NEAR_SQUARE_MIN_W && ratio >= NEAR_SQUARE_MIN_RATIO && ratio <= NEAR_SQUARE_MAX_RATIO;
+  if (!nearSquare) return H >= W ? stackedFit(input) : desktopFit(input, prevArrangement);
+
+  const stacked = stackedFit(input);
+  const desk = desktopFit(input, prevArrangement);
+  const [preferred, other] = H >= W ? [stacked, desk] : [desk, stacked];
+  const gain = prevArrangement !== undefined && prevArrangement === other.arrangement ? 1 : NEAR_SQUARE_SWITCH_GAIN;
+  return other.fitW * other.fitH > preferred.fitW * preferred.fitH * gain ? other : preferred;
 }
 
 let cached: BattleFit | null = null;

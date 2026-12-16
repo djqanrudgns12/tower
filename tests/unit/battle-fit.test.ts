@@ -135,4 +135,33 @@ describe('R6 V9.2 5모드 유니버설 레이아웃 (computeBattleFit)', () => {
       expect(f.padTop + f.outerH + f.padBottom, `${c.name} totalH <= H`).toBeLessThanOrEqual(c.H);
     }
   });
+
+  it('갤럭시 폴드7 펼침 같은 정사각 창은 문제판을 넉넉히 주고, 좁은 데스크톱 문제판은 2열 보기 높이를 확보한다', () => {
+    // 폴드7 펼침 약 984×1092 CSS px(브라우저 막대를 빼면 900~960). 예전에는 '2'로 떨어져 문제판이 162px·보기가 잘렸다.
+    for (const [W, H] of [[984, 1092], [984, 960], [984, 930], [984, 900], [884, 980], [875, 860]] as const) {
+      const f = computeBattleFit(W, H);
+      expect(f.arrangement, `${W}x${H}`).toBe('T-P');
+      expect(f.qH, `${W}x${H} qH`).toBeGreaterThanOrEqual(220);
+      expect(f.quizVariant).toBe('wide');
+      expect(f.padTop + f.outerH + f.padBottom, `${W}x${H} totalH`).toBeLessThanOrEqual(H);
+    }
+    // 폴드 가로(1092×850)는 데스크톱 이음매 배치 그대로, 문제판은 seam 최대 236px.
+    const foldWide = computeBattleFit(1092, 850);
+    expect(foldWide.arrangement).toBe('2');
+    expect(foldWide.quizVariant).toBe('seam');
+    expect(foldWide.qH).toBeGreaterThanOrEqual(236);
+    // 문제판 폭이 600px 밑인 작은 창은 narrow(머리줄 위) + 보기 2줄이 들어갈 높이.
+    for (const [W, H] of [[600, 600], [740, 700], [760, 620], [800, 600]] as const) {
+      const f = computeBattleFit(W, H);
+      expect(f.arrangement, `${W}x${H}`).toBe('2');
+      expect(f.quizVariant, `${W}x${H}`).toBe('narrow');
+      expect(f.qH, `${W}x${H} qH`).toBeGreaterThanOrEqual(236);
+      expect(f.padTop + f.outerH + f.padBottom, `${W}x${H} totalH`).toBeLessThanOrEqual(H);
+    }
+    // 320×568 초소형 폰도 문제판 216px(지문 3줄 + 보기 2×2)을 지킨다.
+    const tiny = computeBattleFit(320, 568);
+    expect(tiny.arrangement).toBe('M-P-compact');
+    expect(tiny.qH).toBeGreaterThanOrEqual(216);
+    expect(tiny.padTop + tiny.outerH + tiny.padBottom).toBeLessThanOrEqual(568);
+  });
 });

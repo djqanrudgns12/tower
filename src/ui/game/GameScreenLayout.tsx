@@ -164,12 +164,12 @@ export function GameScreenShell({
         </div>
         {!practiceDone && (
           <div className={css.v9StackWave}>
-            {r6ForecastNode('strip', !isTP)}
+            {r6ForecastNode('strip', battleFit.towerGridCols !== 6)}
           </div>
         )}
         {!practiceDone && (
           <div className={css.v9StackArmory}>
-            {renderArmory('strip', isTP ? 'strip-6' : battleFit.towerGridCols === 3 ? 'grid-3x2' : 'dock')}
+            {renderArmory('strip', battleFit.towerGridCols === 6 ? 'strip-6' : battleFit.towerGridCols === 3 ? 'grid-3x2' : 'dock')}
           </div>
         )}
         <div className={css.v9StackBottom}>{bottom}</div>

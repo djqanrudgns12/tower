@@ -622,7 +622,7 @@ export function GameScreen({
     ? <WaveForecast balance={b} preview={forecast} urlOf={urlOf} icons={icons} warning={warning} compact={compact || layout.mode === 'S'} />
     : view.phase === 'BATTLE' ? <Remaining count={remaining} /> : null);
 
-  const isBuildSeam = isV9 ? (battleFit.arrangement === '1A' || battleFit.arrangement === '2' || battleFit.arrangement === 'T-P') : layout.mode === 'R';
+  const isBuildSeam = isV9 ? battleFit.quizVariant !== 'narrow' : layout.mode === 'R';
   const seamClass = isBuildSeam ? css.seamR : css.stack;
   const phase: PhaseTag = view.question?.wrapup || view.phase === 'WAVE_WRAPUP'
     ? PHASE_WRAPUP
@@ -634,15 +634,12 @@ export function GameScreen({
     : mark === 'place' ? null : mark ? COACH_TEXT[mark] : view.wave <= HINT_WAVES ? (view.towers.length === 0 ? COACH_TEXT.place : READY_HINT) : null;
   const nextFoes: PreviewFoe[] = forecast ? [...(forecast.bossFoe ? [forecast.bossFoe] : []), ...forecast.kinds] : [];
 
+  // R6: 문제판 형태는 배치 계산기가 문제판 폭까지 보고 정한다(좁은 데스크톱 하단 문제판은 머리줄을 위로 올린 narrow).
   const qVariant: 'seam' | 'wide' | 'narrow' = isV9
-    ? (battleFit.arrangement === '1A' || battleFit.arrangement === '2'
-        ? 'seam'
-        : battleFit.arrangement === 'T-P'
-          ? 'wide'
-          : 'narrow')
+    ? battleFit.quizVariant
     : (legacyShortLandscape ? 'narrow' : layout.mode === 'R' ? 'seam' : layout.wideQuestion ? 'wide' : 'narrow');
   const qStackedHeader = isV9
-    ? (battleFit.mobilePortrait || battleFit.mobileLandscape || battleFit.desktopSplit)
+    ? battleFit.quizVariant === 'narrow'
     : (!legacyShortLandscape && layout.mode !== 'R' && !layout.wideQuestion);
   const qForceCols: 1 | undefined = isV9 && battleFit.desktopSplit ? 1 : undefined;
 
@@ -681,7 +678,7 @@ export function GameScreen({
           streak={view.battleStreak}
           streakMax={b.burning.streak}
           burningSeconds={view.burningSecondsLeft}
-          twoByTwoMinPx={isV9 && (battleFit.mobileLandscape || battleFit.arrangement === 'M-P-compact') ? 124 : DEFAULTS.layout.optionGrid.twoByTwoMinCellWidthPx}
+          twoByTwoMinPx={isV9 && battleFit.quizVariant === 'narrow' ? 124 : DEFAULTS.layout.optionGrid.twoByTwoMinCellWidthPx}
           showKeyHints={showKeyHints}
           hotkeyActive={!fieldFocused && !paused && !evolveOpen && !recruitOpen && (!isGuidedTutorial || tutorialStep === 'quiz-try' || tutorialStep === 'battle-live')}
           disableHotkeys={isGuidedTutorial && tutorialStep !== 'quiz-try' && tutorialStep !== 'battle-live'}

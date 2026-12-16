@@ -565,8 +565,11 @@ test('13px·44px 하한: 홈·전체 랭킹·설정·사용 설명서(목차·�
   results.home = await floors(page, 'body');
 
   await page.getByRole('complementary', { name: '랭킹', exact: true }).getByRole('button', { name: '전체 보기' }).click();
+  // 전체 랭킹은 지연 적재 모달이라 뜬 것을 확인한 뒤 재고, Esc 뒤 닫힌 것까지 기다린다.
+  await expect(page.getByRole('dialog')).toBeVisible();
   results.ranking = await floors(page, '[role="dialog"]');
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await page.locator('#settingsBtn').click();
   const settings = page.getByRole('dialog', { name: '환경설정' });

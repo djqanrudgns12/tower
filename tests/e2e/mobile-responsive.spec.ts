@@ -100,7 +100,8 @@ test.describe('모바일·태블릿 전 구간 반응형 검증', () => {
       await expect(rankDialog).toHaveCount(0);
 
       // 3. 사용 설명서 모달: 상단 5장 탭 단일 줄 & hOverflow === 0
-      await page.getByRole('button', { name: '사용 설명서', exact: true }).click();
+      // 머리띠 단추(#guideBtn)와 바닥글 링크 두 곳에 같은 이름이 있어 머리띠 단추를 누른다.
+      await page.locator('#guideBtn').click();
       const guideDialog = page.getByRole('dialog', { name: '사용 설명서' });
       await expect(guideDialog).toBeVisible();
       const tabs = guideDialog.getByRole('tablist', { name: '설명서 장 선택' }).getByRole('tab');
