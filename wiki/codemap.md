@@ -29,11 +29,11 @@ generated_by: tools/wiki/gen.mjs
 | `src/application` | 13 | 2,393 | RunController(유일한 상태 작성자)·세션·로비·NEIS·QA 장면 상태 |
 | `src/persistence` | 6 | 1,960 | IndexedDB 로컬 기록·오답 노트·기기 인증·서버 동기화 큐 |
 | `src/game` | 42 | 13,103 | Phaser 4 전장 렌더러·레이어 6종·보행/자세 애니메이션·맵 지면 조립 |
-| `src/ui` | 115 | 28,726 | React 19 화면(홈·새 게임·전투 HUD/카드·오답 노트·설명서·결과) 및 오디오 |
+| `src/ui` | 115 | 28,841 | React 19 화면(홈·새 게임·전투 HUD/카드·오답 노트·설명서·결과) 및 오디오 |
 | `server/src` | 15 | 1,982 | Cloudflare Workers + D1 기기 발급·판 재채점·통합 랭킹·일일 정리 서버 |
 | `tools/content & orchestrate` | 20 | 4,980 | 공개 은행 컴파일러·학년 띠 공유·CR-1000 다중 모델 공동검수 및 commit-lock |
 | `tools/sim, qa & assets` | 14 | 3,621 | 밸런스 봇 시뮬레이터·관문 평가기·성능/장면 QA·WebP 알파 보존 변환기 |
-| `tests/unit & e2e` | 181 | 33,448 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
+| `tests/unit & e2e` | 182 | 33,709 | Vitest 단위/속성 시험 및 Playwright 실브라우저·로컬 서버 연결 시험 |
 
 ## 3. 영역별 대표 진입 모듈
 
@@ -118,7 +118,7 @@ generated_by: tools/wiki/gen.mjs
 | 파일 | 줄 수 | 주요 `export` | 상단 설명 |
 | --- | ---: | --- | --- |
 | [src/ui/screens/home/HomeDioramaEngine.ts](../src/ui/screens/home/HomeDioramaEngine.ts) | 1068 | `DioramaGrade`, `DioramaTowerSpec`, `PathSegment`, `DioramaStaticWorld`, `MonsterAtlasFrame` | - |
-| [src/ui/game/GameScreen.tsx](../src/ui/game/GameScreen.tsx) | 1016 | `GameScreen` | - |
+| [src/ui/game/GameScreen.tsx](../src/ui/game/GameScreen.tsx) | 1013 | `GameScreen` | - |
 | [src/ui/screens/guide/guideDioramaCore.ts](../src/ui/screens/guide/guideDioramaCore.ts) | 872 | `GuideSlotInfo`, `GuidePathCellInfo`, `GuideAssets`, `GuidePlacedTower`, `GuideFlowRenderOpts` | - |
 | [src/ui/audio/sound.ts](../src/ui/audio/sound.ts) | 856 | `SoundDirector` | - |
 | [src/ui/screens/guide/R6GuideStages.tsx](../src/ui/screens/guide/R6GuideStages.tsx) | 844 | `R6FlowStage`, `R6QuizStage`, `R6TowerStage` | - |
