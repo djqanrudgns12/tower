@@ -83,8 +83,9 @@ describe('사용 설명서 모델 (R5 G1~G9)', () => {
 
   it('G9: 지금 규칙의 글 — 이어하기·저장 행 없음, 끝내기·연습·핵심 규칙 있음, 느낌표·이모지·영문·옛 말 0', () => {
     const joined = visibleTexts().join('\n');
-    // PRD §14.1 이어하기 없음(끝내야 기록, 창을 닫으면 사라짐)과 §12.2 첫 연습 판.
-    expect(joined).toContain('창을 닫으면 그 판은 사라져요');
+    // PRD §14.1 이어하기 없음과 §12.2 첫 연습 판. 2026-12-16부터 창을 닫아도 그때까지 지킨 만큼 기록된다.
+    expect(joined).toContain('창을 닫아도 그때까지 지킨 만큼 기록돼요');
+    expect(joined).toContain('다시 이어 갈 수는 없어요');
     expect(joined).not.toMatch(/이어하기|저장하고 나가기|저장된 판|저장/);
     expect(joined).toContain('연습 판');
     expect(joined).toContain('모르겠어요');

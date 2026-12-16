@@ -131,10 +131,21 @@ describe('완주 기록 저장 상태', () => {
     expect(resultMarkup(partial)).toContain('1웨이브 이상 지켜야 공개 랭킹에 올라가요.');
   });
 
-  it('판이 GAME_OVER 전에 dispose로 이탈돼도 개인 기록과 전송 큐에 남기지 않는다', async () => {
+  // 2026-12-16 사용자 결정: 중간에 나간 판도 그때까지 지킨 만큼(끝내기와 같은 기록) 개인 기록·랭킹에 남긴다(이전: 남기지 않음).
+  it('판이 GAME_OVER 전에 dispose로 이탈하면 끝내기(QUIT) 기록으로 개인 기록과 전송 큐에 남긴다', async () => {
     const { ctx, s } = newRun();
     s.config.contentMode = 'published';
     s.completedWave = 1;
+    const controller = new RunController(ctx, s, { recordOnFinish: true });
+    expect(controller.dispatch({ type: 'answer', encounterId: s.quiz.current!.id, choice: correctChoice(ctx, s) }).ok).toBe(true);
+    controller.dispose();
+    await vi.waitFor(async () => expect((await listPendingRunSyncs()).map(item => item.runId)).toEqual([s.config.runId]));
+    expect(await listRecords()).toEqual([expect.objectContaining({ runId: s.config.runId, endReason: 'QUIT', completedWave: 1 })]);
+  });
+
+  it('1웨이브도 못 지키고 dispose로 이탈한 판은 남기지 않는다', async () => {
+    const { ctx, s } = newRun();
+    s.config.contentMode = 'published';
     const controller = new RunController(ctx, s, { recordOnFinish: true });
     expect(controller.dispatch({ type: 'answer', encounterId: s.quiz.current!.id, choice: correctChoice(ctx, s) }).ok).toBe(true);
     controller.dispose();

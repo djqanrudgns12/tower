@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   getAccessToken,
   readApiEnv,
+  readStoredAccessTokenSync,
   rejectAccessToken,
   setPublicRecordNotice,
   type ApiEnv,
@@ -24,6 +25,7 @@ import {
   type TelemetrySnapshot,
 } from '../contracts/lobby';
 import {
+  addRecord,
   deferPendingRunSync,
   enqueueRunSync,
   getPendingRunSync,
@@ -36,7 +38,15 @@ import {
 } from './db';
 
 const VISIT_DAY_KEY = 'vocabulary-td.visitDay';
+/** 11-30 이전 버전이 남긴 이탈 백업(다른 모양). 읽지 않고 지운다. */
 const ABANDON_STASH_KEY = 'vocabulary-td.pendingAbandonRuns';
+/** 중간에 나간 판의 백업(2026-12-16). 끝내기를 눌렀을 때와 같은 기록을 탭이 닫혀도 남도록 동기로 적는다. */
+const LEFT_RUN_STASH_KEY = 'vocabulary-td.leftRuns.v2';
+const MAX_LEFT_RUN_STASH = 20;
+/** 브라우저가 페이지를 닫으며 보내는 keepalive 요청 본문 상한(64KiB)보다 조금 작게. */
+const KEEPALIVE_MAX_BYTES = 60_000;
+/** 다른 탭의 진행 여부를 알 수 없는 브라우저(Web Locks 미지원)에서 백업을 보내기 전 기다리는 시간. */
+const LEFT_RUN_UNLOCKED_GRACE_MS = 15 * 60_000;
 /** 학교 와이파이 순간 지터·공유기 NAT 재협상을 견디도록 8초로 둔다. */
 const RPC_TIMEOUT_MS = 8000;
 
@@ -63,6 +73,7 @@ class RetryableRpcError extends Error {
 const volatileSyncQueue = new Map<string, PendingRunSync>();
 onLocalHistoryCleared(() => {
   volatileSyncQueue.clear();
+  writeLeftRunStash([]);
 });
 
 export async function isRunSyncPending(runId: string): Promise<boolean> {
@@ -742,9 +753,149 @@ function clearLegacyAbandonStash(): void {
   } catch { /* 저장소 차단 무시 */ }
 }
 
-/** 예전 버전이 남긴 이탈 백업은 공개 랭킹 대상이 아니므로 비운다. */
+/*
+ * 중간에 나간 판(2026-12-16 사용자 결정: 창 닫기·새로고침·앱 안 이탈도 그때까지 지킨 만큼 랭킹에 올린다).
+ * RunController가 진행 중인 판의 사본에 '끝내기'를 적용해 만든 기록(endReason QUIT)을 아래 백업에 적고,
+ * 창이 닫힐 때는 keepalive로 바로 보내며, 다음 제출 동기화 때 남은 백업을 제출 대기열로 옮긴다.
+ * 서버는 같은 판·같은 내용의 재제출을 already_recorded로 받으므로 두 경로가 함께 가도 기록은 한 번만 남는다.
+ * 같은 판이 다른 탭에서 아직 진행 중이면(Web Locks) 보내지 않는다: 먼저 보낸 중간 기록이 나중의 최종 기록을 막지 않게.
+ */
+interface LeftRunStashItem {
+  record: RunRecord;
+  playerId: string;
+  savedAt: number;
+}
+
+/** 이 탭에서 진행 중인 판. 백업을 옮길 때 건너뛴다. */
+const liveRunIds = new Set<string>();
+
+export function runLockName(runId: string): string {
+  return `vocabulary-td.run.${runId}`;
+}
+
+export function markRunLive(runId: string): void {
+  liveRunIds.add(runId);
+}
+
+export function markRunEnded(runId: string): void {
+  liveRunIds.delete(runId);
+}
+
+function readLeftRunStash(): LeftRunStashItem[] {
+  try {
+    const raw = localStorage.getItem(LEFT_RUN_STASH_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is LeftRunStashItem =>
+      typeof item === 'object' && item !== null &&
+      typeof (item as LeftRunStashItem).playerId === 'string' &&
+      typeof (item as LeftRunStashItem).savedAt === 'number' &&
+      typeof (item as LeftRunStashItem).record?.runId === 'string',
+    );
+  } catch {
+    return [];
+  }
+}
+
+function writeLeftRunStash(items: readonly LeftRunStashItem[]): void {
+  try {
+    if (items.length === 0) localStorage.removeItem(LEFT_RUN_STASH_KEY);
+    else localStorage.setItem(LEFT_RUN_STASH_KEY, JSON.stringify(items.slice(-MAX_LEFT_RUN_STASH)));
+  } catch { /* 저장소 차단 무시: keepalive·앱 안 이탈 경로가 남는다. */ }
+}
+
+/** 진행 중인 판의 '지금 끝내면' 기록을 동기로 적는다(같은 판은 최신 것 하나). 1웨이브 미만 등 랭킹 대상이 아니면 적지 않는다. */
+export function stashLeftRunSync(record: RunRecord, playerId: string, now: number = Date.now()): void {
+  if (!isRankableRun(record)) return;
+  const rest = readLeftRunStash().filter(item => item.record.runId !== record.runId);
+  rest.push({ record, playerId, savedAt: now });
+  writeLeftRunStash(rest);
+}
+
+/** 진행은 없지만(일시정지 등) 판이 아직 살아 있음을 적는다. 잠금을 모르는 브라우저에서 다른 탭이 먼저 보내지 않게. */
+export function touchLeftRunStash(runId: string, now: number = Date.now()): void {
+  const current = readLeftRunStash();
+  const item = current.find(entry => entry.record.runId === runId);
+  if (!item) return;
+  item.savedAt = now;
+  writeLeftRunStash(current);
+}
+
+/** 판이 정상으로 끝났거나 서버가 받았거나(또는 영구 거절) 더 보낼 필요가 없을 때 백업을 지운다. */
+export function removeLeftRunStash(runId: string): void {
+  const current = readLeftRunStash();
+  if (!current.some(item => item.record.runId === runId)) return;
+  writeLeftRunStash(current.filter(item => item.record.runId !== runId));
+}
+
+export function readLeftRunStashForTest(): LeftRunStashItem[] {
+  return readLeftRunStash();
+}
+
+async function heldRunLockNames(): Promise<Set<string> | null> {
+  const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+  if (!locks || typeof locks.query !== 'function') return null;
+  try {
+    const snapshot = await locks.query();
+    return new Set((snapshot.held ?? []).map(lock => lock.name ?? ''));
+  } catch {
+    return null;
+  }
+}
+
+/** 남은 이탈 백업을 개인 기록과 제출 대기열로 옮긴다. 백업 자체는 서버가 받거나 영구 거절할 때 지운다(removePendingItem). */
 export async function drainAbandonedRunStash(): Promise<void> {
   clearLegacyAbandonStash();
+  const items = readLeftRunStash();
+  if (items.length === 0) return;
+  const held = await heldRunLockNames();
+  const now = Date.now();
+  for (const item of items) {
+    const { record, playerId } = item;
+    if (liveRunIds.has(record.runId)) continue;
+    if (held ? held.has(runLockName(record.runId)) : now - item.savedAt < LEFT_RUN_UNLOCKED_GRACE_MS) continue;
+    if (!isRankableRun(record)) {
+      removeLeftRunStash(record.runId);
+      continue;
+    }
+    if (volatileSyncQueue.has(record.runId)) continue;
+    await addRecord(record).catch(() => undefined);
+    const startConfirmed = confirmedStarts.has(record.runId);
+    try {
+      await enqueueRunSync(record, playerId, false, startConfirmed);
+    } catch {
+      volatileSyncQueue.set(record.runId, {
+        runId: record.runId, record, playerId, attempts: 0, queuedAt: new Date().toISOString(), startConfirmed,
+      });
+    }
+  }
+}
+
+/** 창이 닫히는 순간 이탈 기록을 한 번 보낸다(시작 확인된 판만). 실패해도 백업이 다음 접속 때 보낸다. */
+export function sendLeftRunKeepalive(record: RunRecord): void {
+  if (!isRankableRun(record) || !confirmedStarts.has(record.runId)) return;
+  const env = readApiEnv();
+  if (!env) return;
+  const token = readStoredAccessTokenSync(env);
+  if (!token) return;
+  const body = JSON.stringify(buildSubmitPayload(record));
+  if (new TextEncoder().encode(body).length >= KEEPALIVE_MAX_BYTES) return;
+  try {
+    void fetch(`${env.base}/v1/runs/submit`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body,
+      keepalive: true,
+    }).catch(() => undefined);
+  } catch { /* keepalive 미지원 환경: 백업 경로가 남는다. */ }
+}
+
+/** 앱 안에서 진행 중인 판을 떠날 때(결과 화면 없이): 개인 기록·제출 대기열에 바로 넣고 보낸다. */
+export async function recordLeftRun(record: RunRecord, playerId: string): Promise<QueueFlushOutcome> {
+  stashLeftRunSync(record, playerId);
+  await addRecord(record).catch(() => undefined);
+  return queueAndFlushCompletedRun(record, playerId, { requireLocalRecord: false });
 }
 
 export function getRejectionMessage(runId: string): string | null {
@@ -776,6 +927,7 @@ async function isItemStillQueued(item: QueuedItem): Promise<boolean> {
 
 async function removePendingItem(runId: string): Promise<void> {
   volatileSyncQueue.delete(runId);
+  removeLeftRunStash(runId);
   await removePendingRunSync(runId).catch(() => undefined);
 }
 

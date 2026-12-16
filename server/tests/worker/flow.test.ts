@@ -244,3 +244,30 @@ describe('제출 → 랭킹', () => {
     expect(myRuns.body.runs).toEqual([]);
   });
 });
+
+describe('중간에 나간 판(창 닫기·새로고침, 2026-12-16)', () => {
+  it('끝내기와 같은 QUIT 기록을 창을 닫을 때와 다음 접속 때 두 번 보내도 한 번만 저장되고 랭킹에 든다', async () => {
+    const erin = await t.newDevice();
+    const runId = crypto.randomUUID();
+    expect((await t.call('/v1/runs/start', { token: erin.token, body: { p_run_id: runId } })).body).toEqual({ counted: true });
+    await exec(t.db, 'UPDATE run_start_dedup SET started_at = ?1 WHERE run_id = ?2', Date.now() - 3 * MINUTE, runId);
+    // 1웨이브를 지키고 2웨이브 준비 중에 창을 닫은 판: 앱이 사본에 '끝내기'를 적용해 만든 기록.
+    const body = submitBody(runId, { p_nickname: '나간수호자', p_ended_at: new Date().toISOString(), p_ended_at_wave: 2, p_end_reason: 'QUIT' });
+    const keepalive = await t.call('/v1/runs/submit', { token: erin.token, body });
+    expect(keepalive.status, JSON.stringify(keepalive.body)).toBe(200);
+    expect(keepalive.body.status).toBe('recorded');
+    await exec(t.db, "DELETE FROM rate_limits WHERE action = 'submit'");
+
+    // 다음 접속 때 백업이 같은 내용을 다시 보낸다(이미 받은 판).
+    const later = await t.call('/v1/runs/submit', { token: erin.token, body });
+    expect(later.body).toMatchObject({ ok: true, status: 'already_recorded' });
+    expect(await rows(t.db, 'SELECT end_reason, completed_wave FROM completed_runs WHERE run_id = ?1', runId)).toEqual([{ end_reason: 'QUIT', completed_wave: 1 }]);
+
+    const single = await ranking(erin, 'p_tab=single_score&p_grade=3&p_difficulty=Normal&p_period=all_time&p_limit=100');
+    expect(single.body.myEntry).toMatchObject({ nickname: '나간수호자', primaryValue: 67, isMe: true });
+    const unified = await ranking(erin, 'p_tab=single_score&p_grade=0&p_difficulty=all&p_limit=100');
+    expect(unified.body.myEntry).toMatchObject({ nickname: '나간수호자', primaryValue: 67 });
+    const mine = await t.call('/v1/my-runs?p_grade=3&p_period=all_time', { token: erin.token });
+    expect(mine.body.runs).toEqual([expect.objectContaining({ runId, endReason: 'QUIT', completedWave: 1 })]);
+  });
+});

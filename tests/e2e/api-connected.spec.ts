@@ -26,9 +26,12 @@ test.describe('새 서버 연결 모드', () => {
       'POST /v1/device 200', 'POST /v1/lobby-visit 200', 'GET /v1/leaderboard 200',
     ]));
     const summary = page.getByLabel('내 순위 요약');
-    // 서버에 붙으면 liveMetaLine에 최근 5분 방문 기기 수와 오늘 플레이 판 수가 표시된다.
+    // 서버에 붙으면 현황판(6b6ae6ee 중계 기록판)에 최근 5분 접속 기기 수와 오늘·누적 방문자·플레이 수가 표시된다.
     await expect(summary).not.toContainText('오프라인');
-    await expect(summary).toContainText(/실시간 \d+명 · 오늘 \d+판/);
+    const live = summary.getByRole('region', { name: '접속·플레이 현황' });
+    await expect(live.getByRole('table')).toHaveAccessibleName(/^지금 \d+명 접속 중/);
+    await expect(live.getByRole('row', { name: /^방문자 \d+ 명 \d+ 명$/ })).toBeVisible();
+    await expect(live.getByRole('button', { name: /^접속·플레이 현황 새로고침/ })).toBeVisible();
     const device = await page.evaluate(base => localStorage.getItem(`vocabulary-td.device:${base}`), apiBase!);
     expect(JSON.parse(device ?? 'null')).toMatchObject({ deviceId: expect.any(String), token: expect.stringMatching(/^v1\./) });
 
@@ -178,7 +181,7 @@ test.describe('새 서버 연결 모드', () => {
     });
   }
 
-  test('새로고침·탭 닫기·0웨이브 끝내기는 공개 랭킹에서 제외되고, 1웨이브+ 정상/명시적 종료만 반영된다', async ({ context, page }) => {
+  test('1웨이브도 못 지킨 판은 새로고침·탭 닫기·끝내기 모두 공개 랭킹에서 제외된다', async ({ context, page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.addInitScript(() => {
@@ -234,7 +237,7 @@ test.describe('새 서버 연결 모드', () => {
     const startBtn = page.getByRole('button', { name: '새로 시작', exact: true });
     await expect(startBtn).not.toHaveAttribute('aria-disabled', 'true');
 
-    // 1) 일반 새로고침: 준비 5문항 풀고 1웨이브 시작 후 '이번 판 끝내기' 없이 새로고침 → 저장/제출 없음
+    // 1) 일반 새로고침: 준비 5문항 풀고 1웨이브 시작 후(아직 0웨이브) '이번 판 끝내기' 없이 새로고침 → 저장/제출 없음
     const startRefresh = page.waitForResponse(r => r.url() === `${apiBase}/v1/runs/start`);
     await startBtn.click();
     expect((await startRefresh).status()).toBe(200);
@@ -267,7 +270,7 @@ test.describe('새 서버 연결 모드', () => {
         const tx = db.transaction(['records', 'syncQueue'], 'readonly');
         const records = tx.objectStore('records').count();
         const queue = tx.objectStore('syncQueue').count();
-        tx.oncomplete = () => { db.close(); resolve({ records: records.result, queue: queue.result, stash: localStorage.getItem('vocabulary-td.pendingAbandonRuns') }); };
+        tx.oncomplete = () => { db.close(); resolve({ records: records.result, queue: queue.result, stash: localStorage.getItem('vocabulary-td.pendingAbandonRuns') ?? localStorage.getItem('vocabulary-td.leftRuns.v2') }); };
         tx.onerror = () => { db.close(); reject(tx.error); };
       };
     }));
@@ -292,5 +295,128 @@ test.describe('새 서버 연결 모드', () => {
     await expect(board.getByLabel('내 순위 요약')).toContainText('기록 없음');
     await board.getByRole('tab', { name: '내 기록' }).click();
     await expect(board.getByRole('tabpanel')).toContainText('아직 기록이 없어요');
+  });
+  test('1웨이브를 지킨 뒤 새로고침으로 나가도 그때까지의 기록이 끝내기(QUIT)로 한 번만 저장되고 랭킹에 오른다', async ({ page }) => {
+    test.setTimeout(180_000);
+    const grade = 3;
+    const bank = JSON.parse(readFileSync(new URL(`../../src/content/questions/grade${grade}.json`, import.meta.url), 'utf8')) as {
+      questions: { id: string; revision: number; stem: string; correctOptionId: string; options: { id: string; text: string }[] }[];
+    };
+    const answerByOptions = new Map<string, Set<string>>();
+    for (const q of bank.questions) {
+      const key = q.options.map(o => o.text).sort().join('|');
+      const answers = answerByOptions.get(key) ?? new Set<string>();
+      answers.add(q.options.find(o => o.id === q.correctOptionId)!.text);
+      answerByOptions.set(key, answers);
+    }
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(String(error)));
+    const submits: { status: number; body: unknown; claim: Record<string, unknown> }[] = [];
+    page.on('response', async response => {
+      if (response.url() !== `${apiBase}/v1/runs/submit` || response.request().method() !== 'POST') return;
+      submits.push({ status: response.status(), body: await response.json().catch(() => null), claim: response.request().postDataJSON() });
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('vocabulary-td.settings')) localStorage.setItem('vocabulary-td.settings', JSON.stringify({ soundOn: false }));
+    });
+    await page.goto('/');
+    await page.getByRole('textbox', { name: '닉네임' }).fill('나가도기록');
+    await page.getByRole('combobox', { name: '학년', exact: true }).click();
+    await page.locator(`[role="listbox"][aria-label="학년"] [role="option"][data-value="${grade}"]`).click();
+    const start = page.getByRole('button', { name: '새로 시작', exact: true });
+    await expect(start).not.toHaveAttribute('aria-disabled', 'true');
+    const started = page.waitForResponse(r => r.url() === `${apiBase}/v1/runs/start` && r.request().method() === 'POST');
+    await start.click();
+    expect((await started).status()).toBe(200);
+    const panel = page.getByRole('region', { name: '어휘 문제' });
+    const answerVisible = async () => {
+      const texts = await panel.locator('[data-option-text]').allTextContents();
+      const key = texts.sort().join('|');
+      let answers = [...(answerByOptions.get(key) ?? [])];
+      if (answers.length > 1) {
+        const normalize = (text: string) => text.replace(/\(\s+\)/g, '').replace(/\s+/g, '');
+        const stem = normalize(await panel.locator('p').first().locator(':scope > span').last().innerText());
+        answers = [...new Set(bank.questions.filter(q => q.options.map(o => o.text).sort().join('|') === key && normalize(q.stem) === stem)
+          .map(q => q.options.find(o => o.id === q.correctOptionId)!.text))];
+      }
+      expect(answers, '현재 공개 은행에서 보기의 정답을 하나로 찾는다').toHaveLength(1);
+      const choice = panel.getByRole('button').filter({ has: page.locator('[data-option-text]', { hasText: new RegExp(`^${answers[0]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) });
+      await choice.click();
+      await expect(choice).toHaveAttribute('data-state', 'correct');
+    };
+    for (let i = 1; i <= 5; i++) {
+      await expect(page.getByRole('img', { name: `준비 ${i}/5` })).toBeVisible();
+      await answerVisible();
+    }
+    await expect(page.getByRole('button', { name: '전투 시작' })).toBeVisible();
+    const isR6 = await page.locator('main[data-r6]').count() > 0;
+    const map = isR6 ? maps.maps.find(m => m.id === 'garden_u')! : maps.maps.find(m => m.grade === grade)!;
+    const slots = map.slots.filter(s => s.y >= 2 && s.y <= 6).sort((a, b) => {
+      const coverage = (slot: { x: number; y: number }) => map.pathCells.filter(c => Math.hypot(c[0]! - slot.x, c[1]! - slot.y) <= 2.5).length;
+      return coverage(b) - coverage(a);
+    }).slice(0, 3);
+    for (const [index, slot] of slots.entries()) {
+      const starterTower = page.getByRole('listbox', { name: '타워 칸' }).getByRole('option', { name: /레일 포탑|궁수탑/ });
+      if (await starterTower.getAttribute('aria-selected') !== 'true') await starterTower.click();
+      const box = (await page.locator('canvas').boundingBox())!;
+      if (isR6) {
+        const p = projectField((slot.x + 0.5) * 64, (slot.y + 0.5) * 64);
+        const fit = Math.min(box.width / r6Overview.width, box.height / r6Overview.height);
+        const viewW = box.width / fit;
+        const viewH = box.height / fit;
+        const viewX = r6Overview.x + r6Overview.width / 2 - viewW / 2;
+        const viewY = r6Overview.y + r6Overview.height / 2 - viewH / 2;
+        await page.mouse.click(box.x + (p.x - viewX) * fit, box.y + (p.y - viewY) * fit);
+      } else {
+        const cell = box.width / map.gridWidth;
+        await page.mouse.click(box.x + (slot.x + 0.5) * cell, box.y + (slot.y + 0.5) * cell);
+      }
+      await expect(page.getByRole('application', { name: new RegExp(`타워 ${index + 1}개`) })).toBeVisible();
+    }
+    await page.getByRole('button', { name: '전투 시작' }).click();
+    const deadline = Date.now() + 100_000;
+    while (!(await page.getByRole('img', { name: '준비 1/2' }).isVisible()) && Date.now() < deadline) {
+      const first = panel.getByRole('group', { name: '보기' }).getByRole('button').first();
+      if (await first.isVisible() && await first.isEnabled()) await answerVisible();
+      await page.waitForTimeout(1100);
+    }
+    await expect(page.getByRole('img', { name: '준비 1/2' })).toBeVisible();
+    // 웨이브를 마치는 순간 기기에 백업이 남는다.
+    const stashed = await page.evaluate(() => JSON.parse(localStorage.getItem('vocabulary-td.leftRuns.v2') ?? '[]') as { record: { runId: string; endReason: string; completedWave: number } }[]);
+    expect(stashed).toHaveLength(1);
+    expect(stashed[0]!.record).toMatchObject({ endReason: 'QUIT', completedWave: 1 });
+    const runId = stashed[0]!.record.runId;
+    expect(submits).toEqual([]);
+
+    // '이번 판 끝내기' 없이 새로고침: 창이 닫힐 때 보내고(keepalive), 다시 열린 홈이 남은 백업을 한 번 더 보낸다.
+    await page.reload();
+    await expect(page.getByRole('button', { name: '새로 시작', exact: true })).toBeVisible();
+    await expect.poll(() => submits.filter(s => s.claim.p_run_id === runId).length, { timeout: 30_000 }).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('vocabulary-td.leftRuns.v2')), { timeout: 30_000 }).toBeNull();
+    for (const submit of submits) {
+      expect(submit.status).toBe(200);
+      expect(submit.body).toMatchObject({ ok: true, status: expect.stringMatching(/^(recorded|already_recorded)$/) });
+      expect(submit.claim).toMatchObject({ p_run_id: runId, p_end_reason: 'QUIT', p_completed_wave: 1, p_ended_at_wave: 2, p_nickname: '나가도기록' });
+    }
+    const local = await page.evaluate(() => new Promise<{ records: { runId: string; endReason: string }[]; queue: number }>((resolve, reject) => {
+      const open = indexedDB.open('vocabulary-td');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction(['records', 'syncQueue'], 'readonly');
+        const records = tx.objectStore('records').getAll();
+        const queue = tx.objectStore('syncQueue').count();
+        tx.oncomplete = () => { db.close(); resolve({ records: records.result, queue: queue.result }); };
+        tx.onerror = () => { db.close(); reject(tx.error); };
+      };
+    }));
+    expect(local.records).toEqual([expect.objectContaining({ runId, endReason: 'QUIT' })]);
+    expect(local.queue).toBe(0);
+
+    const board = page.getByRole('complementary', { name: '랭킹', exact: true });
+    await expect(board.getByLabel('내 순위 요약')).not.toContainText('기록 없음', { timeout: 20_000 });
+    await expect(board.getByRole('tabpanel')).toContainText('나가도기록');
+    expect(errors).toEqual([]);
   });
 });

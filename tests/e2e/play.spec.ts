@@ -164,7 +164,7 @@ test('1440×900: 준비 → 설치 → 전투 → 정지 가림 → 재개', asy
   await expect(page.getByRole('region', { name: '어휘 문제' })).toBeVisible();
 });
 
-test('이어하기 없음: 정지 메뉴에 저장이 없고, 새로고침하면 그 판은 기록 없이 사라져 홈으로 온다(PRD §14.1)', async ({ page }) => {
+test('이어하기 없음: 정지 메뉴에 저장이 없고, 1웨이브 전에 새로고침하면 그 판은 기록 없이 사라져 홈으로 온다(PRD §14.1)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await newGame(page);
   await finishPrep(page);
@@ -184,7 +184,7 @@ test('이어하기 없음: 정지 메뉴에 저장이 없고, 새로고침하면
   await page.reload();
   await expect(page.getByRole('button', { name: '새로 시작', exact: true })).toBeVisible();
   await expect(page.getByText(/이어하기|저장된 판/)).toHaveCount(0);
-  // 진행 중 판을 담던 옛 저장소(run)는 없고, 끝내지 않은 판은 기록되지 않는다.
+  // 진행 중 판을 담던 옛 저장소(run)는 없고, 1웨이브도 못 지킨 판은 나가도 기록되지 않는다(1웨이브 이상은 끝내기로 기록: api-connected).
   const stored = await page.evaluate(() => new Promise<{ stores: string[]; records: number }>((resolve, reject) => {
     const req = indexedDB.open('vocabulary-td');
     req.onsuccess = () => {
