@@ -71,6 +71,40 @@ describe('판 시작(record_run_start)', () => {
   });
 });
 
+describe('플레이 중인 기기도 방문·접속에 든다', () => {
+  const metrics = async () => (await rows(t.db, 'SELECT total_visitors, total_plays FROM global_metrics WHERE row_id = 1'))[0]!;
+
+  it('홈을 거치지 않고 판을 시작해도 오늘·누적 방문자와 지금 접속에 센다(같은 날 두 번은 한 번)', async () => {
+    const carol = await t.newDevice();
+    const carolHash = await playerHash(await deriveKeys(TEST_SALT), carol.deviceId);
+    const before = await metrics();
+    expect((await t.call('/v1/runs/start', { token: carol.token, body: { p_run_id: crypto.randomUUID() } })).body).toEqual({ counted: true });
+    expect((await t.call('/v1/runs/start', { token: carol.token, body: { p_run_id: crypto.randomUUID() } })).body).toEqual({ counted: true });
+    const after = await metrics();
+    expect(Number(after.total_visitors) - Number(before.total_visitors)).toBe(1);
+    expect(Number(after.total_plays) - Number(before.total_plays)).toBe(2);
+    expect(await rows(t.db, 'SELECT 1 FROM daily_visitor_hashes WHERE visitor_hash = ?1', carolHash)).toHaveLength(1);
+    expect(await rows(t.db, 'SELECT 1 FROM lobby_presence WHERE visitor_hash = ?1', carolHash)).toHaveLength(1);
+    await exec(t.db, 'DELETE FROM rate_limits');
+  });
+
+  it('게임 중 접속 신호(p_kind=heartbeat)는 지금 접속을 이어 주고, 홈 방문 칸이 아니라 presence 칸으로 센다', async () => {
+    const dave = await t.newDevice();
+    const daveHash = await playerHash(await deriveKeys(TEST_SALT), dave.deviceId);
+    await t.call('/v1/lobby-visit', { token: dave.token, body: {} });
+    // 6분 전에 마지막으로 보였던 기기: 지금 접속에서 빠져 있다가 신호 한 번으로 다시 든다.
+    await exec(t.db, 'UPDATE lobby_presence SET seen_at = ?1 WHERE visitor_hash = ?2', Date.now() - 6 * MINUTE, daveHash);
+    const beforeRecent = Number((await rows(t.db, 'SELECT count(*) AS n FROM lobby_presence WHERE seen_at > ?1', Date.now() - 5 * MINUTE))[0]!.n);
+    const beat = await t.call('/v1/lobby-visit', { token: dave.token, body: { p_kind: 'heartbeat' } });
+    expect(beat.status).toBe(200);
+    expect(lobbyVisitResponseSchema.safeParse(beat.body).success).toBe(true);
+    expect(beat.body.recentVisitors).toBe(beforeRecent + 1);
+    const counted = await rows(t.db, 'SELECT action, day_calls FROM rate_limits WHERE subject = ?1 ORDER BY action', daveHash);
+    expect(counted).toEqual([{ action: 'presence', day_calls: 1 }, { action: 'visit', day_calls: 1 }]);
+    await exec(t.db, 'DELETE FROM rate_limits');
+  });
+});
+
 describe('제출 → 랭킹', () => {
   it('최고 점수·최고 웨이브가 학년/난이도 세부와 전체 통합 모두에서 정확한 순위를 보여 준다', async () => {
     const runId = await playRun(alice);

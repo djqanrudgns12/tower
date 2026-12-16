@@ -209,10 +209,15 @@ export async function issueDevice(ctx: Context): Promise<Response> {
   return json({ deviceId, token: await signDeviceToken(ctx.keys, deviceId) });
 }
 
-/** POST /v1/lobby-visit: record_lobby_visit + 최근 5분 방문 기기 수. */
+/**
+ * POST /v1/lobby-visit: record_lobby_visit + 최근 5분 접속 기기 수.
+ * 본문 p_kind가 'heartbeat'이면 게임 중·홈에 머무는 동안 보내는 접속 신호다. 하는 일은 같고 속도 제한만 presence 칸으로 센다
+ * (WAF 몰아치기 규칙이 보는 경로를 늘리지 않으려고 새 경로 대신 이 경로를 쓴다).
+ */
 export async function recordLobbyVisit(ctx: Context, hash: string): Promise<Response> {
-  await readBody(ctx, BODY_LIMIT_SMALL);
-  const [, , metrics = []] = await limited(ctx, hash, 'visit', visitStatements(hash, ctx.now));
+  const body = await readBody(ctx, BODY_LIMIT_SMALL);
+  const action: RateAction = body.p_kind === 'heartbeat' ? 'presence' : 'visit';
+  const [, , metrics = []] = await limited(ctx, hash, action, visitStatements(hash, ctx.now));
   const m = metrics[0] ?? {};
   return json({
     todayPlays: Number(m.today_plays ?? 0),

@@ -12,9 +12,14 @@ export interface RateLimit {
   day: number;
 }
 
-/** 기기별 (분당, 하루) 한도. 빠른 재시작·중단 재전송을 막지 않게 start·submit 분당 한도를 6·10으로 둔다. */
+/**
+ * 기기별 (분당, 하루) 한도. 빠른 재시작·중단 재전송을 막지 않게 start·submit 분당 한도를 6·10으로 둔다.
+ * presence는 게임 중·홈에 머무는 동안 2~3분마다 보내는 접속 신호(POST /v1/lobby-visit, p_kind=heartbeat)라
+ * 홈 방문(visit) 칸을 쓰지 않도록 따로 센다.
+ */
 export const DEVICE_RATE_LIMITS = {
   visit: { minute: 60, day: 2000 },
+  presence: { minute: 10, day: 2000 },
   start: { minute: 6, day: 200 },
   submit: { minute: 10, day: 150 },
   ranking: { minute: 120, day: 10000 },
@@ -29,10 +34,12 @@ export type RateAction = keyof typeof DEVICE_RATE_LIMITS;
  *   visit 10,000/일: 판마다 홈 2~3번(9,000). 분당 600.
  *   ranking 20,000/일: 판마다 랭킹 2~5번(최대 15,000). 분당 1,200.
  *   myRuns 10,000/일: 내 기록 탭 조회. 분당 600.
+ *   presence 30,000/일: 1,000명 × 3판 × 판마다 접속 신호 3~4번 + 홈에 머무는 동안의 신호. 분당 600.
  *   device 2,000/일: 학생 1,000명 × 저장소를 지우는 공용 기기에서 하루 두 번 새로 받기. 분당 120: 네 반이 한꺼번에.
  */
 export const IP_RATE_LIMITS = {
   visit: { minute: 600, day: 10000 },
+  presence: { minute: 600, day: 30000 },
   start: { minute: 300, day: 4000 },
   submit: { minute: 300, day: 4000 },
   ranking: { minute: 1200, day: 20000 },
@@ -68,18 +75,29 @@ export const PRESENCE_REFRESH_MS = 60_000;
 export const PRESENCE_WINDOW_MS = 5 * 60 * 1000;
 
 /**
- * 홈 방문: 오늘 첫 방문이면 트리거가 지표를 올린다. 오늘·누적 방문 기기 수와 판 수, 최근 5분 방문 기기 수를 함께 읽는다.
- * 접속 기록을 60초에 한 번만 고치므로 "최근 5분"은 실제로 최근 4~5분 사이에서 1분만큼 흔들린다.
+ * 이 기기를 오늘 방문자로 세고(오늘 처음이면 트리거가 오늘·누적 방문 수를 올린다) 접속 기록을 고친다.
+ * 홈 방문·접속 신호·판 시작이 모두 이 두 문장을 쓴다: 홈을 거치지 않고 게임을 이어 하거나 자정을 넘겨 플레이해도
+ * 플레이한 사람은 그날 방문자로 세고, 게임 중인 사람도 "지금 접속"에 든다.
  */
-export function visitStatements(hash: string, nowMs: number): SqlStatement[] {
-  const today = kstDateKey(new Date(nowMs));
+function presenceStatements(hash: string, nowMs: number): SqlStatement[] {
   return [
-    sql('INSERT INTO daily_visitor_hashes (kst_date, visitor_hash, created_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING', today, hash, nowMs),
+    sql('INSERT INTO daily_visitor_hashes (kst_date, visitor_hash, created_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING', kstDateKey(new Date(nowMs)), hash, nowMs),
     sql(
       `INSERT INTO lobby_presence (visitor_hash, seen_at) VALUES (?1, ?2)
        ON CONFLICT (visitor_hash) DO UPDATE SET seen_at = excluded.seen_at WHERE excluded.seen_at >= lobby_presence.seen_at + ?3`,
       hash, nowMs, PRESENCE_REFRESH_MS,
     ),
+  ];
+}
+
+/**
+ * 홈 방문·접속 신호: 방문자로 세고 접속 기록을 고친 뒤, 오늘·누적 방문 기기 수와 판 수, 최근 5분 접속 기기 수를 함께 읽는다.
+ * 접속 기록을 60초에 한 번만 고치므로 "최근 5분"은 실제로 최근 4~5분 사이에서 1분만큼 흔들린다.
+ */
+export function visitStatements(hash: string, nowMs: number): SqlStatement[] {
+  const today = kstDateKey(new Date(nowMs));
+  return [
+    ...presenceStatements(hash, nowMs),
     sql(
       `SELECT coalesce((SELECT plays FROM daily_metrics WHERE kst_date = ?1), 0) AS today_plays,
               coalesce((SELECT unique_visitors FROM daily_metrics WHERE kst_date = ?1), 0) AS today_visitors,
@@ -93,7 +111,7 @@ export function visitStatements(hash: string, nowMs: number): SqlStatement[] {
 
 /**
  * 판 시작: 최근 60초 시작 수, 다른 소유자 여부를 먼저 읽고, 둘 다 괜찮을 때만 넣는다(같은 batch라 사이에 끼어들 수 없다).
- * 처음 들어간 행이면 트리거가 판 수를 올린다.
+ * 처음 들어간 행이면 트리거가 판 수를 올린다. 판을 시작한 기기는 오늘 방문자·지금 접속으로도 센다(뒤의 두 문장).
  */
 export function startStatements(runId: string, hash: string, nowMs: number): SqlStatement[] {
   const since = nowMs - 60_000;
@@ -109,6 +127,7 @@ export function startStatements(runId: string, hash: string, nowMs: number): Sql
        RETURNING run_id`,
       runId, hash, kstDateKey(new Date(nowMs)), nowMs, since,
     ),
+    ...presenceStatements(hash, nowMs),
   ];
 }
 
