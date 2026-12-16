@@ -10,14 +10,14 @@ generated_by: tools/wiki/gen.mjs
 
 > 이 파일은 `npm run wiki:sync` (`tools/wiki/gen.mjs`)가 코드·계약 JSON·SQL에서 결정적으로 자동 생성합니다. 직접 수정하지 마세요.
 
-- 스캔된 마크다운 총계: **260개 파일** · **2,551,940자** · 추정 **약 1,658,886 토큰**
+- 스캔된 마크다운 총계: **260개 파일** · **2,551,909자** · 추정 **약 1,658,866 토큰**
 - **경고**: `해시 고정(validate-plan)` 문서는 1바이트도 수정·이동하면 안 되며, `링크·참조 검사(validate-plan)` 및 `코드·시험 경로 참조` 문서도 기존 경로를 그대로 유지해야 합니다.
 
 ## 분류별 요약
 
 | 분류 | 파일 수 | 글자 수 | 추정 토큰 |
 | --- | ---: | ---: | ---: |
-| 01. 진입·규약 및 LLM Wiki | 41 | 181,368 | 117,908 |
+| 01. 진입·규약 및 LLM Wiki | 41 | 181,337 | 117,888 |
 | 02. 리뉴얼 현행 기준 (PRD보다 우선) | 108 | 1,147,141 | 745,695 |
 | 03. 호스팅·배포·운영 기준 | 4 | 52,102 | 33,868 |
 | 04. 문제은행 CR-1000 공동검수 | 6 | 201,954 | 131,272 |
@@ -48,7 +48,7 @@ generated_by: tools/wiki/gen.mjs
 | [wiki/_inbox/2026-12-16-agent-학교망-차단-원인은-같은-도메인의-열리는-하위-주소와-비교-74ba1c.md](../wiki/_inbox/2026-12-16-agent-학교망-차단-원인은-같은-도메인의-열리는-하위-주소와-비교-74ba1c.md) | 현행 활성 | Reference / Navigation | - | 1 | 685 |
 | [wiki/_inbox/2026-12-16-claude-검색-노출용-게임-문구가-학교-필터-분류를-바꾼다-ba7226.md](../wiki/_inbox/2026-12-16-claude-검색-노출용-게임-문구가-학교-필터-분류를-바꾼다-ba7226.md) | 현행 활성 | Reference / Navigation | - | 1 | 635 |
 | [wiki/_inbox/2026-12-16-claude-한글-경로-작업-폴더에서-위키-도구가-조용히-건너뜀-9e8e64.md](../wiki/_inbox/2026-12-16-claude-한글-경로-작업-폴더에서-위키-도구가-조용히-건너뜀-9e8e64.md) | 현행 활성 | Reference / Navigation | - | 1 | 691 |
-| [wiki/codemap.md](../wiki/codemap.md) | 현행 활성 | Reference / Navigation | - | 15 | 14,816 |
+| [wiki/codemap.md](../wiki/codemap.md) | 현행 활성 | Reference / Navigation | - | 15 | 14,785 |
 | [wiki/commands.md](../wiki/commands.md) | 현행 활성 | Reference / Navigation | - | 3 | 6,701 |
 | [wiki/concepts/architecture-and-layers.md](../wiki/concepts/architecture-and-layers.md) | 현행 활성 | Explanation | - | 5 | 4,584 |
 | [wiki/concepts/combat-towers-and-balance.md](../wiki/concepts/combat-towers-and-balance.md) | 현행 활성 | Explanation | - | 6 | 4,449 |
