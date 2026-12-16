@@ -22,6 +22,7 @@ import {
   fetchRanking,
   flushPendingRunSyncs,
   getPendingSyncCount,
+  sendPresenceHeartbeat,
   subscribeRankingSync,
 } from '../persistence/lobbyClient';
 
@@ -743,15 +744,43 @@ export function recommendNickname(previous = ''): string {
 }
 
 /**
+ * 접속 신호 간격. 서버의 "지금 접속"은 최근 5분 안에 신호를 보낸 기기라, 그보다 짧게(3분) 보낸다.
+ * 서버는 같은 기기의 접속 기록을 60초에 한 번만 고치므로 이 간격이면 신호 한 번에 쓰기 행이 1~3개다.
+ */
+export const PRESENCE_HEARTBEAT_MS = 3 * 60_000;
+
+/**
+ * 게임 화면이 열려 있는 동안 접속 신호를 보낸다. 판 시작 때 서버가 이미 접속으로 세므로 첫 신호는 3분 뒤다.
+ * 탭이 가려져 있으면 보내지 않고, 다시 보일 때 마지막 신호에서 3분이 지났으면 바로 보낸다. 돌려준 함수로 멈춘다.
+ */
+export function startPlayPresenceHeartbeat(intervalMs: number = PRESENCE_HEARTBEAT_MS): () => void {
+  let lastSentAt = Date.now();
+  const beat = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (Date.now() - lastSentAt < intervalMs - 1000) return;
+    lastSentAt = Date.now();
+    void sendPresenceHeartbeat();
+  };
+  const timer = setInterval(beat, intervalMs);
+  const onVisibility = () => beat();
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
+  return () => {
+    clearInterval(timer);
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
+  };
+}
+
+/**
  * 상단 4대 지표 전용 격리 스토어.
- * 접속자 수는 실시간 연결 대신 홈 방문 응답의 "최근 5분 안에 홈을 연 기기 수"다(호스팅 계획서 §5.2).
+ * 접속자 수는 실시간 연결 대신 서버의 "최근 5분 안에 홈을 열었거나 게임 중 신호를 보낸 기기 수"다(호스팅 계획서 §5.2).
+ * 홈이 보이는 동안 3분마다 접속 신호로 오늘·누적 지표를 새로 받는다(켜 둔 교실 화면도 숫자가 멈추지 않게).
  * 지표가 바뀌어도 TelemetryStrip만 다시 그려지고 별명 입력창은 리렌더링되지 않는다.
  */
 export interface LobbyTelemetryStore {
   subscribe(listener: () => void): () => void;
   getSnapshot(): TelemetrySnapshot;
   start(playerId: string): () => void;
-  refreshCounts(playerId: string): Promise<void>;
+  refreshCounts(playerId: string, kind?: 'visit' | 'heartbeat'): Promise<void>;
 }
 
 export function createLobbyTelemetryStore(): LobbyTelemetryStore {
@@ -776,12 +805,14 @@ export function createLobbyTelemetryStore(): LobbyTelemetryStore {
     emit();
   };
 
-  const refreshCounts = async (playerId: string) => {
+  const refreshCounts = async (playerId: string, kind: 'visit' | 'heartbeat' = 'visit') => {
     const sequence = ++refreshSequence;
     const sharing = isRecordSharingEnabled();
-    const initial = await fetchInitialTelemetry(playerId);
+    const initial = await fetchInitialTelemetry(playerId, kind);
     // 이전 연결·이전 동의 상태의 늦은 응답은 최신 RPC 결과를 덮지 않는다.
     if (sequence !== refreshSequence || sharing !== isRecordSharingEnabled()) return;
+    // 주기 갱신·새로고침 단추가 한 번 실패했다고 보이던 서버 집계를 지우지 않는다(다음 갱신이 다시 받는다).
+    if (kind === 'heartbeat' && initial.status !== 'live' && snapshot.status === 'live') return;
     setPatch({
       status: sharing ? initial.status : 'disabled',
       onlineNow: sharing ? initial.onlineNow : null,
@@ -828,10 +859,18 @@ export function createLobbyTelemetryStore(): LobbyTelemetryStore {
       };
       window.addEventListener('online', onOnline);
       if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
+      // 홈에 머무는 동안 지표를 새로 받으면서 접속 신호도 보낸다. 가려진 탭은 건너뛰고, 다시 보일 때 위 onVisibility가 받는다.
+      const heartbeat = setInterval(() => {
+        if (!active || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+        if (Date.now() - lastRefreshAt < PRESENCE_HEARTBEAT_MS - 1000) return;
+        lastRefreshAt = Date.now();
+        void refreshCounts(playerId, 'heartbeat');
+      }, PRESENCE_HEARTBEAT_MS);
 
       return () => {
         active = false;
         refreshSequence++;
+        clearInterval(heartbeat);
         offSync();
         window.removeEventListener('online', onOnline);
         if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);

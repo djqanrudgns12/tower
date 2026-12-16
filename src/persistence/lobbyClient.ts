@@ -520,8 +520,11 @@ export async function computeLocalPlayCounts(now: Date = new Date()): Promise<{ 
   }
 }
 
-/** 로비 방문 기록 및 누적·일일 지표, 최근 5분 홈 방문 기기 수(onlineNow)를 가져온다. */
-export async function fetchInitialTelemetry(playerId: string): Promise<TelemetrySnapshot> {
+/**
+ * 로비 방문 기록 및 누적·일일 지표, 최근 5분 접속 기기 수(onlineNow)를 가져온다.
+ * kind 'heartbeat'는 홈에 머무는 동안 보내는 접속 신호다(서버가 홈 방문과 다른 속도 제한 칸으로 센다).
+ */
+export async function fetchInitialTelemetry(playerId: string, kind: 'visit' | 'heartbeat' = 'visit'): Promise<TelemetrySnapshot> {
   void playerId;
   const local = await computeLocalPlayCounts();
   const offline = (status: TelemetrySnapshot['status']): TelemetrySnapshot => ({
@@ -535,7 +538,7 @@ export async function fetchInitialTelemetry(playerId: string): Promise<Telemetry
   });
   const env = readApiEnv();
   if (!env) return offline('offline');
-  const raw = await callApi<unknown>(env, 'POST', '/v1/lobby-visit', {}).catch(() => null);
+  const raw = await callApi<unknown>(env, 'POST', '/v1/lobby-visit', kind === 'heartbeat' ? { p_kind: 'heartbeat' } : {}).catch(() => null);
   const parsed = lobbyVisitWithRecentSchema.safeParse(raw);
   if (!parsed.success) return offline('offline');
   try {
@@ -550,6 +553,15 @@ export async function fetchInitialTelemetry(playerId: string): Promise<Telemetry
     totalPlays: parsed.data.totalPlays,
     updatedAtIso: parsed.data.updatedAtIso,
   };
+}
+
+/**
+ * 게임 중 접속 신호. 서버가 이 기기를 오늘 방문자·최근 5분 접속으로 세게 한다. 응답 지표는 쓰지 않고, 실패는 조용히 넘긴다.
+ */
+export async function sendPresenceHeartbeat(): Promise<void> {
+  const env = readApiEnv();
+  if (!env) return;
+  await callApi<unknown>(env, 'POST', '/v1/lobby-visit', { p_kind: 'heartbeat' }).catch(() => null);
 }
 
 interface PendingStartRetry {
@@ -685,6 +697,16 @@ export async function reportRunStarted(runId: string, playerId: string, opts?: {
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }
+}
+
+/**
+ * 튜토리얼·자유 연습 판도 오늘·누적 플레이 수에 넣는다. 기록·랭킹과 무관하므로 연습 판 ID와 다른 새 UUID(countId)로
+ * 한 번만 알리고 기다리거나 다시 보내지 않는다(실패하면 그 판은 세지 않는다).
+ */
+export function reportPracticeStarted(countId: string): void {
+  const env = readApiEnv();
+  if (!env) return;
+  void sendRunStartOnce(env, countId).catch(() => undefined);
 }
 
 function buildSubmitPayload(r: RunRecord): Record<string, unknown> {

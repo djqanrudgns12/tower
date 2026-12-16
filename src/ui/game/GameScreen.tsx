@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { APP_NAME_KO } from '../../appMeta';
+import { startPlayPresenceHeartbeat } from '../../application/lobby';
 import type { RunController } from '../../application/RunController';
 import { remainingEnemies } from '../../application/view';
 import type { FontScale, VolumeStepBgm, VolumeStepSfx } from '../../application/session';
@@ -417,6 +418,8 @@ export function GameScreen({
     controller.start();
     return () => controller.stop();
   }, [controller]);
+  // 게임 중인 기기도 홈의 "지금 접속"·오늘 방문자에 들도록 3분마다 접속 신호를 보낸다.
+  useEffect(() => startPlayPresenceHeartbeat(), []);
   const activeBiome = r6 ? biomeForGrade(runGrade) : undefined;
   useEffect(() => {
     document.body.dataset.screen = 'battle';

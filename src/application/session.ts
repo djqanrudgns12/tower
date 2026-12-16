@@ -7,7 +7,7 @@ import type { GameContext } from '../domain/context';
 import { createRun } from '../domain/run';
 import type { RunState } from '../domain/types';
 import { clearLocalHistory, listQuestionHistory, listRecords, type RunRecord } from '../persistence/db';
-import { reportRunStarted } from '../persistence/lobbyClient';
+import { reportPracticeStarted, reportRunStarted } from '../persistence/lobbyClient';
 import { generateUuidV4 } from '../persistence/uuid';
 import { listReviewNoteItems, loadReviewNote, reviewSensesForRun, type ReviewDelta, type ReviewNoteItem } from '../persistence/reviewNote';
 import {
@@ -111,9 +111,10 @@ export function startPractice(playerId: string): RunController {
 
 /**
  * 튜토리얼 전용 세션(PRD-tutorial-v2). 검수 완료된 4문항 연습 은행과 R6 전장을 0ms로 즉시 시작하며
- * 개인 기록·오답 노트·서버 랭킹에 일절 반영하지 않는다.
+ * 개인 기록·오답 노트·서버 랭킹에 일절 반영하지 않는다. 홈의 오늘·누적 플레이 수에는 한 판으로 센다.
  */
 export function startTutorialSession(playerId: string, options?: Partial<TutorialLaunchOptions>): RunController {
+  reportPracticeStarted(generateUuidV4());
   const ctx = practiceContext();
   const state = createRun(ctx, {
     runId: `practice-${generateUuidV4()}`,
@@ -148,6 +149,8 @@ export async function startFreePracticeRun(input: {
     // 오프라인 등으로 학년 은행을 못 불러오면 아래 freePracticeContext가 연습 은행으로 안전하게 폴백한다.
   }
   const { ctx, bankId, bankVersion, grade } = freePracticeContext(input.grade);
+  // 기록·랭킹에는 남기지 않지만 홈의 오늘·누적 플레이 수에는 한 판으로 센다.
+  reportPracticeStarted(generateUuidV4());
   const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
   const state = createRun(ctx, {
     runId: `free-practice-${generateUuidV4()}`,

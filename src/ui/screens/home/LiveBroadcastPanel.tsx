@@ -1,9 +1,59 @@
+import { useEffect, useRef, useState } from 'react';
 import type { TelemetrySnapshot } from '../../../contracts/lobby';
 import { fmtNumber } from '../../copy';
 import css from './liveBroadcast.module.css';
 
 interface Props {
   telemetry: TelemetrySnapshot;
+  /** 새로고침 단추를 눌렀을 때. 끝날 때까지 단추가 돌고, 연달아 누르지 못하게 잠시 잠긴다. */
+  onRefresh?: () => Promise<void>;
+}
+
+/** 새로고침을 연달아 눌러 서버 속도 제한(기기당 분당 10번)에 닿지 않게 하는 최소 간격. */
+const REFRESH_COOLDOWN_MS = 10_000;
+
+function RefreshIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.75" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+      <path d="M12.4 1.9v2.9H9.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** 집계 새로고침 단추. 누르면 서버에서 오늘·누적·지금 접속을 다시 받고, 끝난 뒤 10초 동안 잠긴다. */
+function RefreshButton({ onRefresh, updatedAtIso }: { onRefresh: () => Promise<void>; updatedAtIso: string | null }) {
+  const [busy, setBusy] = useState(false);
+  const [cooling, setCooling] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current !== null) clearTimeout(timer.current); }, []);
+  const at = updatedAtIso ? new Date(updatedAtIso) : null;
+  const atText = at && !Number.isNaN(at.getTime())
+    ? at.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' })
+    : null;
+  const label = atText ? `접속·플레이 현황 새로고침 (${atText} 기준)` : '접속·플레이 현황 새로고침';
+  const click = () => {
+    if (busy || cooling) return;
+    setBusy(true);
+    setCooling(true);
+    void onRefresh().finally(() => {
+      setBusy(false);
+      timer.current = setTimeout(() => setCooling(false), REFRESH_COOLDOWN_MS);
+    });
+  };
+  return (
+    <button
+      type="button"
+      className={css.refreshBtn}
+      onClick={click}
+      disabled={cooling}
+      data-busy={busy || undefined}
+      aria-label={label}
+      title={label}
+    >
+      <RefreshIcon />
+    </button>
+  );
 }
 
 /** 방문자 선 아이콘(1.75px, 웜 세라믹 아틀리에 선화 규격). */
@@ -55,10 +105,10 @@ function Figure({ value, unit, tone }: { value: number | null; unit: string; ton
 
 /**
  * 랭킹 도크 하단 웜 세라믹 실시간 현황판.
- * 지금 접속(최근 5분 홈 방문 기기) · 오늘/누적 방문 기기 · 오늘/누적 판 수를 서버 집계로 보여 준다.
+ * 지금 접속(최근 5분 안에 홈을 열었거나 게임 중인 기기) · 오늘/누적 방문 기기 · 오늘/누적 판 수를 서버 집계로 보여 준다.
  * 서버 연결이 없거나 기록 공유를 끈 상태에서는 이 기기 기록과 섞이지 않게 숨긴다.
  */
-export function LiveBroadcastPanel({ telemetry }: Props) {
+export function LiveBroadcastPanel({ telemetry, onRefresh }: Props) {
   const loading = telemetry.status === 'loading';
   const live = telemetry.status === 'live' && telemetry.onlineNow !== null;
   if (!loading && !live) return null;
@@ -73,16 +123,19 @@ export function LiveBroadcastPanel({ telemetry }: Props) {
         </caption>
         <thead>
           <tr className={css.headRow}>
-            <td className={css.cornerCell} aria-hidden="true">
-              <span className={css.livePill}>
-                <span className={css.liveDot} />
-                <span className={css.liveWord}>{live ? 'LIVE' : '연결'}</span>
+            <td className={css.cornerCell}>
+              <span aria-hidden="true">
+                <span className={css.livePill}>
+                  <span className={css.liveDot} />
+                  <span className={css.liveWord}>{live ? 'LIVE' : '연결'}</span>
+                </span>
+                <span className={css.nowLine}>
+                  <span className={css.nowLabel}>지금</span>
+                  <strong key={onlineText} className={css.nowNum}>{onlineText}</strong>
+                  <span className={css.nowUnit}>명</span>
+                </span>
               </span>
-              <span className={css.nowLine}>
-                <span className={css.nowLabel}>지금</span>
-                <strong key={onlineText} className={css.nowNum}>{onlineText}</strong>
-                <span className={css.nowUnit}>명</span>
-              </span>
+              {live && onRefresh && <RefreshButton onRefresh={onRefresh} updatedAtIso={telemetry.updatedAtIso} />}
             </td>
             <th scope="col" className={`${css.colHead} ${css.colToday}`}>
               <span className={css.colHeadInner}>

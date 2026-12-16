@@ -539,7 +539,14 @@ export function RankingBoard({
                 )}
               </div>
             </div>
-            <LiveBroadcastPanel telemetry={telemetry} />
+            <LiveBroadcastPanel
+              telemetry={telemetry}
+              onRefresh={async () => {
+                // 집계와 함께 순위표도 새로 받는다.
+                setSyncTick(t => t + 1);
+                await lobbyTelemetryStore.refreshCounts(playerId, 'heartbeat');
+              }}
+            />
           </div>
         </div>
       </div>

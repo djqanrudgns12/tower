@@ -2909,8 +2909,10 @@
   padding: 4px 2px;
 }
 
+/* 스크롤 상자(.rankScrollModal)가 세로 flex라 목록이 줄어들 수 있으면, .rankList의 overflow:hidden에 잘려
+   상위 5명 정도만 보이고 스크롤도 생기지 않는다(2026-12-16). 목록은 제 높이를 지키고 상자가 스크롤한다. */
 .rankListModal {
-  min-height: 0;
+  flex: none;
 }
 
 .myRankDockModal {

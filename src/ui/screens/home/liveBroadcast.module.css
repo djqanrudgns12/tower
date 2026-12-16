@@ -323,6 +323,43 @@
   }
 }
 
+/* 집계 새로고침 단추: "지금 N명" 옆의 작은 원형 단추. 누르는 동안 돌고, 잠긴 동안 흐려진다. */
+.refreshBtn {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 6px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--teal-border);
+  background: var(--accent-teal-soft);
+  color: var(--home-tab-active-ink);
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.refreshBtn:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.refreshBtn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.refreshBtn[data-busy] {
+  opacity: 1;
+}
+
+.refreshBtn[data-busy] svg {
+  animation: refreshSpin 0.8s linear infinite;
+}
+
+@keyframes refreshSpin {
+  to { transform: rotate(360deg); }
+}
+
 @keyframes livePulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
@@ -336,6 +373,7 @@
 /* 움직임 줄이기는 게임 환경설정 '정지'만 따른다(기기 설정 무시, 2026-12-14). */
 :global(:root[data-motion='minimal']) .liveDot,
 :global(:root[data-motion='minimal']) .nowNum,
-:global(:root[data-motion='minimal']) .figure {
+:global(:root[data-motion='minimal']) .figure,
+:global(:root[data-motion='minimal']) .refreshBtn[data-busy] svg {
   animation: none;
 }
