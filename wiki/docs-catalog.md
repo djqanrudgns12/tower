@@ -10,7 +10,7 @@ generated_by: tools/wiki/gen.mjs
 
 > 이 파일은 `npm run wiki:sync` (`tools/wiki/gen.mjs`)가 코드·계약 JSON·SQL에서 결정적으로 자동 생성합니다. 직접 수정하지 마세요.
 
-- 스캔된 마크다운 총계: **260개 파일** · **2,551,310자** · 추정 **약 1,658,476 토큰**
+- 스캔된 마크다운 총계: **260개 파일** · **2,551,940자** · 추정 **약 1,658,886 토큰**
 - **경고**: `해시 고정(validate-plan)` 문서는 1바이트도 수정·이동하면 안 되며, `링크·참조 검사(validate-plan)` 및 `코드·시험 경로 참조` 문서도 기존 경로를 그대로 유지해야 합니다.
 
 ## 분류별 요약
@@ -24,7 +24,7 @@ generated_by: tools/wiki/gen.mjs
 | 05. 제작 PRD v0.5 및 계약 기준 | 6 | 143,424 | 93,229 |
 | 06. 밸런스 시뮬레이션 실험 기록 | 8 | 106,819 | 69,436 |
 | 07. 구판 PRD·초기 인계·아카이브 | 22 | 332,532 | 216,158 |
-| 08. 과거 작업 패키지 및 원화·배치 검수 이력 | 65 | 385,970 | 250,910 |
+| 08. 과거 작업 패키지 및 원화·배치 검수 이력 | 65 | 386,600 | 251,320 |
 
 ## 01. 진입·규약 및 LLM Wiki
 
@@ -324,4 +324,4 @@ generated_by: tools/wiki/gen.mjs
 | [docs/work-packages/WP-SAVE/RETURN.md](../docs/work-packages/WP-SAVE/RETURN.md) | 이력 보존 | Archive / Record | - | 12 | 9,295 |
 | [docs/work-packages/WP-UI/REQUEST.md](../docs/work-packages/WP-UI/REQUEST.md) | 이력 보존 | Archive / Record | - | 5 | 3,275 |
 | [docs/work-packages/WP-UI/RETURN.md](../docs/work-packages/WP-UI/RETURN.md) | 이력 보존 | Archive / Record | - | 16 | 9,832 |
-| [docs/에듀집-등록-기록.md](../docs/에듀집-등록-기록.md) | 이력 보존 | Archive / Record | - | 7 | 4,080 |
+| [docs/에듀집-등록-기록.md](../docs/에듀집-등록-기록.md) | 이력 보존 | Archive / Record | - | 7 | 4,710 |

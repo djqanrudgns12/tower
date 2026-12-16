@@ -7,7 +7,7 @@ import { recommendNickname } from '../../../application/lobby';
 import type { MotionMode } from '../../../application/session';
 import { biomeForGrade } from '../../../game/r6/mapPhase';
 import { useGradeContent } from '../../useGradeContent';
-import { DIFFICULTY_COPY, cleanNickname } from '../../copy';
+import { DIFFICULTY_COPY, NICKNAME_PUBLIC_HINT, cleanNickname } from '../../copy';
 import { difficultyReadout, type DifficultyBalanceLike } from '../guide/difficultyReadout';
 import { R6_HOME_ICONS, r6BiomePreview, showMapDiagram } from '../r6Map';
 import { HomeDioramaCanvas } from './HomeDioramaCanvas';
@@ -311,7 +311,7 @@ export function LaunchDeck({
               ref={inputRef}
               id="landingNickInput"
               aria-label="닉네임"
-              aria-describedby={nickErrorText ? 'landingNickStatus' : undefined}
+              aria-describedby={nickErrorText ? 'landingNickStatus' : 'landingNickHint'}
               aria-invalid={showError || undefined}
               className={css.nickInputField}
               value={draft}
@@ -377,11 +377,15 @@ export function LaunchDeck({
           </div>
         </div>
 
-        {(nickErrorText || contentStatusText || message) && (
-          <div className={css.statusRow}>
-            {nickErrorText && (
+        <div className={css.statusRow}>
+            {/* 닉네임은 순위표에 공개되므로 실명 금지를 늘 보여 준다(2026-12-16 사용자 요청). 오류가 나면 같은 자리를 오류가 대신한다. */}
+            {nickErrorText ? (
               <p id="landingNickStatus" role="status" aria-live="polite" className={css.inlineError}>
                 {nickErrorText}
+              </p>
+            ) : (
+              <p id="landingNickHint" className={css.inlineMuted}>
+                {NICKNAME_PUBLIC_HINT}
               </p>
             )}
             {contentStatusText && (
@@ -399,8 +403,7 @@ export function LaunchDeck({
                 {message}
               </p>
             )}
-          </div>
-        )}
+        </div>
 
         <div className={css.ctaStack}>
           <button

@@ -1,3 +1,4 @@
+import { isBlockedNickname } from './nicknameFilter';
 import { z } from 'zod';
 import { DIFFICULTY_IDS, type DifficultyId } from './balance';
 
@@ -180,12 +181,13 @@ const koGraphemeSegmenter = new Intl.Segmenter('ko', { granularity: 'grapheme' }
 const textEncoder = new TextEncoder();
 const CONTACT_OR_URL_PATTERN = /[0-9]{6,}|0[0-9]{1,2}[-.\s]?[0-9]{3,4}[-.\s]?[0-9]{4}|@|https?:\/\/|www\.|[^\s@/]+\.[a-z]{2,}(?:\/|$)/iu;
 
-/** 공개 별명은 서버 clean_public_nickname과 같은 정규화·차단 규칙을 쓴다. */
+/** 공개 별명은 서버 clean_public_nickname과 같은 정규화·차단 규칙을 쓴다. 욕설·비속어는 `nicknameFilter.ts`가 화면·서버 공통으로 막는다. */
 export function cleanPublicNickname(raw: string): { value: string; error: string | null } {
   const value = raw.normalize('NFC').normalize('NFKC').replace(/\p{Cc}/gu, '').trim();
   const count = [...koGraphemeSegmenter.segment(value)].length;
   if (textEncoder.encode(raw).length > 4096 || textEncoder.encode(value).length > 4096 || count < 2 || count > 12) return { value, error: '별명은 2~12글자로 써요' };
   if (CONTACT_OR_URL_PATTERN.test(value)) return { value, error: '전화번호, 이메일, 인터넷 주소 대신 별명을 써요' };
+  if (isBlockedNickname(value)) return { value, error: '욕설이나 나쁜 말은 별명으로 쓸 수 없어요' };
   return { value, error: null };
 }
 

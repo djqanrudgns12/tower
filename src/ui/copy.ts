@@ -104,6 +104,9 @@ export const fmtDamage = (milli: number) => {
 export const fmtCells = (milli: number) => `${(milli / 1000).toFixed(milli % 1000 === 0 ? 0 : 1)}칸`;
 export const fmtNumber = (n: number) => (n < 0 ? `−${Math.abs(n).toLocaleString('ko-KR')}` : n.toLocaleString('ko-KR'));
 
+/** 홈 닉네임 칸 아래 안내. 닉네임은 순위표에 공개되므로 실명을 적지 않게 늘 보여 준다(처리방침 제5조 ②). */
+export const NICKNAME_PUBLIC_HINT = '닉네임은 순위표에 공개돼요. 실명은 적지 말고 별명을 써 주세요.';
+
 /** 홈 별명 입력과 공개 제출은 같은 규칙을 쓴다: NFC·NFKC, 제어문자 제거, 2~12글자, 전화번호·이메일·주소 차단(PRD §2.1). */
 export function cleanNickname(raw: string): { value: string; error: string | null } {
   const r = cleanPublicNickname(raw);

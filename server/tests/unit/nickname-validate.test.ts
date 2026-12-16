@@ -25,6 +25,11 @@ describe('서버 별명 판정(clean_public_nickname)', () => {
     expect(cleanServerNickname('Kim 2024')).toBe('Kim 2024');
   });
 
+  it('욕설·비속어는 화면과 같은 규칙으로 거절한다', () => {
+    for (const bad of ['씨발', '개 새 끼', 'ㅅㅂ', 'f*ck']) expect(cleanServerNickname(bad), bad).toBeNull();
+    for (const ok of ['시바견', '새끼손가락', '졸라맨']) expect(cleanServerNickname(ok), ok).toBe(ok);
+  });
+
   it('흔한 별명에서는 앱 계약(cleanPublicNickname)과 같은 판정을 낸다', () => {
     for (const nick of ['솔방울', '도토리왕', 'ABC', '하늘🌙', '반장 3번', '１２３', '가', 'a.b', '010-1234-5678', '  은행잎 ', '🇰🇷🇰🇷']) {
       const client = cleanPublicNickname(nick);

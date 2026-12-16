@@ -1,3 +1,4 @@
+import { isBlockedNickname } from '../../src/contracts/nicknameFilter';
 import { countGraphemes } from './graphemes';
 
 const encoder = new TextEncoder();
@@ -13,7 +14,7 @@ const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[
 
 /**
  * Postgres clean_public_nickname을 옮긴 서버 판정. 통과하면 정규화한 별명을, 아니면 null을 돌려준다.
- * NFC → NFKC, 제어 문자 제거, 공백 다듬기, 4096바이트, 사용자 인식 문자 2~12자, 전화번호·긴 숫자·이메일·주소 차단.
+ * NFC → NFKC, 제어 문자 제거, 공백 다듬기, 4096바이트, 사용자 인식 문자 2~12자, 전화번호·긴 숫자·이메일·주소·욕설 차단.
  */
 export function cleanServerNickname(raw: unknown): string | null {
   // 짝 없는 대리 문자는 Postgres JSON에서 거부되던 입력이다.
@@ -25,5 +26,7 @@ export function cleanServerNickname(raw: unknown): string | null {
   if (/[0-9]{6,}/.test(value)) return null;
   if (/0[0-9]{1,2}[-.\s]?[0-9]{3,4}[-.\s]?[0-9]{4}/.test(value)) return null;
   if (/(@|https?:\/\/|www\.|[^\s@/]+\.[a-z]{2,}(\/|$))/i.test(value)) return null;
+  // 욕설·비속어·혐오·성적·자해 표현(화면과 같은 규칙, src/contracts/nicknameFilter.ts).
+  if (isBlockedNickname(value)) return null;
   return value;
 }

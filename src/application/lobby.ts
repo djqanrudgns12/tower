@@ -688,6 +688,19 @@ function buildNicknameByPattern(pattern: number, r1: number, r2: number): string
   }
 }
 
+/** 추천기가 낼 수 있는 모든 별명. 시험에서 욕설 차단(nicknameFilter)에 걸리는 추천이 없는지 전수 확인할 때 쓴다. */
+export function listRecommendableNicknames(): string[] {
+  const pairs: [readonly string[], readonly string[]][] = [
+    [QUIRKY_STATES, QUIRKY_ROLES],
+    [SNACK_PROPS, GRAND_TITLES],
+    [WORDPLAY_TOPICS, WORDPLAY_TITLES],
+    [FIELD_SPOTS, FIELD_GUESTS],
+    [MIMETIC_WORDS, CRITTER_HEROES],
+  ];
+  const all = pairs.flatMap(([a, b]) => a.flatMap(x => b.map(y => `${x}${y}`)));
+  return [...all, ...SIGNATURE_WITTY_NICKS];
+}
+
 /**
  * 재치 있는 다중 문형 출정 별명 랜덤 추천기(4~10자, cleanNickname 100% 통과).
  * 6가지 서로 다른 유머 구조(엉뚱 상태·간식 직함·국어 개그·전장 반전·의태어 동물·속담 패러디 단독형)를
