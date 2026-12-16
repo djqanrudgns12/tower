@@ -10,14 +10,14 @@ generated_by: tools/wiki/gen.mjs
 
 > 이 파일은 `npm run wiki:sync` (`tools/wiki/gen.mjs`)가 코드·계약 JSON·SQL에서 결정적으로 자동 생성합니다. 직접 수정하지 마세요.
 
-- 스캔된 마크다운 총계: **261개 파일** · **2,553,811자** · 추정 **약 1,660,105 토큰**
+- 스캔된 마크다운 총계: **262개 파일** · **2,554,856자** · 추정 **약 1,660,785 토큰**
 - **경고**: `해시 고정(validate-plan)` 문서는 1바이트도 수정·이동하면 안 되며, `링크·참조 검사(validate-plan)` 및 `코드·시험 경로 참조` 문서도 기존 경로를 그대로 유지해야 합니다.
 
 ## 분류별 요약
 
 | 분류 | 파일 수 | 글자 수 | 추정 토큰 |
 | --- | ---: | ---: | ---: |
-| 01. 진입·규약 및 LLM Wiki | 42 | 182,544 | 118,675 |
+| 01. 진입·규약 및 LLM Wiki | 43 | 183,589 | 119,355 |
 | 02. 리뉴얼 현행 기준 (PRD보다 우선) | 108 | 1,147,141 | 745,695 |
 | 03. 호스팅·배포·운영 기준 | 4 | 52,911 | 34,394 |
 | 04. 문제은행 CR-1000 공동검수 | 6 | 201,954 | 131,272 |
@@ -45,6 +45,7 @@ generated_by: tools/wiki/gen.mjs
 | [wiki/_inbox/2026-12-12-agent-phaser-카메라-흔들림을-css-px로-맞추는-계산-543662.md](../wiki/_inbox/2026-12-12-agent-phaser-카메라-흔들림을-css-px로-맞추는-계산-543662.md) | 현행 활성 | Reference / Navigation | - | 1 | 760 |
 | [wiki/_inbox/2026-12-12-claude-전투-ui-깊이채점-연출은-그라데이션보기-상자-이동-없이-7cf43b.md](../wiki/_inbox/2026-12-12-claude-전투-ui-깊이채점-연출은-그라데이션보기-상자-이동-없이-7cf43b.md) | 현행 활성 | Reference / Navigation | - | 1 | 883 |
 | [wiki/_inbox/2026-12-14-claude-검색-안내-페이지는-public-정적-html-서비스워커는-ca5dd8.md](../wiki/_inbox/2026-12-14-claude-검색-안내-페이지는-public-정적-html-서비스워커는-ca5dd8.md) | 현행 활성 | Reference / Navigation | - | 1 | 799 |
+| [wiki/_inbox/2026-12-16-agent-넓은-창의-문제판은-타워-목록-자리를-먼저-남긴다-4922f3.md](../wiki/_inbox/2026-12-16-agent-넓은-창의-문제판은-타워-목록-자리를-먼저-남긴다-4922f3.md) | 현행 활성 | Reference / Navigation | - | 1 | 854 |
 | [wiki/_inbox/2026-12-16-agent-정사각-화면은-데스크톱-배치로-기본-처리하지-않는다-5c8789.md](../wiki/_inbox/2026-12-16-agent-정사각-화면은-데스크톱-배치로-기본-처리하지-않는다-5c8789.md) | 현행 활성 | Reference / Navigation | - | 1 | 730 |
 | [wiki/_inbox/2026-12-16-agent-학교망-차단-원인은-같은-도메인의-열리는-하위-주소와-비교-74ba1c.md](../wiki/_inbox/2026-12-16-agent-학교망-차단-원인은-같은-도메인의-열리는-하위-주소와-비교-74ba1c.md) | 현행 활성 | Reference / Navigation | - | 1 | 685 |
 | [wiki/_inbox/2026-12-16-claude-검색-노출용-게임-문구가-학교-필터-분류를-바꾼다-ba7226.md](../wiki/_inbox/2026-12-16-claude-검색-노출용-게임-문구가-학교-필터-분류를-바꾼다-ba7226.md) | 현행 활성 | Reference / Navigation | - | 1 | 635 |
@@ -59,7 +60,7 @@ generated_by: tools/wiki/gen.mjs
 | [wiki/concepts/ui-phaser-and-assets.md](../wiki/concepts/ui-phaser-and-assets.md) | 현행 활성 | Explanation | - | 6 | 6,457 |
 | [wiki/contracts.md](../wiki/contracts.md) | 현행 활성 | Reference / Navigation | - | 11 | 8,340 |
 | [wiki/decisions-index.md](../wiki/decisions-index.md) | 현행 활성 | Reference / Navigation | - | 1 | 2,950 |
-| [wiki/docs-catalog.md](../wiki/docs-catalog.md) | 현행 활성 | Reference / Navigation | - | 10 | 36,139 |
+| [wiki/docs-catalog.md](../wiki/docs-catalog.md) | 현행 활성 | Reference / Navigation | - | 10 | 36,330 |
 | [wiki/entities/tech-stack.md](../wiki/entities/tech-stack.md) | 현행 활성 | Reference / Navigation | - | 4 | 3,794 |
 | [wiki/entities/vocabulary-td.md](../wiki/entities/vocabulary-td.md) | 현행 활성 | Reference / Navigation | - | 5 | 3,525 |
 | [wiki/glossary.md](../wiki/glossary.md) | 현행 활성 | Reference / Navigation | - | 1 | 5,401 |
