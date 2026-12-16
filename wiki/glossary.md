@@ -4,7 +4,7 @@ type: glossary
 title: 용어 및 약어 사전
 status: active
 updated: 2026-11-25
-verified: { commit: "87314c5d", date: 2026-12-16 }
+verified: { commit: cfa01163, date: 2026-12-16 }
 sources:
   - path: vocabulary_td_prd_v0_5.md
     sha256: "0ffd7049c672ae427f1b59b2ef80222ea745b24911b13e78d1ee5680a7902cf5"
@@ -21,7 +21,7 @@ sources:
   - path: docs/CR1000_HANDOFF.md
     sha256: c3c01581eceead622afc236790d68ce0c3f6f600317b819d9f549176dbb1707c
   - path: docs/DEPLOY.md
-    sha256: "9115d5832f8d6e8a0fd5575412f59a43f6c983201b3f5bd9b3b4c84c55e8c5a6"
+    sha256: "9047e141c779a1546908c7834d366b0742f72b34716851366291286c42361bbc"
 ---
 
 # 용어 및 약어 사전 (`glossary`)

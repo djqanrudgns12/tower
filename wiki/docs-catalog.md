@@ -10,16 +10,16 @@ generated_by: tools/wiki/gen.mjs
 
 > 이 파일은 `npm run wiki:sync` (`tools/wiki/gen.mjs`)가 코드·계약 JSON·SQL에서 결정적으로 자동 생성합니다. 직접 수정하지 마세요.
 
-- 스캔된 마크다운 총계: **260개 파일** · **2,551,795자** · 추정 **약 1,658,792 토큰**
+- 스캔된 마크다운 총계: **260개 파일** · **2,552,050자** · 추정 **약 1,658,960 토큰**
 - **경고**: `해시 고정(validate-plan)` 문서는 1바이트도 수정·이동하면 안 되며, `링크·참조 검사(validate-plan)` 및 `코드·시험 경로 참조` 문서도 기존 경로를 그대로 유지해야 합니다.
 
 ## 분류별 요약
 
 | 분류 | 파일 수 | 글자 수 | 추정 토큰 |
 | --- | ---: | ---: | ---: |
-| 01. 진입·규약 및 LLM Wiki | 41 | 181,337 | 117,888 |
+| 01. 진입·규약 및 LLM Wiki | 41 | 181,387 | 117,923 |
 | 02. 리뉴얼 현행 기준 (PRD보다 우선) | 108 | 1,147,141 | 745,695 |
-| 03. 호스팅·배포·운영 기준 | 4 | 52,102 | 33,868 |
+| 03. 호스팅·배포·운영 기준 | 4 | 52,307 | 34,001 |
 | 04. 문제은행 CR-1000 공동검수 | 6 | 201,954 | 131,272 |
 | 05. 제작 PRD v0.5 및 계약 기준 | 6 | 143,424 | 93,229 |
 | 06. 밸런스 시뮬레이션 실험 기록 | 8 | 106,819 | 69,436 |
@@ -38,9 +38,9 @@ generated_by: tools/wiki/gen.mjs
 | [docs/WIKI_PLAN.md](../docs/WIKI_PLAN.md) | 현행 활성 | Reference / Navigation | - | 8 | 11,851 |
 | [docs/WIKI_PRD.md](../docs/WIKI_PRD.md) | 현행 활성 | Reference / Navigation | - | 11 | 9,115 |
 | [README.md](../README.md) | 현행 활성 | Reference / Navigation | 링크·참조 검사(validate-plan) | 5 | 3,368 |
-| [wiki/_inbox/2026-11-25-antigravity-ai-생성-그림은-콘셉트파츠-원화까지-양산은-blender-cab085.md](../wiki/_inbox/2026-11-25-antigravity-ai-생성-그림은-콘셉트파츠-원화까지-양산은-blender-cab085.md) | 현행 활성 | Reference / Navigation | - | 1 | 788 |
 | [wiki/_inbox/2026-11-25-antigravity-브라우저-fps저사양-계측은-일반-우선순위접속-0명-조건--8f2258.md](../wiki/_inbox/2026-11-25-antigravity-브라우저-fps저사양-계측은-일반-우선순위접속-0명-조건--8f2258.md) | 현행 활성 | Reference / Navigation | - | 1 | 769 |
 | [wiki/_inbox/2026-11-25-antigravity-이미지-생성-한도429-대비-예약-및-작업-전환-e14595.md](../wiki/_inbox/2026-11-25-antigravity-이미지-생성-한도429-대비-예약-및-작업-전환-e14595.md) | 현행 활성 | Reference / Navigation | - | 1 | 717 |
+| [wiki/_inbox/2026-11-25-antigravity-ai-생성-그림은-콘셉트파츠-원화까지-양산은-blender-cab085.md](../wiki/_inbox/2026-11-25-antigravity-ai-생성-그림은-콘셉트파츠-원화까지-양산은-blender-cab085.md) | 현행 활성 | Reference / Navigation | - | 1 | 788 |
 | [wiki/_inbox/2026-11-30-agent-r6-공용-지형에서-ctxmapgrade-대신-resolv-eb9206.md](../wiki/_inbox/2026-11-30-agent-r6-공용-지형에서-ctxmapgrade-대신-resolv-eb9206.md) | 현행 활성 | Reference / Navigation | - | 1 | 779 |
 | [wiki/_inbox/2026-12-12-agent-phaser-카메라-흔들림을-css-px로-맞추는-계산-543662.md](../wiki/_inbox/2026-12-12-agent-phaser-카메라-흔들림을-css-px로-맞추는-계산-543662.md) | 현행 활성 | Reference / Navigation | - | 1 | 760 |
 | [wiki/_inbox/2026-12-12-claude-전투-ui-깊이채점-연출은-그라데이션보기-상자-이동-없이-7cf43b.md](../wiki/_inbox/2026-12-12-claude-전투-ui-깊이채점-연출은-그라데이션보기-상자-이동-없이-7cf43b.md) | 현행 활성 | Reference / Navigation | - | 1 | 883 |
@@ -50,25 +50,25 @@ generated_by: tools/wiki/gen.mjs
 | [wiki/_inbox/2026-12-16-claude-한글-경로-작업-폴더에서-위키-도구가-조용히-건너뜀-9e8e64.md](../wiki/_inbox/2026-12-16-claude-한글-경로-작업-폴더에서-위키-도구가-조용히-건너뜀-9e8e64.md) | 현행 활성 | Reference / Navigation | - | 1 | 691 |
 | [wiki/codemap.md](../wiki/codemap.md) | 현행 활성 | Reference / Navigation | - | 15 | 14,785 |
 | [wiki/commands.md](../wiki/commands.md) | 현행 활성 | Reference / Navigation | - | 3 | 6,701 |
-| [wiki/concepts/architecture-and-layers.md](../wiki/concepts/architecture-and-layers.md) | 현행 활성 | Explanation | - | 5 | 4,584 |
-| [wiki/concepts/combat-towers-and-balance.md](../wiki/concepts/combat-towers-and-balance.md) | 현행 활성 | Explanation | - | 6 | 4,449 |
-| [wiki/concepts/deploy-and-verification.md](../wiki/concepts/deploy-and-verification.md) | 현행 활성 | Explanation | - | 4 | 3,867 |
-| [wiki/concepts/persistence-and-ranking-server.md](../wiki/concepts/persistence-and-ranking-server.md) | 현행 활성 | Explanation | - | 5 | 4,783 |
-| [wiki/concepts/question-bank-and-cr1000.md](../wiki/concepts/question-bank-and-cr1000.md) | 현행 활성 | Explanation | - | 5 | 4,073 |
-| [wiki/concepts/ui-phaser-and-assets.md](../wiki/concepts/ui-phaser-and-assets.md) | 현행 활성 | Explanation | - | 6 | 6,459 |
+| [wiki/concepts/architecture-and-layers.md](../wiki/concepts/architecture-and-layers.md) | 현행 활성 | Explanation | - | 5 | 4,582 |
+| [wiki/concepts/combat-towers-and-balance.md](../wiki/concepts/combat-towers-and-balance.md) | 현행 활성 | Explanation | - | 6 | 4,447 |
+| [wiki/concepts/deploy-and-verification.md](../wiki/concepts/deploy-and-verification.md) | 현행 활성 | Explanation | - | 4 | 3,865 |
+| [wiki/concepts/persistence-and-ranking-server.md](../wiki/concepts/persistence-and-ranking-server.md) | 현행 활성 | Explanation | - | 5 | 4,861 |
+| [wiki/concepts/question-bank-and-cr1000.md](../wiki/concepts/question-bank-and-cr1000.md) | 현행 활성 | Explanation | - | 5 | 4,071 |
+| [wiki/concepts/ui-phaser-and-assets.md](../wiki/concepts/ui-phaser-and-assets.md) | 현행 활성 | Explanation | - | 6 | 6,457 |
 | [wiki/contracts.md](../wiki/contracts.md) | 현행 활성 | Reference / Navigation | - | 11 | 8,340 |
 | [wiki/decisions-index.md](../wiki/decisions-index.md) | 현행 활성 | Reference / Navigation | - | 1 | 2,901 |
 | [wiki/docs-catalog.md](../wiki/docs-catalog.md) | 현행 활성 | Reference / Navigation | - | 10 | 35,946 |
-| [wiki/entities/tech-stack.md](../wiki/entities/tech-stack.md) | 현행 활성 | Reference / Navigation | - | 4 | 3,796 |
-| [wiki/entities/vocabulary-td.md](../wiki/entities/vocabulary-td.md) | 현행 활성 | Reference / Navigation | - | 5 | 3,527 |
-| [wiki/glossary.md](../wiki/glossary.md) | 현행 활성 | Reference / Navigation | - | 1 | 5,403 |
-| [wiki/index.md](../wiki/index.md) | 현행 활성 | Reference / Navigation | - | 5 | 3,365 |
-| [wiki/lessons/engineering-and-content.md](../wiki/lessons/engineering-and-content.md) | 현행 활성 | Reference / Navigation | - | 6 | 2,950 |
-| [wiki/lessons/ops-and-workflow.md](../wiki/lessons/ops-and-workflow.md) | 현행 활성 | Reference / Navigation | - | 5 | 2,629 |
-| [wiki/lessons/ui-art-and-balance.md](../wiki/lessons/ui-art-and-balance.md) | 현행 활성 | Reference / Navigation | - | 5 | 2,487 |
+| [wiki/entities/tech-stack.md](../wiki/entities/tech-stack.md) | 현행 활성 | Reference / Navigation | - | 4 | 3,794 |
+| [wiki/entities/vocabulary-td.md](../wiki/entities/vocabulary-td.md) | 현행 활성 | Reference / Navigation | - | 5 | 3,525 |
+| [wiki/glossary.md](../wiki/glossary.md) | 현행 활성 | Reference / Navigation | - | 1 | 5,401 |
+| [wiki/index.md](../wiki/index.md) | 현행 활성 | Reference / Navigation | - | 5 | 3,363 |
+| [wiki/lessons/engineering-and-content.md](../wiki/lessons/engineering-and-content.md) | 현행 활성 | Reference / Navigation | - | 6 | 2,948 |
+| [wiki/lessons/ops-and-workflow.md](../wiki/lessons/ops-and-workflow.md) | 현행 활성 | Reference / Navigation | - | 5 | 2,627 |
+| [wiki/lessons/ui-art-and-balance.md](../wiki/lessons/ui-art-and-balance.md) | 현행 활성 | Reference / Navigation | - | 5 | 2,485 |
 | [wiki/log.md](../wiki/log.md) | 현행 활성 | Reference / Navigation | - | 3 | 2,012 |
-| [wiki/projects/roadmap-and-status.md](../wiki/projects/roadmap-and-status.md) | 현행 활성 | Reference / Navigation | - | 4 | 6,362 |
-| [wiki/SCHEMA.md](../wiki/SCHEMA.md) | 현행 활성 | Reference / Navigation | - | 6 | 5,453 |
+| [wiki/projects/roadmap-and-status.md](../wiki/projects/roadmap-and-status.md) | 현행 활성 | Reference / Navigation | - | 4 | 6,360 |
+| [wiki/SCHEMA.md](../wiki/SCHEMA.md) | 현행 활성 | Reference / Navigation | - | 6 | 5,451 |
 | [wiki/templates/hub.md](../wiki/templates/hub.md) | 현행 활성 | Reference / Navigation | - | 5 | 666 |
 | [wiki/templates/lesson.md](../wiki/templates/lesson.md) | 현행 활성 | Reference / Navigation | - | 2 | 957 |
 
@@ -189,7 +189,7 @@ generated_by: tools/wiki/gen.mjs
 
 | 경로 | 생애주기 | Diataxis | 보호 잠금 | 절 수 | 글자 수 |
 | --- | --- | --- | --- | ---: | ---: |
-| [docs/DEPLOY.md](../docs/DEPLOY.md) | 현행 운영 기준 | How-to | 코드·시험 경로 참조 | 16 | 11,002 |
+| [docs/DEPLOY.md](../docs/DEPLOY.md) | 현행 운영 기준 | How-to | 코드·시험 경로 참조 | 16 | 11,207 |
 | [docs/HOSTING_IMPL_PLAN.md](../docs/HOSTING_IMPL_PLAN.md) | 현행 운영 기준 | Explanation / Plan | 코드·시험 경로 참조 | 19 | 10,475 |
 | [docs/HOSTING_PLAN.md](../docs/HOSTING_PLAN.md) | 현행 운영 기준 | Explanation / Plan | - | 31 | 15,502 |
 | [docs/SCHOOL_ACCESS_PLAN.md](../docs/SCHOOL_ACCESS_PLAN.md) | 현행 운영 기준 | Explanation / Plan | - | 25 | 15,123 |
@@ -271,6 +271,7 @@ generated_by: tools/wiki/gen.mjs
 | [asset-source/r6/monsters/stone/REDO.md](../asset-source/r6/monsters/stone/REDO.md) | 이력 보존 | Archive / Record | - | 6 | 2,970 |
 | [asset-source/r6/monsters/stone/STATUS.md](../asset-source/r6/monsters/stone/STATUS.md) | 이력 보존 | Archive / Record | - | 4 | 3,794 |
 | [content-source/batches/Q20-003/PROGRESS.md](../content-source/batches/Q20-003/PROGRESS.md) | 이력 보존 | Archive / Record | - | 4 | 2,804 |
+| [docs/에듀집-등록-기록.md](../docs/에듀집-등록-기록.md) | 이력 보존 | Archive / Record | - | 7 | 4,596 |
 | [docs/perf/REFACTOR_PERF_GUIDE.md](../docs/perf/REFACTOR_PERF_GUIDE.md) | 이력 보존 | Archive / Record | - | 10 | 12,209 |
 | [docs/perf/results/SUMMARY.md](../docs/perf/results/SUMMARY.md) | 이력 보존 | Archive / Record | - | 5 | 5,994 |
 | [docs/perf/results/WP-A.md](../docs/perf/results/WP-A.md) | 이력 보존 | Archive / Record | - | 17 | 11,961 |
@@ -324,4 +325,3 @@ generated_by: tools/wiki/gen.mjs
 | [docs/work-packages/WP-SAVE/RETURN.md](../docs/work-packages/WP-SAVE/RETURN.md) | 이력 보존 | Archive / Record | - | 12 | 9,295 |
 | [docs/work-packages/WP-UI/REQUEST.md](../docs/work-packages/WP-UI/REQUEST.md) | 이력 보존 | Archive / Record | - | 5 | 3,275 |
 | [docs/work-packages/WP-UI/RETURN.md](../docs/work-packages/WP-UI/RETURN.md) | 이력 보존 | Archive / Record | - | 16 | 9,832 |
-| [docs/에듀집-등록-기록.md](../docs/에듀집-등록-기록.md) | 이력 보존 | Archive / Record | - | 7 | 4,596 |
